@@ -3,8 +3,8 @@ package com.slouchcat.app.tv.recordings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -130,19 +130,18 @@ internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll:
         }
         Block(stringResource(R.string.liveTv_recordings_area_recent), count = 0, name = RECENT) {
             PagedBlock(state.library, RECENT, focus, retry, empty = stringResource(R.string.liveTv_recordings_empty_library_title), emptyBody = stringResource(R.string.tv_liveTv_recentEmptyBody)) { items ->
-                Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.gap)) {
+                // A row that scrolls (mockup `row-scroll`): the cards keep their form, a fallback card
+                // its width, so the word of its state has the room (W-2 of the design review of 7c).
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(TvDimens.gap)) {
                     items.take(RECENT_CARDS).forEach { recording ->
                         RecordingCard(
                             recording,
                             recordings.images,
                             onClick = { recordings.open(recording) },
-                            modifier = Modifier.weight(1f).focusKey(focus, RecordingsAreaFocus.item(recording.id)),
-                            width = null,
+                            modifier = Modifier.focusKey(focus, RecordingsAreaFocus.item(recording.id)),
                             onMenu = { held -> recordings.menu(recording, held) },
                         )
                     }
-                    // The row keeps its three places with fewer cards.
-                    repeat(RECENT_CARDS - items.take(RECENT_CARDS).size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

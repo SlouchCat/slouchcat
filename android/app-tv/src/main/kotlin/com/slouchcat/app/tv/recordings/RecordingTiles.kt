@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -195,18 +196,21 @@ internal fun RecordingCard(
             progress = progress,
             onClick = onClick,
             modifier = modifier.testTag(RecordingTileKeys.fallback(recording.id)),
-            width = width,
+            width = width?.let { CardShape.Wide.width },
             onMenu = onMenu,
         )
     }
 }
 
 /**
- * The fallback card of a recording without a poster (E-M8, mockup `.subst`): a ground in the
- * shades of the theme, the channel's logo above, below the overline (episode or channel), the
- * title in up to three lines and «Datum · Dauer»; the state as a badge with its tone and sign (never
- * the colour alone; H-12 of the review of 7c), the progress over the whole width. Its own building
- * block, not a variant of [TvCard] (decision of 20 December 2026); frame and focus as a card.
+ * The fallback card of a recording without a poster (E-M8, mockup `.subst`), wide ([CardShape.Wide],
+ * W-2 of the design review of 7c): on a ground in the shades of the theme the channel's logo on the
+ * left; beside it the state as a badge with its tone and sign (never the colour alone; H-12 of the
+ * review of 7c), the overline (episode or channel), the title and «Datum · Dauer», the progress over
+ * the width of the words. With a large font the badge leaves its sign out and the overline gives its
+ * room to the title (the screen reader says it), so the word of the state always stands whole (it
+ * breaks at a space, never inside a word). Its own building block, not a variant of [TvCard]
+ * (decision of 20 December 2026); frame and focus as a card.
  */
 @Composable
 internal fun RecordingFallbackCard(
@@ -219,36 +223,35 @@ internal fun RecordingFallbackCard(
     progress: Float?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp? = CardShape.Poster.width,
+    width: Dp? = CardShape.Wide.width,
     onMenu: ((held: Boolean) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val corner = RoundedCornerShape(TvDimens.radiusCard)
     val ring = RoundedCornerShape(TvDimens.radiusCard + TvDimens.Card.RingGap)
+    val large = LocalDensity.current.fontScale > 1f
     Surface(
         onClick = onClick,
         onLongClick = onMenu?.let { { it(true) } },
         modifier = modifier
             .menuKey(stringResource(R.string.tv_liveTv_menu, title), onMenu)
             .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
-            .aspectRatio(CardShape.Poster.ratio)
+            .aspectRatio(CardShape.Wide.ratio)
             .semantics(mergeDescendants = true) { contentDescription = said },
         shape = ClickableSurfaceDefaults.shape(shape = corner),
         colors = ClickableSurfaceDefaults.colors(containerColor = c.s2, focusedContainerColor = c.s2, pressedContainerColor = c.s2),
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScale),
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(TvDimens.Card.Ring, c.tx), inset = -TvDimens.Card.RingGap, shape = ring)),
     ) {
-        Column(
+        Row(
             Modifier.fillMaxSize().clip(corner).background(Brush.verticalGradient(listOf(c.s3, c.s2, c.s1))).padding(TvDimens.m),
-            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(TvDimens.m),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
-                badge?.let { TvBadge(it.text, tone = it.tone, icon = it.icon) }
-                LiveLogo(logo, TvDimens.Menu.Icon, maxWidth = TvDimens.Menu.IconBox * 2)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
-                Text(overline, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(title, style = TvType.bodyStrong, color = c.tx, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            LiveLogo(logo, TvDimens.Menu.Icon, maxWidth = TvDimens.Menu.IconBox)
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+                badge?.let { TvBadge(it.text, tone = it.tone, icon = it.icon.takeIf { !large }) }
+                if (!large) Text(overline, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = TvType.bodyStrong, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(line, style = TvType.small, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (progress != null) BoxWithConstraints(Modifier.fillMaxWidth()) { com.slouchcat.app.tv.browse.ProgressBar(progress, maxWidth) }
             }

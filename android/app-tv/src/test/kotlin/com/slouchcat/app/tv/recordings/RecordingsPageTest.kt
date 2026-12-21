@@ -2,6 +2,8 @@ package com.slouchcat.app.tv.recordings
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -95,6 +97,10 @@ class RecordingsPageTest {
     private fun entry(key: String) = compose.onAllNodes(hasTestTag(ShellTags.entry(key))).fetchSemanticsNodes()
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    /** The place of the card [key] in the lazy row [rowKey], also when it lies outside the window; -1 when the row does not have it. */
+    private fun indexInRow(rowKey: String, key: String): Int = compose.onAllNodes(hasAnyAncestor(hasTestTag(RecordingsPageKeys.row(rowKey))), useUnmergedTree = true)
+        .fetchSemanticsNodes().firstNotNullOf { it.config.getOrNull(SemanticsProperties.IndexForKey) }(key)
 
     private fun focused(tag: String) = compose.onNode(hasTestTag(tag)).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
 
@@ -279,13 +285,13 @@ class RecordingsPageTest {
         )
         open(recordings)
         pages.waitFor(s(R.string.liveTv_recordings_tabs_library))
-        assertTrue(!exists(RecordingTileKeys.fallback("rec-7")))
+        assertEquals(-1, indexInRow(RecordingsPageKeys.LIBRARY, "rec-7"))
         val focusCard = { id: Int -> compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-$id"))).requestFocus(); remote.settle() }
         focusCard(1)
         repeat(5) { remote.right() }
         idle(FRAME)
         assertEquals(2, recordings.calls.count { it.startsWith("list library") })
-        assertTrue(exists(RecordingTileKeys.fallback("rec-7")))
+        assertEquals(6, indexInRow(RecordingsPageKeys.LIBRARY, "rec-7"))
         remote.right()
         assertTrue(remote.focusedLabel(), focused(RecordingTileKeys.fallback("rec-7")))
     }

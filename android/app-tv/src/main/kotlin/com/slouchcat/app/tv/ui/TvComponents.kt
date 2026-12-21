@@ -306,7 +306,11 @@ fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTon
 /** The tone of a [TvBadge] (`.badge`, `.badge.acc`, `.badge.ok`, `.badge.warn`, `.badge.bad`: «Fehlgeschlagen»). */
 enum class BadgeTone { Plain, Accent, Ok, Warn, Bad }
 
-/** `.badge`: a small framed label, optionally with an icon or the accent dot. */
+/**
+ * `.badge`: a small framed label, optionally with an icon or the accent dot. A short word keeps the
+ * height of one line; a long one in a narrow place breaks at a space into a second line instead of
+ * being cut (as the `Badge` of the phone app; W-2 of the design review of 7c).
+ */
 @Composable
 fun TvBadge(
     text: String,
@@ -328,7 +332,7 @@ fun TvBadge(
     val shape = RoundedCornerShape(TvDimens.radiusBadge)
     Row(
         modifier
-            .height(TvDimens.Badge.Height)
+            .heightIn(min = TvDimens.Badge.Height)
             .border(BorderStroke(TvDimens.borderThin, frame), shape)
             .padding(horizontal = TvDimens.Badge.Pad),
         horizontalArrangement = Arrangement.spacedBy(TvDimens.xs),
@@ -336,7 +340,7 @@ fun TvBadge(
     ) {
         if (tone == BadgeTone.Accent) Box(Modifier.size(TvDimens.Badge.Dot).clip(CircleShape).background(c.accent))
         if (icon != null) TvIcon(icon, TvDimens.Badge.Icon, tint = frame)
-        Text(text, style = TvType.badge, color = if (onLight) c.bg else if (tone == BadgeTone.Plain) c.tx2 else c.tx, maxLines = 1)
+        Text(text, style = TvType.badge, color = if (onLight) c.bg else if (tone == BadgeTone.Plain) c.tx2 else c.tx, maxLines = BADGE_LINES)
     }
 }
 
@@ -400,3 +404,6 @@ fun TvBusy(label: String, modifier: Modifier = Modifier) {
         Text(label, style = TvType.body, color = c.tx2)
     }
 }
+
+/** A badge breaks into at most this many lines. */
+private const val BADGE_LINES = 2
