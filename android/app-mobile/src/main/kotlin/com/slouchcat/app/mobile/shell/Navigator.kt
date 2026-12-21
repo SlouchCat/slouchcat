@@ -4,6 +4,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
@@ -102,20 +103,32 @@ class Navigator(
     }
 
     /**
-     * [route] in the place of the pages of one area (the targets of the bar of «Fernsehen», concept
-     * 32 14.8): every page of [area] above the first one goes, so the targets do not stack and Back
-     * from each leaves the area. A tap while a page comes in is dropped, as in [navigate].
+     * [route] in the place of the target of one area (the targets of the bar of «Fernsehen», concept
+     * 32 14.8), so the targets do not stack and Back from each leaves the area: the pages of [pages]
+     * on top go (the details of a recording, a series), then the page below them if it belongs to
+     * [area]; is that page of [route]'s kind, it shows again instead. Only pages on top go: a page of
+     * another area between two of this one stays (the inbox below the details of a recording, part 2
+     * of the review of step B). Without a page of the area on top [route] opens above the current
+     * page. A tap while a page comes in is dropped, as in [navigate].
      */
-    fun swap(route: Any, area: Set<KClass<*>>) {
+    fun swap(route: Any, area: Set<KClass<*>>, pages: Set<KClass<*>> = emptySet()) {
         val top = nav.currentBackStackEntry
         if (top != null && !top.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         if (shows(top, route)) return
-        @Suppress("UNCHECKED_CAST")
-        val first = nav.currentBackStack.value.firstOrNull { entry -> area.any { entry.destination.hasRoute(it as KClass<Any>) } }
-        nav.navigate(route) {
-            if (first != null) popUpTo(first.destination.id) { inclusive = true }
+        val stack = nav.currentBackStack.value.filterNot { it.destination is NavGraph }.asReversed()
+        var drop = stack.takeWhile { it.isIn(pages) }.size
+        val below = stack.getOrNull(drop)
+        if (drop > 0 && below != null && below.destination.hasRoute(route::class)) {
+            repeat(drop) { nav.popBackStack() }
+            return
         }
+        if (below != null && below.isIn(area)) drop++
+        repeat(drop) { nav.popBackStack() }
+        nav.navigate(route)
     }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun NavBackStackEntry.isIn(routes: Set<KClass<*>>): Boolean = routes.any { destination.hasRoute(it as KClass<Any>) }
 
     /**
      * A target of the bar or the side column; each keeps its own pages (saved and restored). Tapping
