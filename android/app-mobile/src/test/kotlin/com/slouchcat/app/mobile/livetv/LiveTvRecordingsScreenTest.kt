@@ -305,4 +305,12 @@ class LiveTvRecordingsScreenTest {
         assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.app_state_failed)), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(1, compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.app_state_retry)), useUnmergedTree = true).fetchSemanticsNodes().size)
     }
+
+    /** H10 of the design review (with H-15): without recordings for the profile the line has no «Aufnahme läuft». */
+    @Test @Config(qualifiers = PHONE)
+    fun withoutRecordingsTheLineHasNoMark() {
+        show(listPage(channels), recorded = null)
+        assertTrue(exists(LiveTvListKeys.row(3)))
+        assertFalse(exists(LiveTvListKeys.recording(3)))
+    }
 }

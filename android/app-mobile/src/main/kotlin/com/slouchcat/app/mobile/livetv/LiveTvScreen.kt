@@ -243,7 +243,7 @@ fun LiveTvScreen(
         val width = maxWidth
         if (full) {
             Picture(ui, events, surface, clock, logo, full = true, listOpen, screenReader, onList = { listOpen = true }, onAudio = { audioOpen = true }, Modifier.fillMaxSize(), recordings = shownRecordings)
-            if (listOpen) ListPanel(ui, events, clock, logo, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)))
+            if (listOpen) ListPanel(ui, events, clock, logo, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)), marks = shownRecordings != null)
         } else {
             // E-M14: the picture over the list, the bar of «Fernsehen» stays.
             LiveTvBarFrame(LiveTvTarget.Channels, shownRecordings?.onAll != null, onSelect = { target -> barSelect(target, events, shownRecordings) }) {
@@ -779,7 +779,7 @@ private fun MessageFrame(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel)
 
 /** The channel list quer: a panel over the picture, closed by «Schliessen», Back or a chosen channel. */
 @Composable
-private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onClose: () -> Unit, modifier: Modifier) {
+private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onClose: () -> Unit, modifier: Modifier, marks: Boolean = false) {
     val c = SlouchcatTheme.colors
     val title = stringResource(R.string.liveTv_channelList)
     Column(
@@ -795,7 +795,7 @@ private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
             SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), onClick = events::onGuide)
             SlouchcatIconButton(SlouchcatIcon.Close, stringResource(R.string.common_close), onClick = onClose)
         })
-        LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f), onChosen = onClose)
+        LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f), onChosen = onClose, marks = marks)
     }
 }
 

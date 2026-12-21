@@ -97,6 +97,7 @@ fun LiveTvChannelList(
     summary: (@Composable (toArea: () -> Unit) -> Unit)? = null,
     area: (LazyListScope.() -> Unit)? = null,
     rowAction: (@Composable (LiveChannel) -> Unit)? = null,
+    marks: Boolean = rowAction != null,
 ) {
     val ready = ui.list as? ChannelList.Ready ?: return
     val shown = ui.shown
@@ -137,7 +138,7 @@ fun LiveTvChannelList(
         }
         LazyColumn(Modifier.testTag(LiveTvListKeys.ROWS), state = rows, contentPadding = PaddingValues(bottom = 24.dp)) {
             items(shown, key = { it.id }) { channel ->
-                ChannelRow(channel, current = channel.id == ui.shownChannel?.id, lastWatched = channel.id == ui.remembered, clock, logo, onStar = { events.onFavorite(channel.id) }, action = rowAction) {
+                ChannelRow(channel, current = channel.id == ui.shownChannel?.id, lastWatched = channel.id == ui.remembered, clock, logo, onStar = { events.onFavorite(channel.id) }, action = rowAction, marks = marks) {
                     events.onPlay(channel.id)
                     onChosen()
                 }
@@ -164,7 +165,7 @@ fun LiveTvChannelList(
  * own (K31-F-52: no long press needed); the channel shown framed in the accent.
  */
 @Composable
-private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Boolean, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onStar: () -> Unit, action: (@Composable (LiveChannel) -> Unit)?, onClick: () -> Unit) {
+private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Boolean, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onStar: () -> Unit, action: (@Composable (LiveChannel) -> Unit)?, marks: Boolean, onClick: () -> Unit) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -194,7 +195,8 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Bool
             // Marked with a word, never by colour alone (E-M2: marked, not started).
             if (lastWatched && !current) Badge(stringResource(R.string.liveTv_lastWatched), tone = BadgeTone.Accent, icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.LAST_WATCHED))
             // Concept 32, 14.2: the account records this channel now or waits to, said with a word and a sign (web `RecordingNote`).
-            when (rowMark(channel)?.state) {
+            // The marks of recordings only where the profile has recordings (H10 of the design review of 7b, with H-15).
+            when (rowMark(channel)?.state?.takeIf { marks }) {
                 LiveRecordingMark.State.LiveRecordingMarkStateRecording ->
                     Badge(stringResource(R.string.liveTv_recordings_state_recording), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record, modifier = Modifier.testTag(LiveTvListKeys.recording(channel.id)))
                 LiveRecordingMark.State.LiveRecordingMarkStateWaiting ->
