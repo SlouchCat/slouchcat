@@ -63,8 +63,23 @@ data class LiveGuideView(
     /** The cell of [row] at [at]: the running one by the moment «jetzt», another by its start or what is in view of it. */
     fun choose(rows: List<LiveGuideRow>, row: Int, at: Instant): LiveGuideView {
         val cell = rows.getOrNull(row)?.let { it.cells.getOrNull(it.cellAt(at)) } ?: return this
-        return copy(row = row, time = timeOf(cell), picked = true)
+        return toRow(rows, row).copy(time = timeOf(cell))
     }
+
+    /**
+     * The channel of [row], or the nearest one there is; the time stays, so the chosen cell is what
+     * runs there at that time. The rule for every way to another channel (K-2 of the second review
+     * of the phone's guide): [choose] on it, [move] and [number].
+     */
+    fun toRow(rows: List<LiveGuideRow>, row: Int): LiveGuideView =
+        if (rows.isEmpty()) this else copy(row = row.coerceIn(rows.indices), picked = true)
+
+    /** Up and Down ([delta] −1 and +1), or a page of channels; it ends at the first and the last one. */
+    fun move(rows: List<LiveGuideRow>, delta: Int): LiveGuideView = toRow(rows, row + delta)
+
+    /** Digits: the first channel with [number] or a higher one, else the last. */
+    fun number(rows: List<LiveGuideRow>, number: Int): LiveGuideView =
+        toRow(rows, rows.indices.firstOrNull { rows.channelAt(it).number >= number } ?: rows.lastIndex)
 
     /** The time that stands for [cell]: now where it runs, else its start, or what is in view of it. */
     fun timeOf(cell: LiveGuideCell): Instant = when {
@@ -76,14 +91,16 @@ data class LiveGuideView(
     /**
      * The programme before ([delta] −1) or after (+1) the chosen one, brought into view. What is on
      * its way holds the step up: the choice stays until it is there, so no programme is passed over,
-     * also with a key held down (M-3 of the review of the phone's guide). A window that [failed]
-     * is passed, to the edge of the next one.
+     * also with a key held down (M-3 of the review of the phone's guide). Back out of what it waits
+     * for is free (K-1 of the second one). A window that [failed] is passed, to the edge of the next one.
      */
     fun step(rows: List<LiveGuideRow>, delta: Int, windows: LiveGuideWindows, failed: Set<Int>): LiveGuideView {
         val cells = rows.getOrNull(row)?.cells ?: return this
         val index = rows[row].cellAt(time)
         val cell = cells.getOrNull(index) ?: return this
-        if (cell.kind == LiveGuideCellKind.Loading) {
+        // At the near edge of what is not loaded nothing unknown lies on the way out.
+        val out = if (delta > 0) time >= cell.end.minusMillis(1) else time <= cell.start
+        if (cell.kind == LiveGuideCellKind.Loading && !out) {
             val window = windows.of(time)
             if (window !in failed) return this
             val edge = windows.start(if (delta > 0) window + 1 else window)
@@ -100,6 +117,9 @@ data class LiveGuideView(
         }
         return shown(target.start, target.end, if (target.holds(now)) now else target.start)
     }
+
+    /** Whether [step] leads anywhere: the buttons «Frühere» and «Spätere Sendung» are on. */
+    fun canStep(rows: List<LiveGuideRow>, delta: Int, windows: LiveGuideWindows, failed: Set<Int>): Boolean = step(rows, delta, windows, failed) != this
 
     private fun back(start: Instant, end: Instant) = shown(maxOf(start, end.minus(LiveGuideTimes.SLOT)), end, end.minusMillis(1))
 

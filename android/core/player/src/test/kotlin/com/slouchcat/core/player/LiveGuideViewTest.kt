@@ -129,6 +129,44 @@ class LiveGuideViewTest {
         assertEquals("Sendung 35", back.title(before))
     }
 
+    /** K-1 of the second review: what is on its way holds up only the step into it, not the one back. */
+    @Test
+    fun aStepThatWaitsMayTurnBack() {
+        val rows = open.rows(0)
+        var waits = open
+        repeat(5) { waits = waits.step(rows, 1, windows, emptySet()) }
+        assertEquals("Loading", waits.title(rows))
+        val back = waits.step(rows, -1, windows, emptySet())
+        assertEquals("the last programme that is there", "Sendung 3", back.title(rows))
+        assertEquals("and in again", waits.time, back.step(rows, 1, windows, emptySet()).time)
+        // The same the other way: waiting for the days before Monday, forward to its first programme.
+        val later = open.rows(0, 12, 13)
+        var before = open.day(day("2026-12-14"))
+        repeat(5) { before = before.step(later, -1, windows, emptySet()) }
+        assertEquals("Loading", before.title(later))
+        val first = before.step(later, 1, windows, emptySet())
+        assertEquals("Sendung 36", first.title(later))
+        assertEquals(before.time, first.step(later, -1, windows, emptySet()).time)
+    }
+
+    /** One window that is missing between two that are there is not passed over, from either side. */
+    @Test
+    fun aStepWaitsAlsoForASingleWindow() {
+        val rows = open.rows(0, 2, 3)
+        var view = open
+        repeat(20) { view = view.step(rows, 1, windows, emptySet()) }
+        assertEquals("Loading", view.title(rows))
+        assertEquals(1, windows.of(view.time))
+        var back = open.day(day("2026-12-12")).copy(time = windows.start(3))
+        repeat(20) { back = back.step(rows, -1, windows, emptySet()) }
+        assertEquals("Loading", back.title(rows))
+        assertEquals(1, windows.of(back.time))
+        // A day that leads into the middle of it: nothing is known on either side.
+        val middle = view.copy(time = windows.start(1).plus(hours(3)))
+        assertSame(middle, middle.step(rows, 1, windows, emptySet()))
+        assertSame(middle, middle.step(rows, -1, windows, emptySet()))
+    }
+
     /** A window that did not load is no wall: one window per step, also over several. */
     @Test
     fun aStepPassesWhatFailed() {
@@ -145,6 +183,52 @@ class LiveGuideViewTest {
         assertEquals(1, windows.of(back.step(rows, -1, windows, setOf(2)).time))
         // The first window of the stretch: the programme before it.
         assertEquals("Sendung 3", back.step(rows, -1, windows, setOf(2)).step(rows, -1, windows, setOf(1)).title(rows))
+    }
+
+    /** What the buttons say is what a step does: at the ends, into what is on its way and past what failed. */
+    @Test
+    fun aStepIsOfferedWhereItLeadsSomewhere() {
+        val rows = open.rows(0)
+        fun LiveGuideView.can(failed: Set<Int> = emptySet()) = listOf(-1, 1).map { canStep(rows, it, windows, failed) }
+        assertEquals("nothing before the first", listOf(false, true), open.can())
+        var waits = open
+        repeat(5) { waits = waits.step(rows, 1, windows, emptySet()) }
+        assertEquals("back, but not on", listOf(true, false), waits.can())
+        assertEquals("past what failed", listOf(true, true), waits.can(setOf(1)))
+        assertEquals("a day on its way", listOf(false, false), open.day(day("2026-12-14")).copy(time = windows.start(12).plusSeconds(60)).can())
+    }
+
+    /** K-2 of the second review: Up, Down, a page and digits change the channel, the time stays. */
+    @Test
+    fun anotherChannelKeepsTheTime() {
+        val at = at("2026-12-11T21:00:00Z")
+        val rows = open.rows(0, channels = 20)
+        val view = open.copy(row = 5, time = at, picked = false)
+        val down = view.move(rows, 1)
+        assertEquals(6, down.row)
+        assertEquals(at, down.time)
+        assertTrue(down.picked)
+        assertEquals("the grid stays", view.place, down.place)
+        assertEquals(4, view.move(rows, -1).row)
+        assertEquals("a page", 11, view.move(rows, 6).row)
+        assertEquals("the first", 0, view.move(rows, -6).row)
+        assertEquals("the last", 19, view.move(rows, 60).row)
+        assertSame("no channels", view, view.move(emptyList(), 1))
+        assertSame(view, view.number(emptyList(), 3))
+    }
+
+    @Test
+    fun digitsLeadToTheNumberOrTheNextOne() {
+        var made = 0
+        val numbers = listOf(1, 2, 7, 12, 300)
+        val rows = LiveGuideRows(numbers.map { channel(it.toLong()) }, windows.parts(open.axis, setOf(0))) {
+            made++
+            emptyList()
+        }
+        assertEquals(listOf(0, 1, 2, 2, 3, 4, 4), listOf(1, 2, 3, 7, 12, 13, 999).map { open.number(rows, it).row })
+        assertEquals(open.time, open.number(rows, 12).time)
+        assertTrue(open.copy(picked = false).number(rows, 12).picked)
+        assertEquals("no row is made to look for it", 0, made)
     }
 
     @Test

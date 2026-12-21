@@ -235,8 +235,11 @@ class LiveGuideRows(
     override fun hashCode(): Int = System.identityHashCode(this)
 }
 
-/** The channel of the row [index] without making the row: the key of a list that draws a few of many (M-4 of the review of the phone's guide). */
-fun List<LiveGuideRow>.channelIdAt(index: Int): Long = if (this is LiveGuideRows) channels[index].id else this[index].channel.id
+/** The channel of the row [index] without making the row (M-4 of the review of the phone's guide). */
+fun List<LiveGuideRow>.channelAt(index: Int): LiveChannel = if (this is LiveGuideRows) channels[index] else this[index].channel
+
+/** Its id: the key of a list that draws a few of many. */
+fun List<LiveGuideRow>.channelIdAt(index: Int): Long = channelAt(index).id
 
 /** A label of the time axis: the clock time, and the day where a new day starts. */
 data class LiveGuideColumn(val at: Instant, val time: String, val day: String?)
