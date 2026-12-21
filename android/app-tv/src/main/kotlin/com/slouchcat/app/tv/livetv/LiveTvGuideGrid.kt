@@ -246,9 +246,9 @@ private fun Modifier.cellGround(piece: ShownCell, ui: LiveTvGuideUi, chosen: Boo
  * its way it says its time instead, and the others show no bar.
  */
 @Composable
-private fun Placeholder(piece: ShownCell, ui: LiveTvGuideUi, chosen: Boolean, focused: Boolean, perMinute: Dp, locale: Locale, place: Modifier) {
+private fun Placeholder(piece: ShownCell, ui: LiveTvGuideUi, chosen: Boolean, focused: Boolean, perMinute: Dp, locale: Locale, modifier: Modifier) {
     val c = SlouchcatTheme.colors
-    Box(place.cellGround(piece, ui, chosen, focused, perMinute).padding(horizontal = TvDimens.s), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.cellGround(piece, ui, chosen, focused, perMinute).padding(horizontal = TvDimens.s), contentAlignment = Alignment.CenterStart) {
         when {
             chosen -> Text(
                 if (ui.lostHere) moment(ui.time, ui, locale) else stringResource(R.string.common_loading),
@@ -274,7 +274,7 @@ private fun GuideCell(
     perMinute: Dp,
     words: Map<GuideMark, String>?,
     wordWidths: Map<GuideMark, Dp>,
-    place: Modifier,
+    modifier: Modifier,
 ) {
     val c = SlouchcatTheme.colors
     val cell = piece.cell
@@ -285,9 +285,9 @@ private fun GuideCell(
     // A rest of a programme too small for a few letters says nothing; its marks stay.
     val pad = if (width < LEAST_TITLE) TvDimens.xs else TvDimens.s
     val rest = guideTitleRest(width, whole) || (shown.isNotEmpty() && guideMarksLeaveNoTitle(width - pad * 2, shown.size))
-    val title = @Composable { modifier: Modifier ->
+    val title = @Composable { at: Modifier ->
         if (rest) {
-            Spacer(modifier)
+            Spacer(at)
         } else {
             Text(
                 cellTitle(cell),
@@ -299,11 +299,11 @@ private fun GuideCell(
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = modifier.testTag(LiveTvGuideKeys.title(row.channel.id, cell.start)),
+                modifier = at.testTag(LiveTvGuideKeys.title(row.channel.id, cell.start)),
             )
         }
     }
-    Box(place.cellGround(piece, ui, chosen, focused, perMinute).padding(horizontal = pad), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.cellGround(piece, ui, chosen, focused, perMinute).padding(horizontal = pad), contentAlignment = Alignment.CenterStart) {
         if (shown.isEmpty() || words == null) {
             title(Modifier)
         } else {
