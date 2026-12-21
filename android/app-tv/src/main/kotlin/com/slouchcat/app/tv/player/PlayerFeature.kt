@@ -195,12 +195,13 @@ class PlayerFeature(
             RecordingPlayerViewModel(
                 calls = recordingCalls(graph),
                 engine = { loading -> recordingEngine(context, graph, loading) },
-                capabilities = { narrowing -> withContext(background) { CapabilityRules.build(facts(context, graph), store.settings.first().audio, narrowing) } },
+                facts = { withContext(background) { facts(context, graph) } },
                 settings = store.settings,
                 metered = MeteredNetwork.of(context),
                 finalScope = CoroutineScope(graph.scope.coroutineContext + own.finals),
                 clock = SystemClock::elapsedRealtime,
                 saved = createSavedStateHandle(),
+                outputChanges = outputs(context),
             )
         }
         // A profile change or a sign-out ends this playback as the library's (concept 26 5.7).

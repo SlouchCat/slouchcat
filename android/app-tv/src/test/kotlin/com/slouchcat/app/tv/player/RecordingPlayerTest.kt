@@ -23,15 +23,25 @@ import com.slouchcat.app.tv.testing.TestAudio
 import com.slouchcat.app.tv.testing.assertOneSign
 import com.slouchcat.app.tv.testing.label
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.HomePage
+import com.slouchcat.core.api.generated.models.HomeRowKey
+import com.slouchcat.core.api.generated.models.ItemKind
 import com.slouchcat.core.api.generated.models.LiveChannelList
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.api.generated.models.LiveRecordingView
+import com.slouchcat.core.browse.testing.FakeDetails
 import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeRadio
 import com.slouchcat.core.browse.testing.FakeRecordings
+import com.slouchcat.core.browse.testing.film
+import com.slouchcat.core.browse.testing.homeRow
+import com.slouchcat.core.browse.testing.itemRef
 import com.slouchcat.core.browse.testing.liveRecording
+import com.slouchcat.core.browse.testing.posters
+import com.slouchcat.core.browse.testing.progress
 import com.slouchcat.core.browse.testing.sessionInfo
+import com.slouchcat.core.browse.testing.ulid
 import com.slouchcat.core.player.MemoryDeviceSettingsStore
 import com.slouchcat.core.player.testing.FakeEngine
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
@@ -236,6 +246,82 @@ class RecordingPlayerTest {
         idle(FRAME)
         assertTrue("Play/Pause acts on the recording", recording.wantsPlay != playing)
         assertEquals("the key leaves the radio alone", radioWants, radioEngine.wantsPlay)
+    }
+
+    /**
+     * N-2 of the code review of 7c: an audiobook plays, a recording opens: the book pauses (its
+     * session ends, «Läuft gerade» keeps it) and Play/Pause acts on the recording only.
+     */
+    @Test
+    fun aRecordingPausesTheAudiobookAndPlayPauseActsOnTheRecordingOnly() {
+        val book = itemRef(40, title = "The Quiet Harbour", kind = ItemKind.AUDIOBOOK, progress = progress(10, minutes = 40), images = posters(ulid(40)))
+        val home = FakeHome(
+            ApiResult.Ok(
+                HomePage(
+                    rows = listOf(
+                        homeRow(HomeRowKey.SPOTLIGHT, listOf(itemRef(1, title = "Night Train", images = posters(ulid(1))))),
+                        homeRow(HomeRowKey.CONTINUE, listOf(book)),
+                    ),
+                    heroRow = HomeRowKey.SPOTLIGHT,
+                ),
+            ),
+        )
+        val recordings = with(LiveRecordingView.LiveRecordingViewLibrary, liveRecording(4))
+        val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
+        val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live + player
+        pages.show({ it.copy(home = home, detail = FakeDetails(film(1, title = "Night Train")), radio = FakeRadio(), recordings = recordings) }, features = features, auth = auth)
+        pages.waitFor("Night Train")
+        remote.down()
+        remote.assertFocused(book.title)
+        remote.ok()
+        pages.waitFor(s(R.string.player_seek))
+        audio.engine.ready()
+        idle(FRAME)
+        val bookEngine = audio.engine
+        assertTrue("the book plays", bookEngine.wantsPlay)
+        // Back to the start page: the book plays on there.
+        remote.back()
+        pages.waitFor("Night Train")
+        idle(FRAME)
+        assertTrue("the book plays on", bookEngine.wantsPlay)
+        pages.openRail(s(R.string.nav_liveTvRecordings))
+        idle(FRAME)
+        focusCard("rec-4")
+        remote.ok()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        assertEquals(listOf("rec-4"), calls.starts.map { it.first })
+        // The book waits under the video (TvAudio.videoStarts): its session ended, its player stopped.
+        assertEquals("the book's session ended", 1, audio.titles.stops.size)
+        assertTrue("the book's player stopped", bookEngine.stops > 0)
+        val bookStarts = audio.titles.starts.size
+        val bookLoads = bookEngine.loads.size
+        val recording = engines.single()
+        recording.ready()
+        idle(FRAME)
+        val playing = recording.wantsPlay
+        media(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        idle(FRAME)
+        assertTrue("Play/Pause acts on the recording", recording.wantsPlay != playing)
+        assertEquals("the book does not start again", bookStarts, audio.titles.starts.size)
+        assertEquals("the book's player loads nothing", bookLoads, bookEngine.loads.size)
+    }
+
+    /** The app goes to the background (ON_STOP) while a recording plays: the session ends and the engine stops; back in front it starts again where it stood. */
+    @Test
+    fun theBackgroundEndsTheSessionAndTheFrontStartsAgain() {
+        playFinished(with(LiveRecordingView.LiveRecordingViewLibrary, liveRecording(4)))
+        val engine = engines.single()
+        assertTrue(engine.wantsPlay)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        idle(FRAME)
+        assertEquals(listOf("s-rec-4"), calls.ends)
+        assertTrue("the engine stopped", engine.stops > 0)
+        assertTrue("not released: the page is still there", !engine.released)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        idle(FRAME)
+        assertEquals(listOf("rec-4", "rec-4"), calls.starts.map { it.first })
     }
 
     private fun media(keyCode: Int) = compose.runOnUiThread {

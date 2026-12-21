@@ -4,7 +4,6 @@ import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import com.slouchcat.app.tv.testing.EMULATOR_TV
 import com.slouchcat.core.api.ApiResult
-import com.slouchcat.core.player.CapabilityRules
 import com.slouchcat.core.player.DeviceSettings
 import com.slouchcat.core.player.MeteredNetwork
 import com.slouchcat.core.player.testing.FakeEngine
@@ -36,7 +35,7 @@ class RecordingPlayerRestoreTest {
         val vm = RecordingPlayerViewModel(
             calls = calls,
             engine = { engine },
-            capabilities = { narrowing -> CapabilityRules.build(EMULATOR_TV, narrowing = narrowing) },
+            facts = { EMULATOR_TV },
             settings = flowOf(DeviceSettings()),
             metered = MeteredNetwork { false },
             finalScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),

@@ -9,18 +9,19 @@ import androidx.lifecycle.viewModelScope
 import com.slouchcat.app.tv.common.text
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingState
-import com.slouchcat.core.api.generated.models.PlaybackCapabilities
 import com.slouchcat.core.api.generated.models.Quality
 import com.slouchcat.core.api.generated.models.Track
+import com.slouchcat.core.api.log.Log
 import com.slouchcat.core.browse.recordings.recordingErrorRes
 import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
+import com.slouchcat.core.player.CapabilityRules
+import com.slouchcat.core.player.DeviceFacts
 import com.slouchcat.core.player.DeviceSettings
 import com.slouchcat.core.player.LiveRecordingCalls
 import com.slouchcat.core.player.LiveRecordingPlaybackServer
 import com.slouchcat.core.player.LiveRecordingStarter
 import com.slouchcat.core.player.MeteredNetwork
-import com.slouchcat.core.player.Narrowing
 import com.slouchcat.core.player.PlaybackController
 import com.slouchcat.core.player.PlayerEngine
 import com.slouchcat.core.player.PlayerState
@@ -28,8 +29,13 @@ import com.slouchcat.core.player.RecordingLoading
 import com.slouchcat.core.player.RecordingSessionEnd
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** A problem of a recording's playback that covers the picture like an error: its words and whether «Erneut versuchen» helps. */
 @Immutable
@@ -68,22 +74,44 @@ data class RecordingChrome(
  * never the library's or live TV's), and a [PlaybackController] over both. It starts only through
  * [open] (the [LiveRecordingStarter], once per recording: a new reading does not start again) and
  * ends the playback when the page goes. After the end OK starts a new playback
- * ([PlaybackController.retry]).
+ * ([PlaybackController.retry]). When what the TV reports of its sound output changes while it
+ * plays ([outputChanges], a sound system switched on or off), a new start where it stands, so the
+ * server decides again, as in the library's player (N-1 of the code review of 7c).
  */
+@OptIn(FlowPreview::class)
 internal class RecordingPlayerViewModel(
     calls: LiveRecordingCalls,
     engine: (RecordingLoading) -> PlayerEngine,
-    capabilities: suspend (Narrowing) -> PlaybackCapabilities,
-    settings: Flow<DeviceSettings>,
+    /** The facts of the TV now (decoders, display, output); read before every start. */
+    private val facts: suspend () -> DeviceFacts,
+    private val settings: Flow<DeviceSettings>,
     metered: MeteredNetwork,
     finalScope: CoroutineScope,
     clock: () -> Long,
     /** The page's saved state (survives the death of the process); `null` in tests. */
     private val saved: SavedStateHandle? = null,
+    outputChanges: Flow<Unit> = emptyFlow(),
 ) : ViewModel(), PlayerEvents {
     val server = LiveRecordingPlaybackServer(calls, viewModelScope, clock)
     val engine: PlayerEngine = engine(server.engineLoading())
-    private val controller = PlaybackController(viewModelScope, finalScope, server, this.engine, capabilities, settings, metered, clock)
+
+    /** What the TV reported of its sound output at the last start. */
+    private var reportedOutput: SoundOutput? = null
+
+    private val controller = PlaybackController(
+        viewModelScope,
+        finalScope,
+        server,
+        this.engine,
+        { narrowing ->
+            val now = facts()
+            reportedOutput = SoundOutput.of(now)
+            CapabilityRules.build(now, settings.first().audio, narrowing)
+        },
+        settings,
+        metered,
+        clock,
+    )
     private val starter = LiveRecordingStarter(controller, server)
     val state: StateFlow<PlayerState> = controller.state
 
@@ -91,6 +119,23 @@ internal class RecordingPlayerViewModel(
     var leave: () -> Unit = {}
 
     private var ended = false
+
+    init {
+        viewModelScope.launch { outputChanges.debounce(OUTPUT_SETTLE_MS).collect { outputChanged() } }
+    }
+
+    /** An output came or went: when what the TV reports changed, a new start where it stands (`PlayerViewModel.outputChanged`). */
+    private suspend fun outputChanged() {
+        val before = reportedOutput ?: return
+        val now = SoundOutput.of(facts())
+        val setting = settings.first().audio
+        if (reported(setting, now) == reported(setting, before)) {
+            reportedOutput = now
+            return
+        }
+        Log.i(TAG, "audio output changed", "channels" to now.channels, "passthrough" to now.passthrough.joinToString(","))
+        controller.capabilitiesChanged()
+    }
 
     /**
      * Starts [recordingId] once (the title counts only the first time). After the process died the
@@ -146,6 +191,10 @@ internal class RecordingPlayerViewModel(
 
     private companion object {
         const val STARTED = "recording-started"
+        const val TAG = "tv-recording-player"
+
+        /** How long the output must stay as it is before it counts, as in the library's player (a receiver waking up). */
+        const val OUTPUT_SETTLE_MS = 1_000L
     }
 }
 
