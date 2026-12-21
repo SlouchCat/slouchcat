@@ -6,24 +6,28 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -34,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.gutter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlin.math.roundToInt
 
 /** A tab of [CountTabs]: [count] as a small number beside the label; `null` shows none. */
 data class CountTab<K>(val key: K, val label: String, val count: Int? = null, val tag: String? = null)
@@ -50,16 +57,33 @@ fun <K> CountTabs(tabs: List<CountTab<K>>, selected: K, onSelect: (K) -> Unit, m
     val c = SlouchcatTheme.colors
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val share = (maxWidth - gutter() * 2) / tabs.size.coerceAtLeast(1)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = gutter())) {
+        val row = rememberScrollState()
+        // Where each tab sits in the row (start and end in px), to scroll only the row to the chosen one
+        // (H-e of the review of 7b: bringIntoView also pulled the page around the tabs).
+        val spans = remember { mutableStateMapOf<K, IntRange>() }
+        LaunchedEffect(selected, row.viewportSize) {
+            val span = snapshotFlow { spans[selected] }.filterNotNull().first()
+            val target = when {
+                span.first < row.value -> span.first
+                span.last > row.value + row.viewportSize -> span.last - row.viewportSize
+                else -> return@LaunchedEffect
+            }
+            row.animateScrollTo(target.coerceIn(0, row.maxValue))
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(row).padding(horizontal = gutter())) {
             tabs.forEach { tab ->
                 val chosen = tab.key == selected
-                val into = remember { BringIntoViewRequester() }
-                LaunchedEffect(chosen) { if (chosen) into.bringIntoView() }
                 Column(
                     Modifier
+                        // The line below takes the width of the tab (B1 of the design review: in a sideways row
+                        // fillMaxWidth alone gave it none).
+                        .width(IntrinsicSize.Max)
                         .widthIn(min = share)
                         .heightIn(min = 48.dp)
-                        .bringIntoViewRequester(into)
+                        .onPlaced { place ->
+                            val start = place.positionInParent().x.roundToInt()
+                            spans[tab.key] = start..(start + place.size.width)
+                        }
                         .clickable { onSelect(tab.key) }
                         .semantics {
                             role = Role.Tab
@@ -76,9 +100,15 @@ fun <K> CountTabs(tabs: List<CountTab<K>>, selected: K, onSelect: (K) -> Unit, m
                             }
                         }
                     }
-                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (chosen) c.accent else c.line))
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (chosen) c.accent else c.line).then(if (tab.tag != null) Modifier.testTag(CountTabKeys.line(tab.tag)) else Modifier))
                 }
             }
         }
     }
+}
+
+/** Test tags of [CountTabs]. */
+internal object CountTabKeys {
+    /** The line under the tab with [tag]. */
+    fun line(tag: String) = "$tag-line"
 }
