@@ -2622,6 +2622,30 @@ eine weiche Trennstelle (`über\u00adschritten`, `ex\u00adceeded`), der Vorleset
 `task e2e:quick E2E_PORT=8497 -- admin-tv-recordings.spec.ts` `5 passed`; `task web:check:fast BASE=d18e6d4e1`
 Ausgang 0.
 
+#### Bau: Paket 6, Nachtrag (21. Dezember 2026): Abnahme auf dev: Gruppenwahl im Programmführer
+
+Befund von Marco auf dev: Auf `/tv?view=guide` liess sich die Senderliste (Gruppe) nicht wechseln, nur über
+«Senderliste» zurück. Commit `48cc6e554`: Der Programmführer trägt unter dem Kopf und über dem Raster dieselbe
+Gruppenwahl wie die Senderliste («Favoriten» nur mit Stern oder wenn gewählt, «Alle», dann die Gruppen). Optionen und
+Umrechnung stehen jetzt im gemeinsamen Baustein `web/src/features/livetv/GroupChoice.tsx`, den Liste und Führer
+benutzen; die Liste verhält sich wie vorher. Eine Wahl ersetzt die Adresse (`replace`) und behält `view=guide`; das
+Raster beginnt neu beim ersten Sender der Gruppe, der Fokus bleibt auf dem gewählten Chip (`ProgrammeGuide` hat dafür
+`takeFocus`). Escape, Backspace und `g` auf einem Chip schliessen den Führer wie bisher; nach einer Wahl im Führer
+führen sie in die Liste **der gewählten Gruppe** (Ersatz der Adresse statt Schritt zurück in die alte Gruppe). Weil der
+Führer keine `SpatialPage` ist, bewegen ← und → den Fokus über die Chips (`ChipArrows`), ↑ und ↓ tun dort nichts und
+erreichen das Raster nicht; Tab und Enter bleiben die des Browsers. Eine leere Gruppe zeigt unter den Chips den Satz der
+Liste. Mit und ohne Aufnahmeordner gleich. Geändert sind auch die zwei bestehenden e2e-Schritte «Shift+Tab aus dem
+Raster erreicht «Senderliste»» (`tv.spec.ts`, `tv-guide-recordings.spec.ts`): Dazwischen liegen jetzt die Chips.
+
+Offen für Marco: Bei rund 470 Gruppen sind es ebenso viele Chips über dem Raster, jeder ein Halt von Tab (wie auf der
+Liste). Ein Sprunglink zum Raster oder eine kompaktere Wahl wäre ein eigener Entscheid.
+
+Belege: `vitest run src/features/livetv/LiveTvGuideGroups.test.tsx` vorher `6 failed`, danach `6 passed`;
+`vitest run src/features/livetv` `342 passed`; `vitest related --run` der geänderten Dateien `121` Dateien,
+`1766 passed`; ESLint, Prettier, `tsc` und i18n aus `task web:check:fast` ohne Fehler; `task e2e:quick
+E2E_PORT=8497 -- e2e/tv.spec.ts e2e/tv-guide-recordings.spec.ts` `8 passed` (neu: «the group choice of the guide page
+by keyboard»).
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
