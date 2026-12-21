@@ -264,6 +264,8 @@ private fun eventName(event: EventType): String = stringResource(
         EventType.ANNOUNCEMENTS -> R.string.settings_notifications_events_announcements
         EventType.INVITATIONS -> R.string.settings_notifications_events_invitations
         EventType.ERRORS -> R.string.settings_notifications_events_errors
+        EventType.RECORDING_FAILED -> R.string.settings_notifications_events_recording_failed
+        EventType.RECORDING_INCOMPLETE -> R.string.settings_notifications_events_recording_incomplete
         else -> R.string.settings_notifications_events_wish_review
     },
 )

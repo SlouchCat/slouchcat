@@ -1,6 +1,7 @@
 package com.slouchcat.app.mobile.livetv
 
 import com.slouchcat.app.mobile.browse.LiveTvRoute
+import com.slouchcat.app.mobile.browse.RecordingsRoute
 import com.slouchcat.app.mobile.push.PushChannel
 import com.slouchcat.app.mobile.shell.AppLink
 import org.junit.Assert.assertEquals
@@ -17,7 +18,8 @@ class RecordingsAddressTest {
     @Test
     fun theRecordingsAddressOpensTheTvUnderStart() {
         val feature = LiveTvFeature()
-        assertEquals(AppLink("start", listOf(LiveTvRoute)), feature.link("/tv/recordings"))
+        // B6: the push messages about recordings open the page «Aufnahmen».
+        assertEquals(AppLink("start", listOf(RecordingsRoute())), feature.link("/tv/recordings"))
         assertEquals(AppLink("start", listOf(LiveTvRoute)), feature.link("tv"))
         assertNull(feature.link("/tv/recordings/01J00000000000000000000001"))
         assertNull(feature.link("/items/1"))

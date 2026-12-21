@@ -24,6 +24,7 @@ import com.slouchcat.app.mobile.AppGraph
 import com.slouchcat.app.mobile.browse.ItemRoute
 import com.slouchcat.app.mobile.browse.MORE_TARGET
 import com.slouchcat.app.mobile.browse.NotificationsRoute
+import com.slouchcat.app.mobile.browse.RecordingRoute
 import com.slouchcat.app.mobile.livetv.LiveTvFeature
 import com.slouchcat.app.mobile.media.ShowMessages
 import com.slouchcat.app.mobile.push.PushNotifier
@@ -102,8 +103,8 @@ class NotificationsFeature(
                         when (val target = vm.onOpen(entry)) {
                             is NotificationTarget.Item -> navigator.opener(ItemRoute(target.id))?.invoke()
                             NotificationTarget.Wishes -> if (navigator.canOpen(WishesRoute::class)) navigator.openTarget(WishesFeature.TARGET, WishesRoute(tab = WishesFeature.MINE))
-                            // «Fernsehen», as the push message of the same entry opens it.
-                            is NotificationTarget.Recording -> graph.links.request(LiveTvFeature.RECORDINGS_ADDRESS)
+                            // The details of the recording above the inbox (B6); without them the page «Aufnahmen».
+                            is NotificationTarget.Recording -> navigator.opener(RecordingRoute(target.id))?.invoke() ?: graph.links.request(LiveTvFeature.RECORDINGS_ADDRESS)
                             NotificationTarget.None -> Unit
                         }
                     }

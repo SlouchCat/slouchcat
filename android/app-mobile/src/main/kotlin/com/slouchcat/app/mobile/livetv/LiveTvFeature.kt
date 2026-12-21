@@ -143,11 +143,13 @@ class LiveTvFeature(
     )
 
     /**
-     * `tv` and `tv/recordings`, the address of the notifications about recordings (concept 32, 15):
-     * «Fernsehen» under «Start», where the media entry opens it too.
+     * `tv`: «Fernsehen» under «Start», where the media entry opens it too; `tv/recordings`, the
+     * address of the push messages about recordings (concept 32, 15; they carry no recording, K32-S-08):
+     * the page «Aufnahmen» (B6).
      */
     override fun link(address: String): AppLink? = when (address.removePrefix("/").substringBefore('?').trimEnd('/')) {
-        "tv", RECORDINGS_ADDRESS -> AppLink("start", listOf(LiveTvRoute))
+        "tv" -> AppLink("start", listOf(LiveTvRoute))
+        RECORDINGS_ADDRESS -> AppLink("start", listOf(RecordingsRoute()))
         else -> null
     }
 

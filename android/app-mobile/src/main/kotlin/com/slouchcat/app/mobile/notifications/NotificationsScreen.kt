@@ -225,6 +225,7 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages?, o
 /** «S01E03 · Pilot» for an episode, the title of a podcast episode; a wish's title when the profile does not see it. */
 @Composable
 private fun entryTitle(entry: Notification): String {
+    recordingWord(entry.kind)?.let { return stringResource(it) }
     val item = entry.item ?: return entry.wish?.title.orEmpty()
     val code = episodeCode(item.seasonNumber, item.episodeNumber, null)
     return if (code != null) code + stringResource(R.string.format_separator) + item.title else item.title
@@ -233,6 +234,8 @@ private fun entryTitle(entry: Notification): String {
 /** What happened: a new episode of a series, or what became of a wish (web `entryContext`). */
 @Composable
 private fun entryContext(entry: Notification): String {
+    // An entry about a TV recording has no title of its own (concept 32, 15): «Fernsehaufnahme».
+    if (recordingWord(entry.kind) != null) return stringResource(R.string.notifications_recordingAlone)
     if (entry.aboutWish) {
         return stringResource(
             when (entry.kind) {
@@ -246,4 +249,11 @@ private fun entryContext(entry: Notification): String {
     }
     val parent = entry.parent?.title ?: entry.item?.seriesTitle
     return if (parent != null) stringResource(R.string.notifications_newEpisode, parent) else stringResource(R.string.notifications_newEpisodeAlone)
+}
+
+/** «Aufnahme fehlgeschlagen» or «Aufnahme unvollständig» for an entry about a TV recording, else `null`. */
+private fun recordingWord(kind: Notification.Kind): Int? = when (kind) {
+    Notification.Kind.RECORDING_FAILED -> R.string.notifications_recording_failed
+    Notification.Kind.RECORDING_INCOMPLETE -> R.string.notifications_recording_incomplete
+    else -> null
 }
