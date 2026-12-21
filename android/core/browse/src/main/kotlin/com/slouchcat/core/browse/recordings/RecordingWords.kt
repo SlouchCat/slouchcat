@@ -90,3 +90,21 @@ fun recordingErrorRes(code: String?): Int = when (code) {
     "network" -> R.string.errors_code_network
     else -> R.string.errors_code_unknown
 }
+
+/**
+ * What «Abspielen» does with a recording (concept 32 14.4, web `recordingPlayTarget`), for both
+ * apps: its [label], whether the player starts [fromStart], and whether «Von Beginn ansehen» stands
+ * beside it ([restart], a begun one). `null` when nothing is recorded yet or the file is missing.
+ */
+data class RecordingPlayTarget(@param:StringRes val label: Int, val fromStart: Boolean, val restart: Boolean)
+
+fun recordingPlayTarget(recording: com.slouchcat.core.api.generated.models.LiveRecording): RecordingPlayTarget? {
+    if (recording.state !in PLAYABLE_STATES || recording.fileMissing == true) return null
+    val progress = recording.progress
+    if (progress != null && !progress.completed && progress.positionMs > 0) return RecordingPlayTarget(R.string.liveTv_recordings_play_resume, fromStart = false, restart = true)
+    if (recording.state == LiveRecordingState.LiveRecordingStateRecording) return RecordingPlayTarget(R.string.liveTv_recordings_play_fromStart, fromStart = true, restart = false)
+    // Seen to its end: again from the start; else where the server keeps the position.
+    return RecordingPlayTarget(R.string.liveTv_recordings_play_play, fromStart = progress?.completed == true, restart = false)
+}
+
+private val PLAYABLE_STATES = setOf(LiveRecordingState.LiveRecordingStateRecording, LiveRecordingState.LiveRecordingStateCompleted, LiveRecordingState.LiveRecordingStateIncomplete)

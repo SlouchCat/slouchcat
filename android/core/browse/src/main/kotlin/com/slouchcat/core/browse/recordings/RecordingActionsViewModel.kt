@@ -33,6 +33,9 @@ sealed interface RecordingActionMessage {
 
     data object RuleDeleted : RecordingActionMessage
 
+    /** An ended recording (an episode of a series, E-M6) is deleted for the whole account. */
+    data object Deleted : RecordingActionMessage
+
     /** Refused; [code] for [recordingErrorRes]. */
     data class Failed(val code: String?) : RecordingActionMessage
 }
@@ -88,6 +91,11 @@ class RecordingActionsViewModel(
     /** Calls off or ends the recording of a mark. */
     fun onStop(recordingId: String) = run { server ->
         repository.stop(server, recordingId).let { if (it is ApiResult.Ok) RecordingActionMessage.Stopped else RecordingActionMessage.Failed(it.problemCode()) }
+    }
+
+    /** Deletes an ended recording, one episode of a series at a time (E-M6), after the page's question. */
+    fun onDelete(recordingId: String) = run { server ->
+        repository.delete(server, recordingId).let { if (it is ApiResult.Ok) RecordingActionMessage.Deleted else RecordingActionMessage.Failed(it.problemCode()) }
     }
 
     /** Deletes the series rule of a mark; its recordings stay. */
