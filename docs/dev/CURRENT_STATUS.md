@@ -2856,6 +2856,39 @@ Texte der Aufnahmen; `de`, `de-DE` und `en` ohne Fehler.
 **Noch offen in Paket 7, Schritt B:** nichts aus dem Auftrag. Bildschirmfotos der Handy-App fehlen (kein Emulator
 in diesem Auftrag); die Prüfung durch `design-reviewer` und `design-qa` steht aus.
 
+#### Bau: Paket 7, Schritt B (Handy), Korrekturrunde
+
+Ab `5f936e8a0`, nur lokal. Befunde aus `pruefung-7b-teil3-code.md`, `pruefung-7b-teil2-code.md`,
+`pruefung-7b-qa.md` und `pruefung-7b-design.md` (alle unter `.omc/handoffs/k32/`). Jeder Fehler bekam zuerst
+einen Test; wo die Korrektur vor dem Test stand, ist der rote Lauf durch Zurücksetzen der Korrektur nachgeholt.
+
+**Block A (Teil 3, Code):**
+
+- `290a5ca27` Kern (`core:browse`, erbt die TV-App): eine Aufnahme bleibt bei einem vorübergehenden Fehler
+  des Neulesens stehen (W-2); die Korrektur sucht erst ab zwei Zeichen, behält den Fehlercode der Suche und
+  speichert bei abgelehnter Folge die Serie allein (W-3); «Jetzt aufnehmen» mit einer Länge, die der Server
+  ablehnt, versucht es ohne Länge (H-d). Rot: 5 von 5 neuen Tests; grün: `core:browse` 166 Tests, 0 Fehler.
+- `74241c6ec` Abspielen einer Aufnahme: Fehler des ersten Lesens mit «Erneut versuchen» (W-1), Neulesen nur im
+  Vordergrund (H-1), «Ans Ende» nicht nahe am Ende und mit der Länge der Aufnahme (H-3), Seite nach dem
+  Prozesstod setzt beim Server-Stand fort (H-2), gelöschte Aufnahme hält an (H-4). Rot: 5 von 14; grün mit
+  `PlayerScreenTest` und `PlayerBackTest` (Bibliothek unverändert) 48 Tests, 0 Fehler.
+- `3002a9ca5` Korrektur-Blatt: Fehler der Suche benannt, Suche erst ab zwei Zeichen. Rot 1 von 6, grün 15.
+- `6bbe02d98` Zeile und Programmführer wie im Web: nur laufende oder wartende Markierung zählt, «Wartend» in
+  der Zeile, Absagen nach der Frage, Meldung nach dem Beenden benannt, «Serienregel öffnen», Lücke ohne
+  Sendung nimmt ab jetzt auf (W-A, W-B, W-C, H-c).
+- `e54308ba0` Blätter, Serie, Seiten: Blatt ohne Sendung, Seriensatz nur mit `canEdit`, Sätze über Formate
+  (`format.sentences`, `format.dayTime`), Staffel in «Abspielen», «gelöscht» nach der letzten Folge, «Alle
+  Folgen der Serie» kehrt zurück, Meldung «Planung entfernen» bei einer Regel, View-Modelle des
+  Korrektur-Blatts je Aufnahme, Seite «nicht da» ohne Leiste (H-5 bis H-9, H-12, H-14, H-k).
+  Rot (Korrektur zurückgesetzt): `LiveTvRecordingsRoundTest` 3 von 3; `notThereShowsNoBar` rot vor der
+  Korrektur.
+- `6fe047e85` unbekannte Benachrichtigungsart heisst «Weiteres Ereignis» (H-13).
+- `c9e3dc537` «● Aufnahme» im Bild nur mit Aufnahmen (H-15). Rot ohne Korrektur 1 von 2.
+- `5ecdf1cdb` `ProgressBar` nach `media` (H-11), Kopfabstand der Serie lesbar (H-10).
+- `305b7797a` neue Namen `internal` (H-19), `SwapTest` Seite › Seite und `navigateOrReturn` (H-18).
+- Belege: `--tests '*livetv*' '*recordings*' '*notifications*' '*player*'` 285 Tests, 0 Fehler;
+  `*SwapTest` `*item*` `*audio*` dazu, 0 Fehler; `task web:check:fast` «i18n: 22 language files, no errors».
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
