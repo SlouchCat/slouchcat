@@ -155,7 +155,7 @@ private fun TagMark(tag: CardTag, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         if (tag.icon != null) SlouchcatIconImage(tag.icon, contentDescription = null, size = 12.dp, tint = c.tx)
-        Text(tag.text, style = SlouchcatType.badge.copy(fontSize = 11.sp), color = c.tx, maxLines = 1)
+        Text(tag.text, style = SlouchcatType.badge.copy(fontSize = 11.sp), color = c.tx, maxLines = 2, softWrap = true)
     }
 }
 

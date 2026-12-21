@@ -283,11 +283,13 @@ private fun EpisodeRow(recording: LiveRecording, images: ServerImages?, links: R
         below = {
             val line = listOfNotNull(dayText(recording.start), recording.createdByProfile?.let { stringResource(R.string.liveTv_recordings_createdBy, it) }).joinToString(separator)
             Text(line, style = SlouchcatType.caption, color = c.tx3)
-            recordingStateRes(recording.state)?.let { word ->
-                val running = recording.state == LiveRecordingState.LiveRecordingStateRecording
-                Badge(stringResource(word), Modifier.padding(top = 4.dp), tone = if (running) BadgeTone.Accent else BadgeTone.Neutral, icon = if (running) SlouchcatIcon.Record else null)
-            }
             recordingNotes(recording).firstOrNull()?.let { (text, danger) -> Text(text, style = SlouchcatType.caption, color = if (danger) c.danger else c.warn) }
+        },
+        label = recordingStateRes(recording.state)?.let { word ->
+            {
+                val running = recording.state == LiveRecordingState.LiveRecordingStateRecording
+                Badge(stringResource(word), tone = if (running) BadgeTone.Accent else BadgeTone.Neutral, icon = if (running) SlouchcatIcon.Record else null)
+            }
         },
     ) {
         if (play != null && target != null) {

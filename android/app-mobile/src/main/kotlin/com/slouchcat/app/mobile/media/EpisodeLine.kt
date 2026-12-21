@@ -39,7 +39,7 @@ import com.slouchcat.core.design.isWideLayout
  * (136 dp, from 700 dp 224 dp) drawn by [still] with the check mark of a [seen] episode and the
  * [progress] bar, the [title], the [meta] line, more lines from [below] (a state, a reason), the
  * [overview] (beside the title from 700 dp, below the line on the phone) and the [actions] at the
- * end (play, «…»). [current] marks the next episode with the surface; [onOpen] makes the line a
+ * end (play, «…»), a [label] (a state word) on its own line below. [current] marks the next episode with the surface; [onOpen] makes the line a
  * button ([openLabel] for the screen reader). Used by the episodes of a series (title page) and by
  * the episodes of a recorded series.
  */
@@ -56,6 +56,7 @@ fun EpisodeLine(
     onOpen: (() -> Unit)? = null,
     openLabel: String? = null,
     below: (@Composable ColumnScope.() -> Unit)? = null,
+    label: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val c = SlouchcatTheme.colors
@@ -88,6 +89,8 @@ fun EpisodeLine(
             }
             actions()
         }
+        // A state word on its own line over the whole width, never squeezed beside the still (B2 of the design review of 7b).
+        label?.invoke()
         if (!wide) overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.caption.copy(fontSize = 13.5.sp, lineHeight = 19.5.sp), color = c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }

@@ -170,7 +170,8 @@ fun Badge(text: String, modifier: Modifier = Modifier, tone: BadgeTone = BadgeTo
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (icon != null) SlouchcatIconImage(icon, contentDescription = null, size = 14.dp, tint = color)
-        Text(text, style = SlouchcatType.badge, color = color, maxLines = 1)
+        // A state word may wrap onto a second line rather than be cut (B2 of the design review of 7b).
+        Text(text, style = SlouchcatType.badge, color = color, maxLines = 2, softWrap = true)
     }
 }
 
