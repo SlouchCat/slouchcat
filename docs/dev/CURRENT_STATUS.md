@@ -2654,13 +2654,12 @@ Teilen: A Server und Vertrag, B Web, C Android.
 
 **Teil A: Server und Vertrag** (Commits `771b38793` Dienst, `4e5d2a5ec` Vertrag und Handler):
 
-- **Fenster:** `getLiveGuide` nimmt `from` von 3 Stunden zurück bis 168 Stunden (7 Tage) voraus, benannt als
-  `guideMaxBack` und `guideMaxAhead` in `server/internal/live/guide.go`; `hours` bleibt 1 bis 24. Ausserhalb ist die
-  Antwort 422 `validation_failed` mit dem Feld `from`, Code `invalid_value` (derselbe Fehler wie bei `hours`).
-  **Hinweis:** Die Grenze von 48 Stunden stand bisher nur im Vertrag; der Server prüfte `from` gar nicht. Ein Fenster
-  weiter als 3 Stunden zurück wird jetzt neu abgelehnt. **Folge für Teil B und C:** Web und Apps halten `from` auf der
-  halben Stunde fest, in der der Führer geöffnet wurde. Ist er rund 3 Stunden offen, bekommt ein Neuladen des ersten
-  Fensters (nach «Aufnehmen», im Web auch «Nochmals») 422; die Clients müssen `from` dann nachziehen.
+- **Fenster:** `getLiveGuide` nimmt `from` bis 168 Stunden (7 Tage) voraus (`guideMaxAhead` in
+  `server/internal/live/guide.go`); `hours` bleibt 1 bis 24. Weiter voraus ist die Antwort 422 `validation_failed` mit
+  dem Feld `from`, Code `invalid_value`. Bisher prüfte der Server `from` gar nicht; die 48 Stunden standen nur im
+  Vertrag. **Nach hinten gibt es keine Grenze:** Ein Fenster weiter zurück liefert, was noch gespeichert ist.
+  Ausgelieferte Clients halten `from` auf der Öffnungszeit des Führers fest und laden später neu; eine Ablehnung ab 3
+  Stunden (kurz gebaut in `771b38793`, nie ausgeliefert) hätte sie gebrochen (`docs/dev/VERTRAEGLICHKEIT.md`).
 - **`dataUntil`** (neu in `LiveGuide`, wahlfrei, `date-time`, UTC): der Beginn der spätesten Sendung der Sender, die
   das Profil am Ort der Anfrage sieht (die Senderliste von `ListChannels`: Fernsehrecht, ohne ausgeschaltete Sender,
   unterwegs ohne die Sender «Nur im Heimnetz»), höchstens jetzt plus 7 Tage. Unabhängig von `from` und `hours`, also
@@ -2686,7 +2685,8 @@ Teilen: A Server und Vertrag, B Web, C Android.
   - **Serienregeln** planen weiter 48 Stunden voraus (`ruleHorizon`, `TestRulePlansEachEpisodeOnce`). Der Führer
     kennzeichnet aber auch Sendungen an den Tagen 3 bis 7 mit «Serie wird aufgenommen» (`RuleMarks` kennt diese
     Grenze nicht).
-  - **Einzelaufnahmen** gehen für jede gespeicherte künftige Sendung, eine Grenze voraus gibt es nicht.
+  - **Einzelaufnahmen** gehen für jede gespeicherte künftige Sendung, also bis 7 Tage voraus
+    (`TestCreateSingleDaysAhead`).
 
 Belege Teil A: vorher rot `go test ./internal/live/ -run 'TestGuideWindowReachesSevenDays|TestGuideDataUntil'`
 (`from 168h1m0s: <nil>, want from invalid_value`, `dataUntil 0001-01-01 …, want 2026-12-23 18:07:00`, `no query
