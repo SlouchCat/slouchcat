@@ -119,7 +119,8 @@ describe('the programme guide with recordings', () => {
     expect(count(plain, '/live/recordings')).toBe(0);
     expect(count(plain, '/live/recordings/rules')).toBe(0);
     expect(count(plain, '/live/guide')).toBe(count(requests(withFolder.fetchMock), '/live/guide'));
-    expect(count(plain, '/live/guide')).toBe(1);
+    // The window in view and the next one (E-M25).
+    expect(count(plain, '/live/guide')).toBe(2);
   });
 
   it('stays as it was without a recording folder: no marks, no legend, Enter watches (E-M9)', async () => {
@@ -406,16 +407,15 @@ describe('the programme guide with recordings', () => {
 
   it('leaves the focus outside after a click on an empty spot when the rows are read anew (N-2)', async () => {
     let later = false;
+    // One programme for the answers of both windows: `at` counts from the moment it is called.
+    const again = { ...film, start: at(110), end: at(150) };
     setup({
       'GET /live/guide': () =>
         json(
           later
             ? {
                 ...guide,
-                channels: [
-                  { id: 1, programmes: [news, film, { ...film, start: at(110), end: at(150) }] },
-                  ...guide.channels.slice(1),
-                ],
+                channels: [{ id: 1, programmes: [news, film, again] }, ...guide.channels.slice(1)],
               }
             : guide,
         ),

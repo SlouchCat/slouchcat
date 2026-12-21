@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { TV_FAVORITES, type TvGroup } from '@/app/paths';
 import { AppLink, SpatialButton, SpatialGroup, setSpatialFocus, useSpatialItem } from '@/ui';
 import { useLiveFavorite } from './favorites';
-import { GroupChoice, groupChoiceValue } from './GroupChoice';
+import { EmptyGroup, GroupChoice, groupChoiceValue } from './GroupChoice';
 import { ChannelLogo, NowNextLines } from './NowNext';
 import { channelsOf, type LiveChannel, type LiveGroup } from './queries';
 import styles from './LiveTv.module.css';
@@ -172,7 +172,6 @@ export function ChannelList({
   rowNote,
   rowAction,
 }: ChannelListProps) {
-  const { t } = useTranslation();
   const shown = channelsOf(channels, group, groups);
   const reserveLogo = shown.some((channel) => channel.logoVersion !== undefined);
   const favorite = useLiveFavorite();
@@ -209,9 +208,7 @@ export function ChannelList({
         {favorite.failed}
       </p>
       {shown.length === 0 ? (
-        <p className={styles.empty}>
-          {t(group === TV_FAVORITES ? 'liveTv.noFavorites' : 'liveTv.emptyGroup')}
-        </p>
+        <EmptyGroup group={group} />
       ) : (
         <SpatialGroup as="ul" focusKey={`${focusKey}-rows`} className={styles.rows}>
           {shown.map((channel) => (

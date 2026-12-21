@@ -3,6 +3,7 @@ import {
   HALF_HOUR_MS,
   clockTime,
   columnLabels,
+  dayOf,
   halfHourStart,
   halfHours,
   nowNextAt,
@@ -11,6 +12,7 @@ import {
   programmeAt,
   programmesFrom,
   progressOf,
+  weekdayAndDate,
 } from './programme';
 
 // Times of the guide in fixed zones (concept 31, 13.2, K31-F-43): the server answers UTC, the
@@ -70,6 +72,12 @@ describe('columnLabels', () => {
       ['23:30', true],
       ['00:00', true],
     ]);
+  });
+
+  it('names the date where a new day starts (E-M25)', () => {
+    const labels = columnLabels(halfHours(at('2026-12-22T22:30:00Z'), 1), 'de-CH', ZURICH);
+    expect(labels.map((label) => label.day)).toEqual(['Di', 'Mi 23.12.']);
+    expect(weekdayAndDate(at('2026-12-22T23:00:00Z'), 'en-US', ZURICH)).toBe('Wed 12/23');
   });
 
   it('is the same instant in another zone with other labels', () => {
@@ -134,5 +142,12 @@ describe('the rows of the guide', () => {
     expect(programmeAt(shown, at('2026-12-11T20:10:00Z'))).toBe(2);
     expect(programmeAt(shown, at('2026-12-11T23:00:00Z'))).toBe(2);
     expect(programmeAt([], from)).toBe(-1);
+  });
+});
+
+describe('dayOf', () => {
+  it('is the local calendar day', () => {
+    expect(dayOf(at('2026-12-21T23:30:00Z'), ZURICH)).toBe('2026-12-22');
+    expect(dayOf(at('2026-12-21T23:30:00Z'), 'UTC')).toBe('2026-12-21');
   });
 });

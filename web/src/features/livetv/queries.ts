@@ -73,7 +73,7 @@ export type LiveGuide = components['schemas']['LiveGuide'];
 /**
  * One window of the programme guide (`getLiveGuide`, 11.5): the programmes of every channel from
  * `from` for `hours` hours. Programme data never comes with a channel change (K31-F-44); the guide
- * asks for it when it opens and when it reaches the end of what it has.
+ * asks for the windows in view and the next one. `dataUntil` says how far the data go (E-M25).
  */
 export const liveGuideQuery = (from: number, hours: number) =>
   queryOptions({

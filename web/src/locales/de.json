@@ -10336,6 +10336,7 @@
     "guideNow": "Jetzt",
     "guideEarlier": "Frühere Sendung",
     "guideLater": "Spätere Sendung",
+    "guideDayShown": "Programm von {{day}}",
     "watchChannel": "Diesen Sender schauen",
     "slotsBusyWatch": "Alle Empfangsplätze sind belegt. Diese Sender laufen schon und lassen sich mitschauen:",
     "notPlayableHere": "Hier nicht abspielbar",

@@ -35,6 +35,7 @@ import {
   useStopRecording,
   type StopRequest,
 } from './guideChoice';
+import { EmptyGroup, GroupChoice, groupChoiceValue } from './GroupChoice';
 import type { GuideAction } from './GuideSelection';
 import { liveTvKeyAction } from './keys';
 import { LiveFrame } from './LiveFrame';
@@ -235,7 +236,12 @@ function ListLayer({
 }
 
 interface GuideLayerProps {
+  /** Every channel (the choice of the group), and the ring: those of the group shown. */
+  all: readonly LiveChannel[];
   channels: readonly LiveChannel[];
+  groups: readonly LiveGroup[];
+  group: TvGroup;
+  onGroup: (group: TvGroup) => void;
   current: number;
   onWatch: (channel: LiveChannel) => void;
   onClose: () => void;
@@ -245,9 +251,20 @@ interface GuideLayerProps {
 
 /**
  * The programme guide over the picture (11.5): `g` opens it, Enter on any cell switches to that
- * channel, Escape or `g` closes it. Its keys belong to the guide; the picture keeps playing.
+ * channel, Escape or `g` closes it. Its keys belong to the guide; the picture keeps playing. The
+ * group choice changes the group of the ring, as in the list over the picture (E-M23).
  */
-function GuideLayer({ channels, current, onWatch, onClose, recordings }: GuideLayerProps) {
+function GuideLayer({
+  all,
+  channels,
+  groups,
+  group,
+  onGroup,
+  current,
+  onWatch,
+  onClose,
+  recordings,
+}: GuideLayerProps) {
   const { t } = useTranslation();
   return (
     <section className={styles.guideLayerFrame} aria-label={t('liveTv.guide')}>
@@ -257,12 +274,15 @@ function GuideLayer({ channels, current, onWatch, onClose, recordings }: GuideLa
           {t('common.close')}
         </Button>
       </div>
+      <GroupChoice channels={all} groups={groups} group={group} onGroup={onGroup} row />
       <ProgrammeGuide
         channels={channels}
+        group={groupChoiceValue(group)}
         current={current}
         onWatch={onWatch}
         onClose={onClose}
         className={styles.guideLayer}
+        empty={<EmptyGroup group={group} />}
         {...(recordings ? { recordings } : {})}
       />
     </section>
@@ -915,7 +935,11 @@ export function LiveTvChannelPage() {
 
       {guideOpen && channels && (
         <GuideLayer
+          all={channels.all}
           channels={channels.ring}
+          groups={groups}
+          group={shownGroup}
+          onGroup={setRingGroup}
           current={shownId}
           onWatch={(chosen) => {
             zapping.play(chosen.id);

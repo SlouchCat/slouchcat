@@ -3,7 +3,7 @@ import { intlLocale } from '@/i18n';
 import { Chip } from '@/ui';
 import { CellMenu, type CellMenuItem } from '@/ui/aria';
 import { clockTime } from './programme';
-import { GuideMarkLabel, marksOf, type GuideCellChoice } from './ProgrammeGuide';
+import { GuideMarkLabel, marksOf, type GuideCellChoice } from './GuideRows';
 import type { LiveRecording } from './queries';
 import { dayLabel, recordingReason } from './recordingText';
 import styles from './Recordings.module.css';
