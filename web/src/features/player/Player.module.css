@@ -293,6 +293,11 @@
   transition: opacity var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard);
 }
 
+/* On a phone the head has two rows (options, then title and line): the note stands under both. */
+.growing[data-layout='phone'] {
+  top: calc(2 * var(--sc-space-16) + var(--sc-space-8));
+}
+
 .player[data-controls='hidden'] .growing {
   opacity: 0;
 }

@@ -1445,7 +1445,11 @@ export function VideoPlayer({
         )}
       </PlayerPanelAnchor>
 
-      {growth && ended === null && <div className={styles.growing}>{growth.note}</div>}
+      {growth && ended === null && (
+        <div className={styles.growing} data-layout={layout}>
+          {growth.note}
+        </div>
+      )}
       {toEnd && growth && (
         <div className={styles.skip}>
           <AriaButton variant="secondary" icon="next" onPress={() => seekTo(Infinity)}>
