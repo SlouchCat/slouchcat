@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -23,6 +24,9 @@ import com.slouchcat.core.design.SlouchcatType
 
 /** Test tag of the fallback card. */
 internal const val RECORDING_FALLBACK_TAG = "recording-fallback"
+
+/** The title the fallback card draws, for tests only: no service reads this key. */
+internal val FallbackTitle = SemanticsPropertyKey<String>("RecordingFallbackTitle")
 
 /** Test tag of the content of the fallback card (logo and texts). */
 internal const val RECORDING_FALLBACK_CONTENT_TAG = "recording-fallback-content"
@@ -51,7 +55,7 @@ internal fun RecordingFallback(logo: String?, overline: String, title: String, l
             LiveLogo(logo, LOGO, maxWidth = LOGO * 2)
             Spacer(Modifier.weight(1f))
             Text(overline, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
-            Text(title, style = SlouchcatType.strong, color = c.tx, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
+            Text(title, style = SlouchcatType.strong, color = c.tx, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics { this[FallbackTitle] = title })
             Text(line, style = SlouchcatType.caption, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
         }
     }

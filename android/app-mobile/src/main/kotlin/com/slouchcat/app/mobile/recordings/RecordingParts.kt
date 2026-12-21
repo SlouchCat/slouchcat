@@ -111,6 +111,8 @@ internal object RecordingKeys {
 
     fun deleteRule(id: String) = "recording-rule-delete-$id"
 
+    fun ruleState(id: String) = "recording-rule-state-$id"
+
     fun card(id: String) = "recording-card-$id"
 }
 
@@ -368,11 +370,18 @@ internal fun RuleRow(rule: LiveRecordingRule, images: ServerImages?, events: Rec
             LiveLogo(images?.liveLogo(rule.channelId), 32.dp, maxWidth = 48.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(rule.title, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(rule.channelName, style = SlouchcatType.caption, color = c.tx2)
+                // The state below the title: it stays in place with or without «Löschen» (H4 of the design review of 7b).
+                Badge(
+                    stringResource(state.word),
+                    tone = if (state.ok) BadgeTone.Ok else BadgeTone.Neutral,
+                    icon = if (state.ok) SlouchcatIcon.Check else SlouchcatIcon.Alert,
+                    modifier = Modifier.testTag(RecordingKeys.ruleState(rule.id)),
+                )
+                // What the rule records, like the web: «Jede Folge einmal · nur <Sender>».
+                Text(stringResource(R.string.liveTv_recordings_choice_ruleHelp, rule.channelName), style = SlouchcatType.caption, color = c.tx2)
                 Text(line, style = SlouchcatType.caption, color = c.tx2)
                 rule.createdByProfile?.let { Text(stringResource(R.string.liveTv_recordings_createdBy, it), style = SlouchcatType.caption, color = c.tx3) }
             }
-            Badge(stringResource(state.word), tone = if (state.ok) BadgeTone.Ok else BadgeTone.Neutral, icon = if (state.ok) SlouchcatIcon.Check else SlouchcatIcon.Alert)
         }
         if (onDelete != null && rule.canEdit && !rule.notRunHere) {
             SlouchcatIconButton(SlouchcatIcon.Trash, stringResource(R.string.liveTv_recordings_ruleDelete_buttonFor, rule.title), onDelete, modifier = Modifier.testTag(RecordingKeys.deleteRule(rule.id)))

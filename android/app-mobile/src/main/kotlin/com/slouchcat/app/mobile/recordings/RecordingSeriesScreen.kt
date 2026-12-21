@@ -260,7 +260,11 @@ private fun SeriesPage(state: RecordingSeriesUiState, images: ServerImages?, lin
     }
 }
 
-/** One episode of the series (building block d): the still or the fallback card, the name, the facts, the state, play and «…». */
+/**
+ * One episode of the series (building block d): the still or the fallback card (with the episode's
+ * code and title, not the series again: H7 of the design review of 7b), the name, the facts, the
+ * state, play and «…».
+ */
 @Composable
 private fun EpisodeRow(recording: LiveRecording, images: ServerImages?, links: RecordingSeriesLinks, onAsk: (EpisodeAsk) -> Unit) {
     val c = SlouchcatTheme.colors
@@ -274,7 +278,7 @@ private fun EpisodeRow(recording: LiveRecording, images: ServerImages?, links: R
     val progress = recording.progress?.takeIf { it.positionMs > 0 && it.durationMs > 0 }?.let { (it.positionMs.toFloat() / it.durationMs).coerceIn(0f, 1f) }
     EpisodeLine(
         title = name,
-        still = { if (still.isEmpty) RecordingStandIn(recording, images, Modifier.fillMaxSize()) else MediaImage(still, name, Modifier.fillMaxSize()) },
+        still = { if (still.isEmpty) RecordingStandIn(recording, images, Modifier.fillMaxSize(), title = name) else MediaImage(still, name, Modifier.fillMaxSize()) },
         modifier = Modifier.testTag(RecordingSeriesKeys.episode(recording.id)),
         meta = meta,
         progress = progress,

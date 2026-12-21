@@ -46,7 +46,6 @@ import com.slouchcat.app.mobile.media.MediaImage
 import com.slouchcat.app.mobile.media.RoundIcon
 import com.slouchcat.app.mobile.media.factText
 import com.slouchcat.app.mobile.media.pluralCount
-import com.slouchcat.app.mobile.media.runtimeText
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingMetadata
@@ -100,8 +99,20 @@ internal interface RecordingDetailEvents {
 }
 
 /** Test tags of the details. */
+/** The sign beside the state word of the details: recording, waiting, and like the card a failed one (H6 of the design review of 7b). */
+internal fun detailStateIcon(state: LiveRecordingState): SlouchcatIcon? = when (state) {
+    LiveRecordingState.LiveRecordingStateRecording -> SlouchcatIcon.Record
+    LiveRecordingState.LiveRecordingStateWaiting -> SlouchcatIcon.Clock
+    LiveRecordingState.LiveRecordingStateFailed -> SlouchcatIcon.Alert
+    else -> null
+}
+
+/** «Aufnahme beenden» in the details is a danger like on the web; the question before it stays (H11 of the design review of 7b). */
+internal val DETAIL_STOP_KIND = ButtonKind.Danger
+
 internal object RecordingDetailKeys {
     const val PLAY = "recording-detail-play"
+    const val STATE = "recording-detail-state"
     const val RESTART = "recording-detail-restart"
     const val MATCH = "recording-detail-match"
     const val DELETE = "recording-detail-delete"
@@ -270,10 +281,10 @@ private fun RecordingPage(recording: LiveRecording, state: RecordingUiState, ima
 
 /** The fallback card of a recording (E-M8): logo, the programme's subtitle or the channel, the title, day and length. */
 @Composable
-internal fun RecordingStandIn(recording: LiveRecording, images: ServerImages?, modifier: Modifier = Modifier) {
+internal fun RecordingStandIn(recording: LiveRecording, images: ServerImages?, modifier: Modifier = Modifier, title: String = recordingTitle(recording)) {
     val overline = recording.programme?.subtitle ?: recording.channelName
     val line = dayText(recording.start) + stringResource(R.string.format_separator) + pluralCount(R.plurals.liveTv_recordings_dialog_minutes, minutesBetween(recording.start, recording.end))
-    RecordingFallback(images?.liveLogo(recording.channelId), overline, recordingTitle(recording), line, modifier)
+    RecordingFallback(images?.liveLogo(recording.channelId), overline, title, line, modifier)
 }
 
 /**
@@ -302,11 +313,8 @@ internal fun RecordingHead(recording: LiveRecording, series: (() -> Unit)?, cent
                         recording.state == LiveRecordingState.LiveRecordingStateCompleted -> BadgeTone.Ok
                         else -> BadgeTone.Neutral
                     },
-                    icon = when {
-                        running -> SlouchcatIcon.Record
-                        recording.state == LiveRecordingState.LiveRecordingStateWaiting -> SlouchcatIcon.Clock
-                        else -> null
-                    },
+                    icon = detailStateIcon(recording.state),
+                    modifier = Modifier.testTag(RecordingDetailKeys.STATE),
                 )
             }
         }
@@ -319,7 +327,8 @@ internal fun RecordingHead(recording: LiveRecording, series: (() -> Unit)?, cent
         val facts = listOfNotNull(
             recording.metadata?.year?.toString(),
             recording.channelName,
-            runtimeText(minutesBetween(recording.start, recording.end)),
+            // «60 Min.» as everywhere else of the recordings (H5 of the design review of 7b).
+            pluralCount(R.plurals.liveTv_recordings_dialog_minutes, minutesBetween(recording.start, recording.end)),
             fileSize(recording.sizeBytes),
             stringResource(R.string.liveTv_recordings_detail_quality),
         )
@@ -387,7 +396,7 @@ private fun RecordingActions(recording: LiveRecording, state: RecordingUiState, 
                 SlouchcatButton(stringResource(R.string.liveTv_recordings_delete_button), onClick = { onAsk(ASK_DELETE) }, kind = ButtonKind.Danger, busy = state.busy, leadingIcon = SlouchcatIcon.Trash, modifier = Modifier.testTag(RecordingDetailKeys.DELETE))
             }
             editable && recording.state == LiveRecordingState.LiveRecordingStateRecording ->
-                SlouchcatButton(stringResource(R.string.liveTv_recordings_choice_stop), onClick = { onAsk(ASK_STOP) }, kind = ButtonKind.Secondary, busy = state.busy, leadingIcon = SlouchcatIcon.Close, modifier = Modifier.testTag(RecordingDetailKeys.STOP))
+                SlouchcatButton(stringResource(R.string.liveTv_recordings_choice_stop), onClick = { onAsk(ASK_STOP) }, kind = DETAIL_STOP_KIND, busy = state.busy, leadingIcon = SlouchcatIcon.Close, modifier = Modifier.testTag(RecordingDetailKeys.STOP))
             editable && state.stoppable ->
                 SlouchcatButton(stringResource(R.string.liveTv_recordings_planned_remove), onClick = events::onStop, kind = ButtonKind.Secondary, busy = state.busy, leadingIcon = SlouchcatIcon.Close, modifier = Modifier.testTag(RecordingDetailKeys.STOP))
             !recording.canEdit -> Text(stringResource(R.string.liveTv_recordings_detail_notYours), style = SlouchcatType.caption, color = c.tx2)
