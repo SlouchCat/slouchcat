@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths, type TvRecordingsView } from '@/app/paths';
+import { useBackFocus } from '@/features/catalog/useBackFocus';
 import { intlLocale } from '@/i18n';
 import {
   Chip,
@@ -27,6 +28,7 @@ import {
   type LiveRecordingStorage,
 } from './queries';
 import { RecordingCard } from './RecordingCard';
+
 import {
   dayAndTime,
   dayLabel,
@@ -39,6 +41,10 @@ import {
 } from './recordingText';
 import { useRecordingsRefresh } from './useRecordingsRefresh';
 import styles from './Recordings.module.css';
+
+/** The cards of «Zuletzt aufgenommen»: `rec-recent-<id>`. */
+const RECENT_CARD_PREFIX = 'rec-recent';
+const recentCardKey = (id: string) => `${RECENT_CARD_PREFIX}-${id}`;
 
 // The recordings area of «Fernsehen» (concept 32, 14.2): beside the channel list on wide screens,
 // below it on narrow ones, after it in the document (an <aside>), so Tab through the list never
@@ -513,6 +519,12 @@ export function RecordingsArea({
   const upcomingItems = nextUpcoming(upcoming.data?.pages[0]?.items ?? [], SHOWN.upcoming);
   const ruleItems = rules.data?.items ?? [];
   const recentItems = (library.data?.pages[0]?.items ?? []).slice(0, SHOWN.recent);
+  // Back from the page of a recording or series opened from «Zuletzt aufgenommen»: the focus on
+  // its card (hint 1 of the review of B5/B6).
+  useBackFocus(
+    RECENT_CARD_PREFIX,
+    recentItems.map((entry) => recentCardKey(entry.id)),
+  );
   const runningTotal = running.data?.pages[0]?.total ?? 0;
 
   return (
@@ -637,6 +649,7 @@ export function RecordingsArea({
               <li key={recording.id}>
                 <RecordingCard
                   recording={recording}
+                  focusKey={recentCardKey(recording.id)}
                   channel={
                     recording.channelId === undefined ? undefined : logos.get(recording.channelId)
                   }

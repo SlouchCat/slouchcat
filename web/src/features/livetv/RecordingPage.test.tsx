@@ -118,6 +118,30 @@ describe('the page of a recording', () => {
     expect(api.calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
   });
 
+  it('does not ask for the deleted recording again, and its way back replaces the page (hints 2, 3)', async () => {
+    const api = setup(matched, {
+      'DELETE /live/recordings/m1': () => new Response(null, { status: 204 }),
+    });
+    const { router } = renderApp('/tv/recordings/m1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
+    const reads = () =>
+      api.calls.filter((call) => call.method === 'GET' && call.path === '/live/recordings/m1');
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Endgültig löschen',
+      }),
+    );
+    const back = await screen.findByRole('link', { name: 'Zu den Aufnahmen' });
+    const before = reads().length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(reads()).toHaveLength(before);
+    await userEvent.click(back);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/tv/recordings'));
+    router.history.back();
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/tv/recordings/m1'));
+    expect(reads()).toHaveLength(before);
+  });
+
   it('says that the other mode deletes nothing, and that a running one ends first (409)', async () => {
     let answer = problem(409, 'sandbox');
     setup(matched, { 'DELETE /live/recordings/m1': () => answer });

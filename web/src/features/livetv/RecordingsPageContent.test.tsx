@@ -94,6 +94,22 @@ describe('the recordings page with its content', () => {
     expect(await screen.findByRole('meter', { name: 'Speicher des Kontos' })).toBeVisible();
   });
 
+  it('leads from the card of a series group to the page of the series (hint 4)', async () => {
+    recordingsApi({
+      channels,
+      storage: () => json(storageOf()),
+      views: {
+        library: () => json(page([{ ...done, kind: 'series', seriesKey: 'k-berg', episodes: 3 }])),
+        running: () => json(page([])),
+        upcoming: () => json(page([])),
+      },
+      rules: () => json({ items: [] }),
+    });
+    renderApp('/tv/recordings');
+    const card = await screen.findByRole('link', { name: /3 Folgen/ });
+    expect(card).toHaveAttribute('href', '/tv/recordings/series/k-berg');
+  });
+
   it('lists «Fertig» as cards with the state word and the reason, filters and search only there', async () => {
     setup();
     renderApp('/tv/recordings');

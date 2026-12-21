@@ -52,8 +52,46 @@ describe('ChoiceChips', () => {
       });
     };
     afterEach(() => {
+      vi.restoreAllMocks();
       restore.splice(0).forEach((undo) => undo());
       writes.length = 0;
+    });
+
+    /** A row 100 px wide whose chosen tab always lies beyond its end (150 to 200 px). */
+    const narrowRow = () => {
+      stub('clientWidth', { get: () => 100 });
+      stub('scrollLeft', {
+        get: () => 0,
+        set: (next: number) => {
+          writes.push(next);
+        },
+      });
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const left = this.getAttribute('aria-pressed') === 'true' ? 150 : 0;
+        return { left, width: 50 } as DOMRect;
+      });
+    };
+
+    it('measures the chosen tab once it is there, also when it came after the first layout', () => {
+      narrowRow();
+      const view = (options: typeof parts) => (
+        <SpatialPage defaultFocusKey="part-">
+          <ChoiceChips
+            label="Bereich"
+            options={options}
+            value="rules"
+            onChange={vi.fn()}
+            variant="tabs"
+          />
+        </SpatialPage>
+      );
+      // The first layout has no tab of the choice yet (its options are on their way).
+      const { rerender } = render(view(parts.filter((part) => part.value !== 'rules')));
+      expect(writes).toEqual([]);
+      rerender(view(parts));
+      expect(writes).toEqual([100]);
     });
 
     it('brings the chosen tab into view when the choice changes, not when a count arrives (N-3)', () => {
@@ -90,7 +128,6 @@ describe('ChoiceChips', () => {
       // Another choice: into view again.
       rerender(view('running', '13'));
       expect(writes).toEqual([100, 100]);
-      vi.restoreAllMocks();
     });
   });
 });

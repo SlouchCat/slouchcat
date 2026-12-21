@@ -10434,7 +10434,8 @@
           "matched": "Zugeordnet",
           "programme": "Programmdaten",
           "removed": "Zuordnung entfernt"
-        }
+        },
+        "recordedNone": "–"
       },
       "series": {
         "episode": "E{{number}} · {{title}}",
@@ -10443,7 +10444,9 @@
         "empty": "Von dieser Serie ist keine Folge fertig aufgenommen.",
         "notFound": "Diese Serie gibt es nicht oder nicht mehr.",
         "rule": "Serienregel · nur {{channel}}",
-        "ruleBy": "Serienregel von {{name}} · nur {{channel}}"
+        "ruleBy": "Serienregel von {{name}} · nur {{channel}}",
+        "moved": "Zuordnung gespeichert. Die Folge gehört jetzt nicht mehr zu dieser Serie.",
+        "episodeNumber": "E{{number}}"
       },
       "episodeMenu": {
         "scope": "Gilt nur für diese Folge",
@@ -10480,9 +10483,8 @@
         "play": "Abspielen",
         "resume": "Fortsetzen",
         "fromStart": "Von Beginn ansehen",
-        "playFor": "Abspielen: {{name}}",
-        "resumeFor": "Fortsetzen: {{name}}",
-        "fromStartFor": "Von Beginn ansehen: {{title}}"
+        "fromStartFor": "Von Beginn ansehen: {{title}}",
+        "labelFor": "{{label}}: {{name}}"
       },
       "player": {
         "running": "Laufende Aufnahme",

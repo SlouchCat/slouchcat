@@ -8,6 +8,7 @@ import type { PlayerSourceHeading } from '../player/playerSource';
 import type { EndSession } from '../player/usePlaybackSession';
 import type { ProgressSink } from '../player/useProgressReporter';
 import type { LiveRecording } from './queries';
+import { recordingEpisodeNumbers } from './recordingState';
 import { recordingTitle } from './recordingText';
 
 // The playback of a TV recording (concept 32, 11 and 14.5; package 6 step B7): the library's
@@ -45,9 +46,26 @@ export const recordingProgressSink =
       keepalive,
     });
     if (response.status === 403) return { stopped: 'limit' };
+    // The session is gone (404 `not_found`, the only 404 of this operation): «Wiedergabe beendet»,
+    // the player's end by the server ('admin' names that end, whoever caused it).
     if (response.status === 404) return { stopped: 'admin' };
     return {};
   };
+
+/**
+ * The duty to report of a recording's stream (11.3, 11.5): without a report for 60 s its pieces
+ * answer 409 `progress_required`, after 2 minutes without any request the server ends the session.
+ * The player reports at least every 30 s, also while paused, so neither happens.
+ */
+export const RECORDING_REPORTING = { everyMs: 30_000, requiredCode: 'progress_required' } as const;
+
+/**
+ * A status of the recording's stream that means its session is gone: 404 `not_found` (ended, idle,
+ * another login, the recording deleted or hidden). The stream also answers 404 for a segment the
+ * index does not close yet, but the playlist names only closed ones, so the player never asks for
+ * such a segment; both carry the same code, so the status decides.
+ */
+export const RECORDING_GONE_STATUS = 404;
 
 /** `endLiveRecordingPlayback` with `keepalive`, so it outlives a closed window. */
 export const endRecordingSession: EndSession = (sessionId) =>
@@ -56,10 +74,12 @@ export const endRecordingSession: EndSession = (sessionId) =>
     keepalive: true,
   });
 
-/** «S01E04» of a recording: its match, else its programme data; undefined when unknown. */
+/**
+ * «S01E04» of a recording: its match, else its programme data (both numbers from one source);
+ * undefined when unknown.
+ */
 export function recordingEpisodeCode(t: TFunction, recording: LiveRecording): string | undefined {
-  const season = recording.metadata?.season ?? recording.programme?.season;
-  const episode = recording.metadata?.episode ?? recording.programme?.episode;
+  const { season, episode } = recordingEpisodeNumbers(recording);
   if (season === undefined || episode === undefined) return undefined;
   return t('item.episodeCode', {
     season: String(season).padStart(2, '0'),
@@ -89,8 +109,9 @@ export function recordingHeading(
 
 /**
  * The recording as the player's start answer: the player reads its stream, ids and resume
- * position from it (only primitives and the start's answer, so a refetch of the recording does not
- * make a new answer and restart the stream). A recording has no versions, tracks to choose, qualities, chapters or
+ * position from it. Built from the start's answer, the id and a title only: the caller keeps the
+ * title of the first reading (W-2), because every new answer makes the player rebuild its stream
+ * at the start position. A recording has no versions, tracks to choose, qualities, chapters or
  * segments (14.5: no choice of quality), so those are empty; the words of the head come from the
  * source (`recordingHeading`), not from `item`. While it grows, its length is open (0), so the
  * resume position is never taken for the end of the file.

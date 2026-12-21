@@ -15,12 +15,10 @@ import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
   Button,
-  ButtonLink,
   Chip,
   FactList,
   Icon,
   Notice,
-  Skeleton,
   SpatialButton,
   SpatialButtonLink,
   SpatialGroup,
@@ -29,7 +27,9 @@ import {
   setSpatialFocus,
 } from '@/ui';
 import { OutcomeRegions } from './OutcomeRegions';
-import { recordingPlayTarget } from './recordingPlayback';
+import { recordingEpisodeCode, recordingPlayTarget } from './recordingPlayback';
+import { GONE_KEY, RecordingNotice, RecordingSkeleton } from './RecordingMessages';
+import { RECORDING_STATE_TONE } from './recordingState';
 import { clockTime } from './programme';
 import {
   deleteLiveRecording,
@@ -71,23 +71,11 @@ const DELETE_KEY = 'recording-delete';
 const MATCH_KEY = 'recording-match';
 const STOP_KEY = 'recording-stop';
 const CANCEL_KEY = 'recording-cancel';
-/** The way back after the recording went (deleted, cancelled). */
-const GONE_KEY = 'recording-gone';
 
 const ENDED = ['completed', 'incomplete', 'failed', 'cancelled'] as const;
 type Ended = (typeof ENDED)[number];
 const isEnded = (state: LiveRecording['state']): state is Ended =>
   ENDED.some((entry) => entry === state);
-
-const STATE_TONE = {
-  planned: 'outline',
-  waiting: 'warning',
-  recording: 'danger',
-  completed: 'success',
-  incomplete: 'warning',
-  failed: 'danger',
-  cancelled: 'neutral',
-} as const;
 
 /** The kind word of the head: the match's kind, else «Sendung» (E-M3: all without a match). */
 const mediaOf = (recording: LiveRecording): 'movie' | 'show' | 'programme' =>
@@ -117,26 +105,17 @@ export function RecordingPage() {
 function RecordingMissing() {
   const { t } = useTranslation();
   useDocumentTitle(t('liveTv.recordings.detail.notFound'));
-  return (
-    <main className={`${itemStyles.detail} ${itemStyles.message}`}>
-      <Notice
-        tone="info"
-        title={t('liveTv.recordings.detail.notFound')}
-        actions={
-          <ButtonLink href={paths.tvRecordings()} variant="primary">
-            {t('liveTv.recordings.detail.toRecordings')}
-          </ButtonLink>
-        }
-      />
-    </main>
-  );
+  return <RecordingNotice title={t('liveTv.recordings.detail.notFound')} />;
 }
 
 function RecordingView({ recordingId }: { recordingId: string }) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const queryClient = useQueryClient();
-  const query = useQuery(liveRecordingQuery(recordingId));
+  // The recording went on this page: what went, and the way back as the fixed target.
+  const [gone, setGone] = useState<string | null>(null);
+  // Once it went, it is not asked for again (it would answer 404, hint 2).
+  const query = useQuery({ ...liveRecordingQuery(recordingId), enabled: gone === null });
   const channels = useQuery(liveTvChannelsQuery);
   const recording = query.data;
   const goBack = useGoBack(paths.tvRecordings());
@@ -144,8 +123,6 @@ function RecordingView({ recordingId }: { recordingId: string }) {
   useDocumentTitle(recording ? recordingTitle(recording) : t('liveTv.recordings.title'));
   const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
   const [asking, setAsking] = useState<'delete' | 'stop' | 'match' | null>(null);
-  // The recording went on this page: what went, and the way back as the fixed target.
-  const [gone, setGone] = useState<string | null>(null);
 
   /** It went: its own query leaves the cache (it would answer 404), the rest is read anew. */
   const went = (text: string) => {
@@ -180,42 +157,9 @@ function RecordingView({ recordingId }: { recordingId: string }) {
       setOutcome({ tone: 'danger', text: recordingProblem(t, error, 'recording') }),
   });
 
-  if (gone !== null) {
-    return (
-      <SpatialPage defaultFocusKey={GONE_KEY}>
-        <main className={`${itemStyles.detail} ${itemStyles.message}`}>
-          <Notice
-            tone="info"
-            title={gone}
-            actions={
-              <SpatialGroup>
-                <SpatialButtonLink
-                  focusKey={GONE_KEY}
-                  href={paths.tvRecordings()}
-                  variant="primary"
-                  icon="back"
-                >
-                  {t('liveTv.recordings.detail.toRecordings')}
-                </SpatialButtonLink>
-              </SpatialGroup>
-            }
-          />
-        </main>
-      </SpatialPage>
-    );
-  }
+  if (gone !== null) return <RecordingNotice title={gone} replace />;
 
-  if (query.isPending) {
-    return (
-      <main className={itemStyles.detail} aria-busy="true">
-        <div className={itemStyles.loading}>
-          <Skeleton shape="title" />
-          <Skeleton shape="line" />
-          <Skeleton shape="block" />
-        </div>
-      </main>
-    );
-  }
+  if (query.isPending) return <RecordingSkeleton />;
 
   if (!recording) {
     if (isApiError(query.error, 404)) return <RecordingMissing />;
@@ -242,14 +186,7 @@ function RecordingView({ recordingId }: { recordingId: string }) {
   const ended = isEnded(recording.state);
   const running = recording.state === 'recording';
   const metadata = recording.metadata;
-  const episodeCode =
-    (metadata?.season ?? recording.programme?.season) !== undefined &&
-    (metadata?.episode ?? recording.programme?.episode) !== undefined
-      ? t('item.episodeCode', {
-          season: String(metadata?.season ?? recording.programme?.season).padStart(2, '0'),
-          episode: String(metadata?.episode ?? recording.programme?.episode).padStart(2, '0'),
-        })
-      : undefined;
+  const episodeCode = recordingEpisodeCode(t, recording);
   const episodeTitle = metadata?.episodeTitle ?? recording.programme?.subtitle;
   const episodeLine = [episodeCode, episodeTitle].filter(Boolean).join(t('format.separator'));
   const facts = [
@@ -259,7 +196,7 @@ function RecordingView({ recordingId }: { recordingId: string }) {
     formatRecordingBytes(recording.sizeBytes, locale),
     t('liveTv.recordings.detail.quality'),
   ];
-  const tone = STATE_TONE[recording.state];
+  const tone = RECORDING_STATE_TONE[recording.state];
 
   // The notes beside the state (14.4): why it waits or ended so, what is missing, the flags.
   const reason = recordingReason(t, recording);
@@ -282,7 +219,7 @@ function RecordingView({ recordingId }: { recordingId: string }) {
   const clock = (iso: string) => clockTime(Date.parse(iso), locale);
   const before = minutesBetween(recording.windowStart, recording.start);
   const after = minutesBetween(recording.end, recording.windowEnd);
-  let recordedTime = '–';
+  let recordedTime = t('liveTv.recordings.detail.recordedNone');
   if (recording.startedAt && recording.endedAt) {
     recordedTime = t('liveTv.times', {
       start: clock(recording.startedAt),

@@ -76,6 +76,8 @@ export function ChoiceChips({
   // row is measured: a count that arrives later leaves a row the user moved by hand alone (N-3).
   const scroller = useRef<HTMLDivElement>(null);
   const shownFor = useRef<string | null>(null);
+  // The chosen tab may come after the first layout (its options on their way): measured then.
+  const hasChosen = options.some((option) => option.value === value);
   useLayoutEffect(() => {
     if (shownFor.current === value) return;
     const box = scroller.current;
@@ -87,7 +89,7 @@ export function ChoiceChips({
     if (start >= 0 && end <= box.clientWidth) return;
     const shift = start < 0 ? start : end - box.clientWidth;
     box.scrollLeft += shift;
-  }, [value]);
+  }, [value, hasChosen]);
   return (
     <div
       ref={variant === 'tabs' ? scroller : undefined}

@@ -6,6 +6,7 @@ import { formatDate, formatRuntime } from '@/lib/format';
 import { AppLink, Chip, Icon, ProgressBar, useSpatialItem } from '@/ui';
 import { ChannelLogo } from './NowNext';
 import { liveRecordingImageUrl, type LiveChannel, type LiveRecording } from './queries';
+import { RECORDING_STATE_TONE } from './recordingState';
 import { minutesBetween, recordingHints, recordingReason, recordingTitle } from './recordingText';
 import styles from './Recordings.module.css';
 
@@ -14,13 +15,6 @@ import styles from './Recordings.module.css';
 // above the title, title, date and length, no picture from the video). Used by «Zuletzt
 // aufgenommen» on /tv and by the grid of «Fertig». The whole card is one link (B5): to the page of
 // the recording, or of its series when the entry stands for one (`episodes`, K32-T-55).
-
-const STATE_TONE = {
-  completed: 'success',
-  incomplete: 'warning',
-  failed: 'danger',
-  cancelled: 'neutral',
-} as const;
 
 interface StandInProps {
   recording: LiveRecording;
@@ -89,10 +83,7 @@ export function RecordingCard({ recording, channel, focusKey }: RecordingCardPro
   const [failed, setFailed] = useState<string | null>(null);
   const standIn = !poster || failed === poster;
   const title = recordingTitle(recording);
-  const tone =
-    recording.state in STATE_TONE
-      ? STATE_TONE[recording.state as keyof typeof STATE_TONE]
-      : 'neutral';
+  const tone = RECORDING_STATE_TONE[recording.state];
   const stateWord = t(`liveTv.recordings.state.${recording.state}`);
   const episodes =
     recording.episodes !== undefined && recording.episodes > 1
@@ -105,7 +96,9 @@ export function RecordingCard({ recording, channel, focusKey }: RecordingCardPro
     t('format.separator'),
   );
   // The name says title, state, episodes, channel and date; the reasons are its description.
-  const name = [title, stateWord, ...(episodes ? [episodes] : []), sub].join(', ');
+  const name = [title, stateWord, ...(episodes ? [episodes] : []), sub].join(
+    t('format.listSeparator'),
+  );
   const notes = reason || hints.length > 0;
   return (
     <AppLink

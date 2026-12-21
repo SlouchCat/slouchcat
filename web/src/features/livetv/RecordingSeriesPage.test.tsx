@@ -149,6 +149,148 @@ describe('the episodes of a series', () => {
     ).toBeVisible();
   });
 
+  it('says «Aufnahme gelöscht.» with the way back when the last episode went (W-2)', async () => {
+    let items = [one];
+    const api = recordingsApi({
+      channels,
+      views: { library: () => json(page(items)) },
+      rules: () => json({ items: [] }),
+      routes: {
+        'DELETE /live/recordings/e1': () => {
+          items = [];
+          return new Response(null, { status: 204 });
+        },
+      },
+    });
+    const { router } = renderApp(`/tv/recordings/series/${KEY}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Optionen: E01 · Folge 1' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Löschen/ }));
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Endgültig löschen',
+      }),
+    );
+    // The message stays in its polite region, the focus waits on the fixed way back.
+    const status = await screen.findByRole('status');
+    expect(within(status).getByText('Aufnahme gelöscht.')).toBeVisible();
+    const back = screen.getByRole('link', { name: 'Zu den Aufnahmen' });
+    await waitFor(() => expect(back).toHaveFocus());
+    expect(screen.queryByText('Diese Serie gibt es nicht oder nicht mehr.')).toBeNull();
+    expect(api.calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
+    // The way back takes the place of the page: Back does not return to what is gone.
+    await userEvent.click(back);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/tv/recordings'));
+    router.history.back();
+    await waitFor(() =>
+      expect(router.state.location.pathname).not.toBe(`/tv/recordings/series/${KEY}`),
+    );
+  });
+
+  it('says that the episode moved when a correction took the last one to another series (W-2)', async () => {
+    let items = [one];
+    recordingsApi({
+      channels,
+      views: { library: () => json(page(items)) },
+      rules: () => json({ items: [] }),
+      routes: {
+        'POST /live/recordings/e1/match/search': () =>
+          json({ items: [{ media: 'show', tmdbId: 99, title: 'Die Bergretter', year: 2009 }] }),
+        'PUT /live/recordings/e1/match': () => {
+          items = [];
+          return new Response(null, { status: 204 });
+        },
+      },
+    });
+    renderApp(`/tv/recordings/series/${KEY}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Optionen: E01 · Folge 1' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Zuordnung korrigieren/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Metadaten korrigieren' });
+    await userEvent.click(await within(dialog).findByRole('radio', { name: /^Die Bergretter/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(
+      await screen.findByText(
+        'Zuordnung gespeichert. Die Folge gehört jetzt nicht mehr zu dieser Serie.',
+      ),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Zu den Aufnahmen' })).toHaveFocus(),
+    );
+    expect(screen.queryByText('Diese Serie gibt es nicht oder nicht mehr.')).toBeNull();
+  });
+
+  it('says «not there» without head and retry when the list answers 404 (W-3)', async () => {
+    recordingsApi({
+      channels,
+      views: { library: () => problem(404, 'not_found') },
+      rules: () => problem(404, 'not_found'),
+    });
+    renderApp(`/tv/recordings/series/${KEY}`);
+    expect(await screen.findByText('Diese Serie gibt es nicht oder nicht mehr.')).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull();
+  });
+
+  it('waits for the rules before an empty list says anything (hint 13)', async () => {
+    const api = recordingsApi({
+      channels,
+      views: { library: () => json(page([])) },
+      rules: () => new Promise<Response>(() => undefined),
+    });
+    renderApp('/tv/recordings/series/unknown');
+    // The list has answered (empty); the rules have not.
+    await waitFor(() =>
+      expect(
+        api.fetchMock.mock.calls.some(([request]) =>
+          new URL(request.url).pathname.endsWith('/live/recordings'),
+        ),
+      ).toBe(true),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.querySelector('main[aria-busy="true"]')).not.toBeNull();
+    expect(screen.queryByText('Von dieser Serie ist keine Folge fertig aufgenommen.')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  });
+
+  it('groups by season even where the order puts an episode elsewhere, and names an episode without title «E05» (hints 5, 8)', async () => {
+    const otherSeason = episode('s2e1', 1, {
+      metadata: { ...one.metadata!, season: 2, episode: 1, episodeTitle: 'Neu' },
+    });
+    const bare = episode('e5', 5, {
+      programme: undefined,
+      metadata: { ...one.metadata!, episode: 5, episodeTitle: undefined },
+    });
+    setup([one, otherSeason, bare]);
+    renderApp(`/tv/recordings/series/${KEY}`);
+    const first = await screen.findByRole('region', { name: 'Staffel 1' });
+    expect(within(first).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getAllByRole('region', { name: 'Staffel 1' })).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Staffel 2' })).toBeVisible();
+    expect(within(first).getByRole('link', { name: 'E05' })).toBeVisible();
+  });
+
+  it('names the play button of a line by what it does, and its menu button opens a menu (H-2, hint 7)', async () => {
+    const running = episode('r1', 4, { state: 'recording' });
+    const begun = episode('b1', 2, {
+      progress: {
+        positionMs: 60_000,
+        durationMs: 3_000_000,
+        percent: 2,
+        completed: false,
+        updatedAt: at(-30),
+      },
+    });
+    setup([begun, running]);
+    renderApp(`/tv/recordings/series/${KEY}`);
+    expect(
+      await screen.findByRole('link', { name: 'Von Beginn ansehen: E04 · Folge 4' }),
+    ).toHaveAttribute('href', '/tv/recordings/r1/play?at=0');
+    expect(screen.getByRole('link', { name: 'Fortsetzen: E02 · Folge 2' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Optionen: E02 · Folge 2' })).toHaveAttribute(
+      'aria-haspopup',
+      'menu',
+    );
+  });
+
   it('says that a series it sees nothing of is not there', async () => {
     recordingsApi({ channels });
     renderApp('/tv/recordings/series/unknown');

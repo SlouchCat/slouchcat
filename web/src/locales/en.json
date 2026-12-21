@@ -10434,7 +10434,8 @@
           "matched": "Matched",
           "programme": "Programme data",
           "removed": "Match removed"
-        }
+        },
+        "recordedNone": "–"
       },
       "series": {
         "episode": "E{{number}} · {{title}}",
@@ -10443,7 +10444,9 @@
         "empty": "No episode of this series is fully recorded.",
         "notFound": "This series is not here, or not any more.",
         "rule": "Series rule · only {{channel}}",
-        "ruleBy": "Series rule by {{name}} · only {{channel}}"
+        "ruleBy": "Series rule by {{name}} · only {{channel}}",
+        "moved": "Match saved. The episode no longer belongs to this series.",
+        "episodeNumber": "E{{number}}"
       },
       "episodeMenu": {
         "scope": "Applies to this episode only",
@@ -10480,9 +10483,8 @@
         "play": "Play",
         "resume": "Resume",
         "fromStart": "Watch from the start",
-        "playFor": "Play: {{name}}",
-        "resumeFor": "Resume: {{name}}",
-        "fromStartFor": "Watch from the start: {{title}}"
+        "fromStartFor": "Watch from the start: {{title}}",
+        "labelFor": "{{label}}: {{name}}"
       },
       "player": {
         "running": "Recording in progress",
