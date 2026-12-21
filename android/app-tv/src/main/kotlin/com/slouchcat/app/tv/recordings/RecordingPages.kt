@@ -3,6 +3,7 @@ package com.slouchcat.app.tv.recordings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,7 +56,7 @@ private fun RecordingDetailPage(app: TvScope, id: String) {
         started = true
     }
     // What «Stopped» names: a running one ended, a planned episode of a rule off the plan, a planned one removed.
-    var stopWords by remember { mutableStateOf(R.string.liveTv_recordings_done_stopped) }
+    var stopWords by remember { mutableIntStateOf(R.string.liveTv_recordings_done_stopped) }
     LaunchedEffect(vm) {
         vm.messages.collect { message ->
             when (message) {
@@ -111,7 +112,7 @@ private fun RecordingSeriesPage(app: TvScope, key: String) {
         if (started) vm.onResume()
         started = true
     }
-    var stopWords by remember { mutableStateOf(R.string.liveTv_recordings_done_stopped) }
+    var stopWords by remember { mutableIntStateOf(R.string.liveTv_recordings_done_stopped) }
     var deletingLast by remember { mutableStateOf(false) }
     var gone by remember { mutableStateOf(false) }
     LaunchedEffect(actions) {

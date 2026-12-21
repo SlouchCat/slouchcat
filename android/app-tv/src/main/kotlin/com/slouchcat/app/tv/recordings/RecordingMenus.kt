@@ -287,7 +287,7 @@ private fun PlayItem(recording: LiveRecording, onPlay: (fromStart: Boolean) -> U
 }
 
 /** The requester of a danger item or «Schliessen»: the first item only without «Aufnahme öffnen». */
-private fun FocusRequester.unless(open: Boolean): Modifier = if (open) Modifier else Modifier.focusRequester(this)
+private fun Modifier.firstUnless(first: FocusRequester, open: Boolean): Modifier = if (open) this else focusRequester(first)
 
 /**
  * «Geplante Aufnahme» or «Wartende Aufnahme» (14.4, 14.9): title, channel, day, time, kind and
@@ -328,12 +328,12 @@ internal fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismi
                         subtitle = stringResource(if (series) R.string.liveTv_recordings_choice_cancelRuleHelp else R.string.liveTv_recordings_choice_cancelHelp),
                         chevron = false,
                         danger = true,
-                        modifier = first.unless(onOpen != null).testTag(RecordingMenuKeys.REMOVE),
+                        modifier = Modifier.firstUnless(first, onOpen != null).testTag(RecordingMenuKeys.REMOVE),
                     )
                 }
                 else -> TvNote(stringResource(R.string.liveTv_recordings_planned_notYours), small = true)
             }
-            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null))
+            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, Modifier.firstUnless(first, onOpen != null))
         }
     }
 }
@@ -372,11 +372,11 @@ internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: 
                     subtitle = stringResource(R.string.liveTv_recordings_choice_stopHelp),
                     chevron = false,
                     danger = true,
-                    modifier = first.unless(onOpen != null || plays).testTag(RecordingMenuKeys.STOP),
+                    modifier = Modifier.firstUnless(first, onOpen != null || plays).testTag(RecordingMenuKeys.STOP),
                 )
                 else -> TvNote(stringResource(R.string.liveTv_recordings_detail_notYours), small = true)
             }
-            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null || plays))
+            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, Modifier.firstUnless(first, onOpen != null || plays))
         }
     }
 }
@@ -424,11 +424,11 @@ internal fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: 
                     icon = SlouchcatIcon.Trash.vector,
                     chevron = false,
                     danger = true,
-                    modifier = first.unless(onSeries != null).testTag(RecordingMenuKeys.DELETE_RULE),
+                    modifier = Modifier.firstUnless(first, onSeries != null).testTag(RecordingMenuKeys.DELETE_RULE),
                 )
             } else {
                 if (rule.notRunHere) TvNote(stringResource(R.string.liveTv_recordings_sandbox_rule), small = true)
-                CloseItem(onDismiss, first.unless(onSeries != null))
+                CloseItem(onDismiss, Modifier.firstUnless(first, onSeries != null))
             }
         }
     }
@@ -468,11 +468,11 @@ internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDism
                     icon = SlouchcatIcon.Trash.vector,
                     chevron = false,
                     danger = true,
-                    modifier = first.unless(onOpen != null || plays).testTag(RecordingMenuKeys.DELETE),
+                    modifier = Modifier.firstUnless(first, onOpen != null || plays).testTag(RecordingMenuKeys.DELETE),
                 )
                 else -> TvNote(stringResource(R.string.liveTv_recordings_detail_notYours), small = true)
             }
-            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null || plays))
+            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, Modifier.firstUnless(first, onOpen != null || plays))
         }
     }
 }
