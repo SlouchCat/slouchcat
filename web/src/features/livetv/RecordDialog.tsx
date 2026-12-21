@@ -256,9 +256,10 @@ export function RecordDialog({
       if (isApiError(error, 409) && error.code === 'recording_quota_reached') {
         void queryClient.invalidateQueries({ queryKey: liveRecordingStorageQuery.queryKey });
       }
-      // The guide shows a programme the server no longer has: read it anew (14.3).
+      // The guide or «Jetzt» of the channels shows a programme the server no longer has, or not
+      // now: read both anew (14.3; W-1), else every next try is refused again.
       if (isApiError(error, 409) && error.code === 'programme_changed') {
-        void queryClient.invalidateQueries({ queryKey: ['live', 'guide'] });
+        void queryClient.invalidateQueries({ queryKey: liveKey });
       }
       if (closed.current) {
         onDone({ tone: 'danger', text: failureOf(error) });

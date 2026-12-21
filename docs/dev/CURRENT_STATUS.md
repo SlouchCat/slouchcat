@@ -3761,7 +3761,9 @@ diese Uhr vor (oder war die Sendung verschoben), nahm der Server die Sendung dav
   Meldung `done.seriesHalf` nennt diesen Grund. Die frühere Frage nach der Dauer nach 422 `minutes` `required`
   fällt weg, weil der Server sie mit `programmeStart` nicht mehr stellt. Belege: 16 Fälle in
   `src/features/livetv` vorher rot (die Körper der Bestellungen und die neuen Ablehnungen); danach 430 von 430,
-  e2e `tv-recordings`, `tv-guide-recordings` und `tv-recordings-area` in Chromium und Firefox grün.
+  e2e `tv-recordings`, `tv-guide-recordings` und `tv-recordings-area` in Chromium und Firefox grün. Nachzug
+  (W-1, W-2 der Prüfung): Nach 409 `programme_changed` lädt das Web auch die Senderliste mit «Jetzt» neu, nicht nur
+  den Führer; sonst gab jeder weitere Versuch wieder 409.
 - **Teil 3, Android** (Kern `core/browse/.../recordings/RecordingActionsViewModel.kt`, Aufrufer `TvRecordings.kt`
   und Handy `LiveTvRecordings.kt`; der Player beider Apps bestellt über denselben Weg): Jede Sofortaufnahme einer
   bekannten Sendung trägt `programmeStart`, neu `onRecordRunning` für eine Sendung, die beim Öffnen schon lief, dazu

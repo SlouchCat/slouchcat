@@ -21,6 +21,9 @@ const created = (title: string) =>
 const posts = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.filter((call) => call.method === 'POST').map(({ path, body }) => ({ path, body }));
 
+const reads = (calls: { method: string; path: string }[], path: string) =>
+  calls.filter((call) => call.method === 'GET' && call.path === path).length;
+
 async function openDialog(name: string) {
   await userEvent.click(await screen.findByRole('button', { name: `${name} aufnehmen` }));
   return screen.findByRole('dialog', { name: 'Sendung aufnehmen' });
@@ -264,6 +267,7 @@ describe('the dialog «Sendung aufnehmen»', () => {
     });
     renderApp('/tv');
     const dialog = await openDialog('Eins');
+    const channelReads = reads(calls, '/live/channels');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
     expect(
       await within(dialog).findByText('Diese Sendung steht nicht mehr in den Programmdaten.'),
@@ -273,6 +277,8 @@ describe('the dialog «Sendung aufnehmen»', () => {
     expect(posts(calls).map((call) => call.body)).toEqual([
       { channelId: 1, instant: true, programmeStart: NEWS.start },
     ]);
+    // «Jetzt» of the channel list is read anew too, not only the guide (W-1).
+    await waitFor(() => expect(reads(calls, '/live/channels')).toBe(channelReads + 1));
   });
 
   it('keeps the rule and names the reason when the running episode is refused (409)', async () => {
@@ -292,7 +298,13 @@ describe('the dialog «Sendung aufnehmen»', () => {
         'Serienregel angelegt, aber die laufende Folge wird nicht aufgenommen: Diese Sendung steht nicht mehr in den Programmdaten.',
       ),
     ).toBeVisible();
-    expect(posts(calls)).toHaveLength(2);
+    expect(posts(calls)).toEqual([
+      { path: '/live/recordings/rules', body: { channelId: 1, programmeStart: NEWS.start } },
+      {
+        path: '/live/recordings',
+        body: { channelId: 1, instant: true, programmeStart: NEWS.start },
+      },
+    ]);
   });
 
   it('closes with «Abbrechen» and returns the focus to the button', async () => {
