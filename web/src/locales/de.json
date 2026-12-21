@@ -10475,6 +10475,19 @@
         },
         "noMatchNote": "Programmdaten · kein Treffer bei den Metadaten-Diensten",
         "removedNote": "Programmdaten · Zuordnung von Hand entfernt"
+      },
+      "play": {
+        "play": "Abspielen",
+        "resume": "Fortsetzen",
+        "fromStart": "Von Beginn ansehen",
+        "playFor": "Abspielen: {{name}}",
+        "resumeFor": "Fortsetzen: {{name}}",
+        "fromStartFor": "Von Beginn ansehen: {{title}}"
+      },
+      "player": {
+        "running": "Laufende Aufnahme",
+        "runningNote": "Spulen geht bis zum bisher aufgezeichneten Ende. Die Wiedergabe belegt keinen Empfangsplatz.",
+        "toEnd": "Zum aufgezeichneten Ende"
       }
     }
   }

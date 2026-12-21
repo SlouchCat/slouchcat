@@ -10475,6 +10475,19 @@
         },
         "noMatchNote": "Programme data · no hit at the metadata services",
         "removedNote": "Programme data · match removed by hand"
+      },
+      "play": {
+        "play": "Play",
+        "resume": "Resume",
+        "fromStart": "Watch from the start",
+        "playFor": "Play: {{name}}",
+        "resumeFor": "Resume: {{name}}",
+        "fromStartFor": "Watch from the start: {{title}}"
+      },
+      "player": {
+        "running": "Recording in progress",
+        "runningNote": "You can seek up to what has been recorded so far. Watching uses no tuner slot.",
+        "toEnd": "To the recorded end"
       }
     }
   }

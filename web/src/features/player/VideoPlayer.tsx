@@ -40,6 +40,7 @@ import { AudioPanel, SubtitlePanel, type RememberSeries } from './panels/TrackPa
 import { PAUSE_VIEW_MS, PauseView } from './PauseView';
 import { ShortcutHelp } from './ShortcutHelp';
 import { StreamInfo } from './StreamInfo';
+import { GROWTH_EDGE_MS, seekLimitMs, useGrownEnd, type PlayerSource } from './playerSource';
 import { usePlayerTabs, type PlayerTabId } from './tabs/playerTabs';
 import { usePhoneTap } from './usePhoneTap';
 import { usePlaybackStopWatch } from './usePlaybackStopWatch';
@@ -70,6 +71,8 @@ const ANNOUNCE_LAST_SECONDS = 3;
 const RESUME_TAIL_MS = 5000;
 /** The skip button hides this close to the end of the intro. */
 const SKIP_TAIL_MS = 500;
+/** «Zum aufgezeichneten Ende» shows while the picture is further than this from that end. */
+const TO_END_GAP_MS = 30_000;
 
 /**
  * A change of the playback the server has to make: a new session (W-4, W-8). PlayerPage names the
@@ -141,6 +144,12 @@ interface VideoPlayerProps {
   onCarry?: (patch: Partial<PlayerCarry>) => void;
   /** An episode: «Für diese Serie merken» in the sound and subtitle panels (11.3). */
   rememberSeries?: RememberSeries;
+  /**
+   * Another source than a title of the library (N-9): a TV recording (concept 32, 14.5) with its
+   * own progress reports, end of session, head and, while it runs, a growing timeline. `info`
+   * then carries only its stream and ids; without a source nothing changes for the library.
+   */
+  source?: PlayerSource;
 }
 
 /**
@@ -218,6 +227,7 @@ export function VideoPlayer({
   carried = NO_CARRY,
   onCarry,
   rememberSeries,
+  source,
 }: VideoPlayerProps) {
   const { t, i18n } = useTranslation();
   // Fixed for the life of this player (one playback session).
@@ -362,7 +372,29 @@ export function VideoPlayer({
     video,
     enabled: true,
     onProgress,
+    // A source with its own reports (N-9): its sink, and the end it reports (a 403 or 404).
+    send: source?.report,
+    onStopped: source ? onRevoked : undefined,
   });
+
+  // A recording that still runs (concept 32, 11.3): the recorded end grows with the clock; a seek
+  // stays behind it (seekTo reads the growth through a ref, being stable).
+  const growth = source?.growth;
+  const grownMs = useGrownEnd(growth);
+  const growthNow = useRef(growth);
+  useEffect(() => {
+    growthNow.current = growth;
+  });
+  // The status of a recording's stream that means its session is gone (besides 401).
+  const goneStatus = source?.goneStatus;
+  // The timeline of a running recording ends at its recorded end (11.3), which grows.
+  const timelineMs = grownMs === undefined ? durationMs : Math.max(durationMs, grownMs);
+  const recordedLimitMs =
+    growth && grownMs !== undefined
+      ? Math.max(growth.availableMs, grownMs - GROWTH_EDGE_MS)
+      : Infinity;
+  const toEnd =
+    growth !== undefined && ended === null && currentMs < recordedLimitMs - TO_END_GAP_MS;
 
   // Firefox may leave the picture standing after a background tab comes back.
   useVideoWake(video);
@@ -370,7 +402,8 @@ export function VideoPlayer({
   // A fully buffered title makes no stream request that could answer 401 (concept 13, 11.13).
   usePlaybackStopWatch({
     playbackSessionId: info.playbackSessionId,
-    active: playing && !switching && ended === null,
+    // The library's sessions only: a source reports its end through its progress and stream.
+    active: source === undefined && playing && !switching && ended === null,
     onStopped: onServerStop,
   });
 
@@ -461,7 +494,9 @@ export function VideoPlayer({
     const element = video.current;
     if (!element || locked.current) return;
     const end = Number.isFinite(element.duration) ? element.duration : Infinity;
-    element.currentTime = Math.min(end, Math.max(0, ms / 1000));
+    // Behind the recorded part of a running recording there is nothing (Infinity otherwise).
+    const limit = seekLimitMs(growthNow.current, Date.now()) / 1000;
+    element.currentTime = Math.min(end, limit, Math.max(0, ms / 1000));
     setCurrentMs(element.currentTime * 1000);
   }, []);
 
@@ -683,7 +718,7 @@ export function VideoPlayer({
     countdown: countdownActive
       ? { panel: nextPanel, cancel: cancelCountdown, playNext }
       : undefined,
-    durationMs,
+    durationMs: timelineMs,
     onKey: poke,
     leaving,
     actions: {
@@ -771,7 +806,8 @@ export function VideoPlayer({
             onSourceChanged();
             return;
           }
-          if (data.response?.code === 401) {
+          const status = data.response?.code;
+          if (status === 401 || (goneStatus !== undefined && status === goneStatus)) {
             onRevoked();
             return;
           }
@@ -797,7 +833,7 @@ export function VideoPlayer({
       stopHls.current = () => undefined;
       destroy();
     };
-  }, [engine, info, onRevoked, onSourceChanged, resumeMs]);
+  }, [engine, goneStatus, info, onRevoked, onSourceChanged, resumeMs]);
 
   // Media element events.
   useEffect(() => {
@@ -870,7 +906,7 @@ export function VideoPlayer({
       if (engine === 'hlsjs' || switchedAway.current) return;
       const probe = streamStatus(info.streamUrl).then((status) => {
         if (status === 409) onSourceChanged();
-        else if (status === 401) onRevoked();
+        else if (status === 401 || (goneStatus !== undefined && status === goneStatus)) onRevoked();
         else setFailed(true);
       });
       streamProbe.current = probe;
@@ -901,7 +937,7 @@ export function VideoPlayer({
       element.removeEventListener('durationchange', onDuration);
       element.removeEventListener('error', onError);
     };
-  }, [engine, info, onRevoked, onSourceChanged, openedAt, resumeMs, switchFrom]);
+  }, [engine, goneStatus, info, onRevoked, onSourceChanged, openedAt, resumeMs, switchFrom]);
 
   // Another version, track or quality: pause and stop loading here (the session is about to end)
   // and hand the position over to the next session.
@@ -1083,26 +1119,28 @@ export function VideoPlayer({
     detail && detail.genres.length > 0
       ? new Intl.ListFormat(language, { type: 'unit', style: 'short' }).format(detail.genres)
       : undefined;
-  const heading = episode
-    ? {
-        title: seriesTitle ?? item.title,
-        logoUrl: imageUrl(series.data?.images.logo),
-        subtitle: code ? t('player.chrome.episodeLine', { code, title: item.title }) : item.title,
-      }
-    : {
-        title: item.title,
-        logoUrl: imageUrl(detail?.images.logo),
-        subtitle:
-          year !== undefined && genres
-            ? t('player.chrome.filmLine', { year, genres })
-            : (genres ?? (year !== undefined ? String(year) : undefined)),
-      };
+  const heading = source
+    ? { title: source.heading.title, logoUrl: undefined, subtitle: source.heading.subtitle }
+    : episode
+      ? {
+          title: seriesTitle ?? item.title,
+          logoUrl: imageUrl(series.data?.images.logo),
+          subtitle: code ? t('player.chrome.episodeLine', { code, title: item.title }) : item.title,
+        }
+      : {
+          title: item.title,
+          logoUrl: imageUrl(detail?.images.logo),
+          subtitle:
+            year !== undefined && genres
+              ? t('player.chrome.filmLine', { year, genres })
+              : (genres ?? (year !== undefined ? String(year) : undefined)),
+        };
   // The facts of the pause view and of the tab «Info» (V-10): the year (an episode: its line), the
   // runtime and the genres of a film.
   const runtime = detail?.runtimeMinutes ?? item.runtimeMinutes;
   const facts =
     [
-      episode ? heading.subtitle : year !== undefined ? String(year) : undefined,
+      source || episode ? heading.subtitle : year !== undefined ? String(year) : undefined,
       runtime ? formatRuntime(t, runtime) : undefined,
       episode ? undefined : genres,
     ]
@@ -1112,7 +1150,7 @@ export function VideoPlayer({
   const chapterName = chapter
     ? (chapter.title ?? t('player.chapters.untitled', { n: chapterIndex + 1 }))
     : undefined;
-  const lineBase = episode ? (seriesTitle ?? item.title) : item.title;
+  const lineBase = source ? heading.title : episode ? (seriesTitle ?? item.title) : item.title;
   const lineLabel = chapterName
     ? t('player.chrome.lineChapter', { title: lineBase, chapter: chapterName })
     : lineBase;
@@ -1167,6 +1205,7 @@ export function VideoPlayer({
     inOutro && !next && ended === null,
     countdownActive,
     slow.slow,
+    toEnd,
   ].join();
   useLayoutEffect(() => {
     const active = document.activeElement;
@@ -1279,7 +1318,7 @@ export function VideoPlayer({
         onBack={onBack}
         hidden={hidden}
         currentMs={currentMs}
-        durationMs={durationMs}
+        durationMs={timelineMs}
         buffered={buffered}
         rate={rate}
         timeDisplay={timeDisplay}
@@ -1406,6 +1445,14 @@ export function VideoPlayer({
         )}
       </PlayerPanelAnchor>
 
+      {growth && ended === null && <div className={styles.growing}>{growth.note}</div>}
+      {toEnd && growth && (
+        <div className={styles.skip}>
+          <AriaButton variant="secondary" icon="next" onPress={() => seekTo(Infinity)}>
+            {growth.toEndLabel}
+          </AriaButton>
+        </div>
+      )}
       {inIntro && ended === null && (
         <div className={styles.skip}>
           <AriaButton variant="secondary" onPress={skipIntro}>

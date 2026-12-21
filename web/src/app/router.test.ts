@@ -26,6 +26,12 @@ describe('the routes under /tv', () => {
     );
   });
 
+  it('plays a recording full screen under /tv/recordings, not a channel (B7)', () => {
+    expect(leafOf('/tv/recordings/01JABCDEFGHJKMNPQRSTVWXYZ0/play')).toBe(
+      '/_authed/_active/tv/recordings/$recordingId/play',
+    );
+  });
+
   it('still opens a channel for /tv/<id> and the list for /tv', () => {
     expect(leafOf('/tv/7')).toBe('/_authed/_active/tv/$channelId');
     expect(leafOf('/tv')).toBe('/_authed/_active/_chrome/tv');

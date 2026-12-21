@@ -895,3 +895,12 @@
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
 }
+
+/* «● Laufende Aufnahme» and its sentence over the picture of the player (14.5, `#web/player-laufend`). */
+.playerNote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  align-items: flex-start;
+  color: var(--sc-color-text-primary);
+}

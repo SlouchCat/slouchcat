@@ -940,6 +940,22 @@ const playRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/player/PlayerPage'), 'PlayerPage'),
 });
 
+// concept 32, 14.5: the playback of a recording in the library's player, full screen without the
+// app header like /play. A static path under «Fernsehen»: it wins over the channel's
+// `/tv/$channelId` (router.test.ts). `at` starts at a position in ms (0: «Von Beginn ansehen»).
+const tvRecordingPlayRoute = createRoute({
+  getParentRoute: () => activeRoute,
+  path: '/tv/recordings/$recordingId/play',
+  validateSearch: (search: Record<string, unknown>): { at?: number } => {
+    const at = Number(search.at);
+    return search.at !== undefined && Number.isInteger(at) && at >= 0 ? { at } : {};
+  },
+  component: lazyRouteComponent(
+    () => import('@/features/livetv/RecordingPlayerPage'),
+    'RecordingPlayerPage',
+  ),
+});
+
 // concept 31: a TV channel full screen without the app header; the channel list over the picture
 // navigates with norigin.
 const tvChannelRoute = createRoute({
@@ -1037,6 +1053,7 @@ export const routeTree = rootRoute.addChildren([
         discoverSearchRoute,
       ]),
       playRoute,
+      tvRecordingPlayRoute,
       tvChannelRoute,
       setupStepRoute,
     ]),

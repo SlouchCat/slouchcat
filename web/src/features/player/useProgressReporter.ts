@@ -1,9 +1,35 @@
 import type { Progress, ProgressEvent } from '@slouchcat/api-client';
 import { useEffect, useRef, type RefObject } from 'react';
 import { api } from '@/api/client';
+import type { EndedReason } from './VideoPlayer';
 
 /** Interval of `playing` events while the video runs (plan 3.4 step 7). */
 export const PROGRESS_INTERVAL_MS = 10_000;
+
+/**
+ * What the server answered to one progress event: the merged progress of a title (the library),
+ * or that it ended the playback (`stopped`, a source with its own reports: concept 32, 11.5).
+ */
+export interface ReportAnswer {
+  progress?: Progress;
+  stopped?: EndedReason;
+}
+
+/**
+ * Where a progress event goes. The library's titles post it to `reportProgress` (the default);
+ * another source (a TV recording, N-9) sends it to its own operation.
+ */
+export type ProgressSink = (
+  event: ProgressEvent,
+  keepalive: boolean,
+  itemId: string,
+) => Promise<ReportAnswer>;
+
+/** The library's sink: `POST /items/{id}/progress`, the merged progress as the answer. */
+const titleSink: ProgressSink = (body, keepalive, itemId) =>
+  api
+    .POST('/items/{id}/progress', { params: { path: { id: itemId } }, body, keepalive })
+    .then(({ data }) => (data ? { progress: data } : {}));
 
 interface ReporterOptions {
   itemId: string;
@@ -23,6 +49,10 @@ interface ReporterOptions {
   reportRate?: boolean;
   /** The server's answer to an event (merged progress, today's watch time of K-5). */
   onProgress?: (progress: Progress) => void;
+  /** Another destination than the library's `reportProgress` (a TV recording, N-9). */
+  send?: ProgressSink;
+  /** The sink said the server ended the playback (only a source with its own reports does). */
+  onStopped?: (reason: EndedReason) => void;
 }
 
 /**
@@ -40,11 +70,15 @@ export function useProgressReporter({
   enabled,
   reportRate = false,
   onProgress,
+  send: sink = titleSink,
+  onStopped,
 }: ReporterOptions): void {
   const seq = useRef(1);
   const answer = useRef(onProgress);
+  const stopped = useRef(onStopped);
   useEffect(() => {
     answer.current = onProgress;
+    stopped.current = onStopped;
   });
   const playedMs = useRef(0);
   const playingSince = useRef<number | null>(null);
@@ -86,10 +120,10 @@ export function useProgressReporter({
       playedMs.current = 0;
       if (running) startClock();
       // Progress is best effort: a lost event is repaired by the next one.
-      api
-        .POST('/items/{id}/progress', { params: { path: { id: itemId } }, body, keepalive })
-        .then(({ data }) => {
-          if (data) answer.current?.(data);
+      sink(body, keepalive, itemId)
+        .then((result) => {
+          if (result.progress) answer.current?.(result.progress);
+          if (result.stopped) stopped.current?.(result.stopped);
         })
         .catch(() => undefined);
     };
@@ -136,5 +170,14 @@ export function useProgressReporter({
       // Leaving the player: report where the viewer stopped.
       if (!element.ended) send('paused', true);
     };
-  }, [enabled, fallbackDurationMs, itemId, mediaFileId, playbackSessionId, reportRate, video]);
+  }, [
+    enabled,
+    fallbackDurationMs,
+    itemId,
+    mediaFileId,
+    playbackSessionId,
+    reportRate,
+    sink,
+    video,
+  ]);
 }

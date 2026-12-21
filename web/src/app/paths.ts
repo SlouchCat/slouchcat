@@ -118,6 +118,12 @@ export const paths = {
     tvHref('/tv/recordings', view === undefined ? [] : [`view=${view}`]),
   /** The page of one recording (concept 32, 14.4): head, state, notes and its facts. */
   tvRecording: (recordingId: string) => `/tv/recordings/${encodeURIComponent(recordingId)}`,
+  /**
+   * The playback of a recording in the player (concept 32, 14.5); `at` a start in ms (0: «Von
+   * Beginn ansehen»), else where the profile stopped.
+   */
+  tvRecordingPlay: (recordingId: string, at?: number) =>
+    `/tv/recordings/${encodeURIComponent(recordingId)}/play${at === undefined ? '' : `?at=${at}`}`,
   /** The episodes of a series of the account (14.4, E-M6), by its `seriesKey` (V-2). */
   tvRecordingSeries: (seriesKey: string) =>
     `/tv/recordings/series/${encodeURIComponent(seriesKey)}`,
