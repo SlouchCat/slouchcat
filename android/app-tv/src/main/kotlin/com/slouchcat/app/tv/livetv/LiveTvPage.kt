@@ -47,6 +47,7 @@ import com.slouchcat.app.tv.recordings.RecordTarget
 import com.slouchcat.app.tv.recordings.RecordingsArea
 import com.slouchcat.app.tv.recordings.TvRecordings
 import com.slouchcat.app.tv.shell.LocalContentStart
+import com.slouchcat.app.tv.shell.besideClock
 import com.slouchcat.app.tv.ui.BadgeTone
 import com.slouchcat.app.tv.ui.FocusMemory
 import com.slouchcat.app.tv.ui.LocalOpenedByHeldOk
@@ -157,7 +158,7 @@ internal fun LiveTvPage(
         verticalArrangement = Arrangement.spacedBy(TvDimens.l),
     ) {
         val ready = ui.list as? ChannelList.Ready
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.xl)) {
+        Row(Modifier.besideClock(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.xl)) {
             Text(stringResource(R.string.liveTv_title), style = TvType.h1, modifier = Modifier.weight(1f).semantics { heading() })
             if (ready != null) {
                 TvButton(

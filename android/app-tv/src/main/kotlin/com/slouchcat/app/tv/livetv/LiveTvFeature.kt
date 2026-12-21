@@ -3,6 +3,7 @@ package com.slouchcat.app.tv.livetv
 import android.content.Context
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -240,33 +242,37 @@ class LiveTvFeature(
                 vm.choose(id)
                 navigator.navigate(LiveTvPictureRoute)
             }
-            LiveTvPage(
-                ui = ui,
-                lastSeen = lastSeen,
-                returned = returned,
-                onReturned = vm::returnTaken,
-                clock = clock,
-                logo = logo,
-                focus = focus,
-                recordings = recordings,
-                onAllRecordings = navigator.opener(RecordingsRoute),
-                events = object : LiveTvPageEvents {
-                    override fun onWatch(channelId: Long) = watch(channelId)
-
-                    override fun onFavorite(channelId: Long) = vm.toggleFavorite(channelId)
-
-                    override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
-
-                    override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId)
-
-                    override fun onRetry() = vm.retry()
-
-                    override fun onBack() {
-                        navigator.back()
-                    }
-                },
-            )
             val guideOpen = guideUi.state != GuideState.Closed
+            // Under the open guide the page is gone for a screen reader (B-1 of the design review of 7c);
+            // the guide keeps every arrow, so the focus does not reach the page either.
+            Box(if (guideOpen && ui.list is ChannelList.Ready) Modifier.clearAndSetSemantics {} else Modifier) {
+                LiveTvPage(
+                    ui = ui,
+                    lastSeen = lastSeen,
+                    returned = returned,
+                    onReturned = vm::returnTaken,
+                    clock = clock,
+                    logo = logo,
+                    focus = focus,
+                    recordings = recordings,
+                    onAllRecordings = navigator.opener(RecordingsRoute),
+                    events = object : LiveTvPageEvents {
+                        override fun onWatch(channelId: Long) = watch(channelId)
+
+                        override fun onFavorite(channelId: Long) = vm.toggleFavorite(channelId)
+
+                        override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
+
+                        override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId)
+
+                        override fun onRetry() = vm.retry()
+
+                        override fun onBack() {
+                            navigator.back()
+                        }
+                    },
+                )
+            }
             // The guide closed over the page: the focus goes back to the line it was opened from.
             LaunchedEffect(guideOpen) { if (!guideOpen) focus.restore() }
             if (ui.list is ChannelList.Ready && guideOpen) {
@@ -291,6 +297,7 @@ class LiveTvFeature(
                         recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } },
                         watchFromGuide,
                     ),
+                    framed = true,
                 )
             }
         }

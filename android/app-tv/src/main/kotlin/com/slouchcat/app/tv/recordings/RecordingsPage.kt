@@ -26,6 +26,7 @@ import com.slouchcat.app.tv.browse.ControlChip
 import com.slouchcat.app.tv.browse.EmptyState
 import com.slouchcat.app.tv.browse.PageHead
 import com.slouchcat.app.tv.shell.LocalContentStart
+import com.slouchcat.app.tv.shell.besideClock
 import com.slouchcat.app.tv.ui.FocusMemory
 import com.slouchcat.app.tv.ui.NoteTone
 import com.slouchcat.app.tv.ui.StartFocus
@@ -56,6 +57,7 @@ internal object RecordingsPageKeys {
     const val RETRY = "recordings-retry"
     const val EMPTY = "recordings-empty"
     const val HINT = "recordings-hint"
+    const val HEAD = "recordings-head"
     const val RUNNING = "run"
     const val UPCOMING = "plan"
     const val RULES = "rule"
@@ -141,7 +143,7 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
     val all = state.running.total + state.upcoming.total + state.library.total + ((rules as? Loadable.Ready)?.value?.size ?: 0)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(TvDimens.xl)) {
         Column(Modifier.padding(start = start, end = TvDimens.safeX), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
-            PageHead(SlouchcatIcon.Record.vector, title, all.takeIf { it > 0 }?.toString())
+            PageHead(SlouchcatIcon.Record.vector, title, all.takeIf { it > 0 }?.toString(), Modifier.besideClock().testTag(RecordingsPageKeys.HEAD))
             storage?.let { RecordingStorage(it, Modifier.widthIn(max = TvDimens.Dialog.Width)) }
             // E-M21: the menu of a card is named on the page, no action is only a gesture.
             Text(stringResource(R.string.tv_liveTv_menuHint), style = TvType.small, color = SlouchcatTheme.colors.tx3, modifier = Modifier.testTag(RecordingsPageKeys.HINT))

@@ -25,6 +25,7 @@ import com.slouchcat.app.tv.search.TvTyping
 import com.slouchcat.app.tv.search.hardwareTyping
 import com.slouchcat.app.tv.search.rememberTypingMode
 import com.slouchcat.app.tv.shell.LocalContentStart
+import com.slouchcat.app.tv.shell.besideClock
 import com.slouchcat.app.tv.ui.DetailValue
 import com.slouchcat.app.tv.ui.FocusMemory
 import com.slouchcat.app.tv.ui.NoteTone
@@ -64,6 +65,7 @@ internal object RecordingMatchKeys {
     const val SHORT = "recording-match-short"
     const val NONE = "recording-match-none"
     const val FAILED = "recording-match-failed"
+    const val ASSIGNED = "recording-match-assigned"
 
     fun hit(hit: LiveRecordingMatchHit) = "recording-match-hit-${hit.media.value}-${hit.tmdbId}"
 }
@@ -204,7 +206,8 @@ private fun Hits(recording: LiveRecording, state: RecordingMatchUiState, focus: 
             TvDetailRows(
                 listOf(stringResource(R.string.liveTv_recordings_match_assigned) to @Composable { DetailValue(assignedText(recording)) }),
                 keyWidth = TvDimens.Settings.Key,
-                modifier = Modifier.padding(bottom = TvDimens.l),
+                // On the clock's line: it leaves the clock's room free (W-1 of the design review of 7c).
+                modifier = Modifier.besideClock().padding(bottom = TvDimens.l).testTag(RecordingMatchKeys.ASSIGNED),
             )
         }
         item(key = "heading") {

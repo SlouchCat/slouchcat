@@ -3,6 +3,7 @@ package com.slouchcat.app.tv.livetv
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
@@ -60,6 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.slouchcat.app.tv.shell.LocalContentStart
+import com.slouchcat.app.tv.shell.besideClock
 import com.slouchcat.app.tv.ui.TvBusy
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
@@ -153,13 +157,16 @@ private fun markWord(mark: GuideMark): String = stringResource(
  * «Keine Programmdaten».
  */
 @Composable
-fun LiveTvGuide(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings? = null) {
+fun LiveTvGuide(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings? = null, framed: Boolean = false) {
     val c = SlouchcatTheme.colors
     val title = stringResource(R.string.liveTv_guide)
     BackHandler(onBack = events::onClose)
     Box(
         Modifier.fillMaxSize().background(c.bg).testTag(LiveTvGuideKeys.GUIDE).semantics { paneTitle = title }
-            .padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY),
+            // Over the page «Fernsehen» (framed): right of the rail, and no arrow leaves it for the
+            // page below (B-1 of the design review of 7c); over the picture the whole screen, as before.
+            .then(if (framed) Modifier.focusProperties { onExit = { cancelFocusChange() } }.focusGroup() else Modifier)
+            .padding(start = if (framed) LocalContentStart.current else TvDimens.safeX, end = TvDimens.safeX, top = TvDimens.safeY, bottom = TvDimens.safeY),
     ) {
         when (ui.state) {
             GuideState.Closed -> Unit
@@ -253,7 +260,8 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
     val later = stringResource(R.string.liveTv_guideLater)
     val close = stringResource(R.string.liveTv_guideClose)
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+        // The head leaves the clock's room free over the page (W-1); over the picture there is no clock.
+        Row(Modifier.fillMaxWidth().besideClock(), horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
             Box(Modifier.weight(1f)) { Description(ui, row, cell, locale) }
             val all = recordings?.onAll
             if (all != null) {
