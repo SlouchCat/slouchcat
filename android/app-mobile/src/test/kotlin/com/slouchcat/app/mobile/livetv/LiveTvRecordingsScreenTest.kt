@@ -3,6 +3,7 @@ package com.slouchcat.app.mobile.livetv
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -239,6 +240,42 @@ class LiveTvRecordingsScreenTest {
         show(readyUi().copy(listOnly = true, remembered = CHANNELS.first().id), recorded = null)
         compose.onNodeWithTag(LiveTvListKeys.row(CHANNELS.first().id)).assertIsNotSelected()
         assertTrue(exists(LiveTvListKeys.LAST_WATCHED))
+    }
+
+    /** B5, 14.5: the picture of a channel the account records: «● Aufnahme» beside «LIVE», the button ends after the question. */
+    private fun checkPictureWhileRecording() {
+        show(readyUi(channels))
+        assertTrue(exists(LiveTvKeys.RECORDING_MARK))
+        assertTrue(compose.onAllNodes(hasContentDescription(s(R.string.liveTv_recordings_row_stop, channels[0].name)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag(LiveTvKeys.RECORD).performClick()
+        assertEquals(listOf("record:3"), asked)
+        // The button of the frame reaches 48 dp at every size (rule 8); the rest of the page is checked above.
+        val bounds = compose.onNodeWithTag(LiveTvKeys.RECORD).fetchSemanticsNode().touchBoundsInRoot
+        with(compose.density) { assertTrue("$bounds", bounds.width >= 48.dp.toPx() - 0.5f && bounds.height >= 48.dp.toPx() - 0.5f) }
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun thePictureRecordsHochkant() = checkPictureWhileRecording()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun thePictureRecordsHochkantLargeFont() = checkPictureWhileRecording()
+
+    @Test @Config(qualifiers = PHONE_QUER)
+    fun thePictureRecordsQuer() = checkPictureWhileRecording()
+
+    /** Without a mark: «<Sender> aufnehmen» and no «● Aufnahme»; without recordings no button at all. */
+    @Test @Config(qualifiers = PHONE)
+    fun thePictureWithoutAMark() {
+        val free = listOf(channels[2]) + channels.take(2)
+        show(readyUi(free))
+        assertFalse(exists(LiveTvKeys.RECORDING_MARK))
+        assertTrue(compose.onAllNodes(hasContentDescription(s(R.string.liveTv_recordings_row_record, free[0].name)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun thePictureWithoutRecordings() {
+        show(readyUi(channels), recorded = null)
+        assertFalse(exists(LiveTvKeys.RECORD))
     }
 
     private companion object {

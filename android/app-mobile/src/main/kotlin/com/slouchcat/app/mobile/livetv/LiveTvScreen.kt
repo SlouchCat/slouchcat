@@ -108,6 +108,7 @@ import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.design.isWideLayout
 import com.slouchcat.app.mobile.recordings.RecordingsSummary
 import com.slouchcat.app.mobile.recordings.recordingsArea
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.player.LiveAudioTrack
@@ -168,6 +169,10 @@ object LiveTvKeys {
     const val BAR_TV = "livetv-bar-tv"
     const val BAR_GUIDE = "livetv-bar-guide"
     const val BAR_RECORDINGS = "livetv-bar-recordings"
+
+    /** «Aufnehmen» in the frame of the picture and «● Aufnahme» beside «LIVE» (concept 32, 14.5). */
+    const val RECORD = "livetv-record"
+    const val RECORDING_MARK = "livetv-recording-mark"
 }
 
 /**
@@ -230,14 +235,14 @@ fun LiveTvScreen(
         val full = maxWidth > maxHeight
         val width = maxWidth
         if (full) {
-            Picture(ui, events, surface, clock, logo, full = true, listOpen, screenReader, onList = { listOpen = true }, onAudio = { audioOpen = true }, Modifier.fillMaxSize())
+            Picture(ui, events, surface, clock, logo, full = true, listOpen, screenReader, onList = { listOpen = true }, onAudio = { audioOpen = true }, Modifier.fillMaxSize(), recordings = shownRecordings)
             if (listOpen) ListPanel(ui, events, clock, logo, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)))
         } else {
             // E-M14: the picture over the list, the bar of «Fernsehen» stays.
             LiveTvBarFrame(LiveTvTarget.Channels, shownRecordings?.onAll != null, onSelect = { target -> barSelect(target, events, shownRecordings) }) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     // At least 16:9; a message at a large font makes it taller instead of cutting it.
-                    Picture(ui, events, surface, clock, logo, full = false, listOpen = false, screenReader, onList = {}, onAudio = { audioOpen = true }, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO)
+                    Picture(ui, events, surface, clock, logo, full = false, listOpen = false, screenReader, onList = {}, onAudio = { audioOpen = true }, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO, recordings = shownRecordings)
                     RecordingList(ui, events, clock, logo, shownRecordings, Modifier.weight(1f))
                 }
             }
@@ -400,6 +405,7 @@ private fun Picture(
     onAudio: () -> Unit,
     modifier: Modifier,
     minHeight: Dp = 0.dp,
+    recordings: LiveTvRecordings? = null,
 ) {
     val c = SlouchcatTheme.colors
     val notice = message(ui)
@@ -463,14 +469,14 @@ private fun Picture(
         } else if (full) {
             // The video player's fade.
             AnimatedVisibility(visible = shown, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-                LiveFrame(ui, events, clock, logo, full = true, loading, onList, onAudio, minHeight, shown)
+                LiveFrame(ui, events, clock, logo, full = true, loading, onList, onAudio, minHeight, shown, recordings = recordings)
             }
         } else {
             // Hochkant the frame sets the height of the picture area (at least 16:9), so its rows never
             // cover the buttons of the middle. It stays laid out while hidden and only fades (the video
             // player's fade spec): showing and hiding it never moves the picture or the list below.
             val alpha by animateFloatAsState(if (shown) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "")
-            LiveFrame(ui, events, clock, logo, full = false, loading, onList, onAudio, minHeight, shown, Modifier.alpha(alpha))
+            LiveFrame(ui, events, clock, logo, full = false, loading, onList, onAudio, minHeight, shown, Modifier.alpha(alpha), recordings)
         }
     }
 }
@@ -498,13 +504,19 @@ private fun LiveFrame(
     minHeight: Dp,
     shown: Boolean,
     modifier: Modifier = Modifier,
+    recordings: LiveTvRecordings? = null,
 ) {
     val info = ui.channel?.let { LiveNowNext.of(it, clock.now) }
+    val channel = ui.channel
     val tag = modifier.then(if (shown) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {})
     if (full) {
         PlayerFrame(
             top = { LiveTopRow(ui, events, logo, info, chipBelow = false) },
-            bottom = { LiveBottom(ui, events, info, clock, full = true, loading, onList, onAudio) },
+            bottom = {
+                LiveBottom(ui, events, info, clock, full = true, loading, onList, onAudio) {
+                    if (recordings != null && channel != null) RecordAction(channel, recordings, tool = true)
+                }
+            },
             modifier = tag,
         ) { Centre(ui, events, loading) }
     } else {
@@ -515,6 +527,7 @@ private fun LiveFrame(
             LiveTopRow(ui, events, logo, info, chipBelow = true) {
                 if (ui.audio.size > 1) SlouchcatIconButton(SlouchcatIcon.Audio, stringResource(R.string.liveTv_audioTrack), onAudio)
                 SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), events::onGuide)
+                if (recordings != null && channel != null) RecordAction(channel, recordings, tool = false)
             }
             Row(
                 Modifier.align(Alignment.CenterHorizontally).padding(vertical = CENTER_PAD),
@@ -539,11 +552,22 @@ private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -
     val c = SlouchcatTheme.colors
     val channel = ui.channel
     val live = ui.live
-    // 11.5: «LIVE» or the lag.
-    val chip: (@Composable () -> Unit)? = when {
+    // 11.5: «LIVE» or the lag; beside it «● Aufnahme» while the account records the programme now (B5).
+    val word: (@Composable () -> Unit)? = when {
         info != null && live.behind -> { { Badge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs))) } }
         live.playing -> { { Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent) } }
         else -> null
+    }
+    val recording = channel?.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording
+    val chip: (@Composable () -> Unit)? = if (!recording) {
+        word
+    } else {
+        {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                word?.invoke()
+                RecordingLiveMark(channel)
+            }
+        }
     }
     PlayerTopRow(stringResource(R.string.common_back), events::onBack, actions = actions) {
         // The logo stands before the two lines and spans both (owner, 16 December 2026); without one the lines start there.
@@ -608,7 +632,7 @@ private fun Centre(ui: LiveTvUi, events: LiveTvEvents, loading: Boolean) {
  * the course of the programme between its start and its end, «Danach», quer the tools.
  */
 @Composable
-private fun LiveBottom(ui: LiveTvUi, events: LiveTvEvents, info: LiveNowNext?, clock: LiveTvClock, full: Boolean, loading: Boolean, onList: () -> Unit, onAudio: () -> Unit) {
+private fun LiveBottom(ui: LiveTvUi, events: LiveTvEvents, info: LiveNowNext?, clock: LiveTvClock, full: Boolean, loading: Boolean, onList: () -> Unit, onAudio: () -> Unit, more: @Composable () -> Unit = {}) {
     val c = SlouchcatTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     val separator = stringResource(R.string.format_separator)
@@ -640,6 +664,7 @@ private fun LiveBottom(ui: LiveTvUi, events: LiveTvEvents, info: LiveNowNext?, c
                 if (ui.audio.size > 1) Tool(SlouchcatIcon.Audio, stringResource(R.string.liveTv_audioTrack), on = false, onClick = onAudio)
                 Tool(SlouchcatIcon.List, stringResource(R.string.liveTv_channelList), on = false, onClick = onList)
                 Tool(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), on = false, onClick = events::onGuide)
+                more()
             }
         }
     }

@@ -41,6 +41,12 @@ import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.browse.recordings.RecordingsUiState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.slouchcat.app.mobile.player.Tool
+import com.slouchcat.core.design.Badge
+import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconButton
 import com.slouchcat.core.design.SlouchcatTheme
@@ -100,12 +106,51 @@ internal fun RecordButton(channel: LiveChannel, canOpen: Boolean, onRecord: (Liv
 }
 
 /**
+ * «Aufnehmen» in the frame of the live picture (B5, 14.5): hochkant a round button at the end of the
+ * top row, quer a tool [tool] beside «Programmführer». It asks the same as the button of the line
+ * ([LiveTvRecordings.onRecord]): the sheet «Aufnehmen» for the programme now, «Aufnahme beenden»
+ * after the question where the server says `canEdit`, else «Aufnahme öffnen»; nothing where it
+ * could open nothing.
+ */
+@Composable
+internal fun RecordAction(channel: LiveChannel, recordings: LiveTvRecordings, tool: Boolean) {
+    val c = SlouchcatTheme.colors
+    val mark = channel.now?.recording
+    val stoppable = mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording && mark.canEdit == true
+    if (mark != null && !stoppable && recordings.onAll == null && recordings.onOpenMark == null) return
+    val label = when {
+        mark == null -> stringResource(R.string.liveTv_recordings_row_record, channel.name)
+        stoppable -> stringResource(R.string.liveTv_recordings_row_stop, channel.name)
+        else -> stringResource(R.string.liveTv_recordings_row_open, channel.name)
+    }
+    if (tool) {
+        val word = when {
+            mark == null -> R.string.liveTv_recordings_choice_record
+            stoppable -> R.string.liveTv_recordings_choice_stop
+            else -> R.string.liveTv_recordings_choice_open
+        }
+        Box(Modifier.testTag(LiveTvKeys.RECORD).semantics(mergeDescendants = true) { contentDescription = label }) {
+            Tool(SlouchcatIcon.Record, stringResource(word), on = mark != null) { recordings.onRecord(channel) }
+        }
+    } else {
+        SlouchcatIconButton(SlouchcatIcon.Record, label, onClick = { recordings.onRecord(channel) }, tint = if (mark != null) c.danger else c.tx, modifier = Modifier.testTag(LiveTvKeys.RECORD))
+    }
+}
+
+/** «● Aufnahme» beside «LIVE» while the account records the programme now (B5, 14.5); the screen reader reads its word. */
+@Composable
+internal fun RecordingLiveMark(channel: LiveChannel?) {
+    if (channel?.now?.recording?.state != LiveRecordingMark.State.LiveRecordingMarkStateRecording) return
+    Badge(stringResource(R.string.liveTv_recordings_player_liveMark), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record, modifier = Modifier.testTag(LiveTvKeys.RECORDING_MARK))
+}
+
+/**
  * The recordings of «Fernsehen» (concept 32, 14.2, 14.5, 14.8): the area's view model in the page
  * (one per session epoch, read again when the page comes back, L-2), the orders of the button
  * «Aufnehmen» and the sheets; each answer shows as a message and reads the marks of the list
  * again ([onChanged]). [openRecordings]: the page «Aufnahmen» at a tab, `null` without it;
  * [openMark]: the details of a marked recording by its id, [openRecording]: a card of the area
- * (its details or its series, B4); `null` without them.
+ * (its details or its series, B4); [play]: the player of a recording (B5); `null` without them.
  * `null` while the profile has no recordings (no folder, no right): the page stays as before (E-M9).
  */
 @Composable
@@ -118,6 +163,7 @@ fun liveTvRecordings(
     onChanged: () -> Unit,
     openMark: ((String) -> Unit)? = null,
     openRecording: ((LiveRecording) -> Unit)? = null,
+    play: ((LiveRecording, Boolean) -> Unit)? = null,
 ): LiveTvRecordings? {
     val epoch by session.epoch.collectAsStateWithLifecycle()
     val area = viewModel(key = "$AREA-$epoch") { RecordingsViewModel(session, repository) }
@@ -166,6 +212,7 @@ fun liveTvRecordings(
         }
     }
     if (!state.available) return null
+    val fromStart: ((LiveRecording) -> Unit)? = play?.let { start -> { recording -> start(recording, true) } }
     val events = remember(area) {
         object : RecordingEvents {
             override fun onStop(recording: LiveRecording) {
@@ -176,6 +223,9 @@ fun liveTvRecordings(
             override fun onDeleteRule(rule: LiveRecordingRule) = area.onDeleteRule(rule)
 
             override val open: ((LiveRecording) -> Unit)? = openRecording
+
+            // «Von Beginn ansehen» of a running card (B5).
+            override val play: ((LiveRecording) -> Unit)? = fromStart
         }
     }
     RecordingSheetHost(sheet, events, onClose = { sheet = null })
