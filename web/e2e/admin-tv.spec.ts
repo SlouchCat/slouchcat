@@ -210,6 +210,11 @@ test('add a list by file, sync it and remove it by keyboard; an address names it
     await expect(table.getByRole('rowheader', { name: `${NAME} neu` })).toHaveCount(0);
     await expect(page.locator('#content')).not.toContainText('{{');
 
+    // The removed row took its button along; the page gives the lost focus to its h1 only once
+    // the lists came anew and the dialog is gone (SourcesTab `remove`), after its message shows.
+    // Started before that, resetFocus is followed by it, and Tab walks on from the h1 instead of
+    // from the top of the page.
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeFocused();
     await resetFocus(page);
     await expectNoFocusTrap(page);
 

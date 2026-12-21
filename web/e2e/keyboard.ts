@@ -100,6 +100,11 @@ async function markLastTabbable(page: Page): Promise<void> {
  * No focus trap (P-15): from the current position, Tab must reach the last element of the page's
  * Tab sequence and then leave the page (Chromium moves focus to the browser UI, headless Firefox
  * keeps it on the last element) or wrap around. A trap cycles inside a region instead.
+ *
+ * The body is the end only once Tab was pressed. Before the first press it is where a walk
+ * starts (after `resetFocus`, on a page that just loaded): taken for the end there, the check
+ * returned without a single key. A page without any Tab stop has the focus on the body after
+ * the first press and passes.
  */
 export async function expectNoFocusTrap(page: Page, max = 80): Promise<void> {
   // A closing react-aria dialog stays in the DOM while its overlay plays the exit animation
@@ -109,13 +114,14 @@ export async function expectNoFocusTrap(page: Page, max = 80): Promise<void> {
   await expect(page.locator('[data-exiting]')).toHaveCount(0);
   await markLastTabbable(page);
   const seen: string[] = [];
-  for (let presses = 0; presses < max; presses += 1) {
-    const atEnd = await page.evaluate(
-      () =>
-        document.activeElement === document.body ||
-        document.activeElement?.hasAttribute('data-e2e-last-tabbable') === true,
-    );
-    if (atEnd) return;
+  for (let presses = 0; ; presses += 1) {
+    const at = await page.evaluate(() => {
+      const active = document.activeElement;
+      if (active?.hasAttribute('data-e2e-last-tabbable')) return 'last';
+      return !active || active === document.body ? 'body' : 'inside';
+    });
+    if (at === 'last' || (at === 'body' && presses > 0)) return;
+    if (presses === max) break;
     await page.keyboard.press('Tab');
     const now = await focused(page);
     seen.push(`${now.tag}:${now.name}`);

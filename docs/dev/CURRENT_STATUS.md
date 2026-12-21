@@ -3796,6 +3796,44 @@ diese Uhr vor (oder war die Sendung verschoben), nahm der Server die Sendung dav
   Ob genau diese Reihenfolge den einen roten Lauf auslöste, bleibt offen: Auf dem Weg des Tests läuft die Abmeldung
   auf dem Hauptfaden.
 
+## Prüfung «keine Fokusfalle» der e2e-Suite repariert (20. Dezember 2026)
+
+Der Helfer `expectNoFocusTrap` (`web/e2e/keyboard.ts`) nahm den Fokus auf `body` sofort für das Ende der
+Seite. Nach `resetFocus` drückte er deshalb kein einziges Mal Tab: An 42 Aufrufstellen (74 Aufrufe über
+beide Browser) prüfte «keine Fokusfalle» nichts, eine Seite mit echter Falle ging durch. Jetzt zählt `body`
+erst nach dem ersten Tab als Ende. Das Produkt (`web/src/**`) ist unverändert; **eine Fokusfalle fand die
+reparierte Prüfung nicht**.
+
+Was die Prüfung danach zeigte, alles im Test behoben, je Ursache ein Commit:
+
+- **Budget:** `home.spec.ts` («Meine Medien» und «Neu in …») braucht von oben 193 bis 213 Tab-Drücke (zehn
+  Reihen, vier Tab-Stopps je Karte), das Budget war 160; jetzt 400.
+- **Fokus nach dem Löschen oder einer Sammelaktion:** Die Seite setzt den verlorenen Fokus erst, wenn die
+  Listen neu da sind und der Dialog weg ist (h1 nach ALL-2 in Radio und Fernsehen, eine Zeile in der Sender-
+  und in der Gruppenliste).
+  Die Tests setzten den Fokus vorher zurück, der Gang begann dann mitten auf der Seite (3 von 15, 4 von 16,
+  8 von 26 Tab-Stopps). Sie warten jetzt auf diesen Fokus.
+- **Fokus nach einem Tastatur-Drop:** react-aria beendet einen Drop 50 ms danach
+  (`useDroppableCollection`) und gibt bis dahin der Liste den Fokus zurück, auch wenn sie ihn inzwischen
+  verlor. Auf einer schnellen Maschine begann der Gang in «Sender ordnen» deshalb in der linken Liste (9 von
+  15 Läufen in Chromium). Der Test wartet jetzt einen Timer in der Seite ab, der nach dem von react-aria
+  feuert, und dann auf den Fokus in der Liste. Die Tab-Stopps, die der Gang dort auslässt, sind Griff und
+  Auswahlbox der Zeilen: Im Grid erreicht man sie mit den Pfeiltasten, Tab verlässt das Grid.
+
+Belege: ganze Suite in einem Durchgang grün (`E2E_SHARDS=2 task ci:e2e:parallel`, 476 + 453 bestanden,
+Chromium und Firefox); die vier betroffenen Tests je zehnmal in beiden Browsern auf zwei Kernen, 80 von 80.
+
+**Offen:**
+
+- Nach einem Tastatur-Drop in «Sender ordnen» ist die abgelegte Zeile nur gewählt und fokussiert, wenn der
+  Server innert der 50 ms antwortet (in Chromium so gesehen); sonst steht der Fokus auf der ersten Zeile der
+  Liste, ohne Auswahl (in Firefox so gesehen). Keine Falle, aber uneinheitlich (`web/src/ui/DragList.tsx`).
+
+**Nachtrag, gleicher Tag:** Das knappe Budget in `home.spec.ts` («Tab: skip link, header, side navigation,
+hero, then the cards») ist angehoben, von 120 auf 200. Der Gang von der ersten Karte bis ans Ende der
+Startseite brauchte 86 bis 106 Tab-Drücke, je nach den Daten des Shards; derselbe Gang nach der Posterreihe
+weiter oben in der Datei hat seit je 200.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
