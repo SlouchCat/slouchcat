@@ -163,8 +163,11 @@
   justify-content: space-between;
 }
 
-/* The tab «Aufnahmen» (concept 32, 16). */
+/* The tab «Aufnahmen» (concept 32, 16). An e-mail address or a name breaks anywhere, but not
+   into a column of a few letters: below this width the table scrolls instead. */
 .wrapAnywhere {
+  display: block;
+  min-width: 10rem;
   overflow-wrap: anywhere;
 }
 

@@ -255,8 +255,11 @@
   font-size: var(--sc-font-size-sm);
 }
 
-/* An address or a long path breaks anywhere instead of widening the table. */
+/* An e-mail address breaks anywhere instead of widening the table, but not into a column of a
+   few letters: below this width the table scrolls instead. */
 .wrapAnywhere {
+  display: block;
+  min-width: 10rem;
   overflow-wrap: anywhere;
 }
 
