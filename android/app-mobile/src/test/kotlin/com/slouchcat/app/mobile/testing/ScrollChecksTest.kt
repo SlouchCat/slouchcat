@@ -3,6 +3,7 @@ package com.slouchcat.app.mobile.testing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,6 +39,42 @@ class ScrollChecksTest {
                         Box(Modifier.size(300.dp).clickable {}) { Text("two") }
                         Box(Modifier.size(64.dp).clickable {})
                     }
+                }
+            }
+        }
+        val failure = runCatching { compose.assertEveryControlLabelledAndTappableInLazyList("list") }.exceptionOrNull()
+        if (failure == null) fail("the control without a label passed")
+        assertTrue("$failure", failure is AssertionError && failure.message.orEmpty().contains("without a label"))
+    }
+
+    /** N-2 a: a control without a label between half and the whole height of the list is found, wherever it lies. */
+    @Test
+    fun aTallControlIsChecked() {
+        compose.setContent {
+            LazyColumn(Modifier.testTag("list")) {
+                // Half steps of the list (915 dp) would leave the second one cut at every stop.
+                item { Box(Modifier.size(64.dp, 1200.dp)) }
+                item { Box(Modifier.size(64.dp, 800.dp).clickable {}) }
+                item { Box(Modifier.size(64.dp, 500.dp).clickable {}) { Text("three") } }
+            }
+        }
+        val failure = runCatching { compose.assertEveryControlLabelledAndTappableInLazyList("list") }.exceptionOrNull()
+        if (failure == null) fail("the tall control without a label passed")
+        assertTrue("$failure", failure is AssertionError && failure.message.orEmpty().contains("without a label"))
+    }
+
+    /** N-2 b: a control without a label cut off at the right of a sideways row above the list is found. */
+    @Test
+    fun aControlCutOffSidewaysAboveTheListIsChecked() {
+        compose.setContent {
+            Column {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    Box(Modifier.size(300.dp, 64.dp).clickable {}) { Text("one") }
+                    Box(Modifier.size(300.dp, 64.dp).clickable {}) { Text("two") }
+                    Box(Modifier.size(64.dp).clickable {})
+                }
+                LazyColumn(Modifier.testTag("list")) {
+                    item { Box(Modifier.size(64.dp).clickable {}) { Text("in the list") } }
                 }
             }
         }
