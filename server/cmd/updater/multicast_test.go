@@ -1651,6 +1651,32 @@ func TestCompanionComposeOutputStaysInside(t *testing.T) {
 	}
 }
 
+// The project of the server cannot be read after an install that ended after a restart.
+func TestRaiseCompanionProjectUnreadable(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		on    bool
+		setup func(h *harness)
+		note  bool
+	}{
+		{"no container", true, func(h *harness) { h.fake.inspectFn = func(*fakeDocker) error { return errors.New("gone") } }, true},
+		{"outside with the companion", true, func(h *harness) { h.fake.c.Labels[labelConfigFiles] += ",/opt/x.yaml" }, true},
+		{"outside without the companion", false, func(h *harness) { h.fake.c.Labels[labelConfigFiles] += ",/opt/x.yaml" }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := mcHarness(t, tc.on)
+			tc.setup(h)
+			h.start()
+			if note := h.u.raiseCompanionOfServer(); strings.Contains(note, "was not updated") != tc.note || (note != "") != tc.note {
+				t.Errorf("note = %q", note)
+			}
+			if got := h.steps(); len(got) != 0 {
+				t.Errorf("compose calls = %q", got)
+			}
+		})
+	}
+}
+
 // An install recreates the companion after the healthy start of the server (concept 33 section
 // 3.5); a failure there does not fail it. Without the companion nothing of it is called.
 func TestInstallRaisesCompanion(t *testing.T) {

@@ -872,14 +872,19 @@ func (u *Updater) raiseCompanion(p Project) string {
 }
 
 // raiseCompanionOfServer is raiseCompanion for an install that ended after a restart of the updater.
+// When the project cannot be read, the note says so, unless the labels name no companion.
 func (u *Updater) raiseCompanionOfServer() string {
 	ctx, cancel := context.WithTimeout(u.ctx, commandTimeout)
 	defer cancel()
-	_, p, r := u.companionProject(ctx)
-	if r != nil {
+	c, p, r := u.companionProject(ctx)
+	if r == nil {
+		return u.raiseCompanion(p)
+	}
+	if files := configFiles(c); len(files) > 0 && !companionConfigured(files) {
 		return ""
 	}
-	return u.raiseCompanion(p)
+	u.log.Warn("updater: multicast companion not checked after the install", "err", r.Error())
+	return "the compose files of the server could not be read, so a multicast companion was not updated; if it is switched on, run docker compose up -d"
 }
 
 // pruneCompanionBackups leaves the companionKeep youngest env file backups of each of the two
