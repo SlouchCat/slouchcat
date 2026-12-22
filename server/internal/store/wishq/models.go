@@ -712,6 +712,11 @@ type LiveSourceGroup struct {
 	CreatedAt int64
 }
 
+type LiveSourceID struct {
+	One  int64
+	Last int64
+}
+
 type LiveWatchTime struct {
 	ProfileID int64
 	Quarter   int64

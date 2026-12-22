@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -579,4 +581,56 @@ func TestServiceWithoutSourcesStartsNothing(t *testing.T) {
 			t.Fatalf("channels: %v %v", l, err)
 		}
 	})
+}
+
+// TestSourceIDsNeverComeBack: the id of a deleted source, also of the newest and after a restart, goes to
+// no other one, whatever its kind; a browser that still shows the old source cannot touch a new draft.
+func TestSourceIDsNeverComeBack(t *testing.T) {
+	e, _, _ := panelEnv(t)
+	ctx := t.Context()
+	e.answer().set(listAddress, tvList)
+	seen := map[int64]string{}
+	made := func(what string, src model.LiveSource, err error) model.LiveSource {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if old := seen[src.ID]; old != "" {
+			t.Fatalf("%s has the id %d of the deleted %s", what, src.ID, old)
+		}
+		seen[src.ID] = what
+		return src
+	}
+	name, pass := "Quelle", xtreamPass
+	for range 2 {
+		for what, in := range map[string]model.LiveSourceInput{
+			"list":      {Address: ptr(listAddress), Setup: true},
+			"single":    {Address: ptr(testAddress(1)), Setup: true},
+			"multicast": {Address: ptr("udp://@239.1.1.1:5000"), Setup: true},
+			"guide":     {GuideHint: model.LiveGuideHintTV7},
+			"login":     {Setup: true, Xtream: &model.LiveXtreamInput{Server: xtreamServer, Username: xtreamUser, Password: &pass}},
+		} {
+			in.Name = &name
+			src, err := e.s.CreateSource(ctx, in)
+			made(what, src, err)
+			if err := e.s.DeleteSource(ctx, src.ID, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	old := slices.Max(slices.Collect(maps.Keys(seen)))
+	again := New(e.db, e.s.keys, discardLog()) // a restart: nothing is in memory
+	again.probeOpen, again.xtreamOff = e.s.probeOpen, true
+	if err := again.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer again.Stop()
+	src, err := again.CreateSource(ctx, model.LiveSourceInput{Name: &name, Address: ptr(testAddress(2)), Setup: true})
+	made("after a restart", src, err)
+	if err := again.DeleteSource(ctx, old, true); !errors.Is(err, model.ErrNotFound) {
+		t.Fatalf("old browser discards: %v", err)
+	}
+	if err := again.SaveSetup(ctx, old, model.LiveSetup{Step: 3}); !errors.Is(err, model.ErrNotFound) {
+		t.Fatalf("old browser stores its draft: %v", err)
+	}
 }

@@ -4,8 +4,10 @@
 -- Times are Unix milliseconds.
 
 -- name: InsertLiveSource :one
-INSERT INTO live_sources (kind, name, address_enc, origin, created_at, updated_at)
-VALUES ('stream', @name, @address_enc, @origin, @now, @now)
+-- The id of a deleted source never comes back (live_source_ids, migration 00118), here and in every
+-- other insert of a source.
+INSERT INTO live_sources (id, kind, name, address_enc, origin, created_at, updated_at)
+VALUES ((SELECT last + 1 FROM live_source_ids), 'stream', @name, @address_enc, @origin, @now, @now)
 RETURNING *;
 
 -- name: InsertLiveChannel :one
