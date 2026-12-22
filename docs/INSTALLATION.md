@@ -272,9 +272,9 @@ danach selbst; durch den Begleiter fliesst kein Paket. Ein Neustart des Begleite
 laufenden Sender.
 
 **Einschalten in der Verwaltung.** Hast du den Updater-Begleiter eingerichtet (Abschnitt 8, «Update per
-Knopf»), genügt ein Klick: Verwaltung → Fernsehen → Einstellungen, Karte «Multicast-Begleiter»,
-«Einschalten». Fügst du eine Quelle mit Multicast-Adressen hinzu, während der Begleiter aus ist, bietet dir
-die Verwaltung denselben Knopf gleich dort an. Den Knopf gibt es mit Konzept 33.
+Knopf»), genügt der Schalter unter Verwaltung → Fernsehen → Einstellungen, Karte «Multicast-Begleiter».
+Slouchcat fragt vor dem Schalten nach. Fügst du eine Quelle mit Multicast-Adressen hinzu, während der
+Begleiter aus ist, bietet dir die Verwaltung das Einschalten gleich dort an («Begleiter einschalten»).
 
 - Slouchcat startet dafür kurz neu. **Laufende Wiedergaben brechen ab.**
 - Der Updater-Begleiter holt `compose.multicast.yaml` aus dem Release, legt den Ordner `multicast/` an,
@@ -284,10 +284,10 @@ die Verwaltung denselben Knopf gleich dort an. Den Knopf gibt es mit Konzept 33.
 - Er braucht dafür eine Zeile `COMPOSE_FILE=` in `.env`, die genau die Dateien nennt, mit denen Slouchcat
   gerade läuft, als einfache Namen mit `:` dazwischen. Wer die Dateien mit `-f` aufzählt, richtet den
   Begleiter von Hand ein. Kann der Updater-Begleiter nicht schalten, nennt die Karte den Grund.
-- Die Schnittstellen stellst du auch mit dem Knopf in `.env` ein (`SLOUCHCAT_MULTICAST_INTERFACES`, siehe
+- Die Schnittstellen stellst du auch mit dem Schalter in `.env` ein (`SLOUCHCAT_MULTICAST_INTERFACES`, siehe
   unten). Leer gilt die Schnittstelle mit der Standardroute.
 
-«Ausschalten» auf derselben Karte macht es rückgängig, mit demselben kurzen Neustart. Die Zusatzdatei und der
+Derselbe Schalter macht es rückgängig, mit demselben kurzen Neustart. Die Zusatzdatei und der
 Ordner `multicast/` bleiben liegen.
 
 **Einrichten von Hand.** Ohne Updater-Begleiter, im Ordner von Slouchcat:
@@ -381,7 +381,7 @@ die Meldung nennt es. Das kann der Updater-Begleiter mit Konzept 33. Das Update 
 führt noch der alte aus: Hattest du den Multicast-Begleiter schon vorher, ruf danach einmal
 `docker compose up -d` auf. Beim Update von Hand zieht `docker compose up -d` ihn ohnehin mit.
 
-**Entfernen.** Mit dem Knopf «Ausschalten», oder von Hand: `compose.multicast.yaml` aus `COMPOSE_FILE`
+**Entfernen.** Mit dem Schalter auf der Karte, oder von Hand: `compose.multicast.yaml` aus `COMPOSE_FILE`
 streichen, dann
 
 ```bash
@@ -467,14 +467,24 @@ Container neu starten (`docker compose up -d`).
 
 Aufnahmen von Fernsehen (Konzept 32) speichert Slouchcat in **einem eigenen Ordner**, nie in einer
 Bibliothek und nie unter `/media`, das nur lesbar eingehängt ist. Ohne Aufnahmeordner ist die
-Aufnahmefunktion aus. Den Ordner hängst du mit einer Zusatzdatei schreibbar unter `/recordings` ein:
+Aufnahmefunktion aus, und in den Apps erscheint nichts davon. Wie man aufnimmt, steht in
+`docs/benutzer/aufnahmen.md`.
+
+**Einrichten.** Den Ordner hängst du mit einer Zusatzdatei schreibbar unter `/recordings` ein. Hol sie im
+Ordner von Slouchcat und leg den Aufnahmeordner an, **bevor** du startest:
 
 ```bash
 curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.recordings.yaml
+sudo mkdir -p /srv/aufnahmen
+sudo chown 1000:1000 /srv/aufnahmen   # deine Werte aus PUID und PGID
 ```
 
-In `.env` hängst du die Datei hinten an deine `COMPOSE_FILE`-Zeile an und nennst den Ordner auf deinem
-Rechner. `/recordings` gehört zu den freigegebenen Wurzeln:
+Fehlt der Ordner beim Start, legt ihn Docker an, und er gehört `root`: Der Server darf dann nicht darin
+schreiben. Beim ersten Mal muss er ganz leer sein. Auf einer eigenen Platte nimmst du darum einen
+Unterordner, nicht ihre oberste Ebene, wo oft schon `lost+found` liegt.
+
+In `.env` nennst du die Datei in deiner `COMPOSE_FILE`-Zeile, dazu den Ordner auf deinem Rechner.
+`/recordings` gehört zu den freigegebenen Wurzeln:
 
 ```bash
 COMPOSE_FILE=compose.yaml:compose.recordings.yaml
@@ -484,18 +494,42 @@ RECORDINGS_DIR=/srv/aufnahmen
 SLOUCHCAT_BROWSE_ROOTS=/media,/recordings
 ```
 
-Danach `docker compose up -d`. Den Ordner legst du als Administrator über die Schnittstelle fest
-(`PUT /api/v1/admin/live/recordings/settings` mit der Wurzel aus «Durchsuchen …» und dem Pfad darunter);
-eine Seite in der Verwaltung folgt mit einer späteren Stufe. Dort stellst du auch das Kontingent ein:
-ab Werk 50 GB je Konto, für einzelne Konten ein eigener Wert zwischen 1 und 100 000 GB.
+Stehen in der Zeile schon andere Dateien, bleiben sie stehen. Nutzt du den Updater-Begleiter (Abschnitt 8),
+steht `compose.updater.yaml` **am Schluss**, zum Beispiel
+`COMPOSE_FILE=compose.yaml:compose.intel.yaml:compose.recordings.yaml:compose.updater.yaml`. Hast du in
+`SLOUCHCAT_BROWSE_ROOTS` schon eigene Wurzeln, ergänzt du dort nur `,/recordings`.
+
+Danach `docker compose up -d`. Den Ordner legst du als Administrator in der Verwaltung fest: Verwaltung →
+Fernsehen → Aufnahmen, «Ordner wählen». Auf derselben Seite stellst du das Kontingent ein: ab Werk 50 GB je
+Konto, für einzelne Konten ein eigener Wert zwischen 1 und 100 000 GB.
+
+**Bestehende Installation.** Aufnahmen gibt es ab Fassung 1.61.0. Update zuerst Slouchcat wie gewohnt
+(Abschnitt 8). Auch der Updater-Begleiter legt dabei die neue Zusatzdatei **nicht** an: Er ersetzt nur
+Dateien, die schon in deiner `COMPOSE_FILE`-Zeile stehen. Geh danach die Schritte oben einmal von Hand durch
+und ruf `docker compose up -d` auf. Ab dann gehört `compose.recordings.yaml` zu den Dateien, die der
+Updater-Begleiter kennt und bei späteren Updates nachzieht, sofern du sie nicht selbst geändert hast.
+
+**Plätze beim Anbieter.** Jeder Sender, den Slouchcat empfängt, belegt einen Empfangsplatz seiner Quelle,
+beim Schauen wie beim Aufnehmen. Wer denselben Sender schaut, der gerade aufgenommen wird, teilt den Empfang
+und braucht keinen zweiten Platz. Viele Zugänge erlauben nur **einen** Platz. Dann gilt:
+
+- Solange eine Aufnahme läuft, lässt sich kein anderer Sender dieses Zugangs schauen; Slouchcat meldet, dass
+  alle Plätze belegt sind.
+- Schaut beim Beginn einer Aufnahme jemand einen anderen Sender, wird er nicht verdrängt: Die Aufnahme wartet
+  auf den Platz, und der Anfang kann fehlen.
+- Eine laufende Aufnahme behält ihren Platz bis zu ihrem Ende, **auch wenn die Quelle gestört ist** und
+  nichts ankommt. Der Server versucht es so lange weiter. Den Platz frei macht nur, wer die Aufnahme beendet:
+  das Profil, das sie angelegt hat, oder das Hauptprofil des Kontos.
+
+Erlaubt dein Anbieter mehr Plätze, trägst du die Zahl an der Quelle ein (Verwaltung → Fernsehen → Quellen).
 
 **Was der Server prüft.** Bevor er einen Ordner übernimmt, prüft er sechs Dinge, ohne dabei etwas zu
 schreiben: Der Ordner liegt unter einer freigegebenen Wurzel (auch nach Auflösen symbolischer Links), er ist
 nicht `/` und weder gleich, in noch über `/config`, dem Cache oder dem Pause-Speicher, er ist weder gleich,
 in noch über einem Bibliotheksordner, er besteht und ist ein echter Ordner, er ist leer oder trägt schon die
 Marke dieser Installation (und liegt in keinem Ordner, der selbst eine Marke trägt), und der Server darf darin
-schreiben. Fällt eine Prüfung durch, antwortet die
-Schnittstelle mit `recording_folder_invalid` und nennt die Prüfung; nichts wird gespeichert. Umgekehrt lehnt
+schreiben. Fällt eine Prüfung durch, nennt die
+Verwaltung sie, und nichts wird gespeichert. Umgekehrt lehnt
 die Verwaltung eine neue Bibliothek gleich, in oder über dem Aufnahmeordner ab. Zwei Hinweise halten den
 Ordner nicht auf: wenn Gruppe oder andere darin schreiben dürfen (auf einer NAS-Freigabe üblich), und wenn er
 auf demselben Dateisystem wie `/config` oder der Cache liegt. Dann kann ein voller Aufnahmeordner auch den
@@ -929,6 +963,10 @@ Zu einer ehrlichen Anleitung gehört, was in dieser Fassung **nicht** nachgewies
   weiter; einen echten Beitritt hat erst eine Installation mit Begleiter. Ob der Begleiter ohne
   besondere Rechte beitritt und der übergebene Socket im Server empfängt, auch bei Docker in einem
   LXC-Container, ist nicht geprüft.
+- **Aufnahmen von Fernsehen auf Handy und Fernseher.** Die Seiten der Apps sind mit Tests ohne Gerät
+  geprüft, die Dateien und ihre Umwandlung mit künstlichen Strömen. Ob Handy und Android TV eine Aufnahme
+  abspielen, auch eine laufende, ist an keinem Gerät nachgewiesen. Wie viele Aufnahmen zugleich eine Platte
+  trägt, ist nicht gemessen.
 - **Pause beim Fernsehen über den Server.** Geprüft mit Tests gegen künstliche Ströme. Wie viele Pausen
   zugleich eine Platte oder ein tmpfs trägt und wie sich Browser, Handy und Fernseher dabei verhalten, ist
   nicht gemessen.
@@ -950,6 +988,8 @@ Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis s
 | «Multicast unterbrochen» nach einigen Minuten | IGMP-Snooping ohne Querier an der Bridge oder am Switch (Abschnitt «Fernsehen über Multicast») |
 | Pause beim Fernsehen wird abgelehnt, der Pause-Speicher steht auf «Nicht brauchbar» | Der Ordner aus `SLOUCHCAT_LIVE_PAUSE_DIR` liegt unter `/config` oder in einer Bibliothek, oder er gehört nicht dem Benutzer aus `PUID`/`PGID`; das Protokoll nennt den Grund (Abschnitt «Pause beim Fernsehen») |
 | Pause beim Fernsehen ist schnell «voll» | Budget oder Höchstdauer in der Verwaltung zu klein, zu wenig Platz (der Server lässt 2 GiB frei; ein tmpfs braucht diese 2 GiB zusätzlich), oder der Ordner ist zu langsam |
+| Der Aufnahmeordner lässt sich nicht wählen | Er gehört `root` statt dem Benutzer aus `PUID`/`PGID`, er ist nicht leer, oder `/recordings` fehlt in `SLOUCHCAT_BROWSE_ROOTS` (Abschnitt «Aufnahmen von Fernsehen») |
+| Eine Aufnahme wartet, oder ein Sender meldet belegte Plätze | Der Zugang hat keinen freien Empfangsplatz; auch eine gestörte Aufnahme behält ihren bis zum Ende (Abschnitt «Aufnahmen von Fernsehen») |
 | Sender «Nur im Heimnetz» fehlen zu Hause | Der Reverse Proxy fehlt in `SLOUCHCAT_TRUSTED_PROXIES`, oder die Geräte gehen über einen fremden Proxy (Abschnitt «Fernsehen ‹Nur im Heimnetz›») |
 | Passwort vergessen | Es gibt keinen Zurücksetz-Weg von aussen. Die Sicherung zurückspielen oder die Datenbank in `config/` neu anlegen lassen (dann ist die Sammlung neu einzulesen) |
 
