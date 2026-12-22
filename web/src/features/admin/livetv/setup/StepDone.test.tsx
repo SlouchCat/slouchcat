@@ -18,6 +18,7 @@ const member = (channelId: number, name: string): LiveListMember => ({
   quality: 'HD',
   epgMode: 'none',
   enabled: true,
+  multicast: true,
   missing: false,
   hasLogo: false,
 });
