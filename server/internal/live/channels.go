@@ -99,10 +99,15 @@ func adminChannelRow(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
 
 // adminChannelByID returns one channel, model.ErrNotFound when unknown.
 func (s *Service) adminChannelByID(ctx context.Context, id int64) (liveq.ListLiveAdminChannelsRow, error) {
+	return readAdminChannel(ctx, liveq.New(s.db.Read), id)
+}
+
+// readAdminChannel is adminChannelByID as q sees it.
+func readAdminChannel(ctx context.Context, q *liveq.Queries, id int64) (liveq.ListLiveAdminChannelsRow, error) {
 	if id < 1 {
 		return liveq.ListLiveAdminChannelsRow{}, model.ErrNotFound
 	}
-	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{ID: id})
+	rows, err := q.ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{ID: id})
 	if err != nil {
 		return liveq.ListLiveAdminChannelsRow{}, fmt.Errorf("live: get channel: %w", err)
 	}
@@ -115,32 +120,28 @@ func (s *Service) adminChannelByID(ctx context.Context, id int64) (liveq.ListLiv
 // UpdateChannel answers updateLiveChannel: the own name (empty: the name from the source), the
 // number (unique, 1 to 99999), the groups (replaced as a set, empty: none; an unknown group is
 // model.ErrNotFound; neither groups nor on for a source with a draft, SaveLists), on and off and keeping warm (at most the slots of the login minus one, none on
-// a login with one slot, 7.2 and 7.3), and the quality (EntryID, switchQuality).
+// a login with one slot, 7.2 and 7.3), and the quality (EntryID, switchQuality). The row is read inside
+// the write, so a change another request stored just before stays.
 func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChannelInput) (model.LiveAdminChannel, error) {
-	r, err := s.adminChannelByID(ctx, id)
-	if err != nil {
+	if _, err := s.adminChannelByID(ctx, id); err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	p := liveq.UpdateLiveChannelAdminParams{OwnName: r.OwnName, Number: r.Number, Enabled: r.Enabled,
-		KeepWarm: r.KeepWarm, ID: id}
 	var verr *model.ValidationError
-	var refused error // keep_warm_exceeds_slots, after the invalid values
+	var ownName sql.NullString // with Name set
 	if in.Name != nil {
 		name := model.CleanDeviceName(*in.Name, 0)
 		switch {
 		case name == "":
-			p.OwnName = sql.NullString{}
+			// the name from the source
 		case utf8.RuneCountInString(name) > nameMaxLen:
 			verr = verr.Add("name", "too_long")
 		default:
-			p.OwnName = sql.NullString{String: name, Valid: true}
+			ownName = sql.NullString{String: name, Valid: true}
 		}
 	}
 	if in.Number != nil {
-		if n := *in.Number; n < 1 || n > numberMax {
+		if n := *in.Number; n < 1 || n > numberMax { // taken or not: inside the write
 			verr = verr.Add("number", "invalid_value")
-		} else {
-			p.Number = sql.NullInt64{Int64: int64(n), Valid: true} // taken or not: inside the write
 		}
 	}
 	var groupIDs []int64 // the new set without repeats, with GroupIDs set
@@ -155,21 +156,30 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 			}
 		}
 	}
-	if in.Enabled != nil {
-		p.Enabled = boolInt(*in.Enabled)
-	}
-	if in.KeepWarm != nil {
-		p.KeepWarm = boolInt(*in.KeepWarm)
-		if *in.KeepWarm && r.KeepWarm == 0 {
-			refused = s.keepWarmRefused("keepWarm", []int64{id})
-		}
-	}
 	if verr != nil {
 		return model.LiveAdminChannel{}, verr
 	}
 	// The groups and the number are checked inside the write, so a group deleted or a number taken
 	// meanwhile answers 404 or number_taken, not a failed write.
-	err = s.tx(ctx, func(q *liveq.Queries) error {
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		r, err := readAdminChannel(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		p := liveq.UpdateLiveChannelAdminParams{OwnName: r.OwnName, Number: r.Number, Enabled: r.Enabled,
+			KeepWarm: r.KeepWarm, ID: id}
+		if in.Name != nil {
+			p.OwnName = ownName
+		}
+		if in.Number != nil {
+			p.Number = sql.NullInt64{Int64: int64(*in.Number), Valid: true}
+		}
+		if in.Enabled != nil {
+			p.Enabled = boolInt(*in.Enabled)
+		}
+		if in.KeepWarm != nil {
+			p.KeepWarm = boolInt(*in.KeepWarm)
+		}
 		if free, err := withoutDrafts(ctx, q, []int64{id}); err != nil {
 			return err
 		} else if len(free) == 0 {
@@ -194,11 +204,11 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 				return &model.LiveFieldError{Field: "number", Code: model.LiveNumberTaken}
 			}
 		}
-		if refused != nil {
-			return refused
-		}
-		// Again against the database: two requests at once must not keep more than the slots allow.
+		// Also against the database: two requests at once must not keep more than the slots allow.
 		if in.KeepWarm != nil && *in.KeepWarm && r.KeepWarm == 0 {
+			if err := s.keepWarmRefused("keepWarm", []int64{id}); err != nil {
+				return err
+			}
 			if err := s.keepWarmRefusedTx(ctx, q, "keepWarm", []int64{id}); err != nil {
 				return err
 			}
