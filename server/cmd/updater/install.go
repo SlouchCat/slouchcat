@@ -369,12 +369,7 @@ func (u *Updater) project(c Container) (Project, *refusal) { return u.projectOf(
 // projectOf reads the compose labels of the container name and checks that every file lies
 // inside the deploy folder (ADR 0024 points 5 and 6).
 func (u *Updater) projectOf(c Container, name string) (Project, *refusal) {
-	p := Project{Name: c.Labels[labelProject], WorkingDir: c.Labels[labelWorkingDir]}
-	for f := range strings.SplitSeq(c.Labels[labelConfigFiles], ",") {
-		if f = strings.TrimSpace(f); f != "" {
-			p.ConfigFiles = append(p.ConfigFiles, f)
-		}
-	}
+	p := Project{Name: c.Labels[labelProject], WorkingDir: c.Labels[labelWorkingDir], ConfigFiles: configFiles(c)}
 	if p.Name == "" || p.WorkingDir == "" || len(p.ConfigFiles) == 0 {
 		return Project{}, refuse(updater.CodeNoComposeLabels, "container %s was not started by docker compose", name)
 	}
@@ -388,14 +383,33 @@ func (u *Updater) projectOf(c Container, name string) (Project, *refusal) {
 		// label then.
 		p.EnvFiles = []string{filepath.Join(p.WorkingDir, ".env")}
 	}
-	// The working folder counts too: relative paths of the compose files (./config, ./cache)
-	// resolve against it, and only the deploy folder is mounted at the host's path.
-	for _, f := range append(append([]string{p.WorkingDir}, p.ConfigFiles...), p.EnvFiles...) {
-		if !inside(u.cfg.deployDir, f) {
-			return Project{}, refuse(updater.CodeOutsideDeployDir, "%s lies outside SLOUCHCAT_DEPLOY_DIR %s", f, u.cfg.deployDir)
-		}
+	if r := u.insideDeploy(p); r != nil {
+		return Project{}, r
 	}
 	return p, nil
+}
+
+// configFiles returns the compose files the labels of c name.
+func configFiles(c Container) []string {
+	var files []string
+	for f := range strings.SplitSeq(c.Labels[labelConfigFiles], ",") {
+		if f = strings.TrimSpace(f); f != "" {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
+// insideDeploy refuses a project with a file outside the deploy folder. The working folder counts
+// too: relative paths of the compose files (./config, ./cache) resolve against it, and only the
+// deploy folder is mounted at the host's path.
+func (u *Updater) insideDeploy(p Project) *refusal {
+	for _, f := range append(append([]string{p.WorkingDir}, p.ConfigFiles...), p.EnvFiles...) {
+		if !inside(u.cfg.deployDir, f) {
+			return refuse(updater.CodeOutsideDeployDir, "%s lies outside SLOUCHCAT_DEPLOY_DIR %s", f, u.cfg.deployDir)
+		}
+	}
+	return nil
 }
 
 // run carries an accepted install through; s is its state in the phase backing_up.
