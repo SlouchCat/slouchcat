@@ -175,7 +175,8 @@ type Service struct {
 	reloadBetween  func()
 	// txBegin runs once, before the next write transaction; atomic, as the loop of the service
 	// writes in its own goroutine while a test sets it.
-	txBegin atomic.Pointer[func()]
+	// txDone runs once, right after the next commit of a write transaction, as txBegin.
+	txBegin, txDone atomic.Pointer[func()]
 	// guideFail is the class of the last failed load of each programme source and the first
 	// failed load after the last good one (13.2), guarded by mu; in memory only.
 	guideFail map[int64]guideFailure

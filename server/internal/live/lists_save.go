@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 	"unicode/utf8"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -25,7 +26,8 @@ import (
 // Unknown references, and missing entries not in television, are left out. The channels of a source with
 // a draft come into a list only with that source as in.SourceID (changes invalid_value).
 //
-// Afterwards the catalog is reloaded and the grants of the sources concerned adopted, the logos of
+// Afterwards, also when the request ended meanwhile and without an error of its own (afterSave), the
+// catalog is reloaded and the grants of the sources concerned adopted, the logos of
 // removed channels go, and with new channels, mappings or the end of a draft every programme source is
 // read anew (byHand: an unchanged file would bring the new channels no programmes) and the logo job runs.
 // list_version of a source goes up with a channel that came or left and with the end of its draft.
@@ -67,45 +69,64 @@ func (s *Service) SaveLists(ctx context.Context, in model.LiveListsSave) (model.
 	}
 	out := p.saved()
 	out.Created = done.created
-	return out, s.afterSave(ctx, p, done, &out)
+	s.afterSave(ctx, p, done, &out)
+	return out, nil
 }
 
-// afterSave does what follows the commit of SaveLists and fills the open network proposals.
-func (s *Service) afterSave(ctx context.Context, p *listsPlan, done listsDone, out *model.LiveListsSaved) error {
-	s.list.touch()
-	s.removeLogos(ctx, done.removed)
-	s.dropSuggestions(done.mapped, nil)
-	if len(p.sources) == 0 { // only names, order and places
-		if err := s.reload(ctx); err != nil {
-			return err
-		}
-	}
-	for _, id := range p.sources {
-		if err := s.reloadAdopting(ctx, id); err != nil {
-			return err
-		}
-	}
-	if len(done.mapped) > 0 {
-		s.refreshNowNext(ctx) // «Ohne Programm lassen» at once, the rest with the load
-	}
+// afterSaveTime bounds what follows the commit of a save.
+const afterSaveTime = 30 * time.Second
+
+// afterCommit is the context of what follows a commit: the request may have ended, what is stored still
+// needs its jobs, the catalog and the grants.
+func afterCommit(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), afterSaveTime)
+}
+
+// logAfterSave logs a step after the commit that failed; the answer stays that of the save. No address
+// reaches the log.
+func (s *Service) logAfterSave(ctx context.Context, step string, err error) {
+	s.log.WarnContext(ctx, "after saving the channel lists: "+step+" failed", "err", urlShaped.ReplaceAllString(err.Error(), redacted))
+}
+
+// afterSave does what follows the commit of SaveLists and fills the open network proposals. The jobs
+// come first: nothing that fails later, nor a request that ended, keeps the new channels without
+// programmes and logos.
+func (s *Service) afterSave(ctx context.Context, p *listsPlan, done listsDone, out *model.LiveListsSaved) {
+	ctx, cancel := afterCommit(ctx)
+	defer cancel()
 	if out.Added > 0 || len(done.mapped) > 0 || p.endsDraft {
 		if err := s.loadGuidesAfterSave(ctx); err != nil {
-			return err
+			s.logAfterSave(ctx, "queueing the programme load", err)
 		}
 	}
 	if out.Added > 0 {
 		s.queueLogos(ctx)
 	}
+	s.list.touch()
+	s.removeLogos(ctx, done.removed)
+	s.dropSuggestions(done.mapped, nil)
+	if len(p.sources) == 0 { // only names, order and places
+		if err := s.reload(ctx); err != nil {
+			s.logAfterSave(ctx, "the reload", err)
+		}
+	}
+	for _, id := range p.sources {
+		if err := s.reloadAdopting(ctx, id); err != nil {
+			s.logAfterSave(ctx, "adopting the grants", err)
+		}
+	}
+	if len(done.mapped) > 0 {
+		s.refreshNowNext(ctx) // «Ohne Programm lassen» at once, the rest with the load
+	}
 	grants, err := s.ListGrants(ctx)
 	if err != nil {
-		return err
+		s.logAfterSave(ctx, "reading the grants", err)
 	}
 	for _, g := range grants.Proposals {
 		if slices.Contains(p.sources, g.SourceID) {
 			out.NetworkOpen = append(out.NetworkOpen, model.LiveOpenGrant{SourceID: g.SourceID, Kind: g.Kind, Count: len(g.Items)})
 		}
 	}
-	return nil
 }
 
 // withoutDrafts leaves out the channels of sources with a draft: until it is saved, nothing but SaveLists

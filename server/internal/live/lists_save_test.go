@@ -1,9 +1,12 @@
 package live
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -623,5 +626,90 @@ func TestDeleteOnlySetup(t *testing.T) {
 	}
 	if err := e.s.DeleteSource(ctx, 1, false); err != nil || there(1) {
 		t.Fatalf("saved source without onlySetup: %v", err)
+	}
+}
+
+// abandonedSave is a fixture whose source 1 has the group of entry 501 granted at another source, with
+// the logo job on, and a context that ends right after the commit that brings entry 501 in.
+func abandonedSave(t *testing.T) (*env, context.Context) {
+	t.Helper()
+	e := listFixture(t, WithCacheDir(t.TempDir()), WithLogoRecoder(&fakeRecoder{}))
+	e.s.o.queue = jobs.NewQueue(e.db.Write, time.Now)
+	addr, err := e.s.keys.Encrypt("udp://@239.1.1.1:5000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dbExec(t, e, `UPDATE live_source_entries SET stream_url_enc = ? WHERE id = 501`, addr)
+	dbExec(t, e, `INSERT INTO live_grants (source_id, kind, state, ip, port, scheme, decided_at) VALUES (3, 'multicast', 'granted', '239.1.1.1', 5000, 'udp', 1)`)
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	var stop func()
+	stop = func() {
+		var n int
+		if err := e.db.Read.QueryRow(`SELECT count(*) FROM live_channels WHERE entry_id = 501`).Scan(&n); err != nil || n == 0 {
+			e.s.txDone.Store(&stop) // a write of the service itself, not the save
+			return
+		}
+		cancel()
+	}
+	e.s.txDone.Store(&stop)
+	return e, ctx
+}
+
+// wantFollowUps: the jobs of a save wait, and its source took over the grant.
+func wantFollowUps(t *testing.T, e *env) {
+	t.Helper()
+	for _, typ := range []string{JobEpgLoad, JobLogosFetch} {
+		if n := sqlText(t, e, `SELECT count(*) FROM jobs WHERE type = ? AND state = 'queued'`, typ); n != "1" {
+			t.Errorf("%s jobs %s, want 1", n, typ)
+		}
+	}
+	if n := sqlText(t, e, `SELECT count(*) FROM live_grants WHERE source_id = 1 AND state = 'granted'`); n != "1" {
+		t.Errorf("%s adopted grants, want 1", n)
+	}
+	if e.s.channelOf(1100) == nil || len(e.s.cat.Load().bySource[1]) != 6 {
+		t.Error("the catalog is the old one")
+	}
+}
+
+// TestSaveListsAbandoned: a request that ends right after the commit is saved: the answer says so, the
+// jobs wait and the grants are adopted.
+func TestSaveListsAbandoned(t *testing.T) {
+	e, ctx := abandonedSave(t)
+	res, err := e.s.SaveLists(ctx, model.LiveListsSave{Changes: model.LiveListChanges{
+		Lists: []model.LiveListChange{{LiveListKey: inList(21), Add: entryRefs(501)}}}})
+	if err != nil || res.Added != 1 || ctx.Err() == nil {
+		t.Fatalf("saved: %+v %v, request %v", res, err, ctx.Err())
+	}
+	wantFollowUps(t, e)
+}
+
+// TestApplyAbandoned is the same for «Übernehmen» of the channel list.
+func TestApplyAbandoned(t *testing.T) {
+	e, ctx := abandonedSave(t)
+	res, err := e.s.ApplySourceList(ctx, 1, model.LiveListApply{Steps: []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{501}}}})
+	if err != nil || res.Added != 1 {
+		t.Fatalf("applied: %+v %v", res, err)
+	}
+	wantFollowUps(t, e)
+}
+
+// TestSaveListsFollowUpFails: what fails after the commit is logged, without an address; the answer is
+// that of the save and the jobs wait.
+func TestSaveListsFollowUpFails(t *testing.T) {
+	e, _ := abandonedSave(t)
+	var log bytes.Buffer
+	e.s.log = slog.New(slog.NewTextHandler(&log, nil))
+	dbExec(t, e, `CREATE TRIGGER refuse BEFORE INSERT ON live_grants BEGIN SELECT RAISE(ABORT, 'udp://geheim.example:5000 refused'); END`)
+	res, err := e.s.SaveLists(t.Context(), model.LiveListsSave{Changes: model.LiveListChanges{
+		Lists: []model.LiveListChange{{LiveListKey: inList(21), Add: entryRefs(501)}}}})
+	if err != nil || res.Added != 1 {
+		t.Fatalf("saved: %+v %v", res, err)
+	}
+	if n := sqlText(t, e, `SELECT count(*) FROM jobs WHERE type IN (?, ?) AND state = 'queued'`, JobEpgLoad, JobLogosFetch); n != "2" {
+		t.Errorf("%s jobs, want 2", n)
+	}
+	if !strings.Contains(log.String(), "after saving the channel lists") || strings.Contains(log.String(), "geheim.example") {
+		t.Errorf("log %q", log.String())
 	}
 }

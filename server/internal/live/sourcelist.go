@@ -1159,14 +1159,16 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 	if err != nil {
 		return model.LiveListApplied{}, err
 	}
-	s.list.touch()
-	s.removeLogos(ctx, removed)
-	if err := s.reloadAdopting(ctx, sourceID); err != nil {
-		return model.LiveListApplied{}, err
-	}
+	ctx, cancel := afterCommit(ctx) // as afterSave: stored is stored, the jobs first
+	defer cancel()
 	if out.Added > 0 { // «Danach» as after a sync: the programme sources, then the logos
 		s.afterSync(ctx, model.LiveSyncResult{Offered: out.Added})
 		s.queueLogos(ctx)
+	}
+	s.list.touch()
+	s.removeLogos(ctx, removed)
+	if err := s.reloadAdopting(ctx, sourceID); err != nil {
+		s.logAfterSave(ctx, "adopting the grants", err)
 	}
 	return out, nil
 }
