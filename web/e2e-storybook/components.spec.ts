@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-// One screenshot per story of web/src/ui (A-2), compared with the committed baseline in
+// One screenshot per story of web/src/ui (A-2) and of the stories beside a feature
+// (src/features/**/*.stories.tsx: the multicast companion's card), compared with the committed baseline in
 // __screenshots__/ (maxDiffPixelRatio 0.001, storybook.config.ts). A story tagged `press:<keys>`
 // (keys joined by '+') is shot after those key presses, for focus states: a real key press is the
 // only way to get :focus-visible exactly as a viewer sees it.
