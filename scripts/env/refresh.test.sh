@@ -114,7 +114,9 @@ case "$cmd" in
         # bash -c '<cd and docker compose>' _ <deploy> <compose args...>
         shift 4; [ "$1" = /opt/slouchcat/deploy ] || exit 97; shift
         case "$1" in
-          down) knob down_noop || rm -f "$FAKE_DIR/stack$id.up" ;;
+          down)
+            envval "$d/.env" COMPOSE_FILE >"$FAKE_DIR/down$id.list"
+            knob down_noop || rm -f "$FAKE_DIR/stack$id.up" ;;
           up)
             ! knob up_fails || exit 1
             touch "$FAKE_DIR/stack$id.up"
@@ -502,11 +504,17 @@ expect_path "2 dev gets no updater folder" "$T192/updater" missing
 expect_path "2 dev gets no compose.updater.yaml" "$T192/compose.updater.yaml" missing
 expect_path "2 nor compose.podcasts.yaml" "$T192/compose.podcasts.yaml" missing
 expect_out "2 names what is not copied" 'compose.yaml compose.ct.yaml compose.intel.yaml \(not copied: compose.updater.yaml compose.podcasts.yaml,'
-# ... an updater folder on dev is emptied as well, and a compose.updater.yaml of an earlier copy goes.
+# ... dev as dev-deploy.sh leaves it, with an updater of its own (concept 33): the stack goes down with
+# the old .env, whose list names that updater, and a refresh by hand leaves dev without one: not in
+# the list, its folder emptied, its compose file gone.
 mkdir -p "$T192/updater" && echo '{"phase":"waiting"}' >"$T192/updater/state.json"
 echo "# left by an older copy" >"$T192/compose.updater.yaml"
+sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.updater.yaml:compose.env.yaml#' "$T192/.env"
 run 2b dev
 expect_rc "2b dev again" 0
+expect_file "2b the stack goes down with the updater in its list" "$FAKE_DIR/down192.list" '^compose.yaml:compose.ct.yaml:compose.updater.yaml:compose.env.yaml$'
+expect_file "2b the new list has no updater" "$T192/.env" '^COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.intel.yaml:compose.env.yaml$'
+expect_out "2b dev runs without an updater" 'ok +bolt \(c\): SLOUCHCAT_SANDBOX=on, name Dev, .*no updater'
 expect_path "2b a compose.updater.yaml of an earlier copy is removed from dev" "$T192/compose.updater.yaml" missing
 [ -z "$(ls -A "$T192/updater")" ] && pass "2b the updater folder of dev is emptied" || fail "2b updater/ of dev holds state"
 

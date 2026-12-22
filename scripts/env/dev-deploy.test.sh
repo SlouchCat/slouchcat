@@ -19,6 +19,8 @@ mkdir -p "$R/scripts/env" "$R/server" "$R/deploy" "$R/testdata/media/Movies" "$R
 cp "$here/dev-deploy.sh" "$here/refresh.sh" "$R/scripts/env/"
 echo "package main" >"$R/server/main.go"
 echo "FROM scratch" >"$R/deploy/Dockerfile"
+echo "FROM scratch" >"$R/deploy/Dockerfile.updater"
+cp "$here/../../deploy/compose.updater.yaml" "$here/../../deploy/compose.multicast.yaml" "$R/deploy/"
 printf 'testdata/media/\n' >"$R/.gitignore"
 git -C "$R" init -q -b main
 git -C "$R" -c user.name=Test -c user.email=t@example.test add -A
@@ -30,6 +32,13 @@ git -C "$R" branch 1.2.3-hotfix
 child() { git -C "$R" -c user.name=Test -c user.email=t@example.test commit-tree -p HEAD -m "$1" 'HEAD^{tree}'; }
 git -C "$R" branch claude/next "$(child next)"
 git -C "$R" branch claude/side "$(child side)"
+# claude/without-<file>: a commit without that file of deploy/.
+for f in Dockerfile.updater compose.updater.yaml compose.multicast.yaml; do
+  cp "$R/.git/index" "$work/index"
+  GIT_INDEX_FILE=$work/index git -C "$R" rm -q --cached "deploy/$f"
+  c=$(GIT_INDEX_FILE=$work/index git -C "$R" write-tree)
+  git -C "$R" branch "claude/without-$f" "$(git -C "$R" -c user.name=Test -c user.email=t@example.test commit-tree -p HEAD -m "without $f" "$c")"
+done
 script=$R/scripts/env/dev-deploy.sh
 
 mkdir -p "$work/bin" "$work/inner"
@@ -58,7 +67,9 @@ case "$cmd" in
   "bash -s -- dev --no-start"*)
     head -1 >"$FAKE_DIR/refresh_stdin"
     if [ -e "$FAKE_DIR/refresh_fails" ]; then rc=1; else
-      sed -i 's/^SLOUCHCAT_VERSION=.*/SLOUCHCAT_VERSION=1.45.0/' "$FAKE_DIR/deploy/.env"
+      # As refresh.sh leaves dev: production's version, no updater, its folder empty.
+      sed -i 's/^SLOUCHCAT_VERSION=.*/SLOUCHCAT_VERSION=1.45.0/; /^COMPOSE_FILE=/s/:compose.updater.yaml//' "$FAKE_DIR/deploy/.env"
+      rm -rf "$FAKE_DIR/deploy/compose.updater.yaml" "$FAKE_DIR/deploy/updater"
       mkdir -p "$FAKE_DIR/deploy/config"; touch "$FAKE_DIR/deploy/config/sandbox-required"
       [ ! -e "$FAKE_DIR/refresh_no_marker" ] || rm -f "$FAKE_DIR/deploy/config/sandbox-required"
     fi ;;
@@ -77,7 +88,10 @@ esac
 timeout 0.3 cat >/dev/null || true
 exit "$rc"
 EOF
-# The docker of dev. Knobs: build_fails, config_jq, term_on_down, kill_reader_on_up.
+# The docker of dev. Knobs: build_fails, updater_build_fails, switch_during_build (an order for the
+# companion starts), config_jq, term_on_down, kill_reader_on_up, updater_state (docker inspect).
+# compose config shows the updater when COMPOSE_FILE names its file, as deploy/compose.updater.yaml
+# resolves it.
 cat >"$work/inner/docker" <<'EOF'
 #!/usr/bin/env bash
 printf 'docker %s (in %s)\n' "$*" "${PWD#"$FAKE_DIR"}" >>"$FAKE_LOG"
@@ -85,9 +99,18 @@ envval() { awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) 
 case "$1 $2" in
   "compose config")
     filter='.'; [ ! -e "$FAKE_DIR/config_jq" ] || filter=$(cat "$FAKE_DIR/config_jq")
-    jq -n --arg v "$(envval SLOUCHCAT_VERSION)" '{name: "slouchcat", services: {slouchcat: {image: ("ghcr.io/slouchcat/slouchcat:" + $v),
+    jq -n --arg v "$(envval SLOUCHCAT_VERSION)" --arg u "$(envval SLOUCHCAT_UPDATER_VERSION)" --arg files ":$(envval COMPOSE_FILE):" \
+      --arg d /opt/slouchcat/deploy '{name: "slouchcat", services: {slouchcat: {image: ("ghcr.io/slouchcat/slouchcat:" + $v),
       environment: {SLOUCHCAT_SANDBOX: "on", SLOUCHCAT_INSTANCE_NAME: "Dev"},
-      volumes: [{type: "bind", source: "/srv/media", target: "/media", read_only: true}]}}}' | jq "$filter" ;;
+      volumes: [{type: "bind", source: "/srv/media", target: "/media", read_only: true}]}}}
+      | if ($files | contains(":compose.updater.yaml:")) then .services.updater = {image: ("ghcr.io/slouchcat/slouchcat-updater:" + $u),
+          environment: {SLOUCHCAT_DEPLOY_DIR: $d, SLOUCHCAT_UPDATE_CHANNEL: ""},
+          volumes: [{type: "bind", source: "/var/run/docker.sock", target: "/var/run/docker.sock", bind: {}},
+            {type: "bind", source: $d, target: $d, bind: {}},
+            {type: "tmpfs", target: ($d + "/config"), read_only: true, tmpfs: {size: "4096"}},
+            {type: "tmpfs", target: ($d + "/cache"), read_only: true, tmpfs: {size: "4096"}}]}
+          | .services.slouchcat.volumes += [{type: "bind", source: ($d + "/updater"), target: "/run/slouchcat-updater", bind: {}}]
+        else . end' | jq "$filter" ;;
   "compose up")
     touch "$FAKE_DIR/up"
     if [ -e "$FAKE_DIR/kill_reader_on_up" ]; then
@@ -96,9 +119,20 @@ case "$1 $2" in
     fi ;;
   "compose down")
     rm -f "$FAKE_DIR/up"
+    printf 'down with COMPOSE_FILE=%s\n' "$(envval COMPOSE_FILE)" >>"$FAKE_LOG"
     # TERM, not INT: a job started with & ignores SIGINT, and the run of the test is one.
     if [ -e "$FAKE_DIR/term_on_down" ]; then kill -TERM "$(cat "$FAKE_DIR/deploy.pid")"; sleep 0.2; fi ;;
-  "build "*) [ ! -e "$FAKE_DIR/build_fails" ] ;;
+  "build "*)
+    if [[ "$3" == */Dockerfile.updater ]]; then
+      if [ -e "$FAKE_DIR/switch_during_build" ]; then
+        mkdir -p "$FAKE_DIR/deploy/updater"; echo '{"phase":"restarting"}' >"$FAKE_DIR/deploy/updater/multicast.json"
+      fi
+      [ ! -e "$FAKE_DIR/updater_build_fails" ]
+    else [ ! -e "$FAKE_DIR/build_fails" ]; fi ;;
+  "inspect "*)
+    [ "${!#}" = slouchcat-updater ] && [ -e "$FAKE_DIR/up" ] || exit 1
+    cat "$FAKE_DIR/updater_state" 2>/dev/null || echo "running 0" ;;
+  "images ghcr.io/slouchcat/slouchcat-updater") printf '1.45.0\nclaude-feature-a-2222222\n%s\n' "$(envval SLOUCHCAT_UPDATER_VERSION)" ;;
   "images "*) printf '1.45.0\nclaude-feature-a-0000000\nclaude-feature-b-1111111\n%s\n' "$(envval SLOUCHCAT_VERSION)" ;;
   "rmi "*) ;;
   *) echo "fake docker: unexpected $*" >&2; exit 91 ;;
@@ -142,6 +176,8 @@ fresh() {
   printf 'services:\n  slouchcat:\n    environment:\n      SLOUCHCAT_SANDBOX: "on"\n      SLOUCHCAT_INSTANCE_NAME: "Dev"\n' >"$D/compose.env.yaml"
   printf 'SLOUCHCAT_VERSION=1.45.0\nCOMPOSE_FILE=compose.yaml:compose.env.yaml\nSECRET=abc\n' >"$D/.env"
   chmod 600 "$D/.env"
+  echo "name: slouchcat" >"$D/compose.yaml"
+  chmod 640 "$D/compose.yaml"
   touch "$D/config/sandbox-required"
 }
 OCC() { printf '%s' "$D/dev-occupancy.json"; }
@@ -204,6 +240,22 @@ has "1 an older branch image goes" "docker rmi ghcr.io/slouchcat/slouchcat:claud
 has "1 and the second one too (ssh does not swallow the loop)" "docker rmi ghcr.io/slouchcat/slouchcat:claude-feature-b-1111111" "$FAKE_LOG"
 hasnt "1 a release image stays" 'docker rmi ghcr.io/slouchcat/slouchcat:1\.45\.0' "$FAKE_LOG"
 hasnt "1 the running image stays" "docker rmi ghcr.io/slouchcat/slouchcat:claude-feature-a-$short" "$FAKE_LOG"
+# ... and the updater of dev (concept 33): built from the same commit, in the list before
+# compose.env.yaml, with the compose files of the commit; the multicast companion stays off.
+has "1 builds the updater" "^docker build -f .*/root/build-claude-feature-a-$short/deploy/Dockerfile.updater --build-arg VERSION=claude-feature-a-$short -t ghcr.io/slouchcat/slouchcat-updater:claude-feature-a-$short " "$FAKE_LOG"
+env_line() { grep -qxF -- "$2" "$D/.env" && pass "$1" || fail "$1: no line $2" "$D/.env"; }
+env_line "1 the updater's version is the tag" "SLOUCHCAT_UPDATER_VERSION=claude-feature-a-$short"
+env_line "1 the deploy folder is named" "SLOUCHCAT_DEPLOY_DIR=$D"
+env_line "1 the updater is in the list, compose.env.yaml last" 'COMPOSE_FILE=compose.yaml:compose.updater.yaml:compose.env.yaml'
+[ "$(cut -d= -f1 "$D/.env" | sort | uniq -d)" = "" ] && pass "1 no line of .env is doubled" || fail "1 doubled lines" "$D/.env"
+for f in compose.updater.yaml compose.multicast.yaml; do
+  cmp -s "$D/$f" "$R/deploy/$f" && [ "$(stat -c '%a %u:%g' "$D/$f")" = "$(stat -c '%a %u:%g' "$D/compose.yaml")" ] &&
+    pass "1 $f of the commit, owner and mode of compose.yaml" || fail "1 $f"
+done
+[ -z "$(find "$D" -name '*.deploy.*')" ] && pass "1 no temporary file left" || fail "1 temporary files left"
+has "1 the updater runs" 'ok +slouchcat-updater runs' "$OUT"
+has "1 an older updater image goes" 'docker rmi ghcr.io/slouchcat/slouchcat-updater:claude-feature-a-2222222' "$FAKE_LOG"
+hasnt "1 the updater's release and running image stay" "docker rmi ghcr.io/slouchcat/slouchcat-updater:(1\.45\.0|claude-feature-a-$short)" "$FAKE_LOG"
 [ -z "$(ls -A "$TMPDIR")" ] && pass "1 the guard log is removed after green guards" || fail "1 left in TMPDIR: $(ls -A "$TMPDIR")"
 [ -z "$(ls -A "$FAKE_DIR/root")" ] && pass "1 the build folder is gone" || fail "1 build folder left"
 cp "$(OCC)" "$work/occ-a.json"
@@ -340,7 +392,20 @@ config_refused() { # config_refused <case> <jq filter> <pattern>
 config_refused 5 '.services.slouchcat.environment.SLOUCHCAT_SANDBOX = "off"' 'SLOUCHCAT_SANDBOX=off, not on'
 config_refused 5d '.services.slouchcat.environment.SLOUCHCAT_INSTANCE_NAME = "Test"' 'shows the name Test, not Dev'
 config_refused 5e '.services.slouchcat.image = "ghcr.io/slouchcat/slouchcat:1.45.0"' 'shows the image ghcr.io/slouchcat/slouchcat:1.45.0'
-config_refused 5f '.services.updater = {image: "x"}' 'shows an updater service on dev'
+# The updater of dev (concept 33): there, exactly the branch image, no channel, no manifest address,
+# and nothing mounted but the Docker socket, the deploy folder and the two masks over it.
+config_refused 5f 'del(.services.updater)' 'shows no updater service on dev'
+config_refused 5f2 '.services.updater.image = "ghcr.io/slouchcat/slouchcat-updater:1.59.1"' 'shows the updater image ghcr.io/slouchcat/slouchcat-updater:1.59.1, not '
+config_refused 5f3 '.services.updater.environment.SLOUCHCAT_UPDATE_CHANNEL = "stable"' 'update channel stable on dev'
+for s in slouchcat updater; do
+  config_refused "5f4 $s" ".services.$s.environment.SLOUCHCAT_UPDATE_MANIFEST_URL = \"https://example.test/m.json\"" 'shows a SLOUCHCAT_UPDATE_MANIFEST_URL on dev'
+done
+extra='mounts more into the updater than the Docker socket'
+config_refused 5f5 '.services.updater.volumes += [{type: "bind", source: "/srv/media", target: "/media", read_only: true}]' "$extra"
+config_refused 5f6 '.services.updater.volumes += [{type: "bind", source: "/srv/own", target: "/opt/slouchcat/deploy/config"}]' "$extra"
+config_refused 5f7 '.services.updater.volumes[1].source = "/opt/slouchcat"' "$extra"
+config_refused 5f8 '.services.updater.volumes_from = ["slouchcat"]' "$extra"
+config_refused 5f9 'del(.services.updater.volumes[2])' 'does not hide config and cache of /opt/slouchcat/deploy from the updater'
 config_refused 5g '.services.slouchcat.environment.SLOUCHCAT_UPDATE_CHANNEL = "candidate"' 'update channel candidate on dev'
 # Since 1.45.1 compose.yaml passes the channel through as ${SLOUCHCAT_UPDATE_CHANNEL:-}: on dev,
 # whose .env has none, the server sees an empty value. That is no channel.
@@ -411,7 +476,98 @@ for c in "5v" "5w --keep-data"; do
   [ "$RC" = 0 ] && pass "$c the multicast companion passes" || fail "$c exit $RC" "$OUT"
   has "$c bolt (c) passes" 'ok +bolt \(c\): ' "$OUT"
   has "$c starts the whole stack" '^docker compose up -d \(in ' "$FAKE_LOG"
-  grep -q '^COMPOSE_FILE=compose.yaml:compose.multicast.yaml:compose.env.yaml$' "$D/.env" && pass "$c the list stays" || fail "$c COMPOSE_FILE changed"
+  env_line "$c the companion stays in the list, the updater joins it" 'COMPOSE_FILE=compose.yaml:compose.multicast.yaml:compose.updater.yaml:compose.env.yaml'
+done
+# A second deployment with --keep-data: the list that names the updater already stays as Marco's
+# switch left it, the old stack goes down with its old list, the updater's state stays, and a link
+# at the name of a compose file is replaced, not followed.
+for list in compose.yaml:compose.updater.yaml:compose.env.yaml compose.yaml:compose.multicast.yaml:compose.updater.yaml:compose.env.yaml; do
+  fresh
+  sed -i "s/^COMPOSE_FILE=.*/COMPOSE_FILE=\"$list\" # by hand/" "$D/.env"
+  printf 'SLOUCHCAT_UPDATER_VERSION=old-0000000\nSLOUCHCAT_DEPLOY_DIR=/elsewhere\n' >>"$D/.env"
+  mkdir "$D/updater"; echo '{"phase":"done"}' | tee "$D/updater/state.json" >"$D/updater/multicast.json"
+  echo "outside" >"$FAKE_DIR/outside"; ln -s "$FAKE_DIR/outside" "$D/compose.updater.yaml"
+  cp "$work/occ-a.json" "$(OCC)"
+  run claude/feature-a --keep-data
+  [ "$RC" = 0 ] && pass "5x $list deploys again" || fail "5x exit $RC" "$OUT"
+  env_line "5x the list stays" "COMPOSE_FILE=$list"
+  env_line "5x the updater's version" "SLOUCHCAT_UPDATER_VERSION=claude-feature-a-$short"
+  env_line "5x the deploy folder" "SLOUCHCAT_DEPLOY_DIR=$D"
+  has "5x the stack goes down with the updater in its list" "^down with COMPOSE_FILE=\"$list\"" "$FAKE_LOG"
+  [ -e "$D/updater/multicast.json" ] && pass "5x the updater's state stays" || fail "5x the updater's state is gone"
+  [ "$(cat "$FAKE_DIR/outside")" = outside ] && [ ! -L "$D/compose.updater.yaml" ] && cmp -s "$D/compose.updater.yaml" "$R/deploy/compose.updater.yaml" &&
+    pass "5x a link is replaced, its target untouched" || fail "5x the link was followed or stays"
+done
+# A list the updater could not read, or one that does not end with the file of dev.
+list_refused() { # list_refused <case> <value of COMPOSE_FILE> <reason>
+  fresh
+  sed -i "s#^COMPOSE_FILE=.*#COMPOSE_FILE=$2#" "$D/.env"
+  run claude/feature-a
+  [ "$RC" != 0 ] && pass "$1 COMPOSE_FILE=$2 stops" || fail "$1 exit $RC" "$OUT"
+  has "$1 says why" "$3" "$OUT"
+  hasnt "$1 starts nothing" 'compose up -d' "$FAKE_LOG"
+  occ_is "$1 occupancy: stopped" .state stopped
+}
+list_refused 5y 'compose.env.yaml:compose.yaml' 'does not end with compose.env.yaml'
+list_refused 5y2 '' 'does not end with compose.env.yaml'
+list_refused 5y3 '../compose.yaml:compose.env.yaml' 'is no plain list of compose\*.yaml'
+list_refused 5y4 '"compose.yaml:compose.env.yaml' 'the line COMPOSE_FILE= in the .env of dev cannot be read safely'
+# The updater does not run steadily, or not at all: the stack goes down again.
+for s in "restarting 3" "running 2" "exited 0"; do
+  fresh
+  echo "$s" >"$FAKE_DIR/updater_state"
+  run claude/feature-a
+  [ "$RC" != 0 ] && pass "5z updater $s stops" || fail "5z exit $RC" "$OUT"
+  has "5z says why" "the updater of dev does not run steadily \(status ${s% *}, ${s#* } restarts\)" "$OUT"
+  [ ! -e "$FAKE_DIR/up" ] && pass "5z the stack is stopped again" || fail "5z the stack still runs"
+  occ_is "5z occupancy: stopped" .state stopped
+done
+# The updater of dev is at work: nothing is claimed, built or stopped. The phases are those of
+# refresh.sh and of server/internal/updater.
+busy_refused() { # busy_refused <case> <file> <content> <reason>
+  fresh
+  cp "$work/occ-a.json" "$(OCC)"
+  mkdir "$D/updater"; printf '%s\n' "$3" >"$D/updater/$2"
+  run claude/feature-a --keep-data
+  [ "$RC" != 0 ] && pass "$1 $2 $3 stops" || fail "$1 exit $RC" "$OUT"
+  has "$1 says why" "$4" "$OUT"
+  cmp -s "$work/occ-a.json" "$(OCC)" && pass "$1 the occupancy is unchanged" || fail "$1 the occupancy changed" "$(OCC)"
+  hasnt "$1 no guard, build, refresh, stop or claim" '^go |^docker |--no-start|flock' "$FAKE_LOG"
+}
+phases() { sed -n "s/^$1=\" \(.*\) \"\$/\1/p" "$2"; }
+for v in RUNNING_PHASES COMPANION_PHASES; do
+  [ -n "$(phases "$v" "$script")" ] && [ "$(phases "$v" "$script")" = "$(phases "$v" "$here/refresh.sh")" ] &&
+    pass "5B $v as in refresh.sh" || fail "5B $v differs from refresh.sh"
+done
+for ph in $(phases RUNNING_PHASES "$script"); do
+  busy_refused 5B state.json "{\"phase\":\"$ph\"}" 'the updater of dev is installing or taking an install back'
+done
+busy_refused 5B2 state.json '{"phase":"failed","rollingBack":true}' 'the updater of dev is installing or taking an install back'
+for ph in $(phases COMPANION_PHASES "$script"); do
+  busy_refused 5B3 multicast.json "{\"phase\":\"$ph\"}" "is switching the multicast companion \(updater/multicast.json, phase $ph\)"
+done
+busy_refused 5B4 multicast.json '{"phase":' 'updater/multicast.json on dev does not parse'
+fresh
+mkdir "$D/updater"; ln -s ../.env "$D/updater/state.json"
+run claude/feature-a
+[ "$RC" != 0 ] && [ ! -e "$(OCC)" ] && pass "5B5 a link as state file stops" || fail "5B5 exit $RC" "$OUT"
+has "5B5 says why" 'cannot read updater/state.json on dev as a regular file' "$OUT"
+# ... and an order that began while the images were built: dev keeps running as it was.
+fresh
+cp "$work/occ-a.json" "$(OCC)"
+touch "$FAKE_DIR/switch_during_build" "$FAKE_DIR/up"
+run claude/feature-a --keep-data
+[ "$RC" != 0 ] && pass "5C an order during the build stops" || fail "5C exit $RC" "$OUT"
+[ -e "$FAKE_DIR/up" ] && pass "5C the stack of dev still runs" || fail "5C the stack was stopped"
+cmp -s "$work/occ-a.json" "$(OCC)" && pass "5C the occupancy is given back" || fail "5C occupancy" "$(OCC)"
+has "5C says dev was not touched" 'Dev was not touched' "$OUT"
+# A commit without a file the updater needs: refused before anything on dev is even read.
+for f in Dockerfile.updater compose.updater.yaml compose.multicast.yaml; do
+  fresh
+  run "claude/without-$f"
+  [ "$RC" != 0 ] && pass "5D a commit without $f stops" || fail "5D exit $RC" "$OUT"
+  has "5D says why" "has no regular file deploy/$f, which the updater of dev needs" "$OUT"
+  [ ! -s "$FAKE_LOG" ] && pass "5D runs nothing" || fail "5D called something" "$FAKE_LOG"
 done
 fresh
 touch "$FAKE_DIR/health_off"
@@ -435,6 +591,16 @@ run claude/feature-b --replace
 hasnt "5j no refresh" '--no-start' "$FAKE_LOG"
 cmp -s "$work/occ-a.json" "$(OCC)" && pass "5j dev untouched: the occupancy is given back" || fail "5j occupancy" "$(OCC)"
 [ -z "$(ls -A "$FAKE_DIR/root")" ] && pass "5j the build folder is gone" || fail "5j build folder left"
+fresh
+cp "$work/occ-a.json" "$(OCC)"
+cp "$D/.env" "$work/env-before"
+touch "$FAKE_DIR/updater_build_fails"
+run claude/feature-b --replace
+[ "$RC" != 0 ] && pass "5j2 a failed build of the updater stops" || fail "5j2 exit $RC" "$OUT"
+hasnt "5j2 no refresh, no stop" '--no-start|compose down' "$FAKE_LOG"
+cmp -s "$work/occ-a.json" "$(OCC)" && cmp -s "$work/env-before" "$D/.env" && [ ! -e "$D/compose.updater.yaml" ] &&
+  pass "5j2 dev untouched" || fail "5j2 dev changed" "$(OCC)"
+[ -z "$(ls -A "$FAKE_DIR/root")" ] && pass "5j2 the build folder is gone" || fail "5j2 build folder left"
 
 # 6. Tags never read as a release; a bare commit; --dry-run runs nothing; --help.
 fresh

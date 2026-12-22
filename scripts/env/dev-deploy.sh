@@ -12,12 +12,19 @@
 # for the occupancy file; default git user.name).
 #
 # Order: occupancy (read, then claimed as "pending"), guards 1 and 2 for exactly this commit
-# (go test), build the image on dev, refresh dev without start (refresh.sh --no-start: steps 1
-# to 8), set the branch image, check docker compose config, start, check healthz, occupancy
-# "running". Dev never starts in between: the refresh leaves the stack down, and the stack starts
-# only with the branch image whose guards were green. A failure after the data were touched
+# (go test), build the two images on dev, refresh dev without start (refresh.sh --no-start: steps 1
+# to 8), set the branch images, check docker compose config, start, check healthz and the updater,
+# occupancy "running". Dev never starts in between: the refresh leaves the stack down, and the stack
+# starts only with the branch images whose guards were green. A failure after the data were touched
 # leaves dev's stack down and the occupancy "stopped" with the reason; a failure before that gives
 # the occupancy back as it was.
+#
+# Dev has an updater companion of its own, built from the same commit, for one purpose: it switches
+# the multicast companion (concept 33, Marco's decision of 2026-12-22). It never installs a release
+# there. It has no update channel, and the tag of both images, which is their version too, does not
+# read as a version: updater.Newer finds no release newer than a running version it cannot parse, so
+# /install is refused, and selfUpdate of server/cmd/updater ends at once for the same reason.
+# refresh.sh still leaves dev without an updater; this script adds it in step 6.
 #
 # The refresh is the checkout's scripts/env/refresh.sh, not the deployed commit's: the refresh is
 # infrastructure, the commit is the payload. The guard tests come from the deployed commit itself.
@@ -54,6 +61,13 @@ DEV_ID=192
 DEPLOY=/opt/slouchcat/deploy
 OCCUPANCY=$DEPLOY/dev-occupancy.json
 IMAGE=ghcr.io/slouchcat/slouchcat
+UPDATER_IMAGE=ghcr.io/slouchcat/slouchcat-updater
+UPDATER_CONTAINER=slouchcat-updater
+# The phases in which the updater installs, and those in which it switches the multicast companion:
+# Phase.Running() in server/internal/updater/updater.go and CompanionPhase.Running() in multicast.go
+# there. Keep in step with them and with refresh.sh.
+RUNNING_PHASES=" checking backing_up pulling verifying restarting waiting "
+COMPANION_PHASES=" checking preparing starting restarting waiting removing "
 HEALTH_URL=http://127.0.0.1:8096/api/v1/healthz
 HEALTH_TIMEOUT=${SLOUCHCAT_DEV_HEALTH_TIMEOUT:-600}
 HEALTH_INTERVAL=${SLOUCHCAT_DEV_HEALTH_INTERVAL:-5}
@@ -155,23 +169,75 @@ occ_json() {
     '{state: $st, branch: $b, commit: $c, image: $t, since: $s, who: $w} + (if $r == "" then {} else {reason: $r} end)'
 }
 
-# SLOUCHCAT_VERSION=<tag> in dev's .env, in place; owner and mode stay, the content is never shown.
-SET_VERSION=$(
+# SET_ENV <deploy folder> <KEY=value>...: sets these lines in dev's .env, all in one replacement of
+# the file; owner and mode stay, the content is never shown.
+SET_ENV=$(
   cat <<'EOF'
 set -eu
-f=$1/.env
+d=$1 f=$1/.env
+shift
 [ -f "$f" ] || { echo "dev has no .env (refresh first)" >&2; exit 1; }
-tmp=$(mktemp "$1/.env.deploy.XXXXXX")
+tmp=$(mktemp "$d/.env.deploy.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
-V=$2 awk 'BEGIN { v = ENVIRON["V"] }
-  index($0, "SLOUCHCAT_VERSION=") == 1 { if (!d) print "SLOUCHCAT_VERSION=" v; d = 1; next }
-  { print } END { if (!d) print "SLOUCHCAT_VERSION=" v }' "$f" >"$tmp"
+S=$(printf '%s\n' "$@") awk 'BEGIN {
+    n = split(ENVIRON["S"], s, "\n")
+    for (i = 1; i <= n; i++) k[i] = substr(s[i], 1, index(s[i], "="))
+  }
+  { for (i = 1; i <= n; i++) if (index($0, k[i]) == 1) { if (!d[i]) print s[i]; d[i] = 1; next }
+    print }
+  END { for (i = 1; i <= n; i++) if (!d[i]) print s[i] }' "$f" >"$tmp"
 chown --reference="$f" "$tmp"
 chmod --reference="$f" "$tmp"
 mv -f "$tmp" "$f"
 trap - EXIT
 EOF
 )
+
+# PUT_COMPOSE <deploy folder> <name>: stdin becomes this compose file, in one step, with owner and
+# mode of the compose.yaml there. A link at that name is replaced, never followed.
+PUT_COMPOSE=$(
+  cat <<'EOF'
+set -eu
+f=$1/$2 ref=$1/compose.yaml
+[ -f "$ref" ] && [ ! -L "$ref" ] || { echo "dev has no regular compose.yaml (refresh first)" >&2; exit 1; }
+tmp=$(mktemp "$1/.$2.deploy.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cat >"$tmp"
+[ -s "$tmp" ] || { echo "$2 arrived empty" >&2; exit 1; }
+chown --reference="$ref" "$tmp"
+chmod --reference="$ref" "$tmp"
+mv -fT "$tmp" "$f"
+trap - EXIT
+EOF
+)
+
+# GET_STATE <file>: a state file of the updater, nothing for a missing one. The server of dev can
+# write that folder: anything but a regular file is refused.
+GET_STATE=$(
+  cat <<'EOF'
+[ -e "$1" ] || [ -L "$1" ] || exit 0
+[ -f "$1" ] && [ ! -L "$1" ] || exit 4
+exec head -c 65536 -- "$1"
+EOF
+)
+# updater_idle: dies while the updater of dev installs or switches the multicast companion: .env may
+# name half of an order then (concept 33). Dev without an updater so far has neither file.
+updater_idle() {
+  local f raw phase rolling
+  for f in state.json multicast.json; do
+    raw=$(dev_sh "$GET_STATE" "$DEPLOY/updater/$f") || die "cannot read updater/$f on dev as a regular file; dev was not touched"
+    phase=$(jq -r '.phase // ""' <<<"$raw" 2>/dev/null) ||
+      die "updater/$f on dev does not parse; look at it (pct exec $DEV_ID -- cat $DEPLOY/updater/$f). Dev was not touched"
+    rolling=$(jq -r '.rollingBack // false' <<<"$raw")
+    if [[ "$f" == state.json ]]; then
+      [[ "$RUNNING_PHASES" != *" $phase "* && "$rolling" != true ]] ||
+        die "the updater of dev is installing or taking an install back (updater/state.json); run again when it is done. Dev was not touched"
+    else
+      [[ "$COMPANION_PHASES" != *" $phase "* ]] ||
+        die "the updater of dev is switching the multicast companion (updater/multicast.json, phase $phase); run again when it is done. Dev was not touched"
+    fi
+  done
+}
 
 # The way out. A second Ctrl-C or a dropped connection must not cut it short.
 on_exit() {
@@ -256,26 +322,35 @@ fi
 # server/internal/admin/update.go) and offer an install; a branch image must never.
 [[ "$slug" =~ ^v?[0-9] ]] && slug="b-$slug"
 tag="$slug-$short"
-[[ "$tag" =~ ^[a-z][a-z0-9.-]{0,127}$ ]] || die "internal: tag '$tag'"
+# The same holds for the updater of dev, whose version is this tag too: only a version it cannot parse
+# keeps /install and its self-update from putting a release on dev (see the head of this file).
+[[ "$tag" =~ ^[a-z][a-z0-9.-]{0,127}$ && ! "$tag" =~ ^v?[0-9] ]] || die "internal: tag '$tag'"
 who=${SLOUCHCAT_DEV_WHO:-$(git -C "$repo" config user.name || echo unknown)}
 ok "commit $sha, branch $branch, image $IMAGE:$tag (VERSION=$tag, a development build)"
+for f in deploy/Dockerfile.updater deploy/compose.updater.yaml deploy/compose.multicast.yaml; do
+  [[ "$(git -C "$repo" ls-tree "$sha" -- "$f")" == 100644\ blob\ * ]] ||
+    die "commit $short has no regular file $f, which the updater of dev needs. Nothing was changed"
+done
 
 if [[ "$DRY_RUN" == 1 ]]; then
   say ""
   say "dry run: the steps would be, every command for dev through $PVE as pct exec $DEV_ID -- ..."
   say "  [2/9] check that CT $DEV_ID is dev (compose.env.yaml: name Dev, sandbox on); read $OCCUPANCY,"
-  say "        another branch or a pending deployment needs --replace; claim it as pending"
+  say "        another branch or a pending deployment needs --replace; require an idle updater; claim it as pending"
   say "  [3/9] git archive $short, go test ./... -run '^TestSandbox' -count=1 in its server/ (guards 1 and 2)"
-  say "  [4/9] build $IMAGE:$tag on dev from git archive"
+  say "  [4/9] build $IMAGE:$tag and $UPDATER_IMAGE:$tag on dev from git archive"
   if [[ "$KEEP_DATA" == 1 ]]; then
     say "  [5/9] keep the data of dev (--keep-data: the branch running on dev, or with --replace another one"
     say "        that descends from the commit running on dev; checked in step 2); stop its stack"
   else
     say "  [5/9] refresh dev without start on $PVE (refresh.sh dev --no-start${TARGET_VERSION:+ --target-version $TARGET_VERSION})"
   fi
-  say "  [6/9] SLOUCHCAT_VERSION=$tag in the .env of dev; require sandbox on, name Dev, this image, no updater,"
-  say "        no update channel, /media read-only without more below it in docker compose config"
-  say "  [7/9] docker compose up -d; require healthz version $tag, sandbox true, name Dev"
+  say "  [6/9] compose.updater.yaml and compose.multicast.yaml of the commit into $DEPLOY; in the .env of dev"
+  say "        SLOUCHCAT_VERSION and SLOUCHCAT_UPDATER_VERSION=$tag, SLOUCHCAT_DEPLOY_DIR, and compose.updater.yaml"
+  say "        in COMPOSE_FILE (compose.multicast.yaml stays in or out of it, as it is); require sandbox on, name"
+  say "        Dev, these images, no update channel or manifest address, an updater with nothing but the Docker"
+  say "        socket and $DEPLOY, /media read-only without more below it in docker compose config"
+  say "  [7/9] docker compose up -d; require healthz version $tag, sandbox true, name Dev, and a running updater"
   say "  [8/9] write $OCCUPANCY (running)"
   say "  [9/9] remove older branch images of ours on dev"
   DONE=1
@@ -341,6 +416,8 @@ if [[ "$KEEP_DATA" == 1 ]]; then
   fi
   ok "the data of dev can stay: $KEEP_WHY"
 fi
+updater_idle
+ok "the updater of dev is idle (or dev has none yet)"
 PENDING=$(occ_json pending)
 rc=0
 occ_cas "$PREV_OCC" "$PENDING" || rc=$?
@@ -386,19 +463,24 @@ rm -rf "$EXPORT"
 EXPORT=''
 
 # [4] Build on dev.
-step 4 "build $IMAGE:$tag on dev"
+step 4 "build the images of $tag on dev"
 BUILD_DIR=/root/build-$tag
 # shellcheck disable=SC2016 # $1 belongs to the shell inside the container
 git -C "$repo" archive "$sha" | dev_run_in bash -c 'rm -rf -- "$1" && mkdir -p -- "$1" && tar -x -C "$1"' _ "$BUILD_DIR" ||
   die "could not send the archive to dev"
 dev_run docker build -f "$BUILD_DIR/deploy/Dockerfile" --build-arg "VERSION=$tag" -t "$IMAGE:$tag" "$BUILD_DIR" ||
   die "docker build failed on dev (its output is above); dev was not touched"
+ok "built $IMAGE:$tag"
+dev_run docker build -f "$BUILD_DIR/deploy/Dockerfile.updater" --build-arg "VERSION=$tag" -t "$UPDATER_IMAGE:$tag" "$BUILD_DIR" ||
+  die "docker build of the updater failed on dev (its output is above); dev was not touched"
+ok "built $UPDATER_IMAGE:$tag"
 dev_run rm -rf -- "$BUILD_DIR" || true
 BUILD_DIR=''
-ok "built $IMAGE:$tag"
 
-# [5] Data.
+# [5] Data. Guards and builds took minutes: somebody may have switched the companion meanwhile. Both
+# ways stop the stack with dev's old .env, whose list names the updater if one runs.
 step 5 "data of dev"
+updater_idle
 DISTURBED=1
 if [[ "$KEEP_DATA" == 1 ]]; then
   dev_compose down >/dev/null 2>&1 || die "docker compose down failed on dev; see why with: $(by_hand down)"
@@ -410,10 +492,31 @@ else
   ok "refreshed without start"
 fi
 
-# [6] The branch image and the check before the start.
-step 6 "set the branch image and check before the start"
-dev_sh "$SET_VERSION" "$DEPLOY" "$tag" || die "could not set SLOUCHCAT_VERSION in the .env of dev"
-ok "SLOUCHCAT_VERSION=$tag in the .env of dev"
+# [6] The branch images, the updater and the check before the start. compose.multicast.yaml only lies
+# ready for the switch: whether the list names it is Marco's choice on dev (or production's, after a
+# refresh) and stays.
+step 6 "set the branch images and check before the start"
+for f in compose.updater.yaml compose.multicast.yaml; do
+  git -C "$repo" show "$sha:deploy/$f" | dev_run_in bash -c "$PUT_COMPOSE" _ "$DEPLOY" "$f" ||
+    die "could not write $f of $short into $DEPLOY on dev; nothing started"
+done
+ok "compose.updater.yaml and compose.multicast.yaml of $short in $DEPLOY"
+list=$(dev_sh "$ENV_GET" "$DEPLOY/.env" COMPOSE_FILE) ||
+  die "the line COMPOSE_FILE= in the .env of dev cannot be read safely (a quote without its end, or text after the closing quote); nothing started"
+IFS=: read -r -a files <<<"$list"
+for f in "${files[@]}"; do
+  [[ "$f" =~ ^compose[A-Za-z0-9._-]*\.yaml$ ]] ||
+    die "COMPOSE_FILE in the .env of dev is no plain list of compose*.yaml; nothing started. Run again without --keep-data (the refresh writes it anew)"
+done
+[[ ${#files[@]} -gt 0 && "${files[-1]}" == compose.env.yaml ]] ||
+  die "COMPOSE_FILE in the .env of dev does not end with compose.env.yaml; nothing started. Run again without --keep-data (the refresh writes it anew)"
+if [[ ":$list:" != *:compose.updater.yaml:* ]]; then
+  files=("${files[@]:0:${#files[@]}-1}" compose.updater.yaml compose.env.yaml)
+fi
+list=$(IFS=:; echo "${files[*]}")
+dev_sh "$SET_ENV" "$DEPLOY" "COMPOSE_FILE=$list" "SLOUCHCAT_DEPLOY_DIR=$DEPLOY" "SLOUCHCAT_VERSION=$tag" "SLOUCHCAT_UPDATER_VERSION=$tag" ||
+  die "could not set the versions and COMPOSE_FILE in the .env of dev; nothing started"
+ok "SLOUCHCAT_VERSION=$tag and SLOUCHCAT_UPDATER_VERSION=$tag in the .env of dev, COMPOSE_FILE=$list"
 dev_run test -f "$DEPLOY/config/sandbox-required" || die "bolt (b): dev has no config/sandbox-required; nothing started"
 ok "bolt (b): config/sandbox-required is there"
 # Production's recording folder (concept 32, K32-S-19): the refresh copies production's .env, so
@@ -428,10 +531,20 @@ while [[ "$rec_dir" == */ ]]; do rec_dir=${rec_dir%/}; done
   die "bolt (c): the .env of dev names RECORDINGS_DIR=$rec_set: nothing is left after the trailing slashes, so production's recording folder cannot be compared; nothing started"
 config=$(dev_compose config --format json 2>/dev/null) ||
   die "bolt (c): docker compose config failed on dev; nothing started. See why with: $(by_hand config -q)"
+# The updater holds the Docker socket: besides it and the deploy folder it mounts nothing, and the two
+# empty tmpfs hide config/ and cache/ from it.
 seen=$(jq -r '[.name // "-",
     .services.slouchcat.environment.SLOUCHCAT_SANDBOX // "-", .services.slouchcat.environment.SLOUCHCAT_INSTANCE_NAME // "-",
-    .services.slouchcat.image // "-", (if .services.updater then "updater" else "none" end),
-    (.services.slouchcat.environment.SLOUCHCAT_UPDATE_CHANNEL // "" | if . == "" then "none" else . end),
+    .services.slouchcat.image // "-", (if .services.updater then .services.updater.image // "-" else "none" end),
+    ([.services.slouchcat, .services.updater | .environment.SLOUCHCAT_UPDATE_CHANNEL // "" | select(. != "")][0] // "none"),
+    ([.services.slouchcat, .services.updater | .environment.SLOUCHCAT_UPDATE_MANIFEST_URL // "" | select(. != "")] | length | tostring),
+    (([.services.updater.volumes[]? | select(
+        (.type == "bind" and .source == "/var/run/docker.sock" and .target == "/var/run/docker.sock")
+        or (.type == "bind" and .source == $dep and .target == $dep)
+        or (.type == "tmpfs" and (.target == $dep + "/config" or .target == $dep + "/cache")) | not)] | length)
+      + (.services.updater.volumes_from // [] | length) | tostring),
+    ([.services.updater.volumes[]? | select(.type == "tmpfs") | .target | select(. == $dep + "/config" or . == $dep + "/cache")]
+      | unique | length | tostring),
     ([.services.slouchcat.volumes[]? | select(.target == "/media")][0].read_only // false | tostring),
     ([.services.slouchcat.volumes[]? | select((.target // "") | startswith("/media/"))] | length | tostring),
     ([.services[]?.volumes[]? | select((.read_only // false) | not)
@@ -439,21 +552,27 @@ seen=$(jq -r '[.name // "-",
         or ($rec != "" and ((.source // "") as $s | $s != "" and
           ($s == $rec or ($s | startswith($rec + "/")) or ($rec | startswith(($s | rtrimstr("/")) + "/"))))))]
       | length | tostring)]
-  | map(tostring | if . == "" then "-" else gsub("\\s"; "_") end) | join(" ")' --arg rec "$rec_dir" <<<"$config" 2>/dev/null) ||
+  | map(tostring | if . == "" then "-" else gsub("\\s"; "_") end) | join(" ")' --arg rec "$rec_dir" --arg dep "$DEPLOY" <<<"$config" 2>/dev/null) ||
   die "bolt (c): the output of docker compose config does not parse; nothing started"
 config=''
-read -r c_project c_sandbox c_name c_image c_updater c_channel c_media_ro c_media_extra c_rec_writable <<<"$seen"
+read -r c_project c_sandbox c_name c_image c_updater c_channel c_manifest c_upd_extra c_upd_masks c_media_ro c_media_extra c_rec_writable <<<"$seen"
 [[ "$c_sandbox" == on ]] || die "bolt (c): docker compose config shows SLOUCHCAT_SANDBOX=$c_sandbox, not on; nothing started"
 [[ "$c_project" == slouchcat ]] || die "docker compose config shows the project $c_project, not slouchcat; nothing started"
 [[ "$c_name" == Dev ]] || die "docker compose config shows the name $c_name, not Dev; nothing started"
 [[ "$c_image" == "$IMAGE:$tag" ]] || die "docker compose config shows the image $c_image, not $IMAGE:$tag; nothing started"
-[[ "$c_updater" == none ]] || die "docker compose config shows an updater service on dev; nothing started"
+[[ "$c_updater" != none ]] || die "docker compose config shows no updater service on dev; nothing started"
+[[ "$c_updater" == "$UPDATER_IMAGE:$tag" ]] || die "docker compose config shows the updater image $c_updater, not $UPDATER_IMAGE:$tag; nothing started"
 [[ "$c_channel" == none ]] || die "docker compose config shows the update channel $c_channel on dev, which has none; nothing started"
+[[ "$c_manifest" == 0 ]] || die "docker compose config shows a SLOUCHCAT_UPDATE_MANIFEST_URL on dev, which has none; nothing started"
+[[ "$c_upd_extra" == 0 ]] ||
+  die "bolt (c): docker compose config mounts more into the updater than the Docker socket, $DEPLOY and the empty config and cache; nothing started"
+[[ "$c_upd_masks" == 2 ]] ||
+  die "bolt (c): docker compose config does not hide config and cache of $DEPLOY from the updater; nothing started"
 [[ "$c_media_ro" == true ]] || die "docker compose config shows /media writable; nothing started"
 [[ "$c_media_extra" == 0 ]] || die "docker compose config mounts more below /media (the podcast folder?); nothing started"
 [[ "$c_rec_writable" == 0 ]] ||
   die "bolt (c): docker compose config mounts /recordings or production's recording folder writable; nothing started"
-ok "bolt (c): SLOUCHCAT_SANDBOX=on, name Dev, image $IMAGE:$tag, no updater, no channel, /media read-only, no recording folder writable"
+ok "bolt (c): SLOUCHCAT_SANDBOX=on, name Dev, image $IMAGE:$tag, updater $UPDATER_IMAGE:$tag without media, no channel, /media read-only, no recording folder writable"
 
 # [7] Start and check.
 step 7 "start dev"
@@ -472,9 +591,15 @@ h_name=$(jq -r '.instanceName // ""' <<<"$answer")
 [[ "$h_version" == "$tag" ]] || die "dev reports version '$h_version', not $tag"
 [[ "$h_sandbox" == true ]] || die "dev reports sandbox $h_sandbox, not true"
 [[ "$h_name" == Dev ]] || die "dev reports the name '$h_name', not Dev"
+ok "healthz: version $h_version, sandbox true, name Dev"
+# The updater starts before the server: one that ends at its start has restarted by now.
+u_state=$(dev_run docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$UPDATER_CONTAINER" 2>/dev/null) ||
+  die "the container $UPDATER_CONTAINER is missing on dev"
+[[ "$u_state" == "running 0" ]] ||
+  die "the updater of dev does not run steadily (status ${u_state% *}, ${u_state##* } restarts); see why, starting only it, with: $(by_hand up updater)"
 RUNNING_OCC=$(occ_json running)
 DONE=1
-ok "healthz: version $h_version, sandbox true, name Dev"
+ok "$UPDATER_CONTAINER runs"
 
 # [8] Occupancy.
 step 8 "write the occupancy"
@@ -490,17 +615,19 @@ esac
 # [9] Older branch images.
 step 9 "remove older branch images"
 removed=0
-while IFS= read -r old; do
-  [[ -n "$old" && "$old" != "$tag" ]] || continue
-  [[ "$old" =~ ^[a-z][a-z0-9.-]*-[0-9a-f]{7,40}$ ]] || continue
-  if dev_run docker rmi "$IMAGE:$old" >/dev/null 2>&1; then
-    info "removed $IMAGE:$old"
-    removed=$((removed + 1))
-  else
-    info "kept $IMAGE:$old (in use?)"
-  fi
-done < <(dev_run docker images "$IMAGE" --format '{{.Tag}}' || true)
-ok "$removed older branch image(s) removed; $IMAGE:$tag runs"
+for img in "$IMAGE" "$UPDATER_IMAGE"; do
+  while IFS= read -r old; do
+    [[ -n "$old" && "$old" != "$tag" ]] || continue
+    [[ "$old" =~ ^[a-z][a-z0-9.-]*-[0-9a-f]{7,40}$ ]] || continue
+    if dev_run docker rmi "$img:$old" >/dev/null 2>&1; then
+      info "removed $img:$old"
+      removed=$((removed + 1))
+    else
+      info "kept $img:$old (in use?)"
+    fi
+  done < <(dev_run docker images "$img" --format '{{.Tag}}' || true)
+done
+ok "$removed older branch image(s) removed; $IMAGE:$tag and $UPDATER_IMAGE:$tag run"
 
 say ""
 say "dev runs $branch ($short) as $IMAGE:$tag, sandbox on"
