@@ -151,6 +151,9 @@ func groupsOf(entries []m3u.Entry) []string {
 // CreateSourceFile answers createLiveSourceFile: a list from an uploaded file (B.19), without an
 // address and without a sync.
 func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile) (model.LiveSource, error) {
+	if in.Setup {
+		return s.createFileForSetup(ctx, in)
+	}
 	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	var name string
 	if in.Name != nil {

@@ -89,7 +89,7 @@ func adminChannelRow(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
 	if r.Formats.Valid {
 		_ = json.Unmarshal([]byte(r.Formats.String), &c.Formats)
 	}
-	c.AddedAt, c.Logo = time.UnixMilli(r.CreatedAt), r.Logo
+	c.AddedAt, c.Logo, c.EntryID = time.UnixMilli(r.CreatedAt), r.Logo, r.EntryID.Int64
 	if r.SourceGroupID != 0 {
 		c.HasSourceGroup, c.SourceGroupID, c.SourceGroupTitle = true, r.SourceGroupID, r.SourceGroupTitle
 		c.SourceGroupChosen = r.SourceGroupChosen == 1
@@ -115,7 +115,7 @@ func (s *Service) adminChannelByID(ctx context.Context, id int64) (liveq.ListLiv
 // UpdateChannel answers updateLiveChannel: the own name (empty: the name from the source), the
 // number (unique, 1 to 99999), the groups (replaced as a set, empty: none; an unknown group is
 // model.ErrNotFound), on and off and keeping warm (at most the slots of the login minus one, none on
-// a login with one slot, 7.2 and 7.3).
+// a login with one slot, 7.2 and 7.3), and the quality (EntryID, switchQuality).
 func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChannelInput) (model.LiveAdminChannel, error) {
 	r, err := s.adminChannelByID(ctx, id)
 	if err != nil {
@@ -190,6 +190,11 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 		// Again against the database: two requests at once must not keep more than the slots allow.
 		if in.KeepWarm != nil && *in.KeepWarm && r.KeepWarm == 0 {
 			if err := s.keepWarmRefusedTx(ctx, q, "keepWarm", []int64{id}); err != nil {
+				return err
+			}
+		}
+		if in.EntryID != nil {
+			if err := s.switchQuality(ctx, q, r, *in.EntryID); err != nil {
 				return err
 			}
 		}

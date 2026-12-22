@@ -36,7 +36,7 @@ const listLiveAdminChannels = `-- name: ListLiveAdminChannels :many
 
 SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
        c.unplayable, c.missing_since, c.epg_mode, c.epg_source_id, c.epg_channel_id, c.formats,
-       c.created_at,
+       c.created_at, c.entry_id,
        CAST(CASE WHEN c.logo_url_enc IS NULL THEN 'none'
                  WHEN c.logo_state IN ('none', 'pending') AND c.enabled = 1 AND c.missing_since IS NULL THEN 'pending'
                  WHEN c.logo_state IN ('none', 'pending') THEN 'none'
@@ -76,6 +76,7 @@ type ListLiveAdminChannelsRow struct {
 	EpgChannelID      sql.NullString
 	Formats           sql.NullString
 	CreatedAt         int64
+	EntryID           sql.NullInt64
 	Logo              string
 	SourceGroupID     int64
 	SourceGroupTitle  string
@@ -118,6 +119,7 @@ func (q *Queries) ListLiveAdminChannels(ctx context.Context, arg ListLiveAdminCh
 			&i.EpgChannelID,
 			&i.Formats,
 			&i.CreatedAt,
+			&i.EntryID,
 			&i.Logo,
 			&i.SourceGroupID,
 			&i.SourceGroupTitle,

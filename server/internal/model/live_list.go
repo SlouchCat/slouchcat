@@ -303,14 +303,12 @@ type LiveListApplied struct {
 	ListVersion   int64
 }
 
-// LiveSeenInput is «Nicht mehr als neu zeigen»: for IDs, or (without IDs) for every entry matching
-// Filter as the draft Steps has it, except ExceptIDs; ListVersion is the version the page showed.
+// LiveSeenInput is «Nicht mehr zeigen»: exactly one of All, every entry of the source, and Refs, these
+// entries (nil: not set). ListVersion is the version the page showed.
 type LiveSeenInput struct {
 	ListVersion int64
-	Steps       []LiveListStep
-	Filter      LiveChannelFilter
-	ExceptIDs   []int64
-	IDs         []int64
+	All         bool
+	Refs        []LiveEntryRef
 }
 
 // LiveTakeOut is the answer of taking channels out of the offer: Channels taken out (or, in a dry
@@ -329,8 +327,12 @@ type LiveTakeOut struct {
 // and profiles); groups from a source that become empty and go (at most three names, and the count);
 // chosen groups of a source in which they become exceptions (at most three, and the count); own names
 // and mappings by hand that stay stored on the entry; and what stays in the offer of each source.
+// RecordingRules and Recordings (concept 34) are the series rules and the planned and running
+// recordings of all accounts on the channels.
 type LiveRemovalFacts struct {
 	Channels           int
+	RecordingRules     int
+	Recordings         int
 	Watching           []LiveRemovalViewer
 	WatchingCount      int
 	Numbers            int

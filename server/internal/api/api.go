@@ -134,6 +134,8 @@ var binaryRoutes = map[string]binaryRoute{
 	"GET " + BasePath + recordingSegmentPath:  {"scoped", appAndTV},
 	"GET " + BasePath + recordingInitPath:     {"scoped", appAndTV},
 	"GET " + BasePath + adminLiveLogoPath:     {"admin", nil},
+	// Contract 1.62.0 (concept 34): the logo of an entry before the choice.
+	"GET " + BasePath + adminLiveEntryLogoPath: {"admin", nil},
 }
 
 // Options configure NewHandler.
@@ -270,6 +272,7 @@ func NewHandler(o Options) http.Handler {
 		r.With(authorize).Get(recordingSegmentPath, s.getLiveRecordingSegment)
 		r.With(authorize).Get(recordingInitPath, s.getLiveRecordingInit)
 		r.With(authorize).Get(adminLiveLogoPath, s.getAdminLiveChannelLogo)
+		r.With(authorize).Get(adminLiveEntryLogoPath, s.getAdminLiveEntryLogo)
 	})
 	// The catalog names the first stage title, or the first title without a stage, when it
 	// implements heroPicker (discover.Service does); the start page's app shell then carries a

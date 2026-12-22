@@ -73,6 +73,9 @@ func (s *Service) getSource(ctx context.Context, id int64) (model.LiveSource, er
 // An Xtream login (the three fields, or the address with asXtream) logs in and brings its channels
 // (section 10). Programme data (XMLTV) becomes a programme source of the kind guide (13.1).
 func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
+	if in.Setup || in.AllowLocal || in.GuideHint != "" {
+		return s.createForSetup(ctx, in)
+	}
 	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	if in.AsXtream || in.Xtream != nil {
 		return s.createXtream(ctx, in)
@@ -496,7 +499,7 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 	out := model.LiveSource{ID: r.ID, Kind: r.Kind, Name: r.Name, Origin: r.Origin, State: string(st),
 		CreatedAt: time.UnixMilli(r.CreatedAt), Slots: slots, SlotsInUse: inUse, ChannelCount: int(r.ChannelCount),
 		LockSeconds: int(max(r.LockMs, s.slots.lockOf(key).Milliseconds()) / 1000), SharesSlotsWith: r.SharesSlotsWith.Int64,
-		GuideTimezone: r.GuideTimezone.String, OnlyAtHome: r.OnlyHome == 1, UserAgent: s.o.userAgent}
+		GuideTimezone: r.GuideTimezone.String, OnlyAtHome: r.OnlyHome == 1, UserAgent: s.o.userAgent, Setup: r.HasSetup == 1}
 	if r.Kind == model.LiveSourceStream || r.Kind == model.LiveSourceMulticast {
 		out.ChannelID = r.ChannelID
 	}

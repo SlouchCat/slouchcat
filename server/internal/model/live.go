@@ -240,6 +240,12 @@ type LiveSource struct {
 	GuideTimezone string // "" = UTC
 	OnlyAtHome    bool
 	UserAgent     string
+	// Concept 34. Setup: its channel lists were never saved, it has a draft. GuideHint is the programme
+	// data the server knows for it (LiveGuideHint*, "" for none), GuideHintSourceID the programme source
+	// that has them already (0: none).
+	Setup             bool
+	GuideHint         string
+	GuideHintSourceID int64
 }
 
 // LiveSourceOffer is the channel list of a list or a login against the offer (contract
@@ -317,6 +323,12 @@ type LiveSourceInput struct {
 	// login refuses (422 take required, package 14.4).
 	Choose      bool
 	TakeMissing bool
+	// Concept 34 (create only). Setup: nothing in television, the one channel of a single address off,
+	// a draft on the source; TakeMissing then does not count. AllowLocal grants exactly the address in
+	// the home network and reads it. GuideHint (LiveGuideHint*) creates the programme source the server
+	// knows, without Address.
+	Setup, AllowLocal bool
+	GuideHint         string
 }
 
 // LiveXtreamInput is the three fields of an Xtream login; Password nil keeps the stored one.
@@ -332,9 +344,10 @@ type LiveSourceFile struct {
 	Name  *string
 	File  io.Reader
 	Force bool
-	// Choose and TakeMissing as in LiveSourceInput (create only).
+	// Choose, TakeMissing and Setup as in LiveSourceInput (create only).
 	Choose      bool
 	TakeMissing bool
+	Setup       bool
 }
 
 // MaxLiveListBytes caps an M3U list after unpacking (section 9.2, K31-S-05).
@@ -348,6 +361,10 @@ type LiveProbe struct {
 	GrantsNeeded   *LiveProbeGrants
 	XtreamServer   string // with XtreamUsername: an Xtream login found, never its password
 	XtreamUsername string
+	// Concept 34. MulticastChannels: how many of the channels come by multicast (nil: not counted).
+	// LocalRead: the address lies in the home network and was not read, Kind is a guess.
+	MulticastChannels *int
+	LocalRead         bool
 }
 
 // Kinds of an input (contract LiveProbe.kind).
@@ -526,6 +543,10 @@ type LiveAdminChannel struct {
 	SourceGroupChosen bool
 	AddedAt           time.Time
 	Logo              string
+	// Concept 34: the entry of its channel list (0 for a single address) and, only in the answer for one
+	// channel, the qualities the source has of it.
+	EntryID   int64
+	Qualities []LiveEntryQuality
 }
 
 // LiveChannelInput is the body of updateLiveChannel; nil keeps the value, an empty Name goes back
@@ -536,6 +557,8 @@ type LiveChannelInput struct {
 	GroupIDs *[]int64
 	Enabled  *bool
 	KeepWarm *bool
+	// EntryID switches the quality (concept 34): the channel takes the values of this entry.
+	EntryID *int64
 }
 
 // LiveChannelsInput is the body of updateLiveChannels: IDs or Selection, and exactly one change

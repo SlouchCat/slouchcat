@@ -126,13 +126,18 @@ func (s *server) CreateLiveSource(ctx context.Context, req gen.CreateLiveSourceR
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
 	b := req.Body
-	if (b.Address == nil) == (b.Xtream == nil) {
+	hint := string(deref(b.GuideHint))
+	if hint != "" && (!b.GuideHint.Valid() || b.Address != nil || b.Xtream != nil) {
+		return s.problem(ctx, (&model.ValidationError{}).Add("guideHint", "invalid_value")), nil
+	}
+	if hint == "" && (b.Address == nil) == (b.Xtream == nil) {
 		return s.problem(ctx, (&model.ValidationError{}).Add("address", "required")), nil
 	}
 	name := b.Name
 	in := model.LiveSourceInput{Name: &name, Address: b.Address, AsXtream: deref(b.AsXtream),
 		Xtream: toLiveXtreamInput(b.Xtream), Slots: b.Slots, LockSeconds: b.LockSeconds, SharesSlotsWith: b.SharesSlotsWith,
-		GuideTimezone: b.GuideTimezone, OnlyAtHome: b.OnlyAtHome, UserAgent: b.UserAgent, TakeMissing: b.Take == nil}
+		GuideTimezone: b.GuideTimezone, OnlyAtHome: b.OnlyAtHome, UserAgent: b.UserAgent, TakeMissing: b.Take == nil,
+		Setup: deref(b.Setup), AllowLocal: deref(b.AllowLocal), GuideHint: hint}
 	if b.Take != nil {
 		switch *b.Take {
 		case gen.LiveSourceTakeAll:
@@ -182,7 +187,14 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 		ChannelId: optID(src.ChannelID), State: gen.LiveSourceState(src.State), CreatedAt: src.CreatedAt,
 		Slots: src.Slots, SlotsInUse: src.SlotsInUse, LockSeconds: src.LockSeconds, SharesSlotsWith: optID(src.SharesSlotsWith),
 		ChannelCount: src.ChannelCount, LastSync: toLiveSyncState(src.LastSync), GuideTimezone: optString(src.GuideTimezone),
-		OnlyAtHome: src.OnlyAtHome, UserAgent: src.UserAgent}
+		OnlyAtHome: src.OnlyAtHome, UserAgent: src.UserAgent, GuideHintSourceId: optID(src.GuideHintSourceID)}
+	if src.Setup {
+		out.Setup = &src.Setup
+	}
+	if src.GuideHint != "" {
+		hint := gen.LiveGuideHint(src.GuideHint)
+		out.GuideHint = &hint
+	}
 	if src.State == model.LiveStateDisturbed && src.Problem != "" {
 		p := gen.LiveSourceProblem(src.Problem)
 		out.Problem = &p
@@ -211,11 +223,12 @@ func toLiveXtreamInput(x *gen.LiveXtreamInput) *model.LiveXtreamInput {
 
 // Binary live routes (binaryRoutes; the HLS only for the app bearer, B.33 of the build plan).
 const (
-	liveHLSPlaylistPath = "/live/channels/{channelId}/hls/index.m3u8"
-	liveHLSInitPath     = "/live/channels/{channelId}/hls/init/{gen}"
-	liveHLSSegmentPath  = "/live/channels/{channelId}/hls/seg/{n}"
-	liveLogoPath        = "/live/channels/{channelId}/logo"
-	adminLiveLogoPath   = "/admin/live/channels/{channelId}/logo"
+	liveHLSPlaylistPath    = "/live/channels/{channelId}/hls/index.m3u8"
+	liveHLSInitPath        = "/live/channels/{channelId}/hls/init/{gen}"
+	liveHLSSegmentPath     = "/live/channels/{channelId}/hls/seg/{n}"
+	liveLogoPath           = "/live/channels/{channelId}/logo"
+	adminLiveLogoPath      = "/admin/live/channels/{channelId}/logo"
+	adminLiveEntryLogoPath = "/admin/live/entries/{entryId}/logo"
 	// The two upload routes of a list from a file (largeBodies).
 	liveSourceFilePath       = "/admin/live/sources/file"
 	liveSourceUpdateFilePath = "/admin/live/sources/{sourceId}/file"
@@ -298,6 +311,7 @@ func (p problems) writeLive(w http.ResponseWriter, r *http.Request, err error) b
 	var probe *model.LiveProbeError
 	var field *model.LiveFieldError
 	var refused *model.LivePauseUnavailableError
+	var inUse *model.LiveQualityInUseError
 	switch {
 	case errors.As(err, &refused):
 		p.writeLivePause(w, r, refused)
@@ -335,6 +349,12 @@ func (p problems) writeLive(w http.ResponseWriter, r *http.Request, err error) b
 		p.write(w, r, http.StatusConflict, "no_source_list", "This source has no channel list.")
 	case errors.Is(err, model.ErrLiveListChanged):
 		p.write(w, r, http.StatusConflict, "live_list_changed", "The channel list changed meanwhile; check the draft again.")
+	case errors.Is(err, model.ErrLiveSetupDone):
+		p.write(w, r, http.StatusConflict, "live_setup_done", "This source is set up already; it has no draft.")
+	case errors.As(err, &inUse):
+		body := problemBody(r, http.StatusConflict, "live_quality_in_use", "This quality is a channel of its own already.", nil, nil)
+		body.Channels = &[]gen.LiveChannelRef{{Id: inUse.Channel.ID, Name: inUse.Channel.Name}}
+		p.send(w, http.StatusConflict, body)
 	case errors.Is(err, model.ErrLiveSelectionChanged):
 		p.write(w, r, http.StatusConflict, "live_selection_changed", "The matching channels changed meanwhile; check the selection again.")
 	default:
@@ -343,10 +363,10 @@ func (p problems) writeLive(w http.ResponseWriter, r *http.Request, err error) b
 	return true
 }
 
-// liveChannelParam reads the path parameter channelId of a binary live route; false for anything
-// but a canonical positive number.
-func liveChannelParam(r *http.Request) (int64, bool) {
-	raw := chi.URLParam(r, "channelId")
+// livePathID reads a path parameter of a binary live route; false for anything but a canonical
+// positive number.
+func livePathID(r *http.Request, name string) (int64, bool) {
+	raw := chi.URLParam(r, name)
 	id, err := strconv.ParseInt(raw, 10, 64)
 	return id, err == nil && id >= 1 && strconv.FormatInt(id, 10) == raw
 }
@@ -359,7 +379,7 @@ func (s *server) liveBinary(w http.ResponseWriter, r *http.Request, serve func(L
 		s.p.internal(w, r, errNoSession)
 		return
 	}
-	id, ok := liveChannelParam(r)
+	id, ok := livePathID(r, "channelId")
 	if s.opts.Live == nil || !ok {
 		s.p.write(w, r, http.StatusNotFound, "not_found", "")
 		return
@@ -407,6 +427,19 @@ func (s *server) getAdminLiveChannelLogo(w http.ResponseWriter, r *http.Request)
 	s.liveBinary(w, r, func(l LiveService, _ model.Session, id int64) error {
 		return l.ServeAdminLogo(w, r, id)
 	})
+}
+
+// getAdminLiveEntryLogo serves the logo of an entry of a channel list (concept 34); the service
+// fetches it when it is not in the cache.
+func (s *server) getAdminLiveEntryLogo(w http.ResponseWriter, r *http.Request) {
+	id, ok := livePathID(r, "entryId")
+	if s.opts.Live == nil || !ok {
+		s.p.write(w, r, http.StatusNotFound, "not_found", "")
+		return
+	}
+	if err := s.opts.Live.ServeEntryLogo(w, r, id); err != nil {
+		s.p.mapError(w, r, err)
+	}
 }
 
 // GetLiveGuide answers the programme guide of the active profile.
@@ -513,11 +546,15 @@ func (s *server) ProbeLiveSource(ctx context.Context, req gen.ProbeLiveSourceReq
 	if probe.XtreamUsername != "" {
 		out.Xtream = &gen.LiveProbeXtream{Server: probe.XtreamServer, Username: probe.XtreamUsername}
 	}
+	out.MulticastChannels = probe.MulticastChannels
+	if probe.LocalRead {
+		out.LocalRead = &probe.LocalRead
+	}
 	return gen.ProbeLiveSource200JSONResponse(out), nil
 }
 
-// readLiveListUpload reads the parts of a list upload in order: name, force and take (package 14.4)
-// are collected, the file part goes to use as a stream without being buffered, later parts are
+// readLiveListUpload reads the parts of a list upload in order: name, force, take (package 14.4) and
+// setup (concept 34) are collected, the file part goes to use as a stream without being buffered, later parts are
 // ignored. A client therefore sends them before the file (the contract names the parts).
 func readLiveListUpload(body *multipart.Reader, use func(model.LiveSourceFile) error) error {
 	if body == nil {
@@ -534,7 +571,7 @@ func readLiveListUpload(body *multipart.Reader, use func(model.LiveSourceFile) e
 			return (&model.ValidationError{}).Add("file", "invalid_value")
 		}
 		switch part.FormName() {
-		case "name", "force", "take":
+		case "name", "force", "take", "setup":
 			raw, err := io.ReadAll(io.LimitReader(part, maxLiveNameBytes+1))
 			_ = part.Close()
 			if err != nil || len(raw) > maxLiveNameBytes {
@@ -554,6 +591,8 @@ func readLiveListUpload(body *multipart.Reader, use func(model.LiveSourceFile) e
 					return (&model.ValidationError{}).Add("take", "invalid_value")
 				}
 				taken = true
+			case "setup":
+				in.Setup = string(raw) == "true"
 			default:
 				in.Force = string(raw) == "true"
 			}
@@ -817,7 +856,7 @@ func (s *server) UpdateLiveChannel(ctx context.Context, req gen.UpdateLiveChanne
 	}
 	b := req.Body
 	c, err := s.opts.Live.UpdateChannel(ctx, req.ChannelId, model.LiveChannelInput{Name: b.Name, Number: b.Number, GroupIDs: b.GroupIds,
-		Enabled: b.Enabled, KeepWarm: b.KeepWarm})
+		Enabled: b.Enabled, KeepWarm: b.KeepWarm, EntryID: b.EntryId})
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -1008,8 +1047,7 @@ func (s *server) ListLiveEpg(ctx context.Context, _ gen.ListLiveEpgRequestObject
 	for _, sug := range o.Suggestions {
 		candidates := make([]gen.LiveEpgCandidate, 0, len(sug.Candidates))
 		for _, cand := range sug.Candidates {
-			candidates = append(candidates, gen.LiveEpgCandidate{EpgSourceId: cand.EpgSourceID, EpgChannelId: cand.EpgChannelID, Name: cand.Name,
-				Now: toLiveProgrammeBrief(cand.Now)})
+			candidates = append(candidates, toLiveEpgCandidate(cand))
 		}
 		out.Suggestions = append(out.Suggestions, gen.LiveEpgSuggestion{ChannelId: sug.ChannelID, ChannelName: sug.ChannelName, Number: sug.Number,
 			Candidates: candidates})
@@ -1111,6 +1149,11 @@ func toLiveAdminChannel(c model.LiveAdminChannel) gen.LiveAdminChannel {
 	if c.HasSourceGroup {
 		title, chosen := c.SourceGroupTitle, c.SourceGroupChosen
 		out.SourceGroupTitle, out.SourceGroupChosen = &title, &chosen
+	}
+	out.EntryId = optID(c.EntryID)
+	if c.Qualities != nil {
+		qualities := toLiveEntryQualities(c.Qualities)
+		out.Qualities = &qualities
 	}
 	return out
 }
@@ -1324,11 +1367,8 @@ func (s *server) MarkLiveSourceEntriesSeen(ctx context.Context, req gen.MarkLive
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
 	b := req.Body
-	in := model.LiveSeenInput{ListVersion: b.ListVersion, Steps: toListSteps(b.Steps), ExceptIDs: deref(b.ExceptIds), IDs: deref(b.Ids)}
-	if b.Filter != nil {
-		in.Filter = toListFilter(*b.Filter)
-	}
-	n, err := s.opts.Live.MarkSourceEntriesSeen(ctx, req.SourceId, in)
+	n, err := s.opts.Live.MarkSourceEntriesSeen(ctx, req.SourceId, model.LiveSeenInput{ListVersion: b.ListVersion, All: deref(b.All),
+		Refs: liveRefs(b.Refs)})
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -1538,7 +1578,7 @@ func toLiveRemovalFacts(f *model.LiveRemovalFacts) *gen.LiveRemovalFacts {
 	if f == nil {
 		return nil
 	}
-	out := &gen.LiveRemovalFacts{Channels: f.Channels, Watching: toLiveRemovalViewers(f.Watching), WatchingCount: f.WatchingCount,
+	out := &gen.LiveRemovalFacts{Channels: f.Channels, RecordingRules: f.RecordingRules, Recordings: f.Recordings, Watching: toLiveRemovalViewers(f.Watching), WatchingCount: f.WatchingCount,
 		Numbers: f.Numbers, OwnGroups: toLiveGroupCounts(f.OwnGroups), OwnGroupsCount: f.OwnGroupsCount, KeepWarm: f.KeepWarm,
 		Favorites: f.Favorites, FavoriteProfiles: f.FavoriteProfiles, DroppedGroups: append([]string{}, f.DroppedGroups...),
 		DroppedGroupsCount: f.DroppedGroupsCount, Exceptions: toGroupRefs(f.Exceptions), ExceptionsCount: f.ExceptionsCount,

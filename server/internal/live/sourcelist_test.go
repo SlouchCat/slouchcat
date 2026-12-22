@@ -935,17 +935,34 @@ func TestNewLifecycle(t *testing.T) {
 	if got := newOnes(); !slices.Equal(got, []int64{202, 302, 601, 602}) || newGroups() != "6" {
 		t.Fatalf("after taking 301: %v, groups %s", got, newGroups())
 	}
-	// By filter with an exception: «UK» and «DE» except 202.
-	n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, model.LiveSeenInput{Filter: model.LiveChannelFilter{Prefixes: []string{"UK", "DE"}},
-		ExceptIDs: []int64{202}, ListVersion: listVersion(t, e, 1)})
-	if err != nil || n != 1 {
-		t.Fatalf("seen by filter: %d %v", n, err)
+	refs := func(ids ...int64) model.LiveSeenInput {
+		in := model.LiveSeenInput{ListVersion: listVersion(t, e, 1), Refs: []model.LiveEntryRef{}}
+		for _, id := range ids {
+			in.Refs = append(in.Refs, model.LiveEntryRef{EntryID: id})
+		}
+		return in
 	}
-	// By ids: group 6 stays new while one entry of it is.
-	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, model.LiveSeenInput{IDs: []int64{601}, ListVersion: listVersion(t, e, 1)}); err != nil || n != 1 || newGroups() != "6" {
+	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, refs(302)); err != nil || n != 1 {
+		t.Fatalf("seen 302: %d %v", n, err)
+	}
+	// No references are none, not all; neither or both of all and refs, or a single address, is refused.
+	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, refs()); err != nil || n != 0 {
+		t.Fatalf("no references: %d %v", n, err)
+	}
+	both := refs(601)
+	both.All = true
+	for label, in := range map[string]model.LiveSeenInput{"neither": {ListVersion: 1}, "both": both,
+		"single address": {ListVersion: 1, Refs: []model.LiveEntryRef{{ChannelID: 1}}}} {
+		var invalid *model.ValidationError
+		if _, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, in); !errors.As(err, &invalid) {
+			t.Errorf("%s: %v, want a validation error", label, err)
+		}
+	}
+	// Group 6 stays new while one entry of it is.
+	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, refs(601)); err != nil || n != 1 || newGroups() != "6" {
 		t.Fatalf("seen 601: %d %v, groups %s", n, err, newGroups())
 	}
-	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, model.LiveSeenInput{IDs: []int64{602, 101}, ListVersion: listVersion(t, e, 1)}); err != nil || n != 1 || newGroups() != "" {
+	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, refs(602, 101)); err != nil || n != 1 || newGroups() != "" {
 		t.Fatalf("seen 602: %d %v, groups %s", n, err, newGroups())
 	}
 	// No time limit: a year later 202 is still new.
@@ -954,7 +971,11 @@ func TestNewLifecycle(t *testing.T) {
 	if got := newOnes(); !slices.Equal(got, []int64{202}) {
 		t.Fatalf("a year later: %v", got)
 	}
-	if _, err := e.s.MarkSourceEntriesSeen(t.Context(), 3, model.LiveSeenInput{IDs: []int64{1}}); !errors.Is(err, model.ErrLiveNoSourceList) {
+	all := model.LiveSeenInput{ListVersion: listVersion(t, e, 1), All: true}
+	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, all); err != nil || n != 1 || len(newOnes()) != 0 {
+		t.Fatalf("all seen: %d %v, new %v", n, err, newOnes())
+	}
+	if _, err := e.s.MarkSourceEntriesSeen(t.Context(), 3, refs(1)); !errors.Is(err, model.ErrLiveNoSourceList) {
 		t.Errorf("single address: %v", err)
 	}
 }
@@ -1176,7 +1197,7 @@ func TestListStateRebuiltOnlyByListWrites(t *testing.T) {
 			if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_source_entries SET is_new = 1`); err != nil {
 				return err
 			}
-			_, err := e.s.MarkSourceEntriesSeen(ctx, src, model.LiveSeenInput{IDs: []int64{entryID}, ListVersion: listVersion(t, e, src)})
+			_, err := e.s.MarkSourceEntriesSeen(ctx, src, model.LiveSeenInput{Refs: []model.LiveEntryRef{{EntryID: entryID}}, ListVersion: listVersion(t, e, src)})
 			return err
 		}},
 	} {
@@ -1250,8 +1271,8 @@ func TestApplyKeepsTarget(t *testing.T) {
 	}
 }
 
-// TestSeenVersionConflict: «Nicht mehr als neu zeigen» names the list_version the page showed; by
-// filter or by ids, another version (also one a sync commits right before the write) is
+// TestSeenVersionConflict: «Nicht mehr zeigen» names the list_version the page showed; for all or by
+// references, another version (also one a sync commits right before the write) is
 // ErrLiveListChanged and no entry changes.
 func TestSeenVersionConflict(t *testing.T) {
 	e := listFixture(t)
@@ -1260,21 +1281,21 @@ func TestSeenVersionConflict(t *testing.T) {
 	before := newCount()
 	v := listVersion(t, e, 1)
 	for label, in := range map[string]model.LiveSeenInput{
-		"filter": {ListVersion: v + 1, Filter: model.LiveChannelFilter{Prefixes: []string{"UK"}}},
-		"ids":    {ListVersion: v + 1, IDs: []int64{301}},
+		"all":  {ListVersion: v + 1, All: true},
+		"refs": {ListVersion: v + 1, Refs: []model.LiveEntryRef{{EntryID: 301}}},
 	} {
 		if _, err := e.s.MarkSourceEntriesSeen(ctx, 1, in); !errors.Is(err, model.ErrLiveListChanged) {
 			t.Errorf("%s with another version: %v", label, err)
 		}
 	}
 	meanwhileWrite(t, e, `UPDATE live_sources SET list_version = list_version + 1 WHERE id = 1`)
-	if _, err := e.s.MarkSourceEntriesSeen(ctx, 1, model.LiveSeenInput{ListVersion: v, Filter: model.LiveChannelFilter{Prefixes: []string{"UK"}}}); !errors.Is(err, model.ErrLiveListChanged) {
+	if _, err := e.s.MarkSourceEntriesSeen(ctx, 1, model.LiveSeenInput{ListVersion: v, All: true}); !errors.Is(err, model.ErrLiveListChanged) {
 		t.Fatalf("a sync right before the write: %v", err)
 	}
 	if got := newCount(); got != before {
 		t.Fatalf("new entries %s, before %s", got, before)
 	}
-	n, err := e.s.MarkSourceEntriesSeen(ctx, 1, model.LiveSeenInput{ListVersion: v + 1, Filter: model.LiveChannelFilter{Prefixes: []string{"UK"}}})
+	n, err := e.s.MarkSourceEntriesSeen(ctx, 1, model.LiveSeenInput{ListVersion: v + 1, Refs: []model.LiveEntryRef{{EntryID: 301}, {EntryID: 302}}})
 	if err != nil || n != 2 {
 		t.Fatalf("the current version: %d %v", n, err)
 	}

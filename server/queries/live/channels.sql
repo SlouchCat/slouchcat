@@ -9,7 +9,7 @@
 -- logo the logo job will fetch (switched on and listed), else a logo not fetched yet is none.
 SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
        c.unplayable, c.missing_since, c.epg_mode, c.epg_source_id, c.epg_channel_id, c.formats,
-       c.created_at,
+       c.created_at, c.entry_id,
        CAST(CASE WHEN c.logo_url_enc IS NULL THEN 'none'
                  WHEN c.logo_state IN ('none', 'pending') AND c.enabled = 1 AND c.missing_since IS NULL THEN 'pending'
                  WHEN c.logo_state IN ('none', 'pending') THEN 'none'

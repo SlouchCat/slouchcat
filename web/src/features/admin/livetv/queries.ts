@@ -167,6 +167,7 @@ export type LiveListGroup = components['schemas']['LiveListGroup'];
 export type LiveListQuery = components['schemas']['LiveListQuery'];
 export type LiveListPage = components['schemas']['LiveListPage'];
 export type LiveListEntry = components['schemas']['LiveListEntry'];
+export type LiveEntryRef = components['schemas']['LiveEntryRef'];
 export type LiveListApply = components['schemas']['LiveListApply'];
 export type LiveListApplied = components['schemas']['LiveListApplied'];
 export type LiveListSeen = components['schemas']['LiveListSeen'];
@@ -215,7 +216,7 @@ export const applyLiveSourceList = (
     api.POST('/admin/live/sources/{sourceId}/list/apply', { params: { path: { sourceId } }, body }),
   );
 
-/** «Als gesehen markieren»: the entries of ids, or of the filter except some, are no longer new. */
+/** «Nicht mehr «neu» zeigen»: every entry of the source, or those of refs, are no longer new. */
 export const markLiveSourceEntriesSeen = (
   sourceId: number,
   body: LiveListSeen,

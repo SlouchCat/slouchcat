@@ -146,12 +146,14 @@ func TestLiveSourceListOverHTTP(t *testing.T) {
 		Updated int `json:"updated"`
 	}
 	version := strconv.FormatInt(groups.ListVersion, 10)
-	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/seen", `{"filter":{},"listVersion":`+version+`}`, http.StatusOK), &seen)
+	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/seen", `{"all":true,"listVersion":`+version+`}`, http.StatusOK), &seen)
 	if seen.Updated != 0 { // the first sync marks no entry new, so none was to be seen
 		t.Fatalf("seen %+v", seen)
 	}
-	many := strings.Repeat("1,", 5000) + "1"
-	refusedWith(t, h, http.MethodPost, base+"/seen", `{"ids":[`+many+`]}`, http.StatusUnprocessableEntity, "validation_failed", "ids")
+	many := strings.Repeat(`{"entryId":1},`, 5000) + `{"entryId":1}`
+	for _, body := range []string{`{"listVersion":1,"refs":[` + many + `]}`, `{"listVersion":1}`, `{"listVersion":1,"all":true,"refs":[]}`} {
+		refusedWith(t, h, http.MethodPost, base+"/seen", body, http.StatusUnprocessableEntity, "validation_failed", "refs")
+	}
 
 	var applied struct {
 		Added         int      `json:"added"`
@@ -177,7 +179,7 @@ func TestLiveSourceListOverHTTP(t *testing.T) {
 	unknown := "/admin/live/sources/9999"
 	for _, c := range [][3]string{
 		{http.MethodPost, unknown + "/list/groups", `{}`}, {http.MethodPost, unknown + "/list/preview", `{}`},
-		{http.MethodPost, unknown + "/list/apply", `{"listVersion":1}`}, {http.MethodPost, unknown + "/list/seen", `{"ids":[1],"listVersion":1}`},
+		{http.MethodPost, unknown + "/list/apply", `{"listVersion":1}`}, {http.MethodPost, unknown + "/list/seen", `{"refs":[{"entryId":1}],"listVersion":1}`},
 		{http.MethodDelete, unknown + "/sync-report", ""},
 	} {
 		refusedWith(t, h, c[0], c[1], c[2], http.StatusNotFound, "not_found", "")
@@ -185,7 +187,7 @@ func TestLiveSourceListOverHTTP(t *testing.T) {
 	for _, token := range []string{"pg", "p6"} {
 		for _, c := range [][3]string{
 			{http.MethodPost, base + "/groups", `{}`}, {http.MethodPost, base + "/preview", `{}`},
-			{http.MethodPost, base + "/apply", `{"listVersion":1}`}, {http.MethodPost, base + "/seen", `{"ids":[1]}`},
+			{http.MethodPost, base + "/apply", `{"listVersion":1}`}, {http.MethodPost, base + "/seen", `{"listVersion":1,"all":true}`},
 			{http.MethodDelete, srcPath + "/sync-report", ""},
 		} {
 			if rec := send(t, h, c[0], BasePath+c[1], token, c[2], nil); rec.Code != http.StatusForbidden {

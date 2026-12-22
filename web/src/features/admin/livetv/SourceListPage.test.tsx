@@ -77,6 +77,8 @@ const entry = (id: number, groupId: number, extra: Partial<LiveListEntry> = {}):
 
 const removal: LiveRemovalFacts = {
   channels: 1,
+  recordingRules: 0,
+  recordings: 0,
   watching: [{ profileName: 'Anna', channelName: 'Sender 5', since: '2026-12-17T10:00:00Z' }],
   watchingCount: 1,
   numbers: 1,
@@ -599,7 +601,7 @@ describe('the draft of the channel list', () => {
     const preview = base.routes['POST /admin/live/sources/4/list/preview'] as (
       call: unknown,
     ) => Promise<Response> | Response;
-    const { user } = await openList({
+    const { user, calls } = await openList({
       ...base.routes,
       'POST /admin/live/sources/4/list/preview': async (call) => {
         const body = (await (await preview(call)).json()) as { facets?: { new: object } };
@@ -612,6 +614,9 @@ describe('the draft of the channel list', () => {
     expect(
       await screen.findByText('2 Sender zeigen nicht mehr «neu». Sie bleiben in der Senderliste.'),
     ).toBeInTheDocument();
+    // The entries the filter of the page matches are sent, never the whole source.
+    const sent = calls.find((call) => call.path === '/admin/live/sources/4/list/seen');
+    expect(sent?.body).toEqual({ listVersion: 3, refs: [{ entryId: 4 }, { entryId: 5 }] });
   });
 
   it('sends one apply for Enter in «Nummern ab» and takes no number below 1', async () => {

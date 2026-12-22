@@ -38,7 +38,9 @@ const MaxRadioOfferBodyBytes = 1 << 20
 // steps, each with up to 5000 entry ids and 5000 exceptions. By reasoning, not measured: an id is at
 // most 8 digits and a comma, so one full list of ids is about 45 KB; a draft that undoes several
 // «Alle n auswählen» carries a handful of such lists, and 4 MiB leaves room for about 90 of them,
-// far beyond what the page builds, while still bounding what the server decodes.
+// far beyond what the page builds, while still bounding what the server decodes. Since contract 1.62.0
+// also searchLiveEntries, saveLiveSetup, saveLiveLists and matchLiveEntries: at most 25000 references
+// (model.LiveChangeRefsMax) of about 25 bytes and 5000 mappings.
 const MaxLiveDraftBodyBytes = 4 << 20
 
 // MaxImageUploadBodyBytes caps the upload of an image for a title (uploadItemImage, concept 15
@@ -49,23 +51,27 @@ const MaxImageUploadBodyBytes = model.MaxImageUploadBytes + 1<<20
 // largeBodies are the routes ("METHOD path") with a larger limit than MaxBodyBytes. A path
 // segment in braces ("{id}") is a parameter and matches any one non-empty segment.
 var largeBodies = map[string]int64{
-	http.MethodPost + " " + BasePath + "/offline/events":                             MaxBatchBodyBytes,
-	http.MethodPost + " " + BasePath + "/offline/sync":                               MaxBatchBodyBytes,
-	http.MethodPost + " " + BasePath + "/offline/revocations":                        MaxBatchBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/backups/restore":                      MaxRestoreBodyBytes,
-	http.MethodPut + " " + BasePath + itemImageUploadPath:                            MaxImageUploadBodyBytes,
-	http.MethodPut + " " + BasePath + radioLogoUploadPath:                            MaxImageUploadBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/radio/offer/preview":                  MaxRadioOfferBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/radio/offer/apply":                    MaxRadioOfferBodyBytes,
-	http.MethodPost + " " + BasePath + liveSourceFilePath:                            MaxLiveListBodyBytes,
-	http.MethodPut + " " + BasePath + liveSourceUpdateFilePath:                       MaxLiveListBodyBytes,
-	http.MethodPatch + " " + BasePath + "/admin/live/channels":                       MaxBatchBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/live/channels/search":                 MaxLiveSearchBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/groups":  MaxLiveDraftBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/preview": MaxLiveDraftBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/apply":   MaxLiveDraftBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/seen":    MaxLiveDraftBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/live/groups/{groupId}/channels":       MaxBatchBodyBytes,
+	http.MethodPost + " " + BasePath + "/offline/events":                               MaxBatchBodyBytes,
+	http.MethodPost + " " + BasePath + "/offline/sync":                                 MaxBatchBodyBytes,
+	http.MethodPost + " " + BasePath + "/offline/revocations":                          MaxBatchBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/backups/restore":                        MaxRestoreBodyBytes,
+	http.MethodPut + " " + BasePath + itemImageUploadPath:                              MaxImageUploadBodyBytes,
+	http.MethodPut + " " + BasePath + radioLogoUploadPath:                              MaxImageUploadBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/radio/offer/preview":                    MaxRadioOfferBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/radio/offer/apply":                      MaxRadioOfferBodyBytes,
+	http.MethodPost + " " + BasePath + liveSourceFilePath:                              MaxLiveListBodyBytes,
+	http.MethodPut + " " + BasePath + liveSourceUpdateFilePath:                         MaxLiveListBodyBytes,
+	http.MethodPatch + " " + BasePath + "/admin/live/channels":                         MaxBatchBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/channels/search":                   MaxLiveSearchBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/groups":    MaxLiveDraftBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/preview":   MaxLiveDraftBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/apply":     MaxLiveDraftBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/seen":      MaxLiveDraftBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/entries/search": MaxLiveDraftBodyBytes,
+	http.MethodPut + " " + BasePath + "/admin/live/sources/{sourceId}/setup":           MaxLiveDraftBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/lists":                             MaxLiveDraftBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/epg/match":                         MaxLiveDraftBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/groups/{groupId}/channels":         MaxBatchBodyBytes,
 }
 
 // bodyLimit returns the larger limit of the route ("METHOD path") from largeBodies, 0 when it has

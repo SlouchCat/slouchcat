@@ -204,7 +204,7 @@ SELECT s.id, s.kind, s.name, s.origin, s.slots, s.shares_slots_with, s.lock_ms, 
              WHERE c.source_id = s.id AND g.chosen = 0) AS INTEGER) AS offer_singles,
        CAST((SELECT count(*) FROM live_source_groups AS g WHERE g.source_id = s.id AND g.is_new = 1) AS INTEGER) AS offer_new_groups,
        CAST((SELECT count(*) FROM live_source_entries AS e WHERE e.source_id = s.id AND e.is_new = 1) AS INTEGER) AS offer_new_entries,
-       s.list_version, s.sync_report,
+       s.list_version, s.sync_report, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup,
        s.user_agent, s.guide_timezone, s.sync_at, s.sync_result, s.created_at, s.address_enc IS NULL AS from_file,
        s.xtream_user_enc, s.xtream_status, s.xtream_expires_at, s.xtream_max_conn, s.xtream_active_cons, s.xtream_http_only,
        s.address_enc AS xtream_server_enc,
@@ -233,6 +233,7 @@ type ListLiveSourcesAdminRow struct {
 	OfferNewEntries   int64
 	ListVersion       int64
 	SyncReport        sql.NullString
+	HasSetup          int64
 	UserAgent         sql.NullString
 	GuideTimezone     sql.NullString
 	SyncAt            sql.NullInt64
@@ -256,7 +257,7 @@ type ListLiveSourcesAdminRow struct {
 // query (only for the kind xtream, in Go); never another address or a password. Package 14.4: the
 // channel list against the offer (LiveSourceOffer: entries, those in the offer, chosen groups, groups
 // not chosen with channels in the offer and those channels, new groups, new entries), the version of
-// the list and the report of the last sync.
+// the list and the report of the last sync. Concept 34: whether it still has a draft.
 func (q *Queries) ListLiveSourcesAdmin(ctx context.Context, id int64) ([]ListLiveSourcesAdminRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveSourcesAdmin, id)
 	if err != nil {
@@ -284,6 +285,7 @@ func (q *Queries) ListLiveSourcesAdmin(ctx context.Context, id int64) ([]ListLiv
 			&i.OfferNewEntries,
 			&i.ListVersion,
 			&i.SyncReport,
+			&i.HasSetup,
 			&i.UserAgent,
 			&i.GuideTimezone,
 			&i.SyncAt,

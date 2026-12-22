@@ -68,6 +68,8 @@ describe('the result of a sync', () => {
 
 const facts = (extra: Partial<LiveRemovalFacts> = {}): LiveRemovalFacts => ({
   channels: 3,
+  recordingRules: 0,
+  recordings: 0,
   watching: [],
   watchingCount: 0,
   numbers: 3,

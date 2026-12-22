@@ -41,6 +41,7 @@ import {
   previewLiveSourceListQuery,
   refreshLiveSource,
   updateLiveSourceFile,
+  type LiveEntryRef,
   type LiveListApplied,
   type LiveListEntry,
   type LiveListGroup,
@@ -438,13 +439,32 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   });
 
   const seen = useMutation({
-    mutationFn: () =>
-      markLiveSourceEntriesSeen(sourceId, {
-        // The version the page shows; another one is 409 live_list_changed (handled below).
-        listVersion: overview.data?.listVersion ?? 0,
-        steps: [...draft.steps],
-        filter: { ...entryScope(), new: [true] },
-      }),
+    mutationFn: async () => {
+      // The version the page shows; another one is 409 live_list_changed (handled below).
+      const listVersion = overview.data?.listVersion ?? 0;
+      const limit = 100;
+      const refs: LiveEntryRef[] = [];
+      for (let offset = 0, matching = 1; offset < matching; offset += limit) {
+        const page = await fetchLiveSourceList(
+          sourceId,
+          {
+            steps: [...draft.steps],
+            filter: { ...entryScope(), new: [true] },
+            offset,
+            limit,
+          },
+          signal(),
+        );
+        refs.push(...page.entries.map((entry) => ({ entryId: entry.id })));
+        matching = page.matching;
+      }
+      let updated = 0;
+      for (let from = 0; from < refs.length; from += 5000) {
+        const part = { listVersion, refs: refs.slice(from, from + 5000) };
+        updated += (await markLiveSourceEntriesSeen(sourceId, part)).updated;
+      }
+      return { updated };
+    },
     onSuccess: (result) => {
       setRefusal(null);
       // The server's count: the facet of the pane may be older than the list.

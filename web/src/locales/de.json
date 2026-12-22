@@ -986,6 +986,8 @@
       "sandbox": "Im Testbetrieb ist das abgeschaltet: Dieser Server verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.",
       "live_slots_busy": "Gerade sind alle Empfangsplätze belegt. Schau einen Sender, der schon läuft, oder versuch es später nochmals.",
       "live_no_signal": "Der Sender liefert gerade kein Bild.",
+      "live_setup_done": "Diese Quelle ist bereits eingerichtet. Lade die Seite neu.",
+      "live_quality_in_use": "Diese Qualität ist bereits ein eigener Sender im Fernsehen.",
       "live_too_many_requests": "Zu viele Anfragen. Einen Moment, bitte.",
       "live_not_playable": "Dieser Sender lässt sich auf diesem Gerät nicht abspielen.",
       "live_conversions_busy": "Der Server wandelt gerade so viele Sender um, wie er darf. Versuch es später nochmals.",
