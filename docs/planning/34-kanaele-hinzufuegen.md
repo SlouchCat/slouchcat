@@ -1,13 +1,14 @@
 # Konzept: Kanäle hinzufügen, geführt in fünf Schritten
 
-- **Status: Fassung 2 (22. Dezember 2026), zur Freigabe vorgelegt.** Kein Bauauftrag. Ein unabhängiger Kritiker las
+- **Status: Fassung 2, freigegeben von Marco am 22. Dezember 2026 («Konzept freigeben»), W-1 bis W-5 nach Empfehlung.**
+  Die Freigabe ist kein Bauauftrag. Ein unabhängiger Kritiker las
   Fassung 1 gegen den Code: REVISE, 1 Blocker, 8 Major, 7 Minor. Alle Befunde sind eingearbeitet (Abschnitt 13), die
   Einarbeitung selbst ist nicht nochmals unabhängig geprüft.
 - **Auslöser:** Marco am 22. Dezember 2026: «Ich bin noch nicht zufrieden wie ich Kanäle hinzufügen soll. Es ist
   mir zu kompliziert.» Dazu sein Ablauf: Quelle angeben, Art erkennen, Kanallisten anlegen und füllen, Programm
   zuordnen, bei Multicast das Netz freigeben und den Begleiter starten, vorher alles speichern.
 - **Mockup:** `docs/planning/mockups/31-live-tv-kanaele-hinzufuegen/`. Marco dazu: «Ablauf passt». Bestätigt ist
-  der Ablauf. Alles, was dieses Papier darüber hinaus festlegt, ist ein Vorschlag.
+  der Ablauf. Was dieses Papier darüber hinaus festlegt, gilt seit der Freigabe.
 - **Verankert gegen:** `main` `4f64d1ec7`, Vertrag 1.61.0, letzte Migration 00117, letzte ADR 0062, letzte Frage 42.
 - **Nummern:** Konzept 34, **Frage 43**, **ADR 0063** (schreibt der Bau). Versionen und Migrationen vergibt der Bau.
 - Codepfade ohne Präfix liegen unter `server/internal/live/`. Nach Namen suchen, nicht nach Zeile.
@@ -23,7 +24,7 @@ Damit entfallen für den Betreiber die Begriffe Angebot, Senderliste, «gewählt
 Das Datenmodell aus ADR 0061 bleibt: Eine Kanalliste ist eine bestehende Gruppe (`live_groups`), ein Kanal ein
 Sender im Angebot (`live_channels`). Zuschauer, Favoriten, Aufnahmen und Apps lesen weiter dieselben Tabellen.
 
-Fünf Weichen entscheidet Marco (Abschnitt 11). Drei davon ersetzen frühere Entscheide von ihm.
+Fünf Weichen hat Marco entschieden (Abschnitt 11). Drei davon ersetzen frühere Entscheide von ihm.
 
 ## 2. Heute und neu
 
@@ -322,9 +323,12 @@ Wiederaufnahme nach dem Neustart mit falschem Updater; Logo-Abruf auf lokale Adr
 | Ein Umbau an frisch abgenommenen Seiten | neuer Weg zuerst, Entfernen zuletzt (Paket 6) |
 | Anbieter ändert Namen oder Gruppen | der stabile Schlüssel ohne `tvg-id` hängt an Name und Gruppe; wie heute gilt der Eintrag dann als neu und der alte als fehlend |
 
-## 11. Entscheide für Marco
+## 11. Entscheide von Marco (22. Dezember 2026)
 
-| Nr. | Frage | Empfehlung | Andere Möglichkeit |
+Marco hat das Papier auf die Frage «Gibst du das Konzept mit allen fünf Empfehlungen frei?» freigegeben. **Es gilt
+überall die Spalte «Entscheid».**
+
+| Nr. | Frage | Entscheid (wie empfohlen) | Nicht gewählt |
 |---|---|---|---|
 | **W-1** | Fallen die Seite Senderliste und der Reiter Gruppen weg? | **Ja.** Zwei Wege für dasselbe wären wieder kompliziert. Sammeländerungen bleiben unter «Alle Kanäle» | Beide bleiben als «Erweitert» |
 | **W-2** | Was geschieht, wenn der Anbieter neue Kanäle bringt? | **Nichts kommt von selbst.** Auf «Fernsehen» steht «12 neue Kanäle bei init7», mit Link in die Auswahl und «Nicht mehr zeigen». Bestehende gewählte Gruppen der Quelle werden beim Update abgewählt, ihre Kanäle bleiben | Gewählte Gruppen folgen weiter der Quelle |
