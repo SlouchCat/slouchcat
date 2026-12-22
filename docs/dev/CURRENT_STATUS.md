@@ -23,6 +23,9 @@ Konzept 32 nach `main`. Keine Migration, Vertrag 1.61.0 (additiv).
 Korrektur nur vom Koordinator gelesen), Server, Web und Gestaltung; Befunde eingearbeitet. Der Updater lief nur
 gegen die Docker-Attrappe der Tests, nie gegen echtes Docker.
 
+**Auf dev** (CT 192) seit dem 22. Dezember 2026 mit `5fc5ef5be`, Daten erhalten. Die Verwaltung wurde dort noch
+nicht angemeldet angesehen.
+
 **Offen:** Den Knopf kann erst ein Kandidat auf test zeigen, dev hat keinen Updater (Konzept 33, 11.2). `task ci`,
 Push und Pull Request auf Marcos Wort. Übersetzungen der neuen Texte in die übrigen Sprachen vor dem Release.
 
