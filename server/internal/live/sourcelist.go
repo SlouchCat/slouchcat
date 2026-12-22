@@ -106,6 +106,7 @@ type listState struct {
 	entries           []listEntry
 	groupIdx          map[int64]int
 	entryIdx          map[int64]int
+	tiles             []listTile // tiles.go
 }
 
 // sourceListCache holds the state of the source read last (see the head of the file). The state
@@ -263,6 +264,7 @@ func loadList(ctx context.Context, q *liveq.Queries, sourceID, version int64) (*
 	if last >= 0 {
 		st.groups[last].end = len(erows)
 	}
+	st.tiles = st.buildTiles()
 	return st, nil
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -95,6 +96,29 @@ func enqueueEpgLoad(ctx context.Context, q *jobs.Queue, prio int, byHand bool, s
 		return 0, fmt.Errorf("raise %s: %w", JobEpgLoad, err)
 	}
 	return id, nil
+}
+
+// loadGuidesAfterSave is RefreshEpg after channels came into television (SaveLists): when a load by hand
+// runs already, it may have read the channels before, so one more waits behind it under a key of its own.
+// When both run, the later one still waits for guideMu and reads the channels after it.
+func (s *Service) loadGuidesAfterSave(ctx context.Context) error {
+	if s.o.queue == nil {
+		return s.RefreshEpg(ctx)
+	}
+	active, err := s.o.queue.ListActive(ctx, JobEpgLoad)
+	if err != nil {
+		return fmt.Errorf("live: %w", err)
+	}
+	if !slices.ContainsFunc(active, func(j jobs.Job) bool {
+		return j.IdempotencyKey == JobEpgLoad+".byhand" && j.State == jobs.StateRunning
+	}) {
+		return s.RefreshEpg(ctx)
+	}
+	if _, err := s.o.queue.Enqueue(ctx, jobs.NewJob{Type: JobEpgLoad, Priority: sourcesSyncPriority + 1, IdempotencyKey: JobEpgLoad + ".saved",
+		Payload: []byte(`{"byHand":true}`), MaxAttempts: 1}); err != nil {
+		return fmt.Errorf("live: enqueue %s: %w", JobEpgLoad, err)
+	}
+	return nil
 }
 
 func (s *Service) handleEpgLoad(ctx context.Context, j *jobs.Job) error {
