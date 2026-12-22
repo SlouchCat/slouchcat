@@ -953,6 +953,9 @@
       "sandbox": "此功能在测试模式下已关闭：此服务器不发送任何内容，也不会更改 Seerr、Radarr 和 Sonarr 中的任何内容。",
       "live_slots_busy": "目前所有接收名额都已占用。请观看已在播放的频道，或稍后再试。",
       "live_no_signal": "此频道目前没有画面。",
+      "live_setup_done": "此来源已经设置过了。请重新加载页面。",
+      "live_setup_changed": "草稿在此期间已在其他窗口或其他设备上更改。请重新加载页面。",
+      "live_quality_in_use": "此画质已是电视中的一个独立频道。",
       "live_too_many_requests": "请求过多，请稍候。",
       "live_not_playable": "此频道无法在此设备上播放。",
       "live_conversions_busy": "服务器正在转换的频道数量已达上限。请稍后再试。",
@@ -6890,7 +6893,8 @@
     },
     "tv": {
       "title": "电视",
-      "intro": "电视的来源和频道。来源可以是单个串流，也可以是频道列表。只有在有人观看时，服务器才会接收频道。",
+      "intro": "电视的来源和频道。放入频道列表的频道会在电视中显示。只有在有人观看时，服务器才会接收频道。",
+      "add": "添加频道",
       "list": "来源",
       "empty": "还没有来源。",
       "columns": {
@@ -6942,11 +6946,11 @@
         "done": "{{name}} 已移除。"
       },
       "dialog": {
-        "createTitle": "添加来源",
+        "createTitle": "添加节目单来源",
         "editTitle": "编辑来源",
         "name": "名称",
         "address": "地址",
-        "addressHelp": "使用 http 或 https 的串流或频道列表（M3U），也可以带用户名和密码；或使用 udp 或 rtp 的 Multicast。地址加密保存，之后不再显示。Multicast 和家庭网络中的地址需要你授权。",
+        "addressHelp": "使用 http 或 https 的串流或 M3U 列表，也可以带用户名和密码；或使用 udp 或 rtp 的 Multicast。地址加密保存，之后不再显示。Multicast 和家庭网络中的地址需要你授权。",
         "addressEditHelp": "留空则保留已保存的地址。",
         "create": "添加",
         "save": "保存",
@@ -6968,7 +6972,11 @@
         "onlyAtHome": "仅限家庭网络",
         "onlyAtHomeHelp": "提供商的条款是否允许在家中和外出时观看，需要你作为运营者自行确认。开启此开关后，不在家庭网络中的设备看不到这些频道。",
         "userAgent": "标识（User-Agent）",
-        "userAgentHelp": "Slouchcat 向提供商报告的标识。留空：使用默认值 Slouchcat/版本号。"
+        "userAgentHelp": "Slouchcat 向提供商报告的标识。留空：使用默认值 Slouchcat/版本号。",
+        "guideHelp": "包含节目单（XMLTV）的地址，使用 http 或 https。地址加密保存，之后不再显示。",
+        "channelsTitle": "这些是频道，不是节目单",
+        "channelsBody": "按照引导步骤，即可将频道加入电视。",
+        "channelsLink": "添加频道"
       },
       "created": "{{name}} 已添加。",
       "saved": "{{name}} 已保存。",
@@ -6980,16 +6988,17 @@
       "tabs": {
         "label": "电视的各部分",
         "sources": "来源",
-        "channels": "频道",
+        "channels": "全部频道",
         "settings": "设置",
         "guide": "节目单",
         "overview": "概览",
-        "recordings": "录制"
+        "recordings": "录制",
+        "lists": "频道列表"
       },
       "kinds": {
         "stream": "串流",
         "multicast": "Multicast",
-        "list": "频道列表",
+        "list": "M3U 列表",
         "xtream": "Xtream 账号",
         "guide": "节目单"
       },
@@ -7000,7 +7009,7 @@
         "columns": {
           "number": "编号",
           "name": "名称",
-          "groups": "分组",
+          "groups": "频道列表",
           "select": "选择",
           "enabled": "开启",
           "keepWarm": "保持就绪",
@@ -7008,7 +7017,7 @@
         },
         "states": {
           "unplayable": "无法播放",
-          "groupHidden": "分组已隐藏"
+          "groupHidden": "频道列表已隐藏"
         },
         "selectLabel": "选择 {{name}}",
         "enabledLabel": "已开启 {{name}}",
@@ -7016,8 +7025,8 @@
         "source": "来源",
         "selectNone": "取消选择",
         "groupDialog": {
-          "addTitle_other": "将 {{count, number}} 个频道添加到分组",
-          "group": "分组",
+          "addTitle_other": "将 {{count, number}} 个频道添加到频道列表",
+          "group": "频道列表",
           "add": "添加"
         },
         "bulkDone_other": "已更改 {{count, number}} 个频道。",
@@ -7030,16 +7039,17 @@
           "name": "自定义名称",
           "nameHelp": "留空：使用来源中的名称“{{name}}”。",
           "number": "编号",
-          "numberHelp": "每个编号只能使用一次；观众的频道列表按编号排列。",
+          "numberHelp": "每个编号只能使用一次；观众看到的频道按编号排列。",
           "numberRange": "1 到 99999 之间的整数。",
-          "groups": "分组",
-          "addGroup": "添加分组",
-          "groupHidden": "此频道所在的分组全部已隐藏。在其中某个分组重新显示，或频道被放入显示的分组之前，频道保持关闭。",
-          "groupGone": "分组已不存在"
+          "groups": "频道列表",
+          "addGroup": "添加频道列表",
+          "groupHidden": "此频道所在的频道列表全部已隐藏。在其中某个列表重新显示，或频道被放入显示的频道列表之前，频道保持关闭。",
+          "groupGone": "频道列表已不存在"
         },
         "errors": {
           "number_taken": "此编号已被其他频道使用。",
-          "keep_warm_exceeds_slots": "每个账号可保持就绪的频道数，最多为其接收名额数减一。"
+          "keep_warm_exceeds_slots": "每个账号可保持就绪的频道数，最多为其接收名额数减一。",
+          "last_list": "这样会使某个频道离开它所在的最后一个频道列表。请重新加载页面，然后重试。"
         },
         "check": {
           "action": "检查",
@@ -7107,15 +7117,15 @@
         "stream": "已识别：单个串流（MPEG-TS），含一个频道。",
         "hls": "已识别：HLS 串流，含一个频道。",
         "multicast": "已识别：Multicast 串流，含一个频道。",
-        "list_other": "已识别：频道列表，含 {{count, number}} 个频道。",
-        "listWithGroups_other": "已识别：频道列表，含 {{count, number}} 个频道，分为 {{groups}}。",
+        "list_other": "已识别：M3U 列表，含 {{count, number}} 个频道。",
+        "listWithGroups_other": "已识别：M3U 列表，含 {{count, number}} 个频道，分为 {{groups}}。",
         "groups_other": "{{count, number}} 个分组",
         "xtream": "已识别：{{username}} 的 Xtream 账号。",
         "guide": "已识别：节目单（XMLTV）。",
         "failed": "检查失败：服务器无法检查此地址。",
         "unreachable": "无法访问：服务器无法连接到此地址。",
         "timeout": "超时：此地址没有及时响应。",
-        "not_tv_data": "没有电视数据：这里既没有串流，也没有频道列表。",
+        "not_tv_data": "没有电视数据：这里既没有串流，也没有 M3U 列表。",
         "html_page": "网页：此地址返回的是网页或错误页面，而不是电视数据。",
         "rtsp_not_supported": "不支持：Slouchcat 无法接收 RTSP、RTMP 和 MMS。",
         "encrypted_hls": "已加密：Slouchcat 不会解密串流。",
@@ -7127,7 +7137,7 @@
         "live_too_many_requests": "检查次数过多：一分钟后即可再试。",
         "needs": "添加后，Slouchcat 会请求授权：{{what}}。",
         "needsBoth": "添加后，Slouchcat 会请求授权：{{groups}}，以及{{addresses}}。",
-        "localStream": "位于家庭网络中：Slouchcat 只在你授权后才访问此地址，并将其作为单个串流；家庭网络中的频道列表请作为文件上传。"
+        "localStream": "位于家庭网络中：Slouchcat 只在你授权后才访问此地址，并将其作为单个串流；家庭网络中的 M3U 列表请作为文件上传。"
       },
       "sync": {
         "file": "新文件",
@@ -7136,7 +7146,7 @@
         "refusedTitle": "{{name}} 的同步已被拒绝",
         "refused": {
           "empty": "响应为空。",
-          "not_a_list": "响应不是频道列表。",
+          "not_a_list": "响应不是 M3U 列表。",
           "truncated": "列表在某个条目中间中断。",
           "shrunk": "新列表的频道数不到原来的一半。"
         },
@@ -7160,8 +7170,8 @@
           "local": "原因：接收此来源的频道。未经授权，Slouchcat 会阻止家庭网络中的地址。"
         },
         "why": {
-          "multicast": "Slouchcat 会阻止 Multicast 和家庭网络中的地址，因为频道列表来自提供商，可能包含数百个地址。",
-          "local": "Slouchcat 会阻止家庭网络中的地址，因为频道列表来自提供商：如果不阻止，它可能让服务器访问你网络中的设备。"
+          "multicast": "Slouchcat 会阻止 Multicast 和家庭网络中的地址，因为 M3U 列表来自提供商，可能包含数百个地址。",
+          "local": "Slouchcat 会阻止家庭网络中的地址，因为 M3U 列表来自提供商：如果不阻止，它可能让服务器访问你网络中的设备。"
         },
         "allows": {
           "multicast": "此授权只允许在此网络接口上以此端口加入这些组。接收 Multicast 组不会影响家庭网络中的任何设备。",
@@ -7339,9 +7349,9 @@
       "networkProblems": {
         "grant_missing": "缺少网络授权：相关频道将保持关闭，直到你授权，或在“设置”中解除拒绝。",
         "address_changed": "某个已授权的名称现在指向另一个地址：相关频道将保持关闭，直到你授权新地址。",
-        "no_multicast_data": "没有任何组提供数据：请检查网络接口、路由器的 IGMP 代理和防火墙。",
+        "no_multicast_data": "没有任何 Multicast 组提供数据：请检查网络接口、路由器的 IGMP 代理和防火墙。",
         "multicast_stopped": "接收几分钟后就会中断：请在交换机或主机的网桥上开启 IGMP 查询器，或在那里关闭 IGMP 侦听。",
-        "some_groups_silent": "部分组没有数据：频道已停播或其地址已更改；请同步来源。"
+        "some_groups_silent": "部分 Multicast 组没有数据：频道已停播或其地址已更改；请同步来源。"
       },
       "xtream": {
         "leave": "输入地址或文件",
@@ -7377,7 +7387,7 @@
         "sources": "节目单来源",
         "refreshOneGone": "节目单来源“{{name}}”已不存在。列表显示当前状态。",
         "add": "添加节目单来源",
-        "noSources": "还没有节目单来源。请添加包含节目单（XMLTV）的地址；引用了节目单的频道列表和 Xtream 账号会自带节目单。",
+        "noSources": "还没有节目单来源。请添加包含节目单（XMLTV）的地址；引用了节目单的 M3U 列表和 Xtream 账号会自带节目单。",
         "load": {
           "running": "正在加载"
         },
@@ -7475,7 +7485,61 @@
         "detail": "最后一条消息",
         "grantsOpen_other": "{{count, number}} 项网络授权等待你处理",
         "grantsHelp": "在授权之前，相关频道保持关闭。建议列在各自的来源旁。",
-        "grantsShow": "前往来源"
+        "grantsShow": "前往来源",
+        "home": {
+          "emptyTitle": "还没有频道",
+          "empty": "填写提供商的链接，然后组建你的频道列表。Slouchcat 会一步步引导你。",
+          "add": "添加频道",
+          "draftTitle": "{{name}}：设置未完成",
+          "draftStep": "你进行到第 {{step}} 步：{{name}}。",
+          "draft": "此前的内容都已保存为草稿。",
+          "steps": {
+            "2": "频道列表",
+            "3": "节目单",
+            "4": "网络"
+          },
+          "resume": "继续",
+          "resumeLabel": "继续设置 {{name}}",
+          "discard": "放弃草稿",
+          "discardLabel": "放弃 {{name}} 的草稿",
+          "discardTitle": "要放弃 {{name}} 的草稿吗？",
+          "discardBody": "此来源以及你为它设置的所有内容都将被删除。此操作无法撤销。",
+          "discarded": "已放弃 {{name}} 的草稿。",
+          "saved": "{{name}} 在此期间已保存，将予以保留。",
+          "newChannels_other": "{{name}} 有 {{count, number}} 个新频道",
+          "newHelp": "放入频道列表后，它们才会在电视中显示。",
+          "showNew": "查看",
+          "hideNew": "不再显示",
+          "seen": "不再提示 {{name}} 的新频道。",
+          "lists": "频道列表",
+          "editLists": "更改频道列表",
+          "noLists": "还没有频道列表。",
+          "emptyList": "还是空的，不会在电视上显示",
+          "hiddenList": "已隐藏",
+          "withoutList_other": "{{count, number}} 个频道不在任何频道列表中。",
+          "sources": "使用中的来源",
+          "allSources": "管理来源",
+          "inUse": "已使用 {{used}} / {{total}} 个频道",
+          "networkOpen": "网络尚未授权",
+          "grantNow": "立即授权",
+          "grantNowLabel": "立即为 {{name}} 授权网络",
+          "network": "网络",
+          "networkLabel": "检查 {{name}} 的网络",
+          "draftGrants": "保存频道列表时才需要此授权。你可以在设置的最后一步决定。"
+        },
+        "quality": {
+          "label": "画质",
+          "unnamed": "未注明",
+          "taken": "{{quality}}（已是独立频道）",
+          "unread": "无法加载此频道的其他画质。"
+        },
+        "check": {
+          "running": "正在检查频道。如果没有信号，大约需要半分钟。",
+          "ok": "频道接收正常。",
+          "no_signal": "频道没有信号",
+          "failed": "无法接收频道",
+          "unknown": "检查没有得出结果"
+        }
       },
       "hints": {
         "unreachable": "来源没有响应：请检查地址，以及服务器能否访问它。",
@@ -7497,10 +7561,11 @@
       },
       "sources": {
         "columns": {
-          "offer": "已上架",
-          "slots": "名额"
+          "offer": "在电视中",
+          "slots": "名额",
+          "fresh": "提供商新增"
         },
-        "share": "已上架 {{taken, number}} / {{total, number}}",
+        "share": "{{taken, number}} / {{total, number}} 在电视中",
         "shareMeter": "{{taken, number}} / {{total, number}}",
         "channels_other": "{{count, number}} 个频道",
         "newGroups_other": "{{count, number}} 个新分组",
@@ -7512,31 +7577,32 @@
           "yesterday": "昨天 {{time}}",
           "date": "{{date}} {{time}}"
         },
-        "list": "频道列表",
-        "listLabel": "{{name}} 的频道列表",
+        "list": "选择频道",
+        "listLabel": "选择 {{name}} 的频道",
         "sync": "同步",
-        "syncLabel": "同步 {{name}}"
+        "syncLabel": "同步 {{name}}",
+        "draft": "草稿"
       },
       "syncReport": {
         "heading": "同步 {{when}}",
         "headingPlanned": "计划同步 {{when}}",
         "line": "{{heading}}：{{parts}}。",
         "partSeparator": "；",
-        "newInPartly_other": "部分选中的分组“{{group}}”中有 {{count, number}} 个新频道，仅在频道列表中",
-        "newElsewhere_other": "其他分组中有 {{count, number}} 个新频道，仅在频道列表中",
-        "newGroups_other": "{{count, number}} 个新分组，含 {{channels}}，仅在频道列表中",
+        "newInPartly_other": "提供商分组“{{group}}”（已有频道在电视中）中有 {{count, number}} 个新频道",
+        "newElsewhere_other": "提供商的其他分组中有 {{count, number}} 个新频道",
+        "newGroups_other": "提供商有 {{count, number}} 个新分组，含 {{channels}}",
         "withChannels_other": "{{count, number}} 个频道",
         "missing_other": "{{count, number}} 个频道在来源中缺失，将在 {{days, number}} 天后移除",
         "nothing": "没有新内容",
         "showNew": "显示新内容",
         "showNewLabel": "显示 {{name}} 中的新内容",
         "dismissLabel": "关闭 {{name}} 的同步结果",
-        "newInPartlyGroups_other": "{{count, number}} 个部分选中的分组中有新频道"
+        "newInPartlyGroups_other": "提供商的 {{count, number}} 个分组（已有频道在电视中）中有新频道"
       },
       "sourceForm": {
         "nameHelp": "来源在管理中显示的名称。",
         "listRow": {
-          "open": "打开频道列表"
+          "open": "选择频道"
         }
       },
       "removal": {
@@ -7545,7 +7611,7 @@
         "losesTitle": "将丢失",
         "numberFree": "编号 {{number}} 将空出。",
         "numbersFree": "{{from}} 到 {{to}} 之间的 {{count, number}} 个编号将空出。",
-        "ownGroups": "在自建分组中的位置：{{list}}。",
+        "ownGroups": "在频道列表中的位置：{{list}}。",
         "ownGroup": "“{{name}}”中 {{count, number}} 个",
         "keepWarm_other": "{{count, number}} 个频道的保持就绪。",
         "noFetch": "服务器不再为它们获取台标和节目单。",
@@ -7555,11 +7621,11 @@
         "keptNames_other": "{{count, number}} 个自定义名称",
         "keptMappings_other": "{{count, number}} 个已确认的节目单匹配",
         "keptGeneric": "自定义名称和已确认的节目单，以便你重新标记时使用。",
-        "stillInList": "频道本身仍保留在其来源的频道列表中。",
-        "stays_other": "{{count, number}} 个频道保持上架",
-        "staysNone": "此来源的频道将全部下架",
+        "stillInList": "频道本身仍保留在其来源中；可在“频道列表”中重新添加。",
+        "stays_other": "{{count, number}} 个频道保留在电视中",
+        "staysNone": "此来源的频道都不会保留在电视中",
         "staysGroup": "{{name}}（{{count, number}}）",
-        "staysMore_other": "{{list}} 和另外 {{count, number}} 个分组",
+        "staysMore_other": "{{list}} 和另外 {{count, number}} 个频道列表",
         "listSeparator": "、",
         "watchingNoNumber": "{{who}} 正在观看“{{channel}}”。画面将在几秒内停止。",
         "favorites": "在收藏中：{{channels}}。",
@@ -7568,7 +7634,7 @@
       },
       "filter": {
         "search": "搜索",
-        "searchHelp": "名称、自定义名称和分组。多个词：须全部匹配；“-backup”表示排除。",
+        "searchHelp": "名称、自定义名称、频道列表和提供商分组。多个词：须全部匹配；“-backup”表示排除。",
         "toggle": "筛选",
         "toggleActive_other": "筛选 · {{count, number}} 项生效",
         "panel": "筛选",
@@ -7593,17 +7659,17 @@
             "title": "来源"
           },
           "sourceGroup": {
-            "title": "来源分组"
+            "title": "提供商分组"
           },
           "group": {
-            "title": "分组",
-            "none": "不在任何分组中"
+            "title": "频道列表",
+            "none": "不在任何频道列表中"
           },
           "state": {
             "title": "状态",
             "on": "实际开启",
             "off": "已关闭",
-            "hidden": "分组已隐藏",
+            "hidden": "频道列表已隐藏",
             "missing": "来源中缺失",
             "unplayable": "无法播放"
           },
@@ -7652,27 +7718,27 @@
             "hint": "名称中含“backup”“+1”或“ALT”。"
           },
           "addedSince": {
-            "title": "上架时间晚于"
+            "title": "加入电视的时间晚于"
           }
         },
         "tooManyWords": "最多 10 个词。"
       },
       "groupPicker": {
-        "placeholder": "搜索分组或输入新名称",
-        "toggle": "显示全部分组",
-        "newNamed": "新分组“{{name}}”",
-        "newAsk": "新分组…",
+        "placeholder": "搜索频道列表或输入新名称",
+        "toggle": "显示全部频道列表",
+        "newNamed": "新频道列表“{{name}}”",
+        "newAsk": "新频道列表…",
         "newAskHint": "（输入名称）",
         "more_other": "另有 {{count, number}} 个；请继续输入。"
       },
       "channelList": {
         "count_other": "{{count, number}} 个频道",
-        "ofTotal": "（已上架共 {{total, number}} 个）",
+        "ofTotal": "（电视中共 {{total, number}} 个）",
         "sort": {
           "label": "排序",
           "number": "编号",
           "name": "名称",
-          "source": "来源和分组"
+          "source": "来源和提供商分组"
         },
         "add": "添加频道…",
         "columns": {
@@ -7680,24 +7746,24 @@
           "guide": "节目单",
           "groupsEmpty": "–"
         },
-        "table": "已上架的频道",
+        "table": "电视中的频道",
         "row": {
-          "groups": "分组：{{list}}",
+          "groups": "频道列表：{{list}}",
           "groupsNone": "无",
           "missingSince_other": "来源中已缺失 {{count, number}} 天",
           "editLabel": "编辑：{{name}}"
         },
         "empty": {
-          "none": "尚未上架任何频道。请打开某个来源的频道列表，选择你需要的频道。",
+          "none": "电视中还没有频道。请在“频道列表”中将频道放入列表。",
           "toSources": "前往来源",
           "filtered": "没有符合筛选条件的频道。"
         },
-        "listHint": "未上架，但在频道列表中：<links/>",
+        "listHint": "不在电视中，但提供商处有：<links/>",
         "listHintItem_other": "“{{source}}”中含“{{query}}”的 {{count, number}} 个频道",
         "cleanup": {
-          "titleChannels": "“{{name}}”有 {{channels, number}} 个频道已上架。",
-          "body": "这是有频道列表之前的方式：全部导入。在频道列表中取消选择所有分组，选择需要的分组，然后应用。其余频道留在频道列表中，不占用任何资源。",
-          "action": "在频道列表中整理"
+          "titleChannels": "“{{name}}”有 {{channels, number}} 个频道在电视中。",
+          "body": "频道这么多，换台和查看节目指南都会很不方便。请在“频道列表”中删除不需要的内容；频道仍保留在提供商处，不占用任何资源。",
+          "action": "整理频道列表"
         },
         "selection": {
           "allHits": "选择全部 {{count, number}} 个结果",
@@ -7716,11 +7782,11 @@
         },
         "bulk": {
           "label": "对所选项的操作",
-          "addGroup": "添加到分组…",
-          "removeGroup": "从分组移除…",
+          "addGroup": "添加到频道列表…",
+          "removeGroup": "从频道列表移除…",
           "number": "重新编号…",
           "guide": "节目单…",
-          "takeOut": "下架…",
+          "takeOut": "从电视中移除…",
           "pick": "操作",
           "run": "执行",
           "refused": "操作被拒绝。",
@@ -7735,8 +7801,8 @@
             "guideConfirmed_other": "已确认 {{count, number}} 条建议。",
             "guideNone_other": "{{count, number}} 个频道不再使用节目单。",
             "guideSearch_other": "{{count, number}} 个频道将在“{{name}}”中查找节目单。",
-            "takeOut_other": "已下架 {{count, number}} 个频道。",
-            "skippedSingle_other": "已跳过 {{count, number}} 个单独地址的频道；它们不属于任何频道列表。"
+            "takeOut_other": "已从电视中移除 {{count, number}} 个频道。",
+            "skippedSingle_other": "已跳过 {{count, number}} 个单独地址的频道；它们不属于任何 M3U 列表。"
           },
           "on": "开启",
           "off": "关闭",
@@ -7758,18 +7824,18 @@
           "confirm_other": "关闭 {{count, number}} 个频道"
         },
         "groupDialog": {
-          "removeTitle_other": "将 {{count, number}} 个频道移出分组",
-          "addHint": "一个频道可以属于多个分组。新加入的频道排在分组末尾。输入新名称即可创建分组。",
-          "removeHint": "仅显示包含所选频道的分组。频道仍保持上架。",
+          "removeTitle_other": "将 {{count, number}} 个频道移出频道列表",
+          "addHint": "一个频道可以放入多个频道列表。新加入的频道排在列表末尾。输入新名称即可创建频道列表。",
+          "removeHint": "仅显示包含所选频道的频道列表。移除后不在任何频道列表中的频道，将不再在电视中显示。",
           "removeCount_other": "所选频道中有 {{count, number}} 个在“{{name}}”中。",
-          "noGroups": "所选频道都不在任何分组中。",
-          "addNew_other": "创建分组并添加 {{count, number}} 个",
-          "removeConfirm": "移出分组"
+          "noGroups": "所选频道都不在任何频道列表中。",
+          "addNew_other": "创建频道列表并添加 {{count, number}} 个",
+          "removeConfirm": "移出频道列表"
         },
         "numberDialog": {
           "title_other": "为 {{count, number}} 个频道重新编号",
           "first": "起始编号",
-          "hint": "观众的频道列表按编号排列。",
+          "hint": "观众看到的频道按编号排列。",
           "order": "顺序",
           "orderNumber": "按现有编号",
           "orderName": "按名称",
@@ -7797,24 +7863,25 @@
           "searchHintNone": "服务器会在此来源中查找所选频道中没有节目单的频道。已有匹配（包括已过时的匹配）的频道保持不变。"
         },
         "takeOutDialog": {
-          "title_other": "要下架 {{count, number}} 个频道吗？",
-          "confirm_other": "下架 {{count, number}} 个频道"
+          "title_other": "要从电视中移除 {{count, number}} 个频道吗？",
+          "confirm_other": "从电视中移除 {{count, number}} 个频道"
         },
         "addDialog": {
-          "title": "上架频道",
-          "intro": "频道来自其来源的频道列表。请在那里搜索、标记并应用。",
+          "title": "添加频道",
+          "intro": "放入频道列表的频道会在电视中显示。你可以在这里搜索；添加则在“频道列表”中进行。",
           "search": "搜索频道",
           "placeholder": "名称",
-          "hits_other": "未上架的 {{count, number}} 个结果",
-          "notOffered_other": "{{count, number}} 个频道未上架",
+          "hits_other": "{{count, number}} 个结果不在电视中",
+          "notOffered_other": "{{count, number}} 个频道不在电视中",
           "searchThere": "在那里搜索",
           "searchThereLabel": "在那里搜索：{{name}}",
-          "openListLabel": "打开频道列表：{{name}}"
+          "openListLabel": "选择频道：{{name}}"
         },
         "channelDialog": {
           "sourceName": "来源中的名称",
-          "noGroup": "不在任何分组中：仅在“全部”中。",
-          "groupsHint": "观众按分组选择频道；一个频道可以属于多个分组。输入新名称即可创建分组。",
+          "noGroup": "不在任何频道列表中：仅在“全部”中。",
+          "lastGroup": "不在任何频道列表中的频道，将不再在电视中显示。",
+          "groupsHint": "观众按频道列表选择频道；一个频道可以放入多个列表。输入新名称即可创建频道列表。",
           "check": "检查频道"
         },
         "selectLoaded": "选择已加载的"
@@ -7828,12 +7895,12 @@
           "suggested": "有建议",
           "none": "无",
           "loading": "正在加载",
-          "label_other": "{{title}}：{{count, number}} 个频道。在“频道”中显示",
-          "labelDetail_other": "{{title}}：{{count, number}} 个频道（{{detail}}）。在“频道”中显示"
+          "label_other": "{{title}}：{{count, number}} 个频道。在“全部频道”中显示",
+          "labelDetail_other": "{{title}}：{{count, number}} 个频道（{{detail}}）。在“全部频道”中显示"
         },
-        "countedNote": "只统计已上架的频道。点击后会在“频道”中显示它们，你可以在那里批量匹配。",
+        "countedNote": "只统计电视中的频道。点击后会在“全部频道”中显示它们，你可以在那里批量匹配。",
         "loadAll": "全部加载",
-        "sourcesNote": "每个来源都可以单独加载；多个来源会依次加载。只保存已上架频道的节目。",
+        "sourcesNote": "每个来源都可以单独加载；多个来源会依次加载。只保存电视中频道的节目。",
         "state": {
           "running": "正在加载，{{percent}}%",
           "queued": "正在排队",
@@ -7856,19 +7923,19 @@
         "suggestions": {
           "title": "建议和已过时的匹配",
           "open": "{{count, number}} 个待处理",
-          "help": "服务器无法确定这些频道的匹配，或其匹配已不再适用。请确认建议、选择其他项或“无”。如需批量处理：在“频道”中筛选，然后使用“节目单…”。",
+          "help": "服务器无法确定这些频道的匹配，或其匹配已不再适用。请确认建议、选择其他项或“无”。如需批量处理：在“全部频道”中筛选，然后使用“节目单…”。",
           "suggestion": "建议：{{name}}",
-          "showAll": "在“频道”中显示全部 {{count, number}} 个有建议的频道",
+          "showAll": "在“全部频道”中显示全部 {{count, number}} 个有建议的频道",
           "confirmLabel": "确认：{{channel}} 的建议",
           "otherLabel": "为 {{channel}} 选择其他建议"
         },
         "unmapped": {
-          "showAll": "在“频道”中显示全部 {{count, number}} 个无节目单的频道"
+          "showAll": "在“全部频道”中显示全部 {{count, number}} 个无节目单的频道"
         }
       },
       "underway": {
-        "titleNew_other": "进行中：{{count, number}} 个新上架频道",
-        "titleDone_other": "已准备就绪：{{count, number}} 个新上架频道",
+        "titleNew_other": "进行中：电视中新增 {{count, number}} 个频道",
+        "titleDone_other": "已准备就绪：电视中新增 {{count, number}} 个频道",
         "logos": "台标",
         "logosProgress": "已获取 {{done, number}} / {{total, number}}",
         "noLogo_other": "{{count, number}} 个频道在来源中没有台标",
@@ -7891,14 +7958,14 @@
       },
       "listErrors": {
         "not_found": "此来源已不存在。列表显示当前状态。",
-        "no_source_list": "此来源没有频道列表：单个地址和节目单来源不带频道列表。",
-        "live_list_changed": "频道列表在此期间已更改，例如因为同步。预览已重新计算；请检查后再次应用。",
+        "no_source_list": "此来源没有 M3U 列表：单个地址和节目单来源不带 M3U 列表。",
+        "live_list_changed": "此来源的频道在此期间已更改，例如因为同步。请查看当前状态，然后重试。",
         "live_selection_changed": "结果在此期间已更改。选择保持不变；请检查数量后重试。",
         "filter": "此筛选无效。请重置筛选后重试。",
         "numberFrom": "“起始编号”必须是 1 到 99999 之间的整数。",
         "numbers_exceed_max": "最后一个编号将大于 99999。请选择较小的起始编号。",
         "change": "请为所选项选择且仅选择一个操作。",
-        "groupGone": "此分组已不存在。列表显示当前状态。",
+        "groupGone": "此频道列表已不存在。页面显示当前状态。",
         "q": "此搜索无效：最多 200 个字符、10 个词。",
         "selection": "此选择无效。请重新选择后重试。"
       },
@@ -7994,6 +8061,451 @@
         "activeWaiting": "{{number}} 个等待中",
         "savedPartlyFirst": "未保存：{{first}}。",
         "savedPartlyMore_other": "未保存：{{first}} 及另外 {{count, number}} 行。"
+      },
+      "setupGuide": {
+        "title": "你的频道在播什么？",
+        "legend": "节目单",
+        "fits": "适合你的来源。",
+        "ownGuide": "由你的来源提供。",
+        "sourceHelp_other": "此节目单来源中有 {{count, number}} 个频道。",
+        "own": "自定义节目单来源",
+        "ownHelp": "XMLTV 文件的链接，也可以是压缩文件（.xml.gz）。",
+        "none": "不使用节目单",
+        "noneHelp": "频道可以播放，但不显示节目。你可以稍后再补上。",
+        "address": "节目单来源的链接",
+        "choose": "选择节目单的来源。",
+        "taking": "正在检查节目单来源…",
+        "take": "加载并匹配",
+        "takeNone": "不使用节目单，继续",
+        "addressErrors": {
+          "noGuide": "此链接中没有节目单。",
+          "local": "此地址位于你的家庭网络中。Slouchcat 不会从那里加载节目单。"
+        },
+        "other": "其他节目单来源",
+        "from": "来源：{{name}}",
+        "loading_other": "正在加载节目单，并与你的 {{count, number}} 个频道匹配…",
+        "loadingBar": "加载节目单",
+        "scoreBar": "有节目单的频道",
+        "goOn": "你仍可继续。能确定匹配的内容，Slouchcat 稍后会自动匹配。",
+        "loadFailed": "无法加载节目单",
+        "loadAgain": "重新加载",
+        "check_other": "请确认一下（{{count, number}}）",
+        "checkHelp": "名称相似，但不相同。未经你确认，它们将没有节目单。",
+        "nothingToCheck": "没有需要确认的内容",
+        "confirm": "正确",
+        "confirmLabel": "正确：{{name}} 就是 {{guide}}",
+        "confirmAll": "确认全部 {{count, number}} 个",
+        "change": "更改",
+        "changeLabel": "更改 {{name}} 的节目单",
+        "notThere_other": "不在此节目单来源中（{{count, number}}）",
+        "notThereHelp": "这些频道仍可播放，只是没有节目名称。",
+        "manyRemoved": "你要移出的频道超过 {{count, number}} 个。此预览只计算其中前 {{count, number}} 个，因此保存后，有节目单的频道可能比这里显示的多。",
+        "pick": "选择",
+        "pickLabel": "选择 {{name}} 的节目单",
+        "hand": "手动更改",
+        "auto": "自动匹配",
+        "more_other": "显示更多（还有 {{count, number}} 个）",
+        "mapped": "{{name}} 将使用 {{guide}} 的节目单。",
+        "left": "{{name}} 仍没有节目单。",
+        "mappedAll_other": "已采用 {{count, number}} 个建议。",
+        "running": "正在播出：{{title}}，{{start}} – {{end}}",
+        "notRunning": "目前没有节目信息",
+        "unnamed": "未命名的频道",
+        "dialogTitle": "{{name}} 的节目单",
+        "similar": "相似的名称",
+        "search": "在节目单来源中搜索",
+        "searchHelp": "至少 2 个字符。",
+        "leave": "保持没有节目单",
+        "score_other": "{{of}}中有 {{count, number}} 个有节目单",
+        "scoreOf_other": "{{count, number}} 个频道",
+        "confirmed": "已由你确认",
+        "open_other": "还有 {{count, number}} 个建议待确认。你也可以稍后再确认。"
+      },
+      "setupNetwork": {
+        "title": "授权网络",
+        "found": "在你的频道中发现",
+        "unknown": "你的频道目前不需要新的授权。如果保存时新增了网络，你会先在这里看到它，然后再授权。",
+        "networks": "网络",
+        "forChannels_other": "用于 {{count, number}} 个频道",
+        "granted": "已授权",
+        "addresses_other": "{{count, number}} 个 Multicast 地址",
+        "channels_other": "{{count, number}} 个频道",
+        "interface": "网络接口",
+        "automatic": "自动选择",
+        "companionUnread": "尚未报告",
+        "allows": "此授权只允许接收这些地址，不会影响家庭网络中的任何设备。",
+        "happens": "开始后会进行以下操作",
+        "plan": {
+          "saveTitle": "保存所有内容",
+          "save": "之后，你的频道列表和节目单就会出现在电视中。",
+          "grantTitle": "授权网络",
+          "grant": "仅限上面的地址，不含其他地址。",
+          "companionTitle": "启动 Multicast 辅助程序",
+          "companion": "它从网络中获取你的频道。",
+          "checkTitle": "检查接收",
+          "check": "每个频道列表检查一个频道。"
+        },
+        "go": {
+          "save": "保存并继续",
+          "saveGrant": "保存并授权",
+          "saveStart": "保存并启动辅助程序",
+          "grant": "授权",
+          "grantStart": "授权并启动辅助程序",
+          "start": "启动辅助程序"
+        },
+        "saveLater": "仅保存，稍后授权网络",
+        "later": "稍后授权网络",
+        "finish": "完成",
+        "skip": "不检查，直接完成",
+        "working": "正在设置",
+        "workingHelp": "你无需进行任何操作。请保持页面打开，它会自动重新连接。",
+        "stepsLabel": "设置步骤",
+        "steps": {
+          "save": "保存所有内容",
+          "grant": "授权网络",
+          "companion": "启动辅助程序",
+          "check": "检查接收"
+        },
+        "fault": {
+          "save": "未保存任何内容",
+          "grant": "所有内容已保存，但网络尚未授权"
+        },
+        "halt": {
+          "networksTitle": "所有内容已保存。新增了网络",
+          "networks": "请在下方查看你的频道需要哪些网络，并进行授权。在此之前，这些频道没有画面。",
+          "companionTitle": "所有内容已保存。Multicast 辅助程序仍处于关闭状态",
+          "companion": "它负责接收你的频道。为了启动它，Slouchcat 会短暂重启，正在进行的播放会中断。"
+        },
+        "moved": "现在通过 {{iface}} 接收。",
+        "thisSource": "此来源",
+        "localLater": "部分频道来自家庭网络中的地址。保存后，你可以逐个授权这些地址。",
+        "checksLabel": "各频道列表的接收情况",
+        "fromList": "来自“{{name}}”",
+        "results": {
+          "waiting": "等待检查",
+          "queued": "正在等待空闲的接收名额",
+          "running": "正在检查…",
+          "ok": "正在接收",
+          "no_signal": "无信号",
+          "failed": "未接收到",
+          "unknown": "没有结果"
+        },
+        "firstLists_other": "已检查前 {{count, number}} 个频道列表。",
+        "again": "重新检查",
+        "checkFailed": "无法检查接收",
+        "nothingToCheck": "你的频道列表中，没有此来源的可检查频道。",
+        "allGood": "检查过的频道全部接收正常。",
+        "someSilentTitle_other": "检查过的频道中有 {{count, number}} 个没有画面",
+        "someSilent": "其他频道接收正常，说明你的网络没有问题。通常是频道已停播，或其地址已更改。",
+        "unsureTitle": "部分频道无法检查",
+        "unsure": "部分频道没有得出结果。请重新检查，或在电视中试看。",
+        "noSignalTitle": "检查过的频道都没有画面",
+        "noSignal": "通常是以下两个原因之一：",
+        "tryInterface": "改用 {{iface}}",
+        "causes": {
+          "interface": "网络接口不对：你的计算机监听的网络接口，不是电视信号到达的那一个。",
+          "router": "路由器没有转发电视信号：请按照提供商的说明，在路由器上开启 IGMP 代理。",
+          "firewall": "防火墙阻止了接收。",
+          "querier": "如果画面在几分钟后中断，说明交换机或宿主机的网桥上缺少 IGMP 查询器。",
+          "filter": "如果计算机有多个网络接口，可能会因为 rp_filter 设为严格模式而丢弃数据包。",
+          "setting": "请在 .env 文件的 SLOUCHCAT_MULTICAST_INTERFACES 中填写正确的网络接口。"
+        },
+        "failedTitle": "部分频道无法接收",
+        "failedChannel": "{{name}}：{{reason}}",
+        "oneSilentTitle": "“{{name}}”没有画面",
+        "companionOff": "仍处于关闭状态，现在将开启",
+        "restartNote": "为此 Slouchcat 会短暂重启，正在进行的播放会中断。",
+        "laterShort": "稍后设置网络",
+        "restarting": "Slouchcat 正在重启，这是正常现象。",
+        "silentTitle": "Slouchcat 尚未恢复",
+        "silent": "所用时间比平时长。请在计算机上查看 Slouchcat 是否正在运行。",
+        "almostTitle": "即将完成",
+        "almost": "所有内容已保存。接收方面还缺少一些设置。",
+        "readyTitle": "你的网络已设置完成",
+        "ready": "所有内容已保存。",
+        "handAfter": "请先保存。然后在计算机上完成下面的步骤，Slouchcat 会随后检查接收。",
+        "handNow": "所有内容已保存。现在请在计算机上完成下面的步骤，Slouchcat 会随后检查接收。",
+        "details": "详情",
+        "checkingTitle": "正在检查接收",
+        "checkingHelp": "Slouchcat 会从每个频道列表中短暂接收一个频道。",
+        "refusedPart": "部分网络已被拒绝：在“设置”中解除拒绝之前，来自这些网络的频道保持关闭。"
+      },
+      "setupDone": {
+        "empty": "还没有包含频道的频道列表。",
+        "lists": "频道列表",
+        "watch": "开始看电视",
+        "hidden": "此频道列表已隐藏，观众看不到它。",
+        "another": "添加其他来源",
+        "overview": "前往概览",
+        "grantNow": "立即授权",
+        "checkAgain": "重新检查接收",
+        "check": "检查接收",
+        "network": "查看网络"
+      },
+      "setup": {
+        "title": "添加频道",
+        "later": "稍后继续",
+        "discard": "放弃草稿",
+        "discardTitle": "要放弃草稿吗？",
+        "discardBody": "来源“{{name}}”和你的选择将被删除。电视中不会有任何变化，因为还没有保存任何内容。",
+        "toLists": "下一步：频道列表",
+        "toGuide": "下一步：节目单",
+        "toNetwork": "下一步：网络",
+        "saveAll": "保存并完成",
+        "toTv": "前往电视",
+        "toListsTab": "打开频道列表",
+        "saveFailed": "未保存",
+        "draftFailed": "无法保存草稿",
+        "goneTitle": "此来源已不存在",
+        "goneBody": "它在此期间已被删除，可能是在其他设备上删除的。",
+        "changedTitle": "草稿已在别处更改",
+        "changedBody": "其他窗口或其他设备上保存了更新的版本，因此这里不再保存任何内容。请加载更新的版本，并在那里继续；其中不包含你最后在这里所做的更改。",
+        "changedReload": "重新加载",
+        "savedTitle": "“{{name}}”已经设置过了",
+        "savedBody": "设置已完成，草稿已不存在。今后请在频道列表中进行更改。",
+        "listsWith": "{{lists}}，{{channels}}",
+        "listCount_other": "{{count, number}} 个列表",
+        "channelCount_other": "{{count, number}} 个频道",
+        "steps": {
+          "label": "步骤",
+          "source": "来源",
+          "lists": "频道列表",
+          "guide": "节目单",
+          "network": "网络",
+          "finished": "完成",
+          "done": "已完成",
+          "notNeeded": "不需要",
+          "noGuide": "无节目单",
+          "open": "未完成"
+        },
+        "lists": {
+          "title": "填充你的频道列表",
+          "lead": "点按台标即可将频道放入所选列表，再次点按则移出。一个频道可以放入多个列表。",
+          "needOne": "请至少将一个频道放入列表。",
+          "firstTitle": "你想要哪些频道列表？",
+          "firstLead": "频道列表就是你以后在电视上换台时浏览的内容。请选用一个建议，或输入自己的名称。",
+          "firstLeadOwn": "频道列表就是你以后在电视上换台时浏览的内容。请为你的第一个列表命名。"
+        },
+        "guide": {
+          "title": "你的频道在播什么？",
+          "lead": "节目单来源为节目指南提供节目和时间。"
+        },
+        "network": {
+          "title": "授权网络",
+          "lead": "你的频道通过 Multicast 传输。Slouchcat 会告诉你需要什么。"
+        },
+        "finished": {
+          "title": "你的频道已准备就绪",
+          "lead": "观众看到的频道列表就是这样。",
+          "openTitle": "已保存，网络尚未授权",
+          "openLead": "授权网络后，频道即可播放。",
+          "silentTitle": "已保存，尚无法接收",
+          "silentLead": "你的频道列表已就绪，但检查过的频道还没有画面。",
+          "saved": "你的频道已保存",
+          "uncheckedLead": "尚未检查能否接收到这些频道。",
+          "refusedTitle": "已保存，网络已拒绝",
+          "refusedLead": "网络授权已被拒绝。解除拒绝后，频道才能播放。",
+          "partlyTitle": "即将完成",
+          "partlyLead": "部分网络授权已被拒绝。来自这些网络的频道保持关闭。"
+        },
+        "source": {
+          "title": "你的频道来自哪里？",
+          "lead": "粘贴提供商的链接。Slouchcat 会自动识别其中的内容。",
+          "link": "来源链接",
+          "linkHelp": "以 http://、https://、udp:// 或 rtp:// 开头。",
+          "file": "选择文件…",
+          "login": "使用用户名和密码登录",
+          "checking": "Slouchcat 正在查看来源…",
+          "creating": "Slouchcat 正在读取来源的频道。来源较大时需要一点时间。",
+          "multicast": "Multicast",
+          "unicast": "Unicast",
+          "multicastCount": "{{count, number}} 个 Multicast",
+          "unicastCount": "{{count, number}} 个 Unicast",
+          "listTitle_other": "M3U 列表，含 {{count, number}} 个频道",
+          "singleTitle": "单个频道",
+          "multicastBody": "频道直接通过你的网络运营商的网络传输。所需的设置，Slouchcat 会在第 4 步与你一起完成。",
+          "unicastBody": "频道来自普通的互联网地址。你无需对网络进行任何设置。",
+          "mixedBody": "部分频道直接通过你的网络运营商的网络传输。所需的设置，Slouchcat 会在第 4 步与你一起完成。",
+          "xtreamTitle": "{{username}} 的账号（Xtream）",
+          "xtreamBody": "服务器：{{server}}。密码加密保存在服务器上，之后不再显示。",
+          "fileTitle": "文件 {{name}}",
+          "fileBody": "Slouchcat 会在下一步读取频道。使用文件时，以后不会自动增加新频道。",
+          "guideTitle": "这是节目单来源",
+          "guideBody": "其中包含节目，但没有频道。请在节目单中添加它。",
+          "guideLink": "前往节目单",
+          "localTitle": "要读取家庭网络中的地址吗？",
+          "localBody": "此地址位于你的家庭网络中。Slouchcat 只在你允许后才会读取，而且只读取这一个地址。",
+          "localYes": "是，读取此地址",
+          "localNo": "否",
+          "localAllowed": "已授权家庭网络中的地址",
+          "localAllowedBody": "Slouchcat 会在下一步读取它，然后识别其中的内容。",
+          "sameTitle": "已有来自此提供商的“{{name}}”",
+          "sameBody": "如果只想更改其中的频道，则无需新建来源。",
+          "sameEdit": "更改频道列表",
+          "sameContinue": "继续设置",
+          "name": "来源名称",
+          "nameHelp": "仅供你自己辨认。",
+          "more": "更多设置",
+          "home": "可以在哪里观看？",
+          "homeOnly": "仅限家庭网络",
+          "homeAnywhere": "外出时也可以",
+          "slots": "同时接收的频道数",
+          "slotsHelp": "Slouchcat 最多同时获取这么多频道。留空则使用此类来源的默认值。",
+          "slotsRange": "1 到 {{max}} 之间的数字，或留空。",
+          "noAddress": "这还不是有效的地址。地址以 http://、https://、udp:// 或 rtp:// 开头。",
+          "fileNoList": "“{{name}}”中没有频道。请选择 M3U 文件，其名称以 .m3u 或 .m3u8 结尾。",
+          "missing": {
+            "link": "请先粘贴链接或选择文件。",
+            "address": "链接还不完整。",
+            "check": "仍在检查链接。",
+            "other": "此链接暂时无法使用。",
+            "guide": "此来源没有频道。",
+            "local": "请先允许读取家庭网络中的地址。",
+            "login": "请填写服务器、用户名和密码。",
+            "file": "请选择其他文件。",
+            "name": "请为来源命名。",
+            "slots": "请在“更多设置”中检查频道数。"
+          }
+        },
+        "next": "下一步",
+        "entryCount_other": "{{count, number}} 个条目",
+        "entriesMerged": "{{entries}}，{{channels}}：同一频道的多种画质已合并。",
+        "origin": {
+          "title": "你的来源",
+          "lead": "你的频道来自这里。",
+          "other": "使用其他来源",
+          "otherTitle": "要使用其他来源吗？",
+          "otherConfirm": "放弃并重新开始",
+          "renameFailed": "来源的新名称未保存",
+          "rename": "更改名称"
+        }
+      },
+      "lists": {
+        "yours": "你的频道列表",
+        "newList": "新频道列表",
+        "newName": "新频道列表的名称",
+        "create": "创建",
+        "createNamed": "创建频道列表 {{name}}",
+        "ownName": "或使用自己的名称",
+        "suggestions": "建议",
+        "renameLabel": "新名称",
+        "rename": "重命名",
+        "renameNamed": "重命名 {{name}}",
+        "deleteNamed": "删除 {{name}}",
+        "nameTaken": "已有同名的频道列表。",
+        "hide": "隐藏",
+        "unhide": "显示",
+        "hidden": "已隐藏",
+        "off": "已关闭",
+        "channels_other": "{{count, number}} 个频道",
+        "stillEmpty": "还是空的",
+        "view": "视图",
+        "addPart": "从来源中选择",
+        "orderPart": "列表内容",
+        "search": "搜索频道",
+        "searchPlaceholder": "搜索频道或分组",
+        "show": "要显示的频道",
+        "fitting": "适合“{{name}}”",
+        "all": "全部",
+        "fittingCount_other": "{{count, number}} 个匹配的频道",
+        "group": "提供商分组",
+        "groupAny": "全部分组",
+        "noGroup": "无分组",
+        "ofThese": "，其中 {{count, number}} 个在“{{name}}”中",
+        "putAll": "添加全部 {{count, number}} 个",
+        "putRest": "添加其余 {{count, number}} 个",
+        "takeAll": "移出全部 {{count, number}} 个",
+        "narrow": "搜索频道或选择提供商分组来缩小范围。一次最多可添加 5,000 个。",
+        "noHit": "没有与“{{q}}”匹配的频道。",
+        "sourceEmpty": "这里没有频道。",
+        "pageFailed": "部分频道无法加载。",
+        "wall": "可放入“{{name}}”的频道",
+        "alsoIn": "也在 {{names}} 中",
+        "missing": "来源中缺失",
+        "new": "新增",
+        "orderList": "“{{name}}”中的频道",
+        "orderHelp": "频道在电视上按此顺序显示。请将频道拖到合适的位置，或输入位置编号。",
+        "orderEmpty": "此列表还是空的。请切换到“从来源中选择”。",
+        "sortByName": "按名称排序",
+        "sortFailed": "未排序：部分名称无法加载。请重试。",
+        "placeOf": "{{name}} 的位置",
+        "up": "上移 {{name}}",
+        "down": "下移 {{name}}",
+        "takeOut": "将 {{name}} 移出列表",
+        "nameLoading": "正在加载名称…",
+        "nameUnknown": "未知频道",
+        "undo": "撤销",
+        "done": {
+          "put_other": "已将 {{count, number}} 个频道放入“{{name}}”。",
+          "taken_other": "已将 {{count, number}} 个频道移出“{{name}}”。",
+          "deleted": "已移除频道列表“{{name}}”。",
+          "takenOut_other": "已从电视中移除 {{count, number}} 个频道。"
+        },
+        "without": {
+          "title": "不在列表中",
+          "help": "这些频道在电视中，但不在任何频道列表中。请将它们放入列表，或从电视中移除。",
+          "none": "所有频道都在列表中。",
+          "choose": "选择 {{name}}",
+          "chooseAll": "选择全部 {{count, number}} 个",
+          "chooseNone": "取消选择",
+          "chosen": "已选择 {{count, number}} 个",
+          "target": "频道列表",
+          "put": "放入列表",
+          "takeOut": "从电视中移除…"
+        },
+        "fromSource": "频道来自",
+        "noSourceTitle": "还没有包含频道的来源",
+        "noSource": "要添加的频道来自来源。请先添加一个来源。",
+        "unsaved": "有未保存的更改",
+        "save": "保存更改",
+        "discard": "放弃",
+        "saved": "频道列表已保存。",
+        "saveFailed": "未保存",
+        "discarded": "已放弃对频道列表的更改。",
+        "goneTitle": "有一个频道列表已不存在",
+        "goneBody": "它在此期间已被删除。你对它的更改已丢失，其他更改都还在。",
+        "errors": {
+          "gone": "某个频道列表或来源已不存在。请重新加载页面，然后重试。",
+          "tooMany": "一次更改过多：每个列表最多 5,000 个频道，总共最多 25,000 个。请分批保存。",
+          "name": "某个名称无法使用，或在此期间已被占用。请重命名新的频道列表。",
+          "mappings": "某个节目单匹配已失效。请在“节目单”步骤中检查。"
+        },
+        "loss": {
+          "title_other": "{{count, number}} 个频道将从电视中消失",
+          "body_other": "之后它们不在任何频道列表中，观众将无法再看到。",
+          "watchingTitle": "正在观看",
+          "watching": "{{who}} 正在观看“{{channel}}”。画面将在几秒内停止。",
+          "watchingMore_other": "另有 {{count, number}} 个播放",
+          "goneTitle": "将丢失的内容",
+          "rules_other": "{{count, number}} 条录制规则将不再录制这些频道。",
+          "recordings_other": "{{count, number}} 个已预约的录制将不会进行。",
+          "number": "编号 {{number}} 将空出。",
+          "numbers": "{{from}} 到 {{to}} 之间的 {{count, number}} 个编号将空出。",
+          "favorites_other": "{{count, number}} 个频道将从收藏中消失。",
+          "keepWarm_other": "{{count, number}} 个频道将不再保持就绪。",
+          "kept": "频道仍保留在来源中。以后再次放入列表时，自定义名称和节目单匹配都会恢复。",
+          "confirm": "保存并移出"
+        },
+        "themes": {
+          "german": "德语",
+          "sport": "体育",
+          "kids": "儿童",
+          "news": "新闻",
+          "docs": "纪录片",
+          "music": "音乐",
+          "film": "电影",
+          "french": "法语",
+          "italian": "意大利语",
+          "english": "英语",
+          "spanish": "西班牙语",
+          "portuguese": "葡萄牙语",
+          "turkish": "土耳其语"
+        },
+        "noNew": "这里没有新内容了。",
+        "qualities_other": "{{count, number}} 种画质",
+        "groupOpen": "显示提供商的全部分组",
+        "groupNoHit": "没有符合的分组。",
+        "groupMore_other": "还有 {{count, number}} 个。输入文字即可搜索。"
       }
     },
     "recordingLoad": {
@@ -9308,9 +9820,9 @@
   "tv": {
     "liveTv": {
       "menuHint": "菜单键或长按 OK：更多操作",
-      "guideDays": "选择日期和分组",
-      "guideHint": "OK：观看 · 长按 OK：日期和分组",
-      "guideHintRecord": "OK：观看或录制 · 长按 OK：日期和分组",
+      "guideDays": "选择日期和频道列表",
+      "guideHint": "OK：观看 · 长按 OK：日期和频道列表",
+      "guideHintRecord": "OK：观看或录制 · 长按 OK：日期和频道列表",
       "menu": "菜单：{{name}}",
       "recentEmptyBody": "可在节目指南中或频道行的菜单里预约录制。",
       "recordingsOff": "此个人资料未设置电视录制。",
@@ -9568,12 +10080,12 @@
     "pause": "暂停",
     "resume": "继续",
     "toLive": "回到直播",
-    "channelList": "频道列表",
-    "groups": "分组",
+    "channelList": "频道",
+    "groups": "频道列表",
     "favorites": "收藏",
     "all": "全部",
     "noFavorites": "还没有收藏。用星标标记频道。",
-    "emptyGroup": "此分组中没有频道。",
+    "emptyGroup": "此频道列表中没有频道。",
     "addFavorite": "添加到收藏",
     "removeFavorite": "从收藏中移除",
     "number": "频道 {{number}}",
@@ -9629,7 +10141,7 @@
       "empty": {
         "library": {
           "title": "还没有录制",
-          "body": "可在节目指南中预约录制，或使用频道列表中的“录制”按钮。"
+          "body": "可在节目指南中预约录制，或使用频道一览中的“录制”按钮。"
         },
         "running": {
           "title": "当前没有正在进行的录制"

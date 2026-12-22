@@ -953,6 +953,9 @@
       "sandbox": "此功能在測試模式下已關閉：這台伺服器不會傳送任何內容，也不會變更 Seerr、Radarr 和 Sonarr 中的任何內容。",
       "live_slots_busy": "目前所有接收名額都已佔用。請觀看已在播放的頻道，或稍後再試。",
       "live_no_signal": "這個頻道目前沒有畫面。",
+      "live_setup_done": "這個來源已經設定過了。請重新載入頁面。",
+      "live_setup_changed": "草稿在此期間已在其他視窗或其他裝置上變更。請重新載入頁面。",
+      "live_quality_in_use": "這個畫質已是電視中的獨立頻道。",
       "live_too_many_requests": "請求過多，請稍候。",
       "live_not_playable": "這個頻道無法在此裝置上播放。",
       "live_conversions_busy": "伺服器正在轉換的頻道已達上限。請稍後再試。",
@@ -6890,7 +6893,8 @@
     },
     "tv": {
       "title": "電視",
-      "intro": "電視的來源和頻道。來源可以是單一串流或頻道目錄。伺服器只在有人觀看時才接收頻道。",
+      "intro": "電視的來源和頻道。放進頻道清單的頻道會出現在電視中。伺服器只在有人觀看時才接收頻道。",
+      "add": "新增頻道",
       "list": "來源",
       "empty": "尚無來源。",
       "columns": {
@@ -6919,7 +6923,7 @@
         "companion_missing": "缺少 Multicast 輔助程式",
         "no_multicast_data": "沒有 Multicast 資料",
         "multicast_stopped": "Multicast 中斷",
-        "some_groups_silent": "部分群組沒有訊號",
+        "some_groups_silent": "部分 Multicast 群組沒有訊號",
         "sync_refused": "同步遭拒",
         "unsupported": "不支援",
         "login_failed": "登入失敗",
@@ -6942,11 +6946,11 @@
         "done": "已移除 {{name}}。"
       },
       "dialog": {
-        "createTitle": "新增來源",
+        "createTitle": "新增節目表來源",
         "editTitle": "編輯來源",
         "name": "名稱",
         "address": "位址",
-        "addressHelp": "使用 http 或 https 的串流或頻道目錄（M3U），也可包含使用者名稱和密碼；或使用 udp 或 rtp 的 Multicast。位址會加密儲存，之後不再顯示。Multicast 和家用網路中的位址需要你授權。",
+        "addressHelp": "使用 http 或 https 的串流或 M3U 清單，也可包含使用者名稱和密碼；或使用 udp 或 rtp 的 Multicast。位址會加密儲存，之後不再顯示。Multicast 和家用網路中的位址需要你授權。",
         "addressEditHelp": "留空即保留已儲存的位址。",
         "create": "新增",
         "save": "儲存",
@@ -6968,7 +6972,11 @@
         "onlyAtHome": "僅限家用網路",
         "onlyAtHomeHelp": "提供者的條款是否允許在家中和外出時觀看，需由身為營運者的你自行確認。開啟此開關後，外出的裝置將看不到這些頻道。",
         "userAgent": "識別碼（User-Agent）",
-        "userAgentHelp": "Slouchcat 向提供者表明身分的方式。留空：使用預設值 Slouchcat/版本。"
+        "userAgentHelp": "Slouchcat 向提供者表明身分的方式。留空：使用預設值 Slouchcat/版本。",
+        "guideHelp": "含節目表（XMLTV）的位址，使用 http 或 https。位址會加密儲存，之後不再顯示。",
+        "channelsTitle": "這些是頻道，不是節目表",
+        "channelsBody": "跟著引導步驟，就能把頻道加入電視。",
+        "channelsLink": "新增頻道"
       },
       "created": "已新增 {{name}}。",
       "saved": "已儲存 {{name}}。",
@@ -6980,16 +6988,17 @@
       "tabs": {
         "label": "電視的區段",
         "sources": "來源",
-        "channels": "頻道",
+        "channels": "所有頻道",
         "settings": "設定",
         "guide": "節目表",
         "overview": "總覽",
-        "recordings": "錄影"
+        "recordings": "錄影",
+        "lists": "頻道清單"
       },
       "kinds": {
         "stream": "串流",
         "multicast": "Multicast",
-        "list": "頻道目錄",
+        "list": "M3U 清單",
         "xtream": "Xtream 帳號",
         "guide": "節目表"
       },
@@ -7000,7 +7009,7 @@
         "columns": {
           "number": "編號",
           "name": "名稱",
-          "groups": "群組",
+          "groups": "頻道清單",
           "select": "選取",
           "enabled": "開啟",
           "keepWarm": "保持待命",
@@ -7008,7 +7017,7 @@
         },
         "states": {
           "unplayable": "無法播放",
-          "groupHidden": "群組已隱藏"
+          "groupHidden": "頻道清單已隱藏"
         },
         "selectLabel": "選取 {{name}}",
         "enabledLabel": "{{name}} 已開啟",
@@ -7016,8 +7025,8 @@
         "source": "來源",
         "selectNone": "取消選取",
         "groupDialog": {
-          "addTitle_other": "將 {{count, number}} 個頻道新增至群組",
-          "group": "群組",
+          "addTitle_other": "將 {{count, number}} 個頻道加入頻道清單",
+          "group": "頻道清單",
           "add": "新增"
         },
         "bulkDone_other": "已變更 {{count, number}} 個頻道。",
@@ -7030,16 +7039,17 @@
           "name": "自訂名稱",
           "nameHelp": "留空：使用來源中的名稱「{{name}}」。",
           "number": "編號",
-          "numberHelp": "每個編號只能使用一次；觀眾的頻道清單依此排序。",
+          "numberHelp": "每個編號只能使用一次；觀眾看到的頻道依編號排序。",
           "numberRange": "1 到 99999 的整數。",
-          "groups": "群組",
-          "addGroup": "新增群組",
-          "groupHidden": "這個頻道的所有群組都已隱藏。在其中一個群組重新顯示，或頻道加入顯示中的群組之前，頻道會保持關閉。",
-          "groupGone": "群組已不存在"
+          "groups": "頻道清單",
+          "addGroup": "新增頻道清單",
+          "groupHidden": "這個頻道所在的頻道清單都已隱藏。在其中一個重新顯示，或頻道加入顯示中的頻道清單之前，頻道會保持關閉。",
+          "groupGone": "頻道清單已不存在"
         },
         "errors": {
           "number_taken": "這個編號已被其他頻道使用。",
-          "keep_warm_exceeds_slots": "每個帳號可保持待命的頻道數，最多為其接收名額減一。"
+          "keep_warm_exceeds_slots": "每個帳號可保持待命的頻道數，最多為其接收名額減一。",
+          "last_list": "這樣會讓某個頻道離開它僅剩的頻道清單。請重新載入頁面，然後再試一次。"
         },
         "check": {
           "action": "檢查",
@@ -7107,15 +7117,15 @@
         "stream": "已辨識：含一個頻道的單一串流（MPEG-TS）。",
         "hls": "已辨識：含一個頻道的 HLS 串流。",
         "multicast": "已辨識：含一個頻道的 Multicast 串流。",
-        "list_other": "已辨識：含 {{count, number}} 個頻道的頻道目錄。",
-        "listWithGroups_other": "已辨識：含 {{count, number}} 個頻道的頻道目錄，分為 {{groups}}。",
+        "list_other": "已辨識：含 {{count, number}} 個頻道的 M3U 清單。",
+        "listWithGroups_other": "已辨識：含 {{count, number}} 個頻道的 M3U 清單，分為 {{groups}}。",
         "groups_other": "{{count, number}} 個群組",
         "xtream": "已辨識：{{username}} 的 Xtream 帳號。",
         "guide": "已辨識：節目表（XMLTV）。",
         "failed": "檢查失敗：伺服器無法檢查這個位址。",
         "unreachable": "無法連線：伺服器無法連線到這個位址。",
         "timeout": "逾時：這個位址沒有及時回應。",
-        "not_tv_data": "沒有電視資料：這裡既沒有串流，也沒有頻道目錄。",
+        "not_tv_data": "沒有電視資料：這裡既沒有串流，也沒有 M3U 清單。",
         "html_page": "這是網頁：這個位址傳回的是網頁或錯誤頁面，而不是電視資料。",
         "rtsp_not_supported": "不支援：Slouchcat 無法接收 RTSP、RTMP 和 MMS。",
         "encrypted_hls": "已加密：Slouchcat 不會解密串流。",
@@ -7127,7 +7137,7 @@
         "live_too_many_requests": "檢查次數過多：一分鐘後即可再試。",
         "needs": "新增後，Slouchcat 會請你授權 {{what}}。",
         "needsBoth": "新增後，Slouchcat 會請你授權 {{groups}} 和 {{addresses}}。",
-        "localStream": "位於家用網路：Slouchcat 在你授權後才會存取這個位址，並將其視為單一串流；家用網路中的頻道目錄請以檔案上傳。"
+        "localStream": "位於家用網路：Slouchcat 在你授權後才會存取這個位址，並將其視為單一串流；家用網路中的 M3U 清單請以檔案上傳。"
       },
       "sync": {
         "file": "新檔案",
@@ -7136,7 +7146,7 @@
         "refusedTitle": "已捨棄 {{name}} 的同步",
         "refused": {
           "empty": "回應是空的。",
-          "not_a_list": "回應不是頻道目錄。",
+          "not_a_list": "回應不是 M3U 清單。",
           "truncated": "清單在某個項目中途就結束了。",
           "shrunk": "新清單的頻道數不到原本的一半。"
         },
@@ -7160,8 +7170,8 @@
           "local": "原因：接收這個來源的頻道。未經授權，Slouchcat 會封鎖家用網路中的位址。"
         },
         "why": {
-          "multicast": "Slouchcat 會封鎖 Multicast 和家用網路中的位址，因為頻道目錄來自提供者，可能列出數百個位址。",
-          "local": "Slouchcat 會封鎖家用網路中的位址，因為頻道目錄來自提供者：若不封鎖，它可能讓伺服器存取你網路中的裝置。"
+          "multicast": "Slouchcat 會封鎖 Multicast 和家用網路中的位址，因為 M3U 清單來自提供者，可能列出數百個位址。",
+          "local": "Slouchcat 會封鎖家用網路中的位址，因為 M3U 清單來自提供者：若不封鎖，它可能讓伺服器存取你網路中的裝置。"
         },
         "allows": {
           "multicast": "授權僅允許在這個介面上，以這個連接埠加入這些群組。接收群組不會影響家用網路中的任何裝置。",
@@ -7339,9 +7349,9 @@
       "networkProblems": {
         "grant_missing": "缺少網路授權：在你授權或在「設定」中解除拒絕之前，受影響的頻道會保持關閉。",
         "address_changed": "已授權的名稱現在指向其他位址：在你授權新位址之前，受影響的頻道會保持關閉。",
-        "no_multicast_data": "沒有任何群組傳送資料：請檢查介面、路由器的 IGMP Proxy 和防火牆。",
+        "no_multicast_data": "沒有任何 Multicast 群組傳送資料：請檢查介面、路由器的 IGMP Proxy 和防火牆。",
         "multicast_stopped": "接收在幾分鐘後中斷：請在交換器或主機的橋接器上開啟 IGMP Querier，或在該處關閉 IGMP Snooping。",
-        "some_groups_silent": "部分群組沒有傳送資料：頻道已停播或位址已變更；請同步來源。"
+        "some_groups_silent": "部分 Multicast 群組沒有傳送資料：頻道已停播或位址已變更；請同步來源。"
       },
       "xtream": {
         "leave": "輸入位址或檔案",
@@ -7377,7 +7387,7 @@
         "sources": "節目表來源",
         "refreshOneGone": "節目表來源「{{name}}」已不存在。清單顯示的是目前狀態。",
         "add": "新增節目表來源",
-        "noSources": "尚無節目表來源。請新增含節目表（XMLTV）的位址；指向節目表的頻道目錄和 Xtream 帳號會自帶節目表。",
+        "noSources": "尚無節目表來源。請新增含節目表（XMLTV）的位址；指向節目表的 M3U 清單和 Xtream 帳號會自帶節目表。",
         "load": {
           "running": "載入中"
         },
@@ -7475,7 +7485,61 @@
         "detail": "最後訊息",
         "grantsOpen_other": "有 {{count, number}} 項網路授權等待你處理",
         "grantsHelp": "在授權之前，受影響的頻道會保持關閉。建議列於各自的來源中。",
-        "grantsShow": "前往來源"
+        "grantsShow": "前往來源",
+        "home": {
+          "emptyTitle": "還沒有頻道",
+          "empty": "輸入提供者的連結，再整理出你的頻道清單。Slouchcat 會一步步帶你完成。",
+          "add": "新增頻道",
+          "draftTitle": "{{name}}：設定到一半",
+          "draftStep": "你進行到步驟 {{step}}：{{name}}。",
+          "draft": "到此為止的內容都已存成草稿。",
+          "steps": {
+            "2": "頻道清單",
+            "3": "節目表",
+            "4": "網路"
+          },
+          "resume": "繼續",
+          "resumeLabel": "繼續設定 {{name}}",
+          "discard": "捨棄草稿",
+          "discardLabel": "捨棄 {{name}} 的草稿",
+          "discardTitle": "要捨棄 {{name}} 的草稿嗎？",
+          "discardBody": "這個來源和你為它整理的所有內容都會刪除。此動作無法復原。",
+          "discarded": "已捨棄 {{name}} 的草稿。",
+          "saved": "{{name}} 在此期間已儲存，會保留下來。",
+          "newChannels_other": "{{name}} 有 {{count, number}} 個新頻道",
+          "newHelp": "放進頻道清單後，它們才會出現在電視中。",
+          "showNew": "查看",
+          "hideNew": "不再顯示",
+          "seen": "不再通知 {{name}} 的新頻道。",
+          "lists": "頻道清單",
+          "editLists": "變更頻道清單",
+          "noLists": "還沒有頻道清單。",
+          "emptyList": "目前是空的，不會顯示在電視上",
+          "hiddenList": "已隱藏",
+          "withoutList_other": "{{count, number}} 個頻道不在任何頻道清單中。",
+          "sources": "使用中的來源",
+          "allSources": "管理來源",
+          "inUse": "{{total}} 個頻道中使用了 {{used}} 個",
+          "networkOpen": "網路尚未授權",
+          "grantNow": "立即授權",
+          "grantNowLabel": "立即為 {{name}} 授權網路",
+          "network": "網路",
+          "networkLabel": "檢查 {{name}} 的網路",
+          "draftGrants": "儲存頻道清單時才需要這項授權。你可以在設定的最後一步再決定。"
+        },
+        "quality": {
+          "label": "畫質",
+          "unnamed": "未標示",
+          "taken": "{{quality}}（已是獨立頻道）",
+          "unread": "無法載入這個頻道的其他畫質。"
+        },
+        "check": {
+          "running": "正在檢查頻道。沒有訊號時大約需要半分鐘。",
+          "ok": "頻道接收正常。",
+          "no_signal": "頻道沒有訊號",
+          "failed": "無法接收頻道",
+          "unknown": "檢查沒有得出結果"
+        }
       },
       "hints": {
         "unreachable": "來源沒有回應：請檢查位址，以及伺服器能否連線到它。",
@@ -7497,10 +7561,11 @@
       },
       "sources": {
         "columns": {
-          "offer": "在頻道清單中",
-          "slots": "名額"
+          "offer": "在電視中",
+          "slots": "名額",
+          "fresh": "提供者新增"
         },
-        "share": "{{total, number}} 個中有 {{taken, number}} 個在頻道清單中",
+        "share": "{{total, number}} 個中有 {{taken, number}} 個在電視中",
         "shareMeter": "{{taken, number}} / {{total, number}}",
         "channels_other": "{{count, number}} 個頻道",
         "newGroups_other": "{{count, number}} 個新群組",
@@ -7512,31 +7577,32 @@
           "yesterday": "昨天 {{time}}",
           "date": "{{date}} {{time}}"
         },
-        "list": "頻道目錄",
-        "listLabel": "{{name}} 的頻道目錄",
+        "list": "選擇頻道",
+        "listLabel": "選擇 {{name}} 的頻道",
         "sync": "同步",
-        "syncLabel": "同步 {{name}}"
+        "syncLabel": "同步 {{name}}",
+        "draft": "草稿"
       },
       "syncReport": {
         "heading": "同步於 {{when}}",
         "headingPlanned": "排定同步於 {{when}}",
         "line": "{{heading}}：{{parts}}。",
         "partSeparator": "；",
-        "newInPartly_other": "部分標記的群組「{{group}}」中有 {{count, number}} 個新頻道，僅在頻道目錄中",
-        "newElsewhere_other": "其他群組中有 {{count, number}} 個新頻道，僅在頻道目錄中",
-        "newGroups_other": "{{count, number}} 個新群組，含 {{channels}}，僅在頻道目錄中",
+        "newInPartly_other": "提供者群組「{{group}}」（已有頻道在電視中）中有 {{count, number}} 個新頻道",
+        "newElsewhere_other": "提供者的其他群組中有 {{count, number}} 個新頻道",
+        "newGroups_other": "提供者有 {{count, number}} 個新群組，含 {{channels}}",
         "withChannels_other": "{{count, number}} 個頻道",
         "missing_other": "來源中缺少 {{count, number}} 個頻道，將於 {{days, number}} 天後移除",
         "nothing": "沒有新內容",
         "showNew": "顯示新項目",
         "showNewLabel": "顯示 {{name}} 的新項目",
         "dismissLabel": "關閉 {{name}} 的同步結果",
-        "newInPartlyGroups_other": "{{count, number}} 個部分選取的群組中有新頻道"
+        "newInPartlyGroups_other": "提供者的 {{count, number}} 個群組（已有頻道在電視中）中有新頻道"
       },
       "sourceForm": {
         "nameHelp": "來源在管理介面中的名稱。",
         "listRow": {
-          "open": "開啟頻道目錄"
+          "open": "選擇頻道"
         }
       },
       "removal": {
@@ -7545,7 +7611,7 @@
         "losesTitle": "將遺失",
         "numberFree": "編號 {{number}} 將釋出。",
         "numbersFree": "{{from}} 到 {{to}} 之間的 {{count, number}} 個編號將釋出。",
-        "ownGroups": "在自訂群組中的位置：{{list}}。",
+        "ownGroups": "在頻道清單中的位置：{{list}}。",
         "ownGroup": "「{{name}}」中 {{count, number}} 個",
         "keepWarm_other": "{{count, number}} 個頻道的保持待命。",
         "noFetch": "伺服器將不再為它們取得標誌和節目表。",
@@ -7555,11 +7621,11 @@
         "keptNames_other": "{{count, number}} 個自訂名稱",
         "keptMappings_other": "{{count, number}} 個已確認的節目表對應",
         "keptGeneric": "自訂名稱和已確認的節目表，以便你重新標記時使用。",
-        "stillInList": "頻道本身仍會保留在其來源的頻道目錄中。",
-        "stays_other": "{{count, number}} 個頻道會留在頻道清單中",
-        "staysNone": "這個來源的頻道都不會留在頻道清單中",
+        "stillInList": "頻道本身仍會保留在其來源中；你可以在「頻道清單」中重新加入。",
+        "stays_other": "{{count, number}} 個頻道會留在電視中",
+        "staysNone": "這個來源的頻道都不會留在電視中",
         "staysGroup": "{{name}}（{{count, number}}）",
-        "staysMore_other": "{{list}} 以及另外 {{count, number}} 個群組",
+        "staysMore_other": "{{list}} 以及另外 {{count, number}} 個頻道清單",
         "listSeparator": "、",
         "watchingNoNumber": "{{who}} 正在觀看「{{channel}}」。畫面將在幾秒內停止。",
         "favorites": "在最愛中：{{channels}}。",
@@ -7568,7 +7634,7 @@
       },
       "filter": {
         "search": "搜尋",
-        "searchHelp": "名稱、自訂名稱和群組。多個字詞：必須全部符合；「-backup」表示排除。",
+        "searchHelp": "名稱、自訂名稱、頻道清單和提供者群組。多個字詞：必須全部符合；「-backup」表示排除。",
         "toggle": "篩選",
         "toggleActive_other": "篩選 · {{count, number}} 個啟用中",
         "panel": "篩選",
@@ -7593,17 +7659,17 @@
             "title": "來源"
           },
           "sourceGroup": {
-            "title": "來源群組"
+            "title": "提供者群組"
           },
           "group": {
-            "title": "群組",
-            "none": "不在任何群組"
+            "title": "頻道清單",
+            "none": "不在任何頻道清單"
           },
           "state": {
             "title": "狀態",
             "on": "實際開啟",
             "off": "已關閉",
-            "hidden": "群組已隱藏",
+            "hidden": "頻道清單已隱藏",
             "missing": "來源中已無此頻道",
             "unplayable": "無法播放"
           },
@@ -7652,27 +7718,27 @@
             "hint": "名稱含「backup」、「+1」或「ALT」。"
           },
           "addedSince": {
-            "title": "加入頻道清單的時間"
+            "title": "加入電視的時間"
           }
         },
         "tooManyWords": "最多 10 個字詞。"
       },
       "groupPicker": {
-        "placeholder": "搜尋群組或輸入新名稱",
-        "toggle": "顯示所有群組",
-        "newNamed": "新群組「{{name}}」",
-        "newAsk": "新群組…",
+        "placeholder": "搜尋頻道清單或輸入新名稱",
+        "toggle": "顯示所有頻道清單",
+        "newNamed": "新頻道清單「{{name}}」",
+        "newAsk": "新頻道清單…",
         "newAskHint": "（輸入名稱）",
         "more_other": "另有 {{count, number}} 個；請繼續輸入。"
       },
       "channelList": {
         "count_other": "{{count, number}} 個頻道",
-        "ofTotal": "（頻道清單共 {{total, number}} 個）",
+        "ofTotal": "（電視中共 {{total, number}} 個）",
         "sort": {
           "label": "排序",
           "number": "編號",
           "name": "名稱",
-          "source": "來源和群組"
+          "source": "來源和提供者群組"
         },
         "add": "新增頻道…",
         "columns": {
@@ -7680,24 +7746,24 @@
           "guide": "節目表",
           "groupsEmpty": "–"
         },
-        "table": "頻道清單中的頻道",
+        "table": "電視中的頻道",
         "row": {
-          "groups": "群組：{{list}}",
+          "groups": "頻道清單：{{list}}",
           "groupsNone": "無",
           "missingSince_other": "來源中已缺少 {{count, number}} 天",
           "editLabel": "編輯：{{name}}"
         },
         "empty": {
-          "none": "頻道清單中還沒有頻道。請開啟來源的頻道目錄，選擇你需要的頻道。",
+          "none": "電視中還沒有頻道。請在「頻道清單」中把頻道放進清單。",
           "toSources": "前往來源",
           "filtered": "沒有符合篩選條件的頻道。"
         },
-        "listHint": "不在頻道清單中，但在頻道目錄中：<links/>",
+        "listHint": "不在電視中，但提供者有：<links/>",
         "listHintItem_other": "「{{source}}」中含「{{query}}」的 {{count, number}} 個頻道",
         "cleanup": {
-          "titleChannels": "「{{name}}」有 {{channels, number}} 個頻道在頻道清單中。",
-          "body": "這是頻道目錄推出前的做法：全部加入。請在頻道目錄中取消選擇所有群組，再選擇想要的群組並套用。其餘頻道會留在頻道目錄中，不會佔用任何資源。",
-          "action": "在頻道目錄中整理"
+          "titleChannels": "「{{name}}」有 {{channels, number}} 個頻道在電視中。",
+          "body": "頻道這麼多，轉台和看節目表都會很不方便。請在「頻道清單」中刪除不需要的項目；頻道仍會留在提供者那邊，不會佔用任何資源。",
+          "action": "整理頻道清單"
         },
         "selection": {
           "allHits": "選取所有 {{count, number}} 個結果",
@@ -7716,11 +7782,11 @@
         },
         "bulk": {
           "label": "選取項目的動作",
-          "addGroup": "加入群組…",
-          "removeGroup": "從群組移除…",
+          "addGroup": "加入頻道清單…",
+          "removeGroup": "從頻道清單移除…",
           "number": "重新編號…",
           "guide": "節目表…",
-          "takeOut": "從頻道清單移除…",
+          "takeOut": "從電視移除…",
           "pick": "動作",
           "run": "執行",
           "refused": "動作遭拒。",
@@ -7735,8 +7801,8 @@
             "guideConfirmed_other": "已確認 {{count, number}} 個建議。",
             "guideNone_other": "{{count, number}} 個頻道已不再使用節目表。",
             "guideSearch_other": "{{count, number}} 個頻道會在「{{name}}」中尋找節目表。",
-            "takeOut_other": "已從頻道清單移除 {{count, number}} 個頻道。",
-            "skippedSingle_other": "已略過 {{count, number}} 個單一位址的頻道；它們不屬於任何頻道目錄。"
+            "takeOut_other": "已從電視移除 {{count, number}} 個頻道。",
+            "skippedSingle_other": "已略過 {{count, number}} 個單一位址的頻道；它們不屬於任何 M3U 清單。"
           },
           "on": "開啟",
           "off": "關閉",
@@ -7758,18 +7824,18 @@
           "confirm_other": "關閉 {{count, number}} 個頻道"
         },
         "groupDialog": {
-          "removeTitle_other": "將 {{count, number}} 個頻道從群組移除",
-          "addHint": "一個頻道可以屬於多個群組。新頻道會放在群組的最後。輸入新名稱即可建立群組。",
-          "removeHint": "僅顯示含有已選取頻道的群組。頻道會留在頻道清單中。",
+          "removeTitle_other": "將 {{count, number}} 個頻道從頻道清單移除",
+          "addHint": "一個頻道可以放進多個頻道清單。新頻道會排在清單的最後。輸入新名稱即可建立頻道清單。",
+          "removeHint": "僅顯示含有已選取頻道的頻道清單。移除後不在任何頻道清單中的頻道，就不會再出現在電視中。",
           "removeCount_other": "選取項目中有 {{count, number}} 個在「{{name}}」中。",
-          "noGroups": "已選取的頻道都不在任何群組中。",
-          "addNew_other": "建立群組並新增 {{count, number}} 個",
-          "removeConfirm": "從群組移除"
+          "noGroups": "已選取的頻道都不在任何頻道清單中。",
+          "addNew_other": "建立頻道清單並加入 {{count, number}} 個",
+          "removeConfirm": "從頻道清單移除"
         },
         "numberDialog": {
           "title_other": "為 {{count, number}} 個頻道重新編號",
           "first": "起始編號",
-          "hint": "觀眾的頻道清單依編號排序。",
+          "hint": "觀眾看到的頻道依編號排序。",
           "order": "順序",
           "orderNumber": "依目前編號",
           "orderName": "依名稱",
@@ -7797,24 +7863,25 @@
           "searchHintNone": "伺服器會在這個來源中尋找已選取且沒有節目表的頻道。已有對應的頻道（包括已過時的對應）會維持不變。"
         },
         "takeOutDialog": {
-          "title_other": "要將 {{count, number}} 個頻道從頻道清單移除嗎？",
-          "confirm_other": "將 {{count, number}} 個頻道從頻道清單移除"
+          "title_other": "要從電視移除 {{count, number}} 個頻道嗎？",
+          "confirm_other": "從電視移除 {{count, number}} 個頻道"
         },
         "addDialog": {
-          "title": "將頻道加入頻道清單",
-          "intro": "頻道來自其來源的頻道目錄。請在那裡搜尋、標記並套用。",
+          "title": "新增頻道",
+          "intro": "放進頻道清單的頻道會出現在電視中。你可以在這裡搜尋；新增則要到「頻道清單」。",
           "search": "搜尋頻道",
           "placeholder": "名稱",
-          "hits_other": "頻道清單外有 {{count, number}} 個結果",
-          "notOffered_other": "{{count, number}} 個頻道不在頻道清單中",
+          "hits_other": "{{count, number}} 個結果不在電視中",
+          "notOffered_other": "{{count, number}} 個頻道不在電視中",
           "searchThere": "前往搜尋",
           "searchThereLabel": "前往搜尋：{{name}}",
-          "openListLabel": "開啟頻道目錄：{{name}}"
+          "openListLabel": "選擇頻道：{{name}}"
         },
         "channelDialog": {
           "sourceName": "來源中的名稱",
-          "noGroup": "不在任何群組：僅在「全部」中。",
-          "groupsHint": "觀眾依群組選擇頻道；一個頻道可以屬於多個群組。輸入新名稱即可建立群組。",
+          "noGroup": "不在任何頻道清單：僅在「全部」中。",
+          "lastGroup": "不在任何頻道清單中的頻道，就不會再出現在電視中。",
+          "groupsHint": "觀眾依頻道清單選擇頻道；一個頻道可以放進多個清單。輸入新名稱即可建立頻道清單。",
           "check": "檢查頻道"
         },
         "selectLoaded": "選取已載入項目"
@@ -7828,12 +7895,12 @@
           "suggested": "有建議",
           "none": "無",
           "loading": "載入中",
-          "label_other": "{{title}}：{{count, number}} 個頻道。在「頻道」中顯示",
-          "labelDetail_other": "{{title}}：{{count, number}} 個頻道（{{detail}}）。在「頻道」中顯示"
+          "label_other": "{{title}}：{{count, number}} 個頻道。在「所有頻道」中顯示",
+          "labelDetail_other": "{{title}}：{{count, number}} 個頻道（{{detail}}）。在「所有頻道」中顯示"
         },
-        "countedNote": "僅計算頻道清單中的頻道。按一下即可在「頻道」中顯示，並可在那裡一併對應。",
+        "countedNote": "僅計算電視中的頻道。按一下即可在「所有頻道」中顯示，並可在那裡一併對應。",
         "loadAll": "全部載入",
-        "sourcesNote": "每個來源都可以個別載入；多個來源會依序載入。只會儲存頻道清單中頻道的節目。",
+        "sourcesNote": "每個來源都可以個別載入；多個來源會依序載入。只會儲存電視中頻道的節目。",
         "state": {
           "running": "載入中，{{percent}}%",
           "queued": "等待空出名額",
@@ -7856,19 +7923,19 @@
         "suggestions": {
           "title": "建議和已過時的對應",
           "open": "{{count, number}} 個待處理",
-          "help": "伺服器無法確定這些頻道的對應，或其對應已不符合。請確認建議、選擇其他項目或「無」。若要一次處理多個：請在「頻道」中篩選，然後使用「節目表…」。",
+          "help": "伺服器無法確定這些頻道的對應，或其對應已不符合。請確認建議、選擇其他項目或「無」。若要一次處理多個：請在「所有頻道」中篩選，然後使用「節目表…」。",
           "suggestion": "建議：{{name}}",
-          "showAll": "在「頻道」中顯示全部 {{count, number}} 個有建議的頻道",
+          "showAll": "在「所有頻道」中顯示全部 {{count, number}} 個有建議的頻道",
           "confirmLabel": "確認：{{channel}} 的建議",
           "otherLabel": "{{channel}} 的其他建議"
         },
         "unmapped": {
-          "showAll": "在「頻道」中顯示全部 {{count, number}} 個沒有節目表的頻道"
+          "showAll": "在「所有頻道」中顯示全部 {{count, number}} 個沒有節目表的頻道"
         }
       },
       "underway": {
-        "titleNew_other": "進行中：{{count, number}} 個頻道新加入頻道清單",
-        "titleDone_other": "準備完成：{{count, number}} 個頻道新加入頻道清單",
+        "titleNew_other": "進行中：電視新增 {{count, number}} 個頻道",
+        "titleDone_other": "準備完成：電視新增 {{count, number}} 個頻道",
         "logos": "標誌",
         "logosProgress": "已取得 {{done, number}} / {{total, number}}",
         "noLogo_other": "{{count, number}} 個頻道在來源中沒有標誌",
@@ -7891,14 +7958,14 @@
       },
       "listErrors": {
         "not_found": "這個來源已不存在。清單顯示的是目前狀態。",
-        "no_source_list": "這個來源沒有頻道目錄：單一位址和節目表來源不會提供頻道目錄。",
-        "live_list_changed": "頻道目錄在此期間已變更，例如因為同步。預覽已重新計算；請檢查後再套用一次。",
+        "no_source_list": "這個來源沒有 M3U 清單：單一位址和節目表來源不會提供 M3U 清單。",
+        "live_list_changed": "這個來源的頻道在此期間已變更，例如因為同步。請查看目前狀態，然後再試一次。",
         "live_selection_changed": "結果在此期間已變更。選取會保留；請檢查數量後再試一次。",
         "filter": "這個篩選條件無法使用。請重設篩選條件後再試一次。",
         "numberFrom": "「編號起始」必須是 1 到 99999 的整數。",
         "numbers_exceed_max": "最後一個編號會大於 99999。請選擇較小的起始編號。",
         "change": "請為選取項目選擇一個動作。",
-        "groupGone": "這個群組已不存在。清單顯示的是目前狀態。",
+        "groupGone": "這個頻道清單已不存在。畫面顯示的是目前狀態。",
         "q": "這個搜尋無法使用：最多 200 個字元和 10 個字詞。",
         "selection": "這個選取無法使用。請重新選擇後再試一次。"
       },
@@ -7994,6 +8061,451 @@
         "activeWaiting": "{{number}} 筆等待中",
         "savedPartlyFirst": "未儲存：{{first}}。",
         "savedPartlyMore_other": "未儲存：{{first}} 及另外 {{count, number}} 列。"
+      },
+      "setupGuide": {
+        "title": "你的頻道在播什麼？",
+        "legend": "節目表",
+        "fits": "適合你的來源。",
+        "ownGuide": "由你的來源提供。",
+        "sourceHelp_other": "這個節目表來源中有 {{count, number}} 個頻道。",
+        "own": "自訂節目表來源",
+        "ownHelp": "XMLTV 檔案的連結，壓縮檔（.xml.gz）也可以。",
+        "none": "不使用節目表",
+        "noneHelp": "頻道可以播放，但不會顯示節目。你可以之後再補上。",
+        "address": "節目表來源的連結",
+        "choose": "選擇節目表要從哪裡取得。",
+        "taking": "正在檢查節目表來源…",
+        "take": "載入並對應",
+        "takeNone": "不使用節目表，繼續",
+        "addressErrors": {
+          "noGuide": "這個連結沒有節目表。",
+          "local": "這個位址在你的家用網路中。Slouchcat 不會從那裡載入節目表。"
+        },
+        "other": "其他節目表來源",
+        "from": "來源：{{name}}",
+        "loading_other": "正在載入節目表，並對應到你的 {{count, number}} 個頻道…",
+        "loadingBar": "載入節目表",
+        "scoreBar": "有節目表的頻道",
+        "goOn": "你還是可以繼續。能確定的對應，Slouchcat 稍後會自動完成。",
+        "loadFailed": "無法載入節目表",
+        "loadAgain": "重新載入",
+        "check_other": "請確認一下（{{count, number}}）",
+        "checkHelp": "名稱相似，但不相同。未經你確認，這些頻道就不會有節目表。",
+        "nothingToCheck": "沒有需要確認的項目",
+        "confirm": "正確",
+        "confirmLabel": "正確：{{name}} 就是 {{guide}}",
+        "confirmAll": "確認全部 {{count, number}} 個",
+        "change": "變更",
+        "changeLabel": "變更 {{name}} 的節目表",
+        "notThere_other": "不在這個節目表來源中（{{count, number}}）",
+        "notThereHelp": "這些頻道仍可播放，只是沒有節目名稱。",
+        "manyRemoved": "你要移除的頻道超過 {{count, number}} 個。這個預覽只計算其中前 {{count, number}} 個，因此儲存後，有節目表的頻道可能比這裡顯示的還多。",
+        "pick": "選擇",
+        "pickLabel": "選擇 {{name}} 的節目表",
+        "hand": "手動變更",
+        "auto": "自動對應",
+        "more_other": "顯示更多（還有 {{count, number}} 個）",
+        "mapped": "{{name}} 會使用 {{guide}} 的節目表。",
+        "left": "{{name}} 仍沒有節目表。",
+        "mappedAll_other": "已採用 {{count, number}} 個建議。",
+        "running": "現正播出：{{title}}，{{start}} – {{end}}",
+        "notRunning": "目前沒有節目資訊",
+        "unnamed": "未命名的頻道",
+        "dialogTitle": "{{name}} 的節目表",
+        "similar": "相似的名稱",
+        "search": "在節目表來源中搜尋",
+        "searchHelp": "至少 2 個字元。",
+        "leave": "維持沒有節目表",
+        "score_other": "{{of}}中有 {{count, number}} 個有節目表",
+        "scoreOf_other": "{{count, number}} 個頻道",
+        "confirmed": "已由你確認",
+        "open_other": "還有 {{count, number}} 個建議尚未確認。你也可以稍後再確認。"
+      },
+      "setupNetwork": {
+        "title": "授權網路",
+        "found": "在你的頻道中找到",
+        "unknown": "你的頻道目前不需要新的授權。如果儲存時多了網路，你會先在這裡看到，再決定是否授權。",
+        "networks": "網路",
+        "forChannels_other": "用於 {{count, number}} 個頻道",
+        "granted": "已授權",
+        "addresses_other": "{{count, number}} 個 Multicast 位址",
+        "channels_other": "{{count, number}} 個頻道",
+        "interface": "網路介面",
+        "automatic": "自動選擇",
+        "companionUnread": "尚未回報",
+        "allows": "這項授權只允許接收這些位址，不會影響家用網路中的任何裝置。",
+        "happens": "開始後會進行以下動作",
+        "plan": {
+          "saveTitle": "儲存所有內容",
+          "save": "之後，你的頻道清單和節目表就會出現在電視中。",
+          "grantTitle": "授權網路",
+          "grant": "僅限上方的位址，不含其他位址。",
+          "companionTitle": "啟動 Multicast 輔助程式",
+          "companion": "它會從網路取得你的頻道。",
+          "checkTitle": "檢查接收狀況",
+          "check": "每個頻道清單檢查一個頻道。"
+        },
+        "go": {
+          "save": "儲存並繼續",
+          "saveGrant": "儲存並授權",
+          "saveStart": "儲存並啟動輔助程式",
+          "grant": "授權",
+          "grantStart": "授權並啟動輔助程式",
+          "start": "啟動輔助程式"
+        },
+        "saveLater": "只儲存，稍後再授權網路",
+        "later": "稍後再授權網路",
+        "finish": "完成",
+        "skip": "不檢查，直接完成",
+        "working": "設定中",
+        "workingHelp": "你不需要做任何事。請保持頁面開啟，它會自動重新連線。",
+        "stepsLabel": "設定步驟",
+        "steps": {
+          "save": "儲存所有內容",
+          "grant": "授權網路",
+          "companion": "啟動輔助程式",
+          "check": "檢查接收狀況"
+        },
+        "fault": {
+          "save": "沒有儲存任何內容",
+          "grant": "所有內容都已儲存，但網路尚未授權"
+        },
+        "halt": {
+          "networksTitle": "所有內容都已儲存。多了新的網路",
+          "networks": "請在下方查看你的頻道需要哪些網路，並進行授權。在此之前，這些頻道不會有畫面。",
+          "companionTitle": "所有內容都已儲存。Multicast 輔助程式仍是關閉的",
+          "companion": "它負責接收你的頻道。為了啟動它，Slouchcat 會短暫重新啟動，進行中的播放會中斷。"
+        },
+        "moved": "現在透過 {{iface}} 接收。",
+        "thisSource": "這個來源",
+        "localLater": "部分頻道來自家用網路中的位址。儲存後，你可以逐一授權這些位址。",
+        "checksLabel": "各頻道清單的接收狀況",
+        "fromList": "來自「{{name}}」",
+        "results": {
+          "waiting": "等待檢查",
+          "queued": "正在等待空出接收名額",
+          "running": "檢查中…",
+          "ok": "接收中",
+          "no_signal": "沒有訊號",
+          "failed": "未收到",
+          "unknown": "沒有結果"
+        },
+        "firstLists_other": "已檢查前 {{count, number}} 個頻道清單。",
+        "again": "重新檢查",
+        "checkFailed": "無法檢查接收狀況",
+        "nothingToCheck": "你的頻道清單中，沒有這個來源可供檢查的頻道。",
+        "allGood": "檢查過的頻道都接收正常。",
+        "someSilentTitle_other": "檢查過的頻道中有 {{count, number}} 個沒有畫面",
+        "someSilent": "其他頻道接收正常，表示你的網路沒有問題。通常是頻道已停播，或位址已變更。",
+        "unsureTitle": "部分頻道無法檢查",
+        "unsure": "部分頻道沒有得出結果。請重新檢查，或在電視中試看。",
+        "noSignalTitle": "檢查過的頻道都沒有畫面",
+        "noSignal": "通常是以下兩個原因之一：",
+        "tryInterface": "改用 {{iface}}",
+        "causes": {
+          "interface": "網路介面不對：你的電腦所監聽的介面，不是電視訊號進來的那一個。",
+          "router": "路由器沒有轉送電視訊號：請依照提供者的說明，在路由器上開啟 IGMP Proxy。",
+          "firewall": "防火牆封鎖了接收。",
+          "querier": "如果畫面在幾分鐘後中斷，表示交換器或主機的橋接器上缺少 IGMP Querier。",
+          "filter": "如果電腦有多個網路介面，可能會因為 rp_filter 設為嚴格模式而丟棄封包。",
+          "setting": "請在 .env 檔案的 SLOUCHCAT_MULTICAST_INTERFACES 中填入正確的網路介面。"
+        },
+        "failedTitle": "部分頻道無法接收",
+        "failedChannel": "{{name}}：{{reason}}",
+        "oneSilentTitle": "「{{name}}」沒有畫面",
+        "companionOff": "目前關閉，現在會開啟",
+        "restartNote": "Slouchcat 會為此短暫重新啟動，進行中的播放會中斷。",
+        "laterShort": "稍後設定網路",
+        "restarting": "Slouchcat 正在重新啟動，這是正常現象。",
+        "silentTitle": "Slouchcat 尚未恢復",
+        "silent": "這次花的時間比平常久。請在電腦上查看 Slouchcat 是否正在執行。",
+        "almostTitle": "就快完成了",
+        "almost": "所有內容都已儲存。接收方面還缺少一些設定。",
+        "readyTitle": "你的網路已設定完成",
+        "ready": "所有內容都已儲存。",
+        "handAfter": "請先儲存。接著在電腦上完成下方的步驟，Slouchcat 就會檢查接收狀況。",
+        "handNow": "所有內容都已儲存。現在請在電腦上完成下方的步驟，Slouchcat 就會檢查接收狀況。",
+        "details": "詳細資料",
+        "checkingTitle": "正在檢查接收狀況",
+        "checkingHelp": "Slouchcat 會從每個頻道清單短暫接收一個頻道。",
+        "refusedPart": "部分網路已遭拒絕：在「設定」中解除拒絕之前，來自這些網路的頻道會保持關閉。"
+      },
+      "setupDone": {
+        "empty": "還沒有含頻道的頻道清單。",
+        "lists": "頻道清單",
+        "watch": "開始看電視",
+        "hidden": "這個頻道清單已隱藏，觀眾看不到。",
+        "another": "新增其他來源",
+        "overview": "前往總覽",
+        "grantNow": "立即授權",
+        "checkAgain": "重新檢查接收狀況",
+        "check": "檢查接收狀況",
+        "network": "查看網路"
+      },
+      "setup": {
+        "title": "新增頻道",
+        "later": "稍後繼續",
+        "discard": "捨棄草稿",
+        "discardTitle": "要捨棄草稿嗎？",
+        "discardBody": "來源「{{name}}」和你的選擇將會刪除。電視中不會有任何改變，因為還沒有儲存任何內容。",
+        "toLists": "下一步：頻道清單",
+        "toGuide": "下一步：節目表",
+        "toNetwork": "下一步：網路",
+        "saveAll": "儲存並完成",
+        "toTv": "前往電視",
+        "toListsTab": "開啟頻道清單",
+        "saveFailed": "未儲存",
+        "draftFailed": "無法儲存草稿",
+        "goneTitle": "這個來源已不存在",
+        "goneBody": "它在此期間已遭刪除，可能是在其他裝置上刪除的。",
+        "changedTitle": "草稿已在別處變更",
+        "changedBody": "其他視窗或其他裝置上儲存了較新的版本，因此這裡不會再儲存任何內容。請載入較新的版本，並在那裡繼續；其中不包含你最後在這裡所做的變更。",
+        "changedReload": "重新載入",
+        "savedTitle": "「{{name}}」已經設定過了",
+        "savedBody": "設定已完成，草稿已不存在。之後請在頻道清單中進行變更。",
+        "listsWith": "{{lists}}，{{channels}}",
+        "listCount_other": "{{count, number}} 個清單",
+        "channelCount_other": "{{count, number}} 個頻道",
+        "steps": {
+          "label": "步驟",
+          "source": "來源",
+          "lists": "頻道清單",
+          "guide": "節目表",
+          "network": "網路",
+          "finished": "完成",
+          "done": "已完成",
+          "notNeeded": "不需要",
+          "noGuide": "沒有節目表",
+          "open": "未完成"
+        },
+        "lists": {
+          "title": "把頻道放進頻道清單",
+          "lead": "按一下台標，就能把頻道放進選取的清單，再按一下則會移除。一個頻道可以放進多個清單。",
+          "needOne": "請至少把一個頻道放進清單。",
+          "firstTitle": "你想要哪些頻道清單？",
+          "firstLead": "頻道清單就是你之後在電視上轉台時瀏覽的內容。請選用建議，或輸入自己的名稱。",
+          "firstLeadOwn": "頻道清單就是你之後在電視上轉台時瀏覽的內容。請為你的第一個清單命名。"
+        },
+        "guide": {
+          "title": "你的頻道在播什麼？",
+          "lead": "節目表來源會提供節目表所需的節目和時間。"
+        },
+        "network": {
+          "title": "授權網路",
+          "lead": "你的頻道以 Multicast 傳送。Slouchcat 會告訴你需要什麼。"
+        },
+        "finished": {
+          "title": "你的頻道準備好了",
+          "lead": "觀眾看到的頻道清單就是這樣。",
+          "openTitle": "已儲存，網路尚未授權",
+          "openLead": "授權網路後，頻道就能播放。",
+          "silentTitle": "已儲存，尚無法接收",
+          "silentLead": "你的頻道清單已準備好，但檢查過的頻道還沒有畫面。",
+          "saved": "你的頻道已儲存",
+          "uncheckedLead": "尚未檢查能不能收到這些頻道。",
+          "refusedTitle": "已儲存，網路已拒絕",
+          "refusedLead": "網路授權已遭拒絕。解除拒絕後，頻道才能播放。",
+          "partlyTitle": "就快完成了",
+          "partlyLead": "部分網路授權已遭拒絕。來自這些網路的頻道會保持關閉。"
+        },
+        "source": {
+          "title": "你的頻道從哪裡來？",
+          "lead": "貼上提供者的連結。Slouchcat 會自動辨識其中的內容。",
+          "link": "來源連結",
+          "linkHelp": "開頭為 http://、https://、udp:// 或 rtp://。",
+          "file": "選擇檔案…",
+          "login": "使用使用者名稱和密碼登入",
+          "checking": "Slouchcat 正在查看來源…",
+          "creating": "Slouchcat 正在讀取來源的頻道。來源較大時需要一點時間。",
+          "multicast": "Multicast",
+          "unicast": "Unicast",
+          "multicastCount": "{{count, number}} 個 Multicast",
+          "unicastCount": "{{count, number}} 個 Unicast",
+          "listTitle_other": "含 {{count, number}} 個頻道的 M3U 清單",
+          "singleTitle": "單一頻道",
+          "multicastBody": "頻道直接透過你的網路業者的網路傳送。需要的設定，Slouchcat 會在步驟 4 和你一起完成。",
+          "unicastBody": "頻道來自一般的網際網路位址。你的網路不需要任何設定。",
+          "mixedBody": "部分頻道直接透過你的網路業者的網路傳送。需要的設定，Slouchcat 會在步驟 4 和你一起完成。",
+          "xtreamTitle": "{{username}} 的帳號（Xtream）",
+          "xtreamBody": "伺服器：{{server}}。密碼會加密儲存在伺服器上，之後不再顯示。",
+          "fileTitle": "檔案 {{name}}",
+          "fileBody": "Slouchcat 會在下一步讀取頻道。使用檔案時，之後不會自動加入新頻道。",
+          "guideTitle": "這是節目表來源",
+          "guideBody": "其中包含節目，但沒有頻道。請到節目表中新增。",
+          "guideLink": "前往節目表",
+          "localTitle": "要讀取家用網路中的位址嗎？",
+          "localBody": "這個位址在你的家用網路中。Slouchcat 在你允許後才會讀取，而且只讀取這一個位址。",
+          "localYes": "是，讀取這個位址",
+          "localNo": "否",
+          "localAllowed": "已授權家用網路中的位址",
+          "localAllowedBody": "Slouchcat 會在下一步讀取，並辨識其中的內容。",
+          "sameTitle": "這個提供者已經有「{{name}}」",
+          "sameBody": "如果只想變更其中的頻道，就不需要新的來源。",
+          "sameEdit": "變更頻道清單",
+          "sameContinue": "繼續設定",
+          "name": "來源名稱",
+          "nameHelp": "只供你自己辨識。",
+          "more": "更多設定",
+          "home": "可以在哪裡觀看？",
+          "homeOnly": "僅限家用網路",
+          "homeAnywhere": "外出時也可以",
+          "slots": "同時接收的頻道數",
+          "slotsHelp": "Slouchcat 最多同時取得這麼多頻道。留空則使用這類來源的預設值。",
+          "slotsRange": "1 到 {{max}} 之間的數字，或留空。",
+          "noAddress": "這還不是有效的位址。開頭應為 http://、https://、udp:// 或 rtp://。",
+          "fileNoList": "「{{name}}」中沒有頻道。請選擇 M3U 檔案，檔名結尾為 .m3u 或 .m3u8。",
+          "missing": {
+            "link": "請先貼上連結或選擇檔案。",
+            "address": "連結還不完整。",
+            "check": "還在檢查連結。",
+            "other": "這個連結目前還無法使用。",
+            "guide": "這個來源沒有頻道。",
+            "local": "請先允許讀取家用網路中的位址。",
+            "login": "請填寫伺服器、使用者名稱和密碼。",
+            "file": "請選擇其他檔案。",
+            "name": "請為來源命名。",
+            "slots": "請在「更多設定」中檢查頻道數。"
+          }
+        },
+        "next": "下一步",
+        "entryCount_other": "{{count, number}} 個項目",
+        "entriesMerged": "{{entries}}，{{channels}}：同一頻道的多種畫質已合併。",
+        "origin": {
+          "title": "你的來源",
+          "lead": "你的頻道來自這裡。",
+          "other": "使用其他來源",
+          "otherTitle": "要使用其他來源嗎？",
+          "otherConfirm": "捨棄並重新開始",
+          "renameFailed": "來源的新名稱未儲存",
+          "rename": "變更名稱"
+        }
+      },
+      "lists": {
+        "yours": "你的頻道清單",
+        "newList": "新頻道清單",
+        "newName": "新頻道清單的名稱",
+        "create": "建立",
+        "createNamed": "建立頻道清單 {{name}}",
+        "ownName": "或使用自己的名稱",
+        "suggestions": "建議",
+        "renameLabel": "新名稱",
+        "rename": "重新命名",
+        "renameNamed": "重新命名 {{name}}",
+        "deleteNamed": "刪除 {{name}}",
+        "nameTaken": "已有同名的頻道清單。",
+        "hide": "隱藏",
+        "unhide": "顯示",
+        "hidden": "已隱藏",
+        "off": "已關閉",
+        "channels_other": "{{count, number}} 個頻道",
+        "stillEmpty": "目前是空的",
+        "view": "檢視",
+        "addPart": "從來源選擇",
+        "orderPart": "清單內容",
+        "search": "搜尋頻道",
+        "searchPlaceholder": "搜尋頻道或群組",
+        "show": "要顯示的頻道",
+        "fitting": "適合「{{name}}」",
+        "all": "全部",
+        "fittingCount_other": "{{count, number}} 個符合的頻道",
+        "group": "提供者群組",
+        "groupAny": "所有群組",
+        "noGroup": "沒有群組",
+        "ofThese": "，其中 {{count, number}} 個在「{{name}}」中",
+        "putAll": "加入全部 {{count, number}} 個",
+        "putRest": "加入其餘 {{count, number}} 個",
+        "takeAll": "移除全部 {{count, number}} 個",
+        "narrow": "搜尋頻道或選擇提供者群組來縮小範圍。一次最多可加入 5,000 個。",
+        "noHit": "沒有符合「{{q}}」的頻道。",
+        "sourceEmpty": "這裡沒有頻道。",
+        "pageFailed": "部分頻道無法載入。",
+        "wall": "可放進「{{name}}」的頻道",
+        "alsoIn": "也在 {{names}} 中",
+        "missing": "來源中已無此頻道",
+        "new": "新增",
+        "orderList": "「{{name}}」中的頻道",
+        "orderHelp": "頻道會依這個順序顯示在電視上。請把頻道拖曳到合適的位置，或輸入位置編號。",
+        "orderEmpty": "這個清單目前是空的。請切換到「從來源選擇」。",
+        "sortByName": "依名稱排序",
+        "sortFailed": "未排序：部分名稱無法載入。請再試一次。",
+        "placeOf": "{{name}} 的位置",
+        "up": "將 {{name}} 上移",
+        "down": "將 {{name}} 下移",
+        "takeOut": "將 {{name}} 從清單移除",
+        "nameLoading": "正在載入名稱…",
+        "nameUnknown": "未知頻道",
+        "undo": "復原",
+        "done": {
+          "put_other": "已將 {{count, number}} 個頻道放進「{{name}}」。",
+          "taken_other": "已將 {{count, number}} 個頻道從「{{name}}」移除。",
+          "deleted": "已移除頻道清單「{{name}}」。",
+          "takenOut_other": "已從電視移除 {{count, number}} 個頻道。"
+        },
+        "without": {
+          "title": "不在清單中",
+          "help": "這些頻道在電視中，但不在任何頻道清單中。請把它們放進清單，或從電視移除。",
+          "none": "所有頻道都在清單中。",
+          "choose": "選取 {{name}}",
+          "chooseAll": "選取全部 {{count, number}} 個",
+          "chooseNone": "取消選取",
+          "chosen": "已選取 {{count, number}} 個",
+          "target": "頻道清單",
+          "put": "放進清單",
+          "takeOut": "從電視移除…"
+        },
+        "fromSource": "頻道來自",
+        "noSourceTitle": "還沒有含頻道的來源",
+        "noSource": "要加入的頻道來自來源。請先新增一個來源。",
+        "unsaved": "有未儲存的變更",
+        "save": "儲存變更",
+        "discard": "捨棄",
+        "saved": "頻道清單已儲存。",
+        "saveFailed": "未儲存",
+        "discarded": "已捨棄對頻道清單的變更。",
+        "goneTitle": "有一個頻道清單已不存在",
+        "goneBody": "它在此期間已遭刪除。你對它的變更已經消失，其他變更都還在。",
+        "errors": {
+          "gone": "某個頻道清單或來源已不存在。請重新載入頁面，然後再試一次。",
+          "tooMany": "一次變更太多：每個清單最多 5,000 個頻道，總共最多 25,000 個。請分批儲存。",
+          "name": "某個名稱無法使用，或在此期間已被使用。請重新命名新的頻道清單。",
+          "mappings": "某項節目表對應已失效。請在「節目表」步驟中檢查。"
+        },
+        "loss": {
+          "title_other": "{{count, number}} 個頻道會從電視中消失",
+          "body_other": "之後它們不在任何頻道清單中，觀眾就看不到了。",
+          "watchingTitle": "正在觀看",
+          "watching": "{{who}} 正在觀看「{{channel}}」。畫面會在幾秒內停止。",
+          "watchingMore_other": "以及另外 {{count, number}} 個播放",
+          "goneTitle": "會失去的內容",
+          "rules_other": "{{count, number}} 個錄影規則不會再錄下這些頻道。",
+          "recordings_other": "{{count, number}} 個已預約的錄影不會進行。",
+          "number": "編號 {{number}} 將釋出。",
+          "numbers": "{{from}} 到 {{to}} 之間的 {{count, number}} 個編號將釋出。",
+          "favorites_other": "{{count, number}} 個頻道會從最愛中消失。",
+          "keepWarm_other": "{{count, number}} 個頻道不會再保持待命。",
+          "kept": "頻道仍會留在來源中。之後再放進清單時，自訂名稱和節目表對應都會恢復。",
+          "confirm": "儲存並移除"
+        },
+        "themes": {
+          "german": "德語",
+          "sport": "體育",
+          "kids": "兒童",
+          "news": "新聞",
+          "docs": "紀錄片",
+          "music": "音樂",
+          "film": "電影",
+          "french": "法語",
+          "italian": "義大利語",
+          "english": "英語",
+          "spanish": "西班牙語",
+          "portuguese": "葡萄牙語",
+          "turkish": "土耳其語"
+        },
+        "noNew": "這裡沒有新內容了。",
+        "qualities_other": "{{count, number}} 種畫質",
+        "groupOpen": "顯示提供者的所有群組",
+        "groupNoHit": "沒有符合的群組。",
+        "groupMore_other": "還有 {{count, number}} 個。輸入文字即可搜尋。"
       }
     },
     "recordingLoad": {
@@ -9308,9 +9820,9 @@
   "tv": {
     "liveTv": {
       "menuHint": "選單鍵或按住 OK：更多動作",
-      "guideDays": "選擇日期和群組",
-      "guideHint": "OK：觀看 · 按住 OK：日期和群組",
-      "guideHintRecord": "OK：觀看或錄影 · 按住 OK：日期和群組",
+      "guideDays": "選擇日期和頻道清單",
+      "guideHint": "OK：觀看 · 按住 OK：日期和頻道清單",
+      "guideHintRecord": "OK：觀看或錄影 · 按住 OK：日期和頻道清單",
       "menu": "選單：{{name}}",
       "recentEmptyBody": "可在節目表或頻道列的選單中預約錄影。",
       "recordingsOff": "這個個人資料未啟用電視錄影。",
@@ -9568,12 +10080,12 @@
     "pause": "暫停",
     "resume": "繼續",
     "toLive": "回到直播",
-    "channelList": "頻道清單",
-    "groups": "群組",
+    "channelList": "頻道",
+    "groups": "頻道清單",
     "favorites": "最愛",
     "all": "全部",
     "noFavorites": "尚無最愛。用星號標記頻道即可加入。",
-    "emptyGroup": "這個群組中沒有頻道。",
+    "emptyGroup": "這個頻道清單中沒有頻道。",
     "addFavorite": "加入最愛",
     "removeFavorite": "從最愛移除",
     "number": "{{number}} 台",
@@ -9629,7 +10141,7 @@
       "empty": {
         "library": {
           "title": "還沒有任何錄影",
-          "body": "可在節目表中預約錄影，或使用頻道清單中的「錄影」按鈕。"
+          "body": "可在節目表中預約錄影，或使用頻道一覽中的「錄影」按鈕。"
         },
         "running": {
           "title": "目前沒有進行中的錄影"
