@@ -15,7 +15,7 @@ import {
   minutesFromNow,
   mockPlaylist,
   mockProgrammeData,
-  placeInGroup,
+  placeFirst,
   removeSources,
   type E2EProgramme,
 } from './livetv';
@@ -57,7 +57,7 @@ test('↑ and ↓ walk the group of the address; a channel in two groups is in i
     // so is «E2E Eins», which the administrator puts first (package 12): Eins, Drei, Zwei.
     const sportId = await groupIdOf(owner, 'E2E Sport');
     await addToGroup(owner, ['E2E Zwei', 'E2E Eins'], sportId);
-    await placeInGroup(owner, sportId, ['E2E Eins'], 'E2E Drei');
+    await placeFirst(owner, sportId, ['E2E Eins']);
     const channels = await channelsByName(owner);
     const eins = channels['E2E Eins'];
     const zwei = channels['E2E Zwei'];
@@ -68,7 +68,7 @@ test('↑ and ↓ walk the group of the address; a channel in two groups is in i
     // be Eins, Zwei, Drei): from Zwei on around to Eins, then Drei, and back to Eins; the group
     // stays in the address by its id.
     await page.goto(`/tv/${zwei.id}?group=${sportId}`);
-    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    const listButton = page.getByRole('button', { name: 'Kanäle' });
     await expect(listButton).toBeVisible();
     await listButton.focus();
     await page.keyboard.press('ArrowUp');
@@ -80,7 +80,7 @@ test('↑ and ↓ walk the group of the address; a channel in two groups is in i
 
     // The list over the picture shows the same group in the same order.
     await page.keyboard.press('ArrowLeft');
-    const layer = page.getByRole('region', { name: 'Senderliste' });
+    const layer = page.getByRole('region', { name: 'Kanäle' });
     await expect(layer).toBeVisible();
     await expect(layer.getByRole('button', { name: 'E2E Sport' })).toHaveAttribute(
       'aria-pressed',
@@ -129,7 +129,7 @@ test("the browser's Back leads out of the full screen to the list @keyboard", as
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/tv\/\d+$/);
     await expect(page.locator('[data-overlay] h1').filter({ hasText: 'E2E Zwei' })).toBeVisible();
-    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+    await expectFocusOn(page, page.getByRole('button', { name: 'Kanäle' }));
     await expect.poll(() => playlist.channels.length).toBeGreaterThan(0);
 
     await page.goBack();
@@ -171,13 +171,13 @@ test('switch channels, pick a number and use the list over the picture by keyboa
     const overlayName = page.locator('[data-overlay] h1').filter({ hasText: 'E2E Eins' });
     await expect(overlayName).toBeVisible();
     await expect(
-      page.getByText('Der Server wandelt gerade so viele Sender um, wie er darf.', {
+      page.getByText('Der Server wandelt gerade so viele Kanäle um, wie er darf.', {
         exact: false,
       }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nochmals' })).toBeVisible();
-    // The first focus is on «Senderliste», with a ring.
-    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    // The first focus is on «Kanäle», with a ring.
+    const listButton = page.getByRole('button', { name: 'Kanäle' });
     await expectFocusOn(page, listButton);
 
     // ↑ the next channel, ↓ the previous one; the address follows.
@@ -213,7 +213,7 @@ test('switch channels, pick a number and use the list over the picture by keyboa
 
     // ← opens the list over the picture on the channel on screen; ↓ and Enter switch and close it.
     await page.keyboard.press('ArrowLeft');
-    const layer = page.getByRole('region', { name: 'Senderliste' });
+    const layer = page.getByRole('region', { name: 'Kanäle' });
     await expect(layer).toBeVisible();
     await expectFocusOn(page, layer.getByRole('link', { name: /E2E Drei/ }));
     await page.keyboard.press('ArrowUp');
@@ -223,7 +223,7 @@ test('switch channels, pick a number and use the list over the picture by keyboa
     await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
     await expectFocusOn(page, listButton);
 
-    // Enter on «Senderliste» opens the list again; Escape closes it and gives the focus back.
+    // Enter on «Kanäle» opens the list again; Escape closes it and gives the focus back.
     await page.keyboard.press('Enter');
     await expect(layer).toBeVisible();
     await page.keyboard.press('Escape');
@@ -266,7 +266,7 @@ test('the states of 11.5: busy slots with channels to watch along, not playable 
     await page.goto(`/tv/${eins.id}`);
     await expect(
       page.getByText(
-        'Alle Empfangsplätze sind belegt. Diese Sender laufen schon und lassen sich mitschauen:',
+        'Alle Empfangsplätze sind belegt. Diese Kanäle laufen schon und lassen sich mitschauen:',
       ),
     ).toBeVisible();
     const along = page.getByRole('link', { name: 'E2E Zwei' });
@@ -285,7 +285,7 @@ test('the states of 11.5: busy slots with channels to watch along, not playable 
 
     // 415: «hier nicht abspielbar», without «Nochmals».
     await expect(
-      page.getByText('Dieser Sender lässt sich auf diesem Gerät nicht abspielen.'),
+      page.getByText('Dieser Kanal lässt sich auf diesem Gerät nicht abspielen.'),
     ).toBeVisible();
     await expect(page.getByText('Hier nicht abspielbar')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nochmals' })).toHaveCount(0);
@@ -316,7 +316,7 @@ test('the switching rules of 6.4: a held key and a scarce source @keyboard', asy
 
     await page.goto(`/tv/${eins.id}`);
     await expect.poll(() => playlist.channels).toEqual([eins.id]);
-    await expect(page.getByRole('button', { name: 'Senderliste' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Kanäle' })).toBeFocused();
 
     // A held key shows every channel it passes at once and asks for none before it goes up.
     // (The second keydown of a key not let go is a repeat.)
@@ -342,7 +342,7 @@ test('the switching rules of 6.4: a held key and a scarce source @keyboard', asy
 // Pause and live (concept 31, 12.1; package 11: the pause over the server) by keyboard (rule 8),
 // without a stream (B.32): with no picture there is nothing to pause, so the pause button stays
 // disabled and Space and `l` change nothing, and they are the player's keys even on a focused
-// button: Space on «Senderliste» does not press it, while Enter still does. No lag and no pause
+// button: Space on «Kanäle» does not press it, while Enter still does. No lag and no pause
 // state show at live, and the server knows no pause of a player without a running request (404).
 // Pausing a running picture through the server, the lag it names, a refusal, the end of the store
 // and the jump to live are covered by playback.test.ts and engine.test.ts.
@@ -357,12 +357,12 @@ test('Space and `l` are the keys of the pause, also on a focused button @keyboar
     await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
     await page.goto('/tv');
     await page.goto(`/tv/${eins.id}`);
-    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    const listButton = page.getByRole('button', { name: 'Kanäle' });
     await expectFocusOn(page, listButton);
     await expectVisibleFocus(page);
     const pause = page.getByRole('button', { name: 'Pause', exact: true });
     await expect(pause).toBeDisabled();
-    const layer = page.getByRole('region', { name: 'Senderliste' });
+    const layer = page.getByRole('region', { name: 'Kanäle' });
 
     await page.keyboard.press('Space');
     await page.keyboard.press('l');
@@ -414,7 +414,7 @@ test('volume and mute in the bar, `m`, and the slider keeps its arrows @keyboard
     const zwei = channels['E2E Zwei'];
     await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
     await page.goto(`/tv/${eins.id}`);
-    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    const listButton = page.getByRole('button', { name: 'Kanäle' });
     await expectFocusOn(page, listButton);
     const video = page.locator('[data-overlay] video');
     const sound = () =>
@@ -437,7 +437,7 @@ test('volume and mute in the bar, `m`, and the slider keeps its arrows @keyboard
     await expect.poll(sound).toEqual({ muted: false, volume: 1 });
     await expectFocusOn(page, listButton);
 
-    // Shift+Tab from «Senderliste» reaches the slider, with a ring; its arrows set the volume and
+    // Shift+Tab from «Kanäle» reaches the slider, with a ring; its arrows set the volume and
     // neither open the list (←) nor step the channel (↑/↓).
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, slider);
@@ -451,10 +451,10 @@ test('volume and mute in the bar, `m`, and the slider keeps its arrows @keyboard
     await page.keyboard.press('ArrowDown');
     await expect.poll(sound).toEqual({ muted: false, volume: 0.85 });
     await expect(slider).toHaveAttribute('aria-valuenow', '85');
-    await expect(page.getByRole('region', { name: 'Senderliste' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Kanäle' })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
 
-    // Shift+Tab goes on to the mute button, Tab twice leaves the slider for «Senderliste».
+    // Shift+Tab goes on to the mute button, Tab twice leaves the slider for «Kanäle».
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, mute);
     await page.keyboard.press('Tab');
@@ -518,7 +518,7 @@ test('the frame of the library player: every control by Tab, full screen, the li
     };
 
     await page.goto(`/tv/${eins.id}`);
-    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    const listButton = page.getByRole('button', { name: 'Kanäle' });
     await expectFocusOn(page, listButton);
     await expect(page.getByRole('heading', { level: 1, name: /E2E Eins/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeDisabled();
@@ -526,11 +526,11 @@ test('the frame of the library player: every control by Tab, full screen, the li
       'Nochmals',
       'Zurück',
       'Vollbild',
-      'Vorheriger Sender',
-      'Nächster Sender',
+      'Vorheriger Kanal',
+      'Nächster Kanal',
       'Ton aus',
       'Lautstärke',
-      'Senderliste',
+      'Kanäle',
       'Programmführer',
     ]);
 
@@ -556,12 +556,10 @@ test('the frame of the library player: every control by Tab, full screen, the li
     // The list in front: the frame is out of reach (inert) until Escape closes the list.
     await listButton.focus();
     await page.keyboard.press('Enter');
-    const layer = page.getByRole('region', { name: 'Senderliste' });
+    const layer = page.getByRole('region', { name: 'Kanäle' });
     await expect(layer).toBeVisible();
     await expect(page.locator('[inert]')).toHaveCount(1);
-    await expect(page.locator('[inert]').getByRole('button', { name: 'Senderliste' })).toHaveCount(
-      1,
-    );
+    await expect(page.locator('[inert]').getByRole('button', { name: 'Kanäle' })).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(layer).toHaveCount(0);
     await expect(page.locator('[inert]')).toHaveCount(0);
@@ -569,17 +567,17 @@ test('the frame of the library player: every control by Tab, full screen, the li
 
     // A phone: back, the options at the top right, previous and next in the middle.
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByRole('button', { name: 'Senderliste' })).toBeVisible();
-    expect(await walk('Nächster Sender')).toEqual([
+    await expect(page.getByRole('button', { name: 'Kanäle' })).toBeVisible();
+    expect(await walk('Nächster Kanal')).toEqual([
       'Nochmals',
       'Zurück',
       'Ton aus',
       'Lautstärke',
-      'Senderliste',
+      'Kanäle',
       'Programmführer',
       'Vollbild',
-      'Vorheriger Sender',
-      'Nächster Sender',
+      'Vorheriger Kanal',
+      'Nächster Kanal',
     ]);
     await expectNoFocusTrap(page);
 
@@ -588,7 +586,7 @@ test('the frame of the library player: every control by Tab, full screen, the li
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/tv$/);
     await page.goto(`/tv/${eins.id}`);
-    await expect(page.getByRole('button', { name: 'Senderliste' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Kanäle' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-overlay="hidden"]')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -650,7 +648,7 @@ test('recording from the live player by keyboard: «Aufnehmen», `r`, «● Aufn
     await page.goto(`/tv/${eins.id}`);
     const heading = page.getByRole('heading', { level: 1, name: /E2E Eins/ });
     await expect(heading).toBeVisible();
-    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+    await expectFocusOn(page, page.getByRole('button', { name: 'Kanäle' }));
     // Tab: «Programmführer», then «Aufnehmen».
     const record = page.getByRole('button', { name: 'Aufnehmen', exact: true });
     await page.keyboard.press('Tab');

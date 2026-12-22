@@ -214,7 +214,7 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await expectFocusOn(page, cell(/^E2E Sportschau, /));
 
     // Tab leaves the grid (one stop), Shift+Tab comes back; before the grid the day bar and the
-    // group choice, one stop each, before them «Senderliste»; no trap.
+    // group choice, one stop each, before them «Kanäle»; no trap.
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(
       page,
@@ -223,10 +223,10 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(
       page,
-      page.getByRole('group', { name: 'Gruppen' }).getByRole('button', { name: 'Alle' }),
+      page.getByRole('group', { name: 'Kanallisten' }).getByRole('button', { name: 'Alle' }),
     );
     await page.keyboard.press('Shift+Tab');
-    await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
+    await expectFocusOn(page, page.getByRole('link', { name: 'Kanäle' }));
     for (let index = 0; index < 3; index += 1) await page.keyboard.press('Tab');
     await expectFocusOn(page, cell(/^E2E Sportschau, /));
     await expectNoFocusTrap(page);
@@ -269,7 +269,7 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await expectFocusOn(page, layer.getByRole('gridcell', { name: /^E2E Abendnachrichten, / }));
     await page.keyboard.press('Escape');
     await expect(layer).toHaveCount(0);
-    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+    await expectFocusOn(page, page.getByRole('button', { name: 'Kanäle' }));
   } finally {
     await removeSources(owner);
   }
@@ -294,7 +294,7 @@ test('the group choice of the guide page by keyboard @keyboard', async ({ page, 
     const grid = page.getByRole('grid', { name: 'Programmführer' });
     const cell = (name: RegExp) => grid.getByRole('gridcell', { name });
     await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
-    const chips = page.getByRole('group', { name: 'Gruppen' });
+    const chips = page.getByRole('group', { name: 'Kanallisten' });
     const all = chips.getByRole('button', { name: 'Alle' });
     const sport = chips.getByRole('button', { name: 'E2E Sport' });
     await expect(all).toHaveAttribute('aria-pressed', 'true');
@@ -329,7 +329,7 @@ test('the group choice of the guide page by keyboard @keyboard', async ({ page, 
     await expect(cell(/^E2E Drei: Keine Programmdaten$/)).toBeVisible();
     await expect(cell(/^E2E Abendnachrichten, /)).toHaveCount(0);
     await expectFocusOn(page, sport);
-    await expect(page.getByRole('link', { name: 'Senderliste' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Kanäle' })).toHaveAttribute(
       'href',
       `/tv?group=${sportId}`,
     );
@@ -444,7 +444,7 @@ test('the days of the guide by keyboard: a jump loads its part only @keyboard', 
 
     // Another group keeps the day; «Jetzt» returns to the running programme; no trap.
     await page
-      .getByRole('group', { name: 'Gruppen' })
+      .getByRole('group', { name: 'Kanallisten' })
       .getByRole('button', { name: 'Alle' })
       .focus();
     await page.keyboard.press('End');
@@ -589,7 +589,7 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
       await expect(bar).toBeInViewport({ ratio: 0.9 });
     };
     const allChip = page
-      .getByRole('group', { name: 'Gruppen' })
+      .getByRole('group', { name: 'Kanallisten' })
       .getByRole('button', { name: 'Alle' });
     const below = async (head: Locator, locator: Locator) => {
       const box = (await head.boundingBox())!;
@@ -619,9 +619,9 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
       await expectFocusOn(page, allChip);
       await belowHeader(allChip);
       await page.keyboard.press('Shift+Tab');
-      await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
+      await expectFocusOn(page, page.getByRole('link', { name: 'Kanäle' }));
       // The page scrolled back for them, and their ring is not under its header.
-      await belowHeader(page.getByRole('link', { name: 'Senderliste' }));
+      await belowHeader(page.getByRole('link', { name: 'Kanäle' }));
       for (let index = 0; index < 3; index += 1) await page.keyboard.press('Tab');
       await expectFocusOn(page, cell(0));
 
@@ -650,7 +650,7 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
     // stays.
     await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
     await page.getByRole('link', { name: /E2E Eins/ }).press('Enter');
-    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+    await expectFocusOn(page, page.getByRole('button', { name: 'Kanäle' }));
     // The message of the player goes under the guide and comes back with the picture.
     const again = page.getByRole('button', { name: 'Nochmals' });
     await expect(again).toBeVisible();
@@ -673,7 +673,7 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
 
     // The same upright: groups, days and grid on opening and after a jump (N-2).
     await page.setViewportSize({ width: 390, height: 664 });
-    await page.getByRole('button', { name: 'Senderliste' }).focus();
+    await page.getByRole('button', { name: 'Kanäle' }).focus();
     await page.keyboard.press('g');
     await expectFocusOn(page, cell(0));
     await fits(664);
@@ -706,7 +706,7 @@ test("the guide after a reload of the page and by the browser's Back @keyboard",
       await expect(page).toHaveURL(/view=guide$/);
     };
     const sport = page
-      .getByRole('group', { name: 'Gruppen' })
+      .getByRole('group', { name: 'Kanallisten' })
       .getByRole('button', { name: 'E2E Sport' });
     const guideOfSport = new RegExp(`/tv\\?group=${sportId}&view=guide$`);
 
@@ -784,7 +784,7 @@ test('the guide over the picture by keyboard while it loads, after a load error 
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/tv\/\d+$/);
     const einsUrl = page.url();
-    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    const listButton = page.getByRole('button', { name: 'Kanäle' });
     await expectFocusOn(page, listButton);
     const layer = page.getByRole('region', { name: 'Programmführer' });
     const close = layer.getByRole('button', { name: 'Programmführer schliessen' });
@@ -807,7 +807,7 @@ test('the guide over the picture by keyboard while it loads, after a load error 
     // Shift+Tab reaches the group choice, then «Programmführer schliessen», with a ring; Tab never
     // enters the frame behind the layer, and Escape still closes it wherever the focus went.
     const groupChip = layer
-      .getByRole('group', { name: 'Gruppen' })
+      .getByRole('group', { name: 'Kanallisten' })
       .getByRole('button', { name: 'Alle' });
     await page.keyboard.press('g');
     await expect.poll(focusInLayer).toBe(true);

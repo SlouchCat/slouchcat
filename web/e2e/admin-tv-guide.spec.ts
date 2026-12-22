@@ -6,7 +6,7 @@ import { addListFile, adminChannels, minutesFromNow, removeSources } from './liv
 // /admin/tv «Programmdaten» (concept 31, 11.6 and 13) by keyboard (rule 8), without a programme
 // source (build plan B.32: no real guide address): the channels come from a list file through
 // the API, the overview of the programme data and the mapping from page.route. ←/→ reach the tab
-// (and the address follows); the tiles show the server's counts and lead into «Sender» with
+// (and the address follows); the tiles show the server's counts and lead into «Alle Kanäle» with
 // `?epg=` (Enter on one shows the list filtered, its chip included, and Back returns); the programme source with its last fetch shows what the server says; «Alle laden»
 // starts the loads, «Nochmals laden» of the row the load of that source (the row says it waits);
 // in the band of the suggestions (collapsed at first, Enter opens it) «Bestätigen» stores the
@@ -138,11 +138,10 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await page.goto('/admin/tv');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
 
-    // The tab by arrows: «Übersicht», «Kanallisten», «Quellen», «Sender», «Gruppen»,
+    // The tab by arrows: «Übersicht», «Kanallisten», «Quellen», «Alle Kanäle»,
     // «Programmdaten»; the address follows.
     await resetFocus(page);
     await tabTo(page, page.getByRole('tab', { name: 'Übersicht' }), 30);
-    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
@@ -155,11 +154,11 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     // The tiles and the programme source as the server reports them; `automatic` is already
     // byId + byName, so «Zugeordnet» is 200 + 48 + 2.
     const mappedTile = page.getByRole('link', {
-      name: 'Zugeordnet: 250 Sender (200 aus Kennung · 48 aus Namen · 2 von Hand). In «Sender» zeigen',
+      name: 'Zugeordnet: 250 Kanäle (200 aus Kennung · 48 aus Namen · 2 von Hand). In «Alle Kanäle» zeigen',
     });
     await expect(mappedTile).toHaveAttribute('href', '/admin/tv?tab=sender&epg=byId,byName,manual');
     await expect(
-      page.getByRole('link', { name: 'Keine: 33 Sender. In «Sender» zeigen' }),
+      page.getByRole('link', { name: 'Keine: 33 Kanäle. In «Alle Kanäle» zeigen' }),
     ).toHaveAttribute('href', '/admin/tv?tab=sender&epg=none');
     const sources = page.getByRole('table', { name: 'Programmquellen' });
     await expect(sources.getByRole('rowheader', { name: 'E2E Programm' })).toBeVisible();
@@ -167,14 +166,14 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await expect(sources).toContainText('Zeitüberschreitung beim Laden');
     await expect(sources).toContainText('340');
 
-    // A tile leads into «Sender» inside the page: Enter on «Keine» shows the list with its filter
+    // A tile leads into «Alle Kanäle» inside the page: Enter on «Keine» shows the list with its filter
     // as a chip, Back returns to «Programmdaten».
-    const noneTile = page.getByRole('link', { name: 'Keine: 33 Sender. In «Sender» zeigen' });
+    const noneTile = page.getByRole('link', { name: 'Keine: 33 Kanäle. In «Alle Kanäle» zeigen' });
     await resetFocus(page);
     await tabTo(page, noneTile, 40);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/admin\/tv\?tab=sender&epg=none$/);
-    await expect(page.getByRole('tab', { name: 'Sender' })).toHaveAttribute(
+    await expect(page.getByRole('tab', { name: 'Alle Kanäle' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -349,7 +348,7 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await resetFocus(page);
     await tabTo(page, add, 40);
     await page.keyboard.press('Enter');
-    const sourceDialog = page.getByRole('dialog', { name: 'Quelle hinzufügen' });
+    const sourceDialog = page.getByRole('dialog', { name: 'Programmquelle hinzufügen' });
     await expect(sourceDialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sourceDialog).toHaveCount(0);

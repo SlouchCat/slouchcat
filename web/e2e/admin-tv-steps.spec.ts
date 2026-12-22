@@ -249,7 +249,10 @@ const tile = (page: Page, name: string) =>
     .getByRole('list', { name: `Kanäle für «${LIST}»` })
     .getByRole('button', { name: new RegExp(`^${name}`) });
 
-/** Steps 1 to 3 by keyboard: the file, one list with two channels, no programme. */
+/**
+ * Steps 1 to 3 by keyboard: the file, one list with two channels, «Ohne Programm» chosen. The
+ * button at the choice then leads straight on.
+ */
 async function toProgramme(page: Page, file: string): Promise<void> {
   await page.goto('/admin/tv');
   await expect(page.getByRole('heading', { name: 'Noch keine Kanäle' })).toBeVisible();
@@ -291,7 +294,10 @@ async function toProgramme(page: Page, file: string): Promise<void> {
   await tabTo(page, page.getByRole('radio', { name: /^Eigene Programmquelle/ }), 10);
   await page.keyboard.press('ArrowDown');
   await expect(none).toBeChecked();
-  // The choice counts with its button; the page stores it a moment later (DRAFT_SAVE_MS).
+}
+
+/** «Ohne Programm» leads straight to the network; the draft keeps the choice. */
+async function toNetwork(page: Page): Promise<void> {
   const stored = page.waitForResponse(
     (answer) =>
       answer.request().method() === 'PUT' &&
@@ -299,6 +305,7 @@ async function toProgramme(page: Page, file: string): Promise<void> {
       (answer.request().postDataJSON() as { guide?: { kind: string } }).guide?.kind === 'none',
   );
   await press(page, 'Ohne Programm weiter', 3);
+  await expectFocusOn(page, stepTitle(page, 'Netzwerk freigeben'));
   await expect(steps(page)).toContainText('ohne Programm');
   expect((await stored).ok()).toBe(true);
 }
@@ -319,13 +326,9 @@ test('the whole way without multicast: no network step, saved at the programme @
   await removeSources(owner);
   try {
     await toProgramme(page, E2E_LIST);
-    // In the middle of the draft: a reload finds the lists, the choice and the same button.
-    await expect(page.getByRole('button', { name: 'Speichern und fertigstellen' })).toBeVisible();
-    await page.reload();
-    await expect(steps(page)).toContainText('ohne Programm');
+    // Nothing is left to do after «Ohne Programm»: its button saves and ends.
     await expect(steps(page)).toContainText('nicht nötig');
-    await resetFocus(page);
-    await press(page, 'Speichern und fertigstellen');
+    await press(page, 'Speichern und fertigstellen', 3);
     await expect(stepTitle(page, 'Deine Kanäle sind bereit')).toBeVisible();
     await expect(page).toHaveURL(/schritt=5$/);
     await expect(page.getByRole('list', { name: LIST }).getByRole('listitem')).toHaveCount(2);
@@ -345,9 +348,14 @@ test('the whole way with multicast: reloads in the draft, then the restart @keyb
   try {
     const mock = await mockNetwork(page);
     await toProgramme(page, MULTICAST);
-    // The new load knows from the stored draft that the network comes next.
-    await expect(page.getByRole('button', { name: 'Weiter: Netzwerk' })).toBeVisible();
+    await toNetwork(page);
+    // Back at the programme, a new load knows the choice from the stored draft, and that the
+    // network comes next.
+    await resetFocus(page);
+    await press(page, 'Zurück');
+    await expectFocusOn(page, stepTitle(page, 'Was läuft auf deinen Kanälen?'));
     await page.reload();
+    await expect(steps(page)).toContainText('ohne Programm');
     await resetFocus(page);
     await press(page, 'Weiter: Netzwerk');
     await expectFocusOn(page, stepTitle(page, 'Netzwerk freigeben'));
@@ -385,8 +393,7 @@ test('leave the draft at the network step, go on from the start and discard it @
   try {
     const mock = await mockNetwork(page);
     await toProgramme(page, MULTICAST);
-    await press(page, 'Weiter: Netzwerk');
-    await expectFocusOn(page, stepTitle(page, 'Netzwerk freigeben'));
+    await toNetwork(page);
     await resetFocus(page);
     await press(page, 'Später weitermachen');
     await expect(page).toHaveURL(/\/admin\/tv$/);

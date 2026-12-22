@@ -9,7 +9,7 @@ import {
   tabTo,
 } from './keyboard';
 import { TABS_TO_PAGE_ACTION } from './admin';
-import { E2E_LIST, removeSources } from './livetv';
+import { addListFile, E2E_LIST, removeSources } from './livetv';
 
 // «Kanäle hinzufügen» and the tab «Kanallisten» (concept 34) by keyboard (rule 8) against the real
 // administration API. The source is the list file of livetv.ts: its addresses use the reserved
@@ -236,6 +236,40 @@ test('change a channel list: order, taking out with the question, undo @keyboard
     await expectNoFocusTrap(page);
     await page.goBack();
     await expect(page).toHaveURL(/\/admin$/);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+// The page «Senderliste» of a source and the tab «Gruppen» are gone (concept 34, W-1): their old
+// addresses lead into «Kanallisten», with the source and the search of the address, and Back
+// leaves for the page before.
+test('old addresses of the channel list page and the groups lead to «Kanallisten» @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    const id = await addListFile(owner, NAME);
+    await page.goto('/admin');
+    await expect(page.getByRole('heading', { level: 1, name: 'Alles im Blick' })).toBeVisible();
+    await page.goto(`/admin/tv/sources/${id}?q=Zwei`);
+    await expect(page).toHaveURL(
+      new RegExp(`/admin/tv\\?tab=kanallisten&quelle=${id}&suche=Zwei$`),
+    );
+    const tab = page.getByRole('tab', { name: 'Kanallisten' });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('searchbox', { name: 'Kanal suchen' })).toHaveValue('Zwei');
+    await resetFocus(page);
+    await tabTo(page, tab, 40);
+    await expectVisibleFocus(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin$/);
+
+    await page.goto('/admin/tv?tab=gruppen');
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=kanallisten$/);
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Gruppen' })).toHaveCount(0);
   } finally {
     await removeSources(owner);
   }

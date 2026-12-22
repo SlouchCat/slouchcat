@@ -186,7 +186,7 @@ test('the quality of a channel by keyboard in its dialog @keyboard', async ({ pa
     await page.keyboard.press('Enter');
     // Refused at the field; the dialog stays, and Escape leads back to the row.
     await expect(
-      dialog.getByText('Diese Qualität ist bereits ein eigener Sender im Fernsehen.'),
+      dialog.getByText('Diese Qualität ist bereits ein eigener Kanal im Fernsehen.'),
     ).toBeVisible();
     expect(sent).toMatchObject({ entryId: 900_001 });
     await page.keyboard.press('Escape');
