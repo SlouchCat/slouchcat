@@ -1,0 +1,20 @@
+/* Concept 35 on top of mockup 27; colours only from its variables. */
+a.tbtn { text-decoration: none; display: inline-flex; align-items: center; }
+.sh-code { width: min(320px, calc(100% - 2 * var(--gut))); margin: 14px auto 0; padding: 0; border-radius: 20px; overflow: hidden; background: var(--tx); }
+.sh-qr { display: block; width: 100%; height: auto; }
+.sh-qr rect, .sh-dq rect { fill: var(--tx); }
+.sh-qr path, .sh-dq path { fill: var(--bg); }
+.sh-srv { margin: 14px var(--gut) 0; text-align: center; overflow-wrap: anywhere; }
+.sh-srv b { display: block; font-size: 18px; }
+.sh-srv small { color: var(--tx2); font-size: 14px; }
+.sh-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px var(--gut) 0; }
+.sh-pick .chip { justify-content: center; min-height: 48px; }
+.su-page .sh-copy { display: flex; width: auto; margin: 14px var(--gut) 0; }
+.sh-hint { margin: 12px var(--gut) 0; }
+.su-page > .note { margin: 14px var(--gut) 0; }
+.sh-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--tx2); font-size: 14px; }
+.sh-or::before, .sh-or::after { content: ''; flex: 1; height: 1px; background: var(--frame); }
+.sh-err { margin: 0 0 14px; }
+.sh-dev { position: absolute; left: 50%; top: 42%; width: 200px; padding: 22px 12px 26px; transform: translate(-50%, -50%) rotate(-3deg); border-radius: 26px; background: var(--s1); border: 2px solid var(--frame); text-align: center; font-size: 12px; }
+.sh-dq { display: block; width: 100%; margin: 8px 0; }
+@container app (min-width: 700px) { .sh-dev { top: 44%; } }

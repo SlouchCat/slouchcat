@@ -1,0 +1,42 @@
+/* Web pages of concept 35, drawn with the product's token names. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--sc-color-bg-base); color: var(--sc-color-text-primary); font: 1rem/1.5 var(--sc-font-family-sans); }
+h1, h2, p, ol { margin: 0; }
+h1 { font-size: 1.75rem; line-height: 1.2; }
+h2 { font-size: 1.25rem; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--sc-color-state-focus-ring); outline-offset: 2px; }
+#mock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px; border-bottom: 1px dashed var(--sc-color-state-warning); font-size: .875rem; }
+#mock > b { color: var(--sc-color-state-warning); }
+#mock nav { display: flex; flex-wrap: wrap; gap: 6px; }
+#mock nav a { padding: 4px 12px; border: 1px solid var(--sc-color-border-control); border-radius: 99px; text-decoration: none; }
+#mock nav a[aria-current] { border-color: var(--sc-color-state-warning); color: var(--sc-color-state-warning); }
+.btn { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--sc-color-border-control); border-radius: 8px; background: var(--sc-color-surface-2); color: inherit; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.btn.primary { background: var(--sc-accent); border-color: var(--sc-accent); color: var(--sc-on-accent); }
+.muted { color: var(--sc-color-text-secondary); }
+.small { font-size: .875rem; }
+.wrap { max-width: 60rem; margin: 0 auto; padding: 40px 20px; display: grid; gap: 24px; }
+.logo { font-size: 1.25rem; font-weight: 700; } .logo i { color: var(--sc-accent); font-style: normal; }
+.panel { padding: 24px; border: 1px solid var(--sc-color-border-frame); border-radius: 12px; background: var(--sc-color-bg-elevated); }
+.code { display: grid; gap: 24px; align-items: center; }
+.code > * { min-width: 0; }
+.qr { display: block; width: 100%; max-width: 260px; margin: 0 auto; border-radius: 12px; }
+.qr rect { fill: var(--sc-color-text-primary); } .qr path { fill: var(--sc-color-bg-base); }
+@media (min-width: 640px) { .code { grid-template-columns: 260px 1fr; } }
+.stack { display: grid; gap: 14px; }
+.steps { display: grid; gap: 8px; padding-left: 1.4em; }
+.addr { display: flex; flex-wrap: wrap; gap: 8px; }
+.addr input { flex: 1 1 14rem; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--sc-color-border-control); border-radius: 8px; background: var(--sc-color-surface-1); color: inherit; font: .9rem var(--sc-font-family-mono); }
+.note { padding: 12px 14px; border: 1px solid var(--sc-color-state-warning); border-radius: 8px; font-size: .875rem; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row h1 { margin-right: auto; }
+.phone { width: 390px; max-width: 100%; margin: 24px auto; border: 2px solid var(--sc-color-border-frame); border-radius: 32px; overflow: hidden; }
+.phone .wrap { padding: 28px 20px; }
+.phone .btn.primary { width: 100%; } .phone .code { grid-template-columns: 1fr; }
+details { border: 1px solid var(--sc-color-border-frame); border-radius: 8px; }
+summary { padding: 11px 14px; font-weight: 600; cursor: pointer; } details > div { padding: 6px 14px 16px; }
+table { width: 100%; border-collapse: collapse; } th, td { padding: 10px 8px; border-bottom: 1px solid var(--sc-color-border-subtle); text-align: left; } th { font-size: .8125rem; color: var(--sc-color-text-muted); }
+dialog { width: min(44rem, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 24px; border: 1px solid var(--sc-color-border-frame); border-radius: 12px; background: var(--sc-color-bg-elevated); color: inherit; }
+dialog::backdrop { background: var(--sc-color-scrim-strong); }
+#live { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 10px 18px; border-radius: 8px; background: var(--sc-color-text-primary); color: var(--sc-color-bg-base); } #live:empty { display: none; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; } .seg [aria-pressed='true'] { background: var(--sc-color-text-primary); color: var(--sc-color-bg-base); }
