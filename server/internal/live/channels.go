@@ -92,7 +92,6 @@ func adminChannelRow(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
 	c.AddedAt, c.Logo, c.EntryID = time.UnixMilli(r.CreatedAt), r.Logo, r.EntryID.Int64
 	if r.SourceGroupID != 0 {
 		c.HasSourceGroup, c.SourceGroupID, c.SourceGroupTitle = true, r.SourceGroupID, r.SourceGroupTitle
-		c.SourceGroupChosen = r.SourceGroupChosen == 1
 	}
 	return c
 }
@@ -532,7 +531,7 @@ func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow, groups map[int6
 	return c
 }
 
-// The search of the page «Sender» (searchLiveAdminChannels, package 14.4, 20.3.5).
+// The search of the page «Alle Kanäle» (searchLiveAdminChannels, package 14.4, 20.3.5).
 //
 // Design for 25 000 channels, by reasoning (nothing here was measured): every request reads all
 // channels in one query (ListLiveAdminChannels: the channel row and two LEFT JOINs by primary key,
@@ -545,7 +544,7 @@ func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow, groups map[int6
 // are matched with strings.Contains on texts folded by foldText. There is no cache: the logo job and the programme loads write channel rows without a reload
 // of the catalog, so a cache would show stale states; a request is cheap enough to read afresh.
 
-// adminFacets indexes the facets of the page «Sender» (LiveAdminChannelFacets).
+// adminFacets indexes the facets of the page «Alle Kanäle» (LiveAdminChannelFacets).
 const (
 	afSource = iota
 	afSourceGroup
@@ -577,14 +576,23 @@ var (
 	validLogos = map[string]bool{model.LiveLogoOK: true, model.LiveLogoPending: true, model.LiveLogoNone: true, model.LiveLogoFailed: true}
 )
 
-// validateAdminFilter adds the problems of a filter of the page «Sender» to verr on field (the
-// search text on q, as validateFilter does for the field filter): the fields it shares with the
-// channel list through validateFilter, the others here.
+// validateAdminFilter adds the problems of a filter of the page «Alle Kanäle» to verr: on field, or on
+// q for the search text of the filter of a request (field filter).
 func validateAdminFilter(verr *model.ValidationError, field string, f model.LiveAdminChannelFilter) *model.ValidationError {
-	shared := model.LiveChannelFilter{Q: f.Q, SourceGroupIDs: f.SourceGroupIDs, Prefixes: f.Prefixes, Qualities: f.Qualities, Backup: f.Backup}
-	verr = validateFilter(verr, field, shared)
-	bad := len(f.SourceIDs) > model.LiveFilterValuesMax || len(f.GroupIDs) > model.LiveFilterValuesMax ||
+	if !model.LiveSearchValid(f.Q) {
+		qField := field
+		if field == "filter" {
+			qField = "q"
+		}
+		verr = verr.Add(qField, "invalid_value")
+	}
+	bad := len(f.SourceGroupIDs) > model.LiveFilterValuesMax || !validPrefixes(f.Prefixes) || len(f.Qualities) > len(validQualities) ||
+		len(f.Backup) > adminBoolsMax ||
+		len(f.SourceIDs) > model.LiveFilterValuesMax || len(f.GroupIDs) > model.LiveFilterValuesMax ||
 		len(f.States) > adminStatesMax || len(f.Guide) > adminGuideMax || len(f.Logos) > adminLogosMax || len(f.KeepWarm) > adminBoolsMax
+	for _, v := range f.Qualities {
+		bad = bad || !validQualities[v]
+	}
 	for _, v := range f.States {
 		bad = bad || !validStates[v]
 	}
@@ -1070,7 +1078,7 @@ func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput
 		if err != nil {
 			return model.LiveChannelsResult{}, err
 		}
-		return model.LiveChannelsResult{Updated: t.Channels, Skipped: t.Skipped, GroupsDropped: t.GroupsDropped, Removal: t.Facts}, nil
+		return model.LiveChannelsResult{Updated: t.Channels, Skipped: t.Skipped, Removal: t.Facts}, nil
 	case in.NumberFrom != nil:
 		return s.numberChannels(ctx, ids, *in.NumberFrom, in.NumberOrder, in.DryRun, recheck)
 	case in.Epg != nil:

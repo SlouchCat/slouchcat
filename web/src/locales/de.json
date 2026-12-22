@@ -7380,7 +7380,6 @@
         "groups_other": "{{count}} Gruppen",
         "xtream": "Erkannt: ein Xtream-Zugang für {{username}}.",
         "guide": "Erkannt: Programmdaten (XMLTV).",
-        "file": "{{name}} ({{size}}): Der Server liest die Datei beim Hinzufügen als Senderliste.",
         "failed": "Prüfung fehlgeschlagen: Der Server konnte die Adresse nicht prüfen.",
         "unreachable": "Nicht erreichbar: Der Server bekommt keine Verbindung zu dieser Adresse.",
         "timeout": "Zeitüberschreitung: Die Adresse antwortet nicht rechtzeitig.",
@@ -8058,7 +8057,6 @@
         "listHintItem_one": "{{count, number}} Kanal mit «{{query}}» bei «{{source}}»",
         "listHintItem_other": "{{count, number}} Kanäle mit «{{query}}» bei «{{source}}»",
         "cleanup": {
-          "title": "Von «{{name}}» sind {{channels, number}} Kanäle und {{groups, number}} Kanallisten im Fernsehen.",
           "titleChannels": "Von «{{name}}» sind {{channels, number}} Kanäle im Fernsehen.",
           "body": "So viele Kanäle machen das Umschalten und den Programmführer unübersichtlich. Lösche unter «Kanallisten», was du nicht brauchst; die Kanäle bleiben beim Anbieter und kosten nichts.",
           "action": "Kanallisten aufräumen"
@@ -8209,7 +8207,6 @@
           "openListLabel": "Kanäle wählen: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(gewählt)",
           "sourceName": "Name in der Quelle",
           "noGroup": "In keiner Kanalliste: nur in «Alle».",
           "groupsHint": "Zuschauer wählen Kanäle nach Kanalliste; ein Kanal kann in mehreren sein. Einen neuen Namen tippen legt die Kanalliste an.",
@@ -8298,14 +8295,11 @@
         "no_source_list": "Diese Quelle hat keine M3U-Liste: Eine einzelne Adresse und eine Programmquelle bringen keine mit.",
         "live_list_changed": "Inzwischen haben sich die Kanäle dieser Quelle geändert, etwa durch einen Abgleich. Prüfe den aktuellen Stand und versuch es noch einmal.",
         "live_selection_changed": "Inzwischen haben sich die Treffer geändert. Die Auswahl bleibt; prüfe die Zahl und wiederhole die Änderung.",
-        "steps": "Der Entwurf liess sich nicht anwenden: Ein Schritt ist ungültig, oder es sind zu viele. Verwirf ihn und versuch es noch einmal.",
         "filter": "Dieser Filter geht nicht. Setz die Filter zurück und versuch es noch einmal.",
         "numberFrom": "«Nummern ab» muss eine ganze Zahl von 1 bis 99999 sein.",
         "numbers_exceed_max": "Die letzte Nummer wäre grösser als 99999. Wähle eine kleinere erste Nummer.",
-        "targets": "Eine gewählte Gruppe gibt es nicht mehr. Wähle die Gruppe neu.",
         "change": "Wähle genau eine Aktion für die Auswahl.",
         "groupGone": "Diese Kanalliste gibt es nicht mehr. Die Anzeige zeigt den aktuellen Stand.",
-        "position": "Diese Stelle gibt es nicht. Wähle eine Stelle von 1 bis {{max, number}}.",
         "q": "Diese Suche geht nicht: höchstens 200 Zeichen und 10 Wörter.",
         "selection": "Die Auswahl geht nicht. Wähle neu und versuch es noch einmal."
       },

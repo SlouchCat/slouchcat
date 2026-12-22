@@ -43,7 +43,6 @@ SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled
                  ELSE c.logo_state END AS TEXT) AS logo,
        CAST(coalesce(e.source_group_id, 0) AS INTEGER) AS source_group_id,
        CAST(coalesce(sg.title, '') AS TEXT) AS source_group_title,
-       CAST(coalesce(sg.chosen, 0) AS INTEGER) AS source_group_chosen,
        CAST(coalesce(e.prefix, '') AS TEXT) AS entry_prefix,
        CAST(coalesce(e.quality, '') AS TEXT) AS entry_quality,
        CAST(coalesce(e.backup, 0) AS INTEGER) AS entry_backup,
@@ -61,30 +60,29 @@ type ListLiveAdminChannelsParams struct {
 }
 
 type ListLiveAdminChannelsRow struct {
-	ID                int64
-	SourceID          int64
-	Name              string
-	OwnName           sql.NullString
-	Number            sql.NullInt64
-	GroupTitle        sql.NullString
-	Enabled           int64
-	KeepWarm          int64
-	Unplayable        sql.NullString
-	MissingSince      sql.NullInt64
-	EpgMode           string
-	EpgSourceID       sql.NullInt64
-	EpgChannelID      sql.NullString
-	Formats           sql.NullString
-	CreatedAt         int64
-	EntryID           sql.NullInt64
-	Logo              string
-	SourceGroupID     int64
-	SourceGroupTitle  string
-	SourceGroupChosen int64
-	EntryPrefix       string
-	EntryQuality      string
-	EntryBackup       int64
-	EntryDerived      int64
+	ID               int64
+	SourceID         int64
+	Name             string
+	OwnName          sql.NullString
+	Number           sql.NullInt64
+	GroupTitle       sql.NullString
+	Enabled          int64
+	KeepWarm         int64
+	Unplayable       sql.NullString
+	MissingSince     sql.NullInt64
+	EpgMode          string
+	EpgSourceID      sql.NullInt64
+	EpgChannelID     sql.NullString
+	Formats          sql.NullString
+	CreatedAt        int64
+	EntryID          sql.NullInt64
+	Logo             string
+	SourceGroupID    int64
+	SourceGroupTitle string
+	EntryPrefix      string
+	EntryQuality     string
+	EntryBackup      int64
+	EntryDerived     int64
 }
 
 // The administration of channels and the settings of live TV (concept 31 package 3, sections
@@ -123,7 +121,6 @@ func (q *Queries) ListLiveAdminChannels(ctx context.Context, arg ListLiveAdminCh
 			&i.Logo,
 			&i.SourceGroupID,
 			&i.SourceGroupTitle,
-			&i.SourceGroupChosen,
 			&i.EntryPrefix,
 			&i.EntryQuality,
 			&i.EntryBackup,
@@ -188,7 +185,7 @@ type ListLiveOutsideEntriesRow struct {
 }
 
 // The entries of the channel lists outside the offer with the texts the search of the administration
-// reads (searchLiveAdminChannels, "Nicht im Angebot, aber in der Senderliste"), by source.
+// reads (searchLiveAdminChannels, "outside"), by source.
 func (q *Queries) ListLiveOutsideEntries(ctx context.Context) ([]ListLiveOutsideEntriesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveOutsideEntries)
 	if err != nil {

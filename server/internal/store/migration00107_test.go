@@ -132,7 +132,7 @@ func TestMigration00107LiveGroupOrderQueries(t *testing.T) {
 			at3 = r.Position
 		}
 	}
-	must(q.ShiftLiveGroupPositions(ctx, liveq.ShiftLiveGroupPositionsParams{Count: 1, GroupID: 10, Position: at3}))
+	mustExec(t, db.Write, `UPDATE live_channel_groups SET position = position + 1 WHERE group_id = 10 AND position >= ?`, at3)
 	if n, err := q.PlaceLiveChannelInGroup(ctx, liveq.PlaceLiveChannelInGroupParams{GroupID: 10, Position: at3, ChannelID: 4}); err != nil || n != 1 {
 		t.Fatalf("PlaceLiveChannelInGroup = %d, %v", n, err)
 	}
@@ -145,14 +145,6 @@ func TestMigration00107LiveGroupOrderQueries(t *testing.T) {
 	}
 	if got := strings.Join(ids, ","); got != "1,4,3,2" {
 		t.Errorf("group 10 after placing = %s, want 1,4,3,2", got)
-	}
-	end, err := q.LiveGroupEndPosition(ctx, 10)
-	must(err)
-	if last := must2(t)(q.ListLiveGroupMembers(ctx, 10)); end != last[len(last)-1].Position+1 {
-		t.Errorf("LiveGroupEndPosition = %d, want %d", end, last[len(last)-1].Position+1)
-	}
-	if end, err := q.LiveGroupEndPosition(ctx, 12); err != nil || end != 0 {
-		t.Errorf("LiveGroupEndPosition(empty) = %d, %v; want 0", end, err)
 	}
 	// Every group, by group order: Sport first.
 	if all := must2(t)(q.ListLiveGroupMembers(ctx, 0)); len(all) != 6 || all[0].GroupID != 10 || all[5].GroupID != 11 {

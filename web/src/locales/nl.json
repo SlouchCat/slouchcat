@@ -7373,7 +7373,6 @@
         "groups_other": "{{count}} groepen",
         "xtream": "Herkend: een Xtream-toegang voor {{username}}.",
         "guide": "Herkend: programmagegevens (XMLTV).",
-        "file": "{{name}} ({{size}}): de server leest het bestand bij het toevoegen als zenderlijst.",
         "failed": "Controle mislukt: de server kon het adres niet controleren.",
         "unreachable": "Niet bereikbaar: de server krijgt geen verbinding met dit adres.",
         "timeout": "Time-out: het adres antwoordt niet op tijd.",
@@ -7994,7 +7993,6 @@
         "listHintItem_one": "{{count, number}} zender met “{{query}}” bij “{{source}}”",
         "listHintItem_other": "{{count, number}} zenders met “{{query}}” bij “{{source}}”",
         "cleanup": {
-          "title": "Van “{{name}}” staan {{channels, number}} zenders en {{groups, number}} groepen in het aanbod.",
           "titleChannels": "Van “{{name}}” staan {{channels, number}} zenders in het aanbod.",
           "body": "Zo ging het vóór de zenderlijst: alles kwam binnen. Deselecteer in de zenderlijst alle groepen, kies de gewenste en pas toe. De rest blijft in de zenderlijst staan en kost niets.",
           "action": "Opruimen in de zenderlijst"
@@ -8145,7 +8143,6 @@
           "openListLabel": "Zenderlijst openen: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(gekozen)",
           "sourceName": "Naam in de bron",
           "noGroup": "In geen groep: alleen in “Alle”.",
           "groupsHint": "Kijkers kiezen zenders per groep; een zender kan in meerdere staan. Een nieuwe naam typen maakt de groep aan.",
@@ -8234,14 +8231,11 @@
         "no_source_list": "Deze bron heeft geen zenderlijst: een enkel adres en een programmabron brengen er geen mee.",
         "live_list_changed": "Ondertussen is de zenderlijst gewijzigd, bijvoorbeeld door een synchronisatie. Het voorbeeld is opnieuw berekend; controleer het en pas opnieuw toe.",
         "live_selection_changed": "De resultaten zijn ondertussen gewijzigd. De selectie blijft; controleer het aantal en probeer het opnieuw.",
-        "steps": "Het concept kon niet worden toegepast: een stap is ongeldig, of het zijn er te veel. Verwerp het en probeer het opnieuw.",
         "filter": "Dit filter werkt niet. Wis de filters en probeer het opnieuw.",
         "numberFrom": "“Nummers vanaf” moet een geheel getal van 1 tot 99999 zijn.",
         "numbers_exceed_max": "Het laatste nummer zou groter zijn dan 99999. Kies een kleiner eerste nummer.",
-        "targets": "Een gekozen groep bestaat niet meer. Kies de groep opnieuw.",
         "change": "Kies precies één actie voor de selectie.",
         "groupGone": "Deze groep bestaat niet meer. De lijst toont de actuele stand.",
-        "position": "Deze plek bestaat niet. Kies een plek van 1 tot {{max, number}}.",
         "q": "Deze zoekopdracht werkt niet: maximaal 200 tekens en 10 woorden.",
         "selection": "Deze selectie werkt niet. Kies opnieuw en probeer het nog eens."
       },

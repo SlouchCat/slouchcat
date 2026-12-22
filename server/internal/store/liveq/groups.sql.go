@@ -7,7 +7,6 @@ package liveq
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 )
 
@@ -56,8 +55,7 @@ type AddLiveChannelsToGroupParams struct {
 	ChannelIds []int64
 }
 
-// Puts channels into one group at its end, by number, then id (updateLiveChannels addGroupId, a new
-// channel of a sync, D2); an unknown channel is skipped, an existing assignment keeps its place.
+// Puts channels into one group at its end, by number, then id (updateLiveChannels addGroupId, D2); an unknown channel is skipped, an existing assignment keeps its place.
 func (q *Queries) AddLiveChannelsToGroup(ctx context.Context, arg AddLiveChannelsToGroupParams) (int64, error) {
 	query := addLiveChannelsToGroup
 	var queryParams []interface{}
@@ -102,34 +100,27 @@ func (q *Queries) DeleteLiveGroup(ctx context.Context, id int64) (int64, error) 
 }
 
 const insertLiveGroup = `-- name: InsertLiveGroup :one
-INSERT INTO live_groups (name, position, origin_source_id, created_at)
-VALUES (?1, (SELECT coalesce(max(position), -1) + 1 FROM live_groups), ?2, ?3)
-RETURNING id, name, position, origin_source_id
+INSERT INTO live_groups (name, position, created_at)
+VALUES (?1, (SELECT coalesce(max(position), -1) + 1 FROM live_groups), ?2)
+RETURNING id, name, position
 `
 
 type InsertLiveGroupParams struct {
-	Name           string
-	OriginSourceID sql.NullInt64
-	Now            int64
+	Name string
+	Now  int64
 }
 
 type InsertLiveGroupRow struct {
-	ID             int64
-	Name           string
-	Position       int64
-	OriginSourceID sql.NullInt64
+	ID       int64
+	Name     string
+	Position int64
 }
 
-// A new group behind the last one (createLiveGroup; a sync with the source it came from, D4).
+// A new group behind the last one (createLiveGroup, a new channel list).
 func (q *Queries) InsertLiveGroup(ctx context.Context, arg InsertLiveGroupParams) (InsertLiveGroupRow, error) {
-	row := q.db.QueryRowContext(ctx, insertLiveGroup, arg.Name, arg.OriginSourceID, arg.Now)
+	row := q.db.QueryRowContext(ctx, insertLiveGroup, arg.Name, arg.Now)
 	var i InsertLiveGroupRow
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Position,
-		&i.OriginSourceID,
-	)
+	err := row.Scan(&i.ID, &i.Name, &i.Position)
 	return i, err
 }
 
@@ -197,35 +188,6 @@ func (q *Queries) ListLiveChannelGroups(ctx context.Context) ([]ListLiveChannelG
 	return items, nil
 }
 
-const listLiveChannelsSwitchedOn = `-- name: ListLiveChannelsSwitchedOn :many
-SELECT id FROM live_channels WHERE enabled = 1 AND missing_since IS NULL
-`
-
-// The channels switched on and listed by their source (deleteLiveGroups counts those of them that
-// deleting hidden groups makes visible).
-func (q *Queries) ListLiveChannelsSwitchedOn(ctx context.Context) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, listLiveChannelsSwitchedOn)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listLiveGroupMembers = `-- name: ListLiveGroupMembers :many
 SELECT cg.group_id, cg.channel_id, cg.position
 FROM live_channel_groups AS cg
@@ -268,33 +230,28 @@ func (q *Queries) ListLiveGroupMembers(ctx context.Context, groupID int64) ([]Li
 
 const listLiveGroups = `-- name: ListLiveGroups :many
 
-SELECT g.id, g.name, g.position, g.origin_source_id, g.hidden,
-       CAST((SELECT count(*) FROM live_channel_groups AS cg WHERE cg.group_id = g.id) AS INTEGER) AS channel_count,
-       CAST((SELECT count(*) FROM live_source_groups AS sg WHERE sg.group_id = g.id AND sg.chosen = 1) AS INTEGER) AS recreated_by
+SELECT g.id, g.name, g.position, g.hidden,
+       CAST((SELECT count(*) FROM live_channel_groups AS cg WHERE cg.group_id = g.id) AS INTEGER) AS channel_count
 FROM live_groups AS g
 ORDER BY g.position, g.id
 `
 
 type ListLiveGroupsRow struct {
-	ID             int64
-	Name           string
-	Position       int64
-	OriginSourceID sql.NullInt64
-	Hidden         int64
-	ChannelCount   int64
-	RecreatedBy    int64
+	ID           int64
+	Name         string
+	Position     int64
+	Hidden       int64
+	ChannelCount int64
 }
 
 // Channel groups as a managed list, package 10 of concept 31 (plan k31-paket-10, D1, D3, D4, D8, D9).
 // A group has a name (unique without case), a position in the administrator's order (from 0) and the
-// source it came from (origin_source_id, NULL for a group made by hand; package 14.1). Which group new
-// channels of a group of a source go to stands on live_source_groups (entries.sql). Channels and
-// groups are n:m. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
+// source it came from (origin_source_id, unused since concept 34; the column stays).
+// Channels and groups are n:m. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
 // Package 12 (plan k31-paket-12, D1 and D2): hidden hides a group from the viewers; position is the
 // place of a channel in a group (only rising, gaps allowed, a tie by number, then id). A channel new
 // to a group comes at its end.
-// Every group in the administrator's order with the count of its channels (listLiveGroups) and of
-// the chosen groups of sources that target it, which make it again when it is deleted (9.3).
+// Every group in the administrator's order with the count of its channels (listLiveGroups).
 func (q *Queries) ListLiveGroups(ctx context.Context) ([]ListLiveGroupsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveGroups)
 	if err != nil {
@@ -308,10 +265,8 @@ func (q *Queries) ListLiveGroups(ctx context.Context) ([]ListLiveGroupsRow, erro
 			&i.ID,
 			&i.Name,
 			&i.Position,
-			&i.OriginSourceID,
 			&i.Hidden,
 			&i.ChannelCount,
-			&i.RecreatedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -324,18 +279,6 @@ func (q *Queries) ListLiveGroups(ctx context.Context) ([]ListLiveGroupsRow, erro
 		return nil, err
 	}
 	return items, nil
-}
-
-const liveGroupEndPosition = `-- name: LiveGroupEndPosition :one
-SELECT CAST(coalesce((SELECT max(position) + 1 FROM live_channel_groups WHERE group_id = ?1), 0) AS INTEGER) AS position
-`
-
-// The position behind the last channel of a group (0 when empty).
-func (q *Queries) LiveGroupEndPosition(ctx context.Context, groupID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, liveGroupEndPosition, groupID)
-	var position int64
-	err := row.Scan(&position)
-	return position, err
 }
 
 const liveGroupWithName = `-- name: LiveGroupWithName :one
@@ -410,28 +353,12 @@ type RenameLiveGroupParams struct {
 	ID   int64
 }
 
-// The groups of the sources stay (D4): new channels of them still land here.
 func (q *Queries) RenameLiveGroup(ctx context.Context, arg RenameLiveGroupParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, renameLiveGroup, arg.Name, arg.ID)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const renameLiveSourceGroupTargets = `-- name: RenameLiveSourceGroupTargets :exec
-UPDATE live_source_groups SET group_name = ?1 WHERE group_id = ?2
-`
-
-type RenameLiveSourceGroupTargetsParams struct {
-	Name sql.NullString
-	ID   sql.NullInt64
-}
-
-// The groups of the sources that target a renamed group make it again with its new name.
-func (q *Queries) RenameLiveSourceGroupTargets(ctx context.Context, arg RenameLiveSourceGroupTargetsParams) error {
-	_, err := q.db.ExecContext(ctx, renameLiveSourceGroupTargets, arg.Name, arg.ID)
-	return err
 }
 
 const setLiveGroupHidden = `-- name: SetLiveGroupHidden :execrows
@@ -443,7 +370,7 @@ type SetLiveGroupHiddenParams struct {
 	ID     int64
 }
 
-// Hides a group from the viewers or shows it again (updateLiveGroup hidden, D3).
+// Hides a group from the viewers or shows it again (saveLiveLists, D3).
 func (q *Queries) SetLiveGroupHidden(ctx context.Context, arg SetLiveGroupHiddenParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setLiveGroupHidden, arg.Hidden, arg.ID)
 	if err != nil {
@@ -461,28 +388,11 @@ type SetLiveGroupPositionParams struct {
 	ID       int64
 }
 
-// One row of a new order; the caller rewrites every position in one transaction (setLiveGroupOrder).
+// One row of a new order; the caller rewrites every position in one transaction (saveLiveLists).
 func (q *Queries) SetLiveGroupPosition(ctx context.Context, arg SetLiveGroupPositionParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setLiveGroupPosition, arg.Position, arg.ID)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const shiftLiveGroupPositions = `-- name: ShiftLiveGroupPositions :exec
-UPDATE live_channel_groups SET position = position + ?1
-WHERE group_id = ?2 AND position >= ?3
-`
-
-type ShiftLiveGroupPositionsParams struct {
-	Count    int64
-	GroupID  int64
-	Position int64
-}
-
-// Makes room in a group: every channel from position on moves back by count (placeLiveGroupChannels).
-func (q *Queries) ShiftLiveGroupPositions(ctx context.Context, arg ShiftLiveGroupPositionsParams) error {
-	_, err := q.db.ExecContext(ctx, shiftLiveGroupPositions, arg.Count, arg.GroupID, arg.Position)
-	return err
 }

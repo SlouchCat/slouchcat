@@ -7380,7 +7380,6 @@
         "groups_other": "{{count}} groups",
         "xtream": "Recognised: an Xtream login for {{username}}.",
         "guide": "Recognised: programme data (XMLTV).",
-        "file": "{{name}} ({{size}}): the server reads the file as a channel list when it is added.",
         "failed": "Check failed: the server could not check the address.",
         "unreachable": "Unreachable: the server gets no connection to this address.",
         "timeout": "Timeout: the address does not answer in time.",
@@ -8058,7 +8057,6 @@
         "listHintItem_one": "{{count, number}} channel with \"{{query}}\" at \"{{source}}\"",
         "listHintItem_other": "{{count, number}} channels with \"{{query}}\" at \"{{source}}\"",
         "cleanup": {
-          "title": "{{channels, number}} channels and {{groups, number}} channel lists of \"{{name}}\" are in television.",
           "titleChannels": "{{channels, number}} channels of \"{{name}}\" are in television.",
           "body": "With this many channels, zapping and the programme guide are hard to follow. Delete what you do not need under \"Channel lists\"; the channels stay at the provider and cost nothing.",
           "action": "Tidy up the channel lists"
@@ -8209,7 +8207,6 @@
           "openListLabel": "Choose channels: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(chosen)",
           "sourceName": "Name in the source",
           "noGroup": "In no channel list: only in \"All\".",
           "groupsHint": "Viewers pick channels by channel list; a channel can be in several. Typing a new name creates the channel list.",
@@ -8298,14 +8295,11 @@
         "no_source_list": "This source has no M3U list: a single address and a programme source bring none.",
         "live_list_changed": "The channels of this source changed meanwhile, for example through a sync. Check the current state and try again.",
         "live_selection_changed": "The hits have changed meanwhile. The selection stays; check the count and try again.",
-        "steps": "The draft could not be used: a step is invalid, or there are too many. Discard it and try again.",
         "filter": "This filter does not work. Reset the filters and try again.",
         "numberFrom": "\"Numbers from\" must be a whole number from 1 to 99999.",
         "numbers_exceed_max": "The last number would be greater than 99999. Choose a smaller first number.",
-        "targets": "A chosen group no longer exists. Choose the group again.",
         "change": "Choose exactly one action for the selection.",
         "groupGone": "This channel list no longer exists. The page shows the current state.",
-        "position": "This place does not exist. Choose a place from 1 to {{max, number}}.",
         "q": "This search does not work: at most 200 characters and 10 words.",
         "selection": "This selection does not work. Choose again and try once more."
       },

@@ -7373,7 +7373,6 @@
         "groups_other": "{{count}} csoport",
         "xtream": "Felismerve: Xtream-hozzáférés, felhasználó: {{username}}.",
         "guide": "Felismerve: műsoradatok (XMLTV).",
-        "file": "{{name}} ({{size}}): a szerver a fájlt hozzáadáskor csatornalistaként olvassa be.",
         "failed": "Az ellenőrzés sikertelen: a szerver nem tudta ellenőrizni a címet.",
         "unreachable": "Nem érhető el: a szerver nem tud kapcsolódni ehhez a címhez.",
         "timeout": "Időtúllépés: a cím nem válaszol időben.",
@@ -7994,7 +7993,6 @@
         "listHintItem_one": "{{count, number}} csatorna a(z) „{{query}}” kifejezéssel a(z) „{{source}}” forrásban",
         "listHintItem_other": "{{count, number}} csatorna a(z) „{{query}}” kifejezéssel a(z) „{{source}}” forrásban",
         "cleanup": {
-          "title": "„{{name}}” forrásból {{channels, number}} csatorna és {{groups, number}} csoport van a kínálatban.",
           "titleChannels": "„{{name}}” forrásból {{channels, number}} csatorna van a kínálatban.",
           "body": "Így volt ez a csatornalista előtt: minden bekerült. A csatornalistában szüntesse meg az összes csoport kijelölését, válassza ki a kívánt csoportokat, majd alkalmazza. A többi a csatornalistában marad, és nem jár költséggel.",
           "action": "Rendrakás a csatornalistában"
@@ -8145,7 +8143,6 @@
           "openListLabel": "Csatornalista megnyitása: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(kiválasztva)",
           "sourceName": "Név a forrásban",
           "noGroup": "Egyik csoportban sincs: csak az „Összes” alatt.",
           "groupsHint": "A nézők csoportok szerint választanak csatornát; egy csatorna több csoportban is lehet. Új név beírása létrehozza a csoportot.",
@@ -8234,14 +8231,11 @@
         "no_source_list": "Ennek a forrásnak nincs csatornalistája: egy egyedi cím és egy műsorforrás nem hoz magával ilyet.",
         "live_list_changed": "A csatornalista időközben megváltozott, például egy szinkronizálás miatt. Az előnézet újraszámolva; ellenőrizze, majd alkalmazza újra.",
         "live_selection_changed": "A találatok időközben megváltoztak. A kijelölés megmarad; ellenőrizze a számot, és ismételje meg a módosítást.",
-        "steps": "A piszkozat nem alkalmazható: egy lépés érvénytelen, vagy túl sok van belőlük. Vesse el, és próbálja újra.",
         "filter": "Ez a szűrő nem működik. Állítsa vissza a szűrőket, és próbálja újra.",
         "numberFrom": "A „Számok innentől” értékének 1 és 99999 közötti egész számnak kell lennie.",
         "numbers_exceed_max": "Az utolsó szám nagyobb lenne 99999-nél. Válasszon kisebb első számot.",
-        "targets": "Egy kiválasztott csoport már nem létezik. Válassza ki újra a csoportot.",
         "change": "Pontosan egy műveletet válasszon a kijelöléshez.",
         "groupGone": "Ez a csoport már nem létezik. A lista a jelenlegi állapotot mutatja.",
-        "position": "Ez a hely nem létezik. Válasszon egy helyet 1 és {{max, number}} között.",
         "q": "Ez a keresés nem működik: legfeljebb 200 karakter és 10 szó.",
         "selection": "Ez a kijelölés nem működik. Jelöljön ki újra, és próbálja meg még egyszer."
       },

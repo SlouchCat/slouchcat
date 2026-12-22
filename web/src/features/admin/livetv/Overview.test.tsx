@@ -144,9 +144,6 @@ describe('the overview and the last settings of live TV', () => {
     const offer = (offered: number) => ({
       total: offered,
       offered,
-      chosenGroups: 0,
-      markedGroups: 0,
-      singles: 0,
       newGroups: 0,
       newEntries: 0,
     });

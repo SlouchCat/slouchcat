@@ -351,7 +351,7 @@ func (s *Service) planLists(ctx context.Context, q *liveq.Queries, in model.Live
 	}
 	p.sources = slices.Sorted(maps.Keys(sources))
 	if len(p.leaving) > 0 {
-		if p.removal, err = s.removalFacts(ctx, q, p.leaving, nil); err != nil {
+		if p.removal, err = s.removalFacts(ctx, q, p.leaving); err != nil {
 			return nil, err
 		}
 	}
@@ -381,12 +381,12 @@ func numbersFor(ctx context.Context, q *liveq.Queries, n int) error {
 	if n == 0 {
 		return nil
 	}
-	numbers, err := newOfferNumbers(ctx, q, 0, nil)
+	numbers, err := newOfferNumbers(ctx, q)
 	if err != nil {
 		return err
 	}
 	for range n {
-		if _, err := numbers.take(0); err != nil {
+		if _, err := numbers.take(); err != nil {
 			return (&model.ValidationError{}).Add("changes", model.LiveTooMany)
 		}
 	}
@@ -638,7 +638,7 @@ func (s *Service) applyLists(ctx context.Context, q *liveq.Queries, in model.Liv
 	now := s.now().UnixMilli()
 	// «Behind the last one» means the last one before anything leaves: no new channel takes the number
 	// a viewer knows from another.
-	numbers, err := newOfferNumbers(ctx, q, 0, nil)
+	numbers, err := newOfferNumbers(ctx, q)
 	if err != nil {
 		return done, err
 	}
@@ -709,8 +709,10 @@ func (s *Service) applyLists(ctx context.Context, q *liveq.Queries, in model.Liv
 
 // storeLists deletes, renames, hides, makes and orders the lists; the plan gets the ids of new ones.
 func (p *listsPlan) storeLists(ctx context.Context, q *liveq.Queries, now int64, done *listsDone) error {
-	if err := dropGroups(ctx, q, p.deleted); err != nil {
-		return err
+	for _, id := range p.deleted {
+		if _, err := q.DeleteLiveGroup(ctx, id); err != nil {
+			return fmt.Errorf("delete group: %w", err)
+		}
 	}
 	// Names are unique in the table at every moment: the renamed lists give theirs up first. A name
 	// never holds a control character (groupName), so the one in between is free.
@@ -733,10 +735,6 @@ func (p *listsPlan) storeLists(ctx context.Context, q *liveq.Queries, now int64,
 		case l.name != "":
 			if _, err := q.RenameLiveGroup(ctx, liveq.RenameLiveGroupParams{Name: l.name, ID: l.id}); err != nil {
 				return fmt.Errorf("rename group: %w", err)
-			}
-			if err := q.RenameLiveSourceGroupTargets(ctx, liveq.RenameLiveSourceGroupTargetsParams{Name: nullString(l.name),
-				ID: sql.NullInt64{Int64: l.id, Valid: true}}); err != nil {
-				return fmt.Errorf("rename group targets: %w", err)
 			}
 		}
 		if l.hidden != nil {
@@ -774,7 +772,6 @@ func (s *Service) offerFresh(ctx context.Context, q *liveq.Queries, p *listsPlan
 			return nil, err
 		}
 		for _, e := range list {
-			e.ListNumber = 0 // behind the last one, never the number of the list
 			entries[e.EntryID] = e
 		}
 	}
@@ -790,7 +787,7 @@ func (s *Service) offerFresh(ctx context.Context, q *liveq.Queries, p *listsPlan
 		for _, id := range ids[:n] {
 			run = append(run, entries[id])
 		}
-		channels, err := s.offerEntries(ctx, q, source, run, numbers, true, offerTarget{}, now)
+		channels, err := s.offerEntries(ctx, q, source, run, numbers, now)
 		if err != nil {
 			return nil, err
 		}

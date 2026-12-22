@@ -276,7 +276,7 @@ func TestCreateForSetup(t *testing.T) {
 		return src
 	}
 	create := func(what, address string) model.LiveSource {
-		src, err := e.s.CreateSource(t.Context(), model.LiveSourceInput{Name: &what, Address: &address, Setup: true, TakeMissing: true})
+		src, err := e.s.CreateSource(t.Context(), model.LiveSourceInput{Name: &what, Address: &address, Setup: true})
 		return draft(what, src, err)
 	}
 	if src := create("Liste", listAddress); src.Kind != model.LiveSourceList || src.Offer.Total != 5 || src.ChannelCount != 0 {
@@ -288,12 +288,12 @@ func TestCreateForSetup(t *testing.T) {
 		}
 	}
 	name := "Datei"
-	src, err := e.s.CreateSourceFile(t.Context(), model.LiveSourceFile{Name: &name, File: strings.NewReader(tvList), Setup: true, TakeMissing: true})
+	src, err := e.s.CreateSourceFile(t.Context(), model.LiveSourceFile{Name: &name, File: strings.NewReader(tvList), Setup: true})
 	draft(name, src, err)
 
 	xe, _, _ := panelEnv(t)
 	server, user, pass := xtreamServer, xtreamUser, xtreamPass
-	x, err := xe.s.CreateSource(t.Context(), model.LiveSourceInput{Name: &name, Setup: true, TakeMissing: true,
+	x, err := xe.s.CreateSource(t.Context(), model.LiveSourceInput{Name: &name, Setup: true,
 		Xtream: &model.LiveXtreamInput{Server: server, Username: user, Password: &pass}})
 	if err != nil || !x.Setup || x.Offer.Total != 2 || x.ChannelCount != 0 {
 		t.Fatalf("login %+v %v", x, err)

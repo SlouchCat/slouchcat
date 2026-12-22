@@ -250,11 +250,6 @@ func TestChecksInsideTheWrite(t *testing.T) {
 	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ch, AddGroupID: &g}); !isNotFound(err) {
 		t.Errorf("updateLiveChannels into a group deleted meanwhile: %v", err)
 	}
-	g = group("Weg 3")
-	meanwhile(`DELETE FROM live_groups WHERE id = ?`, g)
-	if err := e.s.PlaceGroupChannels(ctx, g, model.LiveGroupPlace{ChannelIDs: ch}); !isNotFound(err) {
-		t.Errorf("placeLiveGroupChannels into a group deleted meanwhile: %v", err)
-	}
 	meanwhile(`UPDATE live_channels SET number = 700 WHERE id = ?`, ch[1])
 	var field *model.LiveFieldError
 	if _, err := e.s.UpdateChannel(ctx, ch[0], model.LiveChannelInput{Number: ptr(700)}); !errors.As(err, &field) || field.Code != model.LiveNumberTaken {

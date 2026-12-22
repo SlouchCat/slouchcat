@@ -78,7 +78,7 @@ const LiveGuideHintTV7 = "tv7"
 // LiveEntrySearch is the body of searchLiveEntries; every field that is set narrows the tiles. Refs nil
 // does not narrow, an empty one matches nothing. Limit 0 is LiveTilePageSize.
 type LiveEntrySearch struct {
-	Q              string // as LiveChannelFilter.Q
+	Q              string // every word matches, «-word» excludes
 	SourceGroupIDs []int64
 	Theme          string // LiveTheme*, "" = any
 	OnlyNew        bool
@@ -98,7 +98,7 @@ type LiveEntryPage struct {
 	Refs            []LiveEntryRef
 }
 
-// LiveEntryGroup is a group of the source with its matching tiles, without regard to the chosen groups.
+// LiveEntryGroup is a group of the source with its matching tiles, without regard to SourceGroupIDs.
 type LiveEntryGroup struct {
 	ID    int64
 	Title string

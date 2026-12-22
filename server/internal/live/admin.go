@@ -160,9 +160,6 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	case model.LiveProbeGuide:
 		return s.createGuide(ctx, name, address, f, allowed, in.AccountID)
 	case model.LiveProbeList:
-		if in.TakeMissing && !in.Setup {
-			return model.LiveSource{}, (&model.ValidationError{}).Add("take", "required")
-		}
 	default: // stream or HLS: a single address
 		kind = model.LiveSourceStream
 	}
@@ -173,7 +170,6 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	}
 	now := s.now().UnixMilli()
 	var id int64
-	var res model.LiveSyncResult
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: kind, Name: name,
 			AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: originOf(address), Slots: f.Slots,
@@ -187,7 +183,7 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 			return err
 		}
 		if kind == model.LiveSourceList {
-			if res, err = s.syncLocked(ctx, q, id, createMode(in.Choose || in.Setup), list, nil, true); err != nil {
+			if _, err := s.syncLocked(ctx, q, id, syncCreate, list, nil, true); err != nil {
 				return err
 			}
 			return s.startSetup(ctx, q, id, in.Setup)
@@ -200,7 +196,6 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	if err != nil {
 		return model.LiveSource{}, err
 	}
-	s.afterSync(ctx, res)
 	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
@@ -542,9 +537,8 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 		out.UserAgent = r.UserAgent.String
 	}
 	if r.Kind == model.LiveSourceList || r.Kind == model.LiveSourceXtream {
-		out.Offer = &model.LiveSourceOffer{Total: int(r.OfferTotal), Offered: int(r.OfferOffered), ChosenGroups: int(r.OfferChosenGroups),
-			MarkedGroups: int(r.OfferMarkedGroups), Singles: int(r.OfferSingles), NewGroups: int(r.OfferNewGroups),
-			NewEntries: int(r.OfferNewEntries)}
+		out.Offer = &model.LiveSourceOffer{Total: int(r.OfferTotal), Offered: int(r.OfferOffered),
+			NewGroups: int(r.OfferNewGroups), NewEntries: int(r.OfferNewEntries)}
 		out.ListVersion = r.ListVersion
 		if r.SyncReport.Valid {
 			var rep model.LiveSyncReport

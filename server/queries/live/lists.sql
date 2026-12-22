@@ -23,19 +23,11 @@ WHERE id = @id;
 -- ordered by name, then id (listLiveSources). Of the secrets the user of an Xtream login is read (the
 -- administration shows it, section 10.3) and the server of a login, shown without user info and
 -- query (only for the kind xtream, in Go); never another address or a password. Package 14.4: the
--- channel list against the offer (LiveSourceOffer: entries, those in the offer, chosen groups, groups
--- not chosen with channels in the offer and those channels, new groups, new entries), the version of
--- the list and the report of the last sync. Concept 34: whether it still has a draft.
+-- channel list against the offer (LiveSourceOffer: entries, those in the offer, new groups, new
+-- entries), the version of the list and the report of the last sync. Concept 34: whether it still has a draft.
 SELECT s.id, s.kind, s.name, s.origin, s.slots, s.shares_slots_with, s.lock_ms, s.only_home,
        CAST((SELECT count(*) FROM live_source_entries AS e WHERE e.source_id = s.id) AS INTEGER) AS offer_total,
        CAST((SELECT count(*) FROM live_channels AS c WHERE c.source_id = s.id AND c.entry_id IS NOT NULL) AS INTEGER) AS offer_offered,
-       CAST((SELECT count(*) FROM live_source_groups AS g WHERE g.source_id = s.id AND g.chosen = 1) AS INTEGER) AS offer_chosen_groups,
-       CAST((SELECT count(*) FROM live_source_groups AS g WHERE g.source_id = s.id AND g.chosen = 0
-             AND EXISTS (SELECT 1 FROM live_source_entries AS e JOIN live_channels AS c ON c.entry_id = e.id
-                         WHERE e.source_group_id = g.id)) AS INTEGER) AS offer_marked_groups,
-       CAST((SELECT count(*) FROM live_channels AS c JOIN live_source_entries AS e ON e.id = c.entry_id
-             JOIN live_source_groups AS g ON g.id = e.source_group_id
-             WHERE c.source_id = s.id AND g.chosen = 0) AS INTEGER) AS offer_singles,
        CAST((SELECT count(*) FROM live_source_groups AS g WHERE g.source_id = s.id AND g.is_new = 1) AS INTEGER) AS offer_new_groups,
        CAST((SELECT count(*) FROM live_source_entries AS e WHERE e.source_id = s.id AND e.is_new = 1) AS INTEGER) AS offer_new_entries,
        s.list_version, s.sync_report, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup,

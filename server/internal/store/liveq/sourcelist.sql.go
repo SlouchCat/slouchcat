@@ -180,7 +180,7 @@ const getLiveNewestChannelTime = `-- name: GetLiveNewestChannelTime :one
 SELECT CAST(coalesce(max(created_at), 0) AS INTEGER) FROM live_channels
 `
 
-// "Unterwegs": the time of the newest channels (one "Uebernehmen" writes all of its channels with
+// "Unterwegs": the time of the newest channels (one save writes all of its channels with
 // one time), 0 without channels.
 func (q *Queries) GetLiveNewestChannelTime(ctx context.Context) (int64, error) {
 	row := q.db.QueryRowContext(ctx, getLiveNewestChannelTime)
@@ -200,7 +200,7 @@ type GetLiveSourceListHeadRow struct {
 }
 
 // The channel list of a source in the administration, package 14.3 of concept 31 (package store/liveq,
-// plan section 20.3.5, ADR 0061): reading the list for the draft, taking it over, taking channels out
+// plan section 20.3.5, ADR 0061): reading the list for the tiles, taking channels out
 // of the offer and the strip "Unterwegs". Addresses stay encrypted; nothing here decrypts. Times are
 // Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
 // The kind of a source (only lists and Xtream logins have a channel list) and the version of its list.
@@ -238,31 +238,8 @@ func (q *Queries) KeepLiveEntryValues(ctx context.Context, ids []int64) error {
 	return err
 }
 
-const keepLiveSourceGroupTargetNames = `-- name: KeepLiveSourceGroupTargetNames :exec
-UPDATE live_source_groups
-SET group_name = (SELECT g.name FROM live_groups AS g WHERE g.id = live_source_groups.group_id)
-WHERE group_id IN (SELECT g.id FROM live_groups AS g WHERE g.id IN (/*SLICE:ids*/?))
-`
-
-// Before groups are deleted, the groups of sources that target them keep their name, so a later
-// sync makes them again (9.3).
-func (q *Queries) KeepLiveSourceGroupTargetNames(ctx context.Context, ids []int64) error {
-	query := keepLiveSourceGroupTargetNames
-	var queryParams []interface{}
-	if len(ids) > 0 {
-		for _, v := range ids {
-			queryParams = append(queryParams, v)
-		}
-		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
-	} else {
-		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
-	}
-	_, err := q.db.ExecContext(ctx, query, queryParams...)
-	return err
-}
-
 const listLiveChannelGroupFacts = `-- name: ListLiveChannelGroupFacts :many
-SELECT cg.channel_id, g.id, g.name, g.origin_source_id
+SELECT cg.channel_id, g.id, g.name
 FROM live_channel_groups AS cg
 JOIN live_groups AS g ON g.id = cg.group_id
 WHERE cg.channel_id IN (/*SLICE:ids*/?)
@@ -270,13 +247,12 @@ ORDER BY g.position, g.id
 `
 
 type ListLiveChannelGroupFactsRow struct {
-	ChannelID      int64
-	ID             int64
-	Name           string
-	OriginSourceID sql.NullInt64
+	ChannelID int64
+	ID        int64
+	Name      string
 }
 
-// The groups of channels with their origin, for the facts of a take-out.
+// The groups of channels, for the facts of a take-out.
 func (q *Queries) ListLiveChannelGroupFacts(ctx context.Context, ids []int64) ([]ListLiveChannelGroupFactsRow, error) {
 	query := listLiveChannelGroupFacts
 	var queryParams []interface{}
@@ -296,12 +272,7 @@ func (q *Queries) ListLiveChannelGroupFacts(ctx context.Context, ids []int64) ([
 	items := []ListLiveChannelGroupFactsRow{}
 	for rows.Next() {
 		var i ListLiveChannelGroupFactsRow
-		if err := rows.Scan(
-			&i.ChannelID,
-			&i.ID,
-			&i.Name,
-			&i.OriginSourceID,
-		); err != nil {
+		if err := rows.Scan(&i.ChannelID, &i.ID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -398,7 +369,7 @@ func (q *Queries) ListLiveSourceChannelGroupCounts(ctx context.Context, sourceID
 }
 
 const listLiveSourceEntriesForOffer = `-- name: ListLiveSourceEntriesForOffer :many
-SELECT e.id, e.source_key, e.name, e.tvg_id, e.tvg_name, e.list_number, e.logo_url_enc, e.http_user_agent,
+SELECT e.id, e.source_key, e.name, e.tvg_id, e.tvg_name, e.logo_url_enc, e.http_user_agent,
        e.http_referrer, e.stream_url_enc, e.drm, sg.title AS group_title
 FROM live_source_entries AS e
 JOIN live_source_groups AS sg ON sg.id = e.source_group_id
@@ -416,7 +387,6 @@ type ListLiveSourceEntriesForOfferRow struct {
 	Name          string
 	TvgID         sql.NullString
 	TvgName       sql.NullString
-	ListNumber    sql.NullInt64
 	LogoUrlEnc    sql.NullString
 	HttpUserAgent sql.NullString
 	HttpReferrer  sql.NullString
@@ -452,7 +422,6 @@ func (q *Queries) ListLiveSourceEntriesForOffer(ctx context.Context, arg ListLiv
 			&i.Name,
 			&i.TvgID,
 			&i.TvgName,
-			&i.ListNumber,
 			&i.LogoUrlEnc,
 			&i.HttpUserAgent,
 			&i.HttpReferrer,
@@ -474,12 +443,10 @@ func (q *Queries) ListLiveSourceEntriesForOffer(ctx context.Context, arg ListLiv
 }
 
 const listLiveSourceListEntries = `-- name: ListLiveSourceListEntries :many
-SELECT e.id, e.source_group_id, e.name, e.prefix, e.quality, e.backup, e.is_new,
+SELECT e.id, e.source_group_id, e.name, e.quality, e.is_new,
        CAST(e.missing_since IS NOT NULL AS INTEGER) AS missing,
        CAST(e.logo_url_enc IS NOT NULL AS INTEGER) AS source_logo,
-       CAST(coalesce(e.tvg_id, '') <> '' AS INTEGER) AS has_tvg_id,
        CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id,
-       CAST(coalesce(c.number, 0) AS INTEGER) AS number,
        CAST(coalesce(c.own_name, '') AS TEXT) AS own_name,
        CAST(coalesce((SELECT group_concat(g.name, ' ') FROM live_channel_groups AS cg
                       JOIN live_groups AS g ON g.id = cg.group_id WHERE cg.channel_id = c.id), '') AS TEXT) AS group_names
@@ -493,22 +460,18 @@ type ListLiveSourceListEntriesRow struct {
 	ID            int64
 	SourceGroupID int64
 	Name          string
-	Prefix        string
 	Quality       string
-	Backup        int64
 	IsNew         int64
 	Missing       int64
 	SourceLogo    int64
-	HasTvgID      int64
 	ChannelID     int64
-	Number        int64
 	OwnName       string
 	GroupNames    string
 }
 
 // The compact values of every entry of one source for the list in memory: by group, then entry
-// (the order of the numbers of "Uebernehmen"); the channel of an entry in the offer with its own
-// name and the names of its groups for the search.
+// (the order of the source); the channel of an entry in television with its own name and the names of
+// its lists for the search.
 func (q *Queries) ListLiveSourceListEntries(ctx context.Context, sourceID int64) ([]ListLiveSourceListEntriesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveSourceListEntries, sourceID)
 	if err != nil {
@@ -522,15 +485,11 @@ func (q *Queries) ListLiveSourceListEntries(ctx context.Context, sourceID int64)
 			&i.ID,
 			&i.SourceGroupID,
 			&i.Name,
-			&i.Prefix,
 			&i.Quality,
-			&i.Backup,
 			&i.IsNew,
 			&i.Missing,
 			&i.SourceLogo,
-			&i.HasTvgID,
 			&i.ChannelID,
-			&i.Number,
 			&i.OwnName,
 			&i.GroupNames,
 		); err != nil {
@@ -548,26 +507,15 @@ func (q *Queries) ListLiveSourceListEntries(ctx context.Context, sourceID int64)
 }
 
 const listLiveSourceListGroups = `-- name: ListLiveSourceListGroups :many
-SELECT sg.id, sg.title, sg.prefix, sg.chosen, sg.is_new, sg.group_id, sg.group_name,
-       CAST(coalesce(g.name, '') AS TEXT) AS target_name
-FROM live_source_groups AS sg
-LEFT JOIN live_groups AS g ON g.id = sg.group_id
-WHERE sg.source_id = ?1
-ORDER BY sg.id
+SELECT id, title FROM live_source_groups WHERE source_id = ?1 ORDER BY id
 `
 
 type ListLiveSourceListGroupsRow struct {
-	ID         int64
-	Title      string
-	Prefix     string
-	Chosen     int64
-	IsNew      int64
-	GroupID    sql.NullInt64
-	GroupName  sql.NullString
-	TargetName string
+	ID    int64
+	Title string
 }
 
-// The groups of the list of one source with the current name of their target.
+// The groups of the list of one source.
 func (q *Queries) ListLiveSourceListGroups(ctx context.Context, sourceID int64) ([]ListLiveSourceListGroupsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveSourceListGroups, sourceID)
 	if err != nil {
@@ -577,16 +525,7 @@ func (q *Queries) ListLiveSourceListGroups(ctx context.Context, sourceID int64) 
 	items := []ListLiveSourceListGroupsRow{}
 	for rows.Next() {
 		var i ListLiveSourceListGroupsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Title,
-			&i.Prefix,
-			&i.Chosen,
-			&i.IsNew,
-			&i.GroupID,
-			&i.GroupName,
-			&i.TargetName,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Title); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -634,34 +573,26 @@ func (q *Queries) ListLiveSourcesMissingBefore(ctx context.Context, before sql.N
 
 const listLiveTakeOutChannels = `-- name: ListLiveTakeOutChannels :many
 SELECT c.id, c.source_id, s.name AS source_name, CAST(coalesce(c.entry_id, 0) AS INTEGER) AS entry_id,
-       c.number, c.own_name, c.keep_warm, c.epg_mode, c.epg_source_id,
-       CAST(coalesce(e.source_group_id, 0) AS INTEGER) AS source_group_id,
-       CAST(coalesce(sg.chosen, 0) AS INTEGER) AS chosen,
-       CAST(coalesce(sg.title, '') AS TEXT) AS source_group_title
+       c.number, c.own_name, c.keep_warm, c.epg_mode, c.epg_source_id
 FROM live_channels AS c
 JOIN live_sources AS s ON s.id = c.source_id
-LEFT JOIN live_source_entries AS e ON e.id = c.entry_id
-LEFT JOIN live_source_groups AS sg ON sg.id = e.source_group_id
 WHERE c.id IN (/*SLICE:ids*/?)
 `
 
 type ListLiveTakeOutChannelsRow struct {
-	ID               int64
-	SourceID         int64
-	SourceName       string
-	EntryID          int64
-	Number           sql.NullInt64
-	OwnName          sql.NullString
-	KeepWarm         int64
-	EpgMode          string
-	EpgSourceID      sql.NullInt64
-	SourceGroupID    int64
-	Chosen           int64
-	SourceGroupTitle string
+	ID          int64
+	SourceID    int64
+	SourceName  string
+	EntryID     int64
+	Number      sql.NullInt64
+	OwnName     sql.NullString
+	KeepWarm    int64
+	EpgMode     string
+	EpgSourceID sql.NullInt64
 }
 
-// Channels to take out of the offer (or to name in the facts of a dry run), with their entry and the
-// group of the source; entry_id 0 is the channel of a single address, which has no channel list.
+// Channels to take out of the offer (or to name in the facts of a dry run), with their entry;
+// entry_id 0 is the channel of a single address, which has no channel list.
 func (q *Queries) ListLiveTakeOutChannels(ctx context.Context, ids []int64) ([]ListLiveTakeOutChannelsRow, error) {
 	query := listLiveTakeOutChannels
 	var queryParams []interface{}
@@ -691,9 +622,6 @@ func (q *Queries) ListLiveTakeOutChannels(ctx context.Context, ids []int64) ([]L
 			&i.KeepWarm,
 			&i.EpgMode,
 			&i.EpgSourceID,
-			&i.SourceGroupID,
-			&i.Chosen,
-			&i.SourceGroupTitle,
 		); err != nil {
 			return nil, err
 		}
@@ -734,20 +662,5 @@ func (q *Queries) RestoreLiveKeptValues(ctx context.Context, entryIds []int64) e
 		query = strings.Replace(query, "/*SLICE:entry_ids*/?", "NULL", 1)
 	}
 	_, err := q.db.ExecContext(ctx, query, queryParams...)
-	return err
-}
-
-const setLiveSourceGroupChosen = `-- name: SetLiveSourceGroupChosen :exec
-UPDATE live_source_groups SET chosen = ?1 WHERE id = ?2 AND source_id = ?3
-`
-
-type SetLiveSourceGroupChosenParams struct {
-	Chosen   int64
-	ID       int64
-	SourceID int64
-}
-
-func (q *Queries) SetLiveSourceGroupChosen(ctx context.Context, arg SetLiveSourceGroupChosenParams) error {
-	_, err := q.db.ExecContext(ctx, setLiveSourceGroupChosen, arg.Chosen, arg.ID, arg.SourceID)
 	return err
 }

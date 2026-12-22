@@ -7373,7 +7373,6 @@
         "groups_other": "{{count}} grupper",
         "xtream": "Igenkänd: en Xtream-inloggning för {{username}}.",
         "guide": "Igenkänd: programdata (XMLTV).",
-        "file": "{{name}} ({{size}}): servern läser filen som en kanallista när den läggs till.",
         "failed": "Kontrollen misslyckades: servern kunde inte kontrollera adressen.",
         "unreachable": "Går inte att nå: servern får ingen anslutning till adressen.",
         "timeout": "Tidsgränsen överskreds: adressen svarar inte i tid.",
@@ -7994,7 +7993,6 @@
         "listHintItem_one": "{{count, number}} kanal med ”{{query}}” hos ”{{source}}”",
         "listHintItem_other": "{{count, number}} kanaler med ”{{query}}” hos ”{{source}}”",
         "cleanup": {
-          "title": "{{channels, number}} kanaler och {{groups, number}} grupper från ”{{name}}” finns i utbudet.",
           "titleChannels": "{{channels, number}} kanaler från ”{{name}}” finns i utbudet.",
           "body": "Så var det före kanallistan: allt kom med. Avmarkera alla grupper i kanallistan, välj de du vill ha och tillämpa. Resten finns kvar i kanallistan och kostar ingenting.",
           "action": "Städa upp i kanallistan"
@@ -8145,7 +8143,6 @@
           "openListLabel": "Öppna kanallistan: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(vald)",
           "sourceName": "Namn i källan",
           "noGroup": "I ingen grupp: bara i ”Alla”.",
           "groupsHint": "Tittare väljer kanaler efter grupp. En kanal kan ingå i flera. Om du skriver ett nytt namn skapas gruppen.",
@@ -8234,14 +8231,11 @@
         "no_source_list": "Den här källan har ingen kanallista: en enskild adress och en programkälla har ingen.",
         "live_list_changed": "Kanallistan har ändrats under tiden, till exempel genom en synkronisering. Förhandsgranskningen har räknats om. Kontrollera den och tillämpa igen.",
         "live_selection_changed": "Träffarna har ändrats under tiden. Markeringen finns kvar. Kontrollera antalet och försök igen.",
-        "steps": "Utkastet gick inte att tillämpa: ett steg är ogiltigt, eller så är de för många. Förkasta det och försök igen.",
         "filter": "Det här filtret fungerar inte. Återställ filtren och försök igen.",
         "numberFrom": "”Nummer från” måste vara ett heltal från 1 till 99999.",
         "numbers_exceed_max": "Det sista numret skulle bli större än 99999. Välj ett lägre första nummer.",
-        "targets": "En vald grupp finns inte längre. Välj gruppen igen.",
         "change": "Välj exakt en åtgärd för markeringen.",
         "groupGone": "Den här gruppen finns inte längre. Listan visar det aktuella läget.",
-        "position": "Den här platsen finns inte. Välj en plats från 1 till {{max, number}}.",
         "q": "Den här sökningen fungerar inte: högst 200 tecken och 10 ord.",
         "selection": "Markeringen fungerar inte. Markera på nytt och försök igen."
       },

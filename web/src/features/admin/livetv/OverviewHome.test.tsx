@@ -24,9 +24,6 @@ const source = (more: Partial<LiveSource> = {}): LiveSource => ({
   offer: {
     total: 300,
     offered: 40,
-    chosenGroups: 0,
-    markedGroups: 0,
-    singles: 40,
     newGroups: 0,
     newEntries: 0,
   },

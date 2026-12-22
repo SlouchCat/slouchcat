@@ -298,9 +298,6 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 	if ferr != nil {
 		verr = mergeValidation(verr, ferr)
 	}
-	if in.TakeMissing && !in.Setup {
-		verr = mergeValidation(verr, (&model.ValidationError{}).Add("take", "required"))
-	}
 	if verr != nil {
 		return model.LiveSource{}, verr
 	}
@@ -326,7 +323,6 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 	}
 	status, expires, maxConn, active := xtreamState(ans.account)
 	var id int64
-	var res model.LiveSyncResult
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		var err error
 		id, err = q.InsertLiveXtreamSource(ctx, liveq.InsertLiveXtreamSourceParams{Name: name,
@@ -338,7 +334,7 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 		if err != nil {
 			return fmt.Errorf("insert source: %w", err)
 		}
-		if res, err = s.syncLocked(ctx, q, id, createMode(in.Choose || in.Setup), ans.list, ans.keys, true); err != nil {
+		if _, err := s.syncLocked(ctx, q, id, syncCreate, ans.list, ans.keys, true); err != nil {
 			return err
 		}
 		if err := s.ensureDerivedGuide(ctx, q, id, name, ans.guideURL); err != nil { // xmltv.php (13.1)
@@ -349,7 +345,6 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 	if err != nil {
 		return model.LiveSource{}, err
 	}
-	s.afterSync(ctx, res)
 	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
@@ -463,7 +458,6 @@ func (s *Service) syncXtream(ctx context.Context, src liveq.LiveSource, l *xtrea
 	if err != nil {
 		return model.LiveSyncResult{}, err
 	}
-	s.afterSync(ctx, res)
 	return res, s.reloadAdopting(ctx, src.ID)
 }
 

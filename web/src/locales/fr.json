@@ -7633,7 +7633,6 @@
         "groups_other": "{{count}} groupes",
         "xtream": "Reconnu : un accès Xtream pour {{username}}.",
         "guide": "Reconnu : guide des programmes (XMLTV).",
-        "file": "{{name}} ({{size}}) : le serveur lit le fichier comme une liste de chaînes lors de l’ajout.",
         "failed": "Échec de la vérification : le serveur n’a pas pu vérifier l’adresse.",
         "unreachable": "Injoignable : le serveur n’obtient aucune connexion à cette adresse.",
         "timeout": "Délai dépassé : l’adresse ne répond pas à temps.",
@@ -8290,7 +8289,6 @@
         "listHintItem_many": "{{count, number}} de chaînes avec « {{query}} » dans « {{source}} »",
         "listHintItem_other": "{{count, number}} chaînes avec « {{query}} » dans « {{source}} »",
         "cleanup": {
-          "title": "{{channels, number}} chaînes et {{groups, number}} groupes de « {{name}} » sont dans l’offre.",
           "titleChannels": "{{channels, number}} chaînes de « {{name}} » sont dans l’offre.",
           "body": "C’était ainsi avant la liste de chaînes : tout entrait. Dans la liste de chaînes, désélectionnez tous les groupes, choisissez ceux que vous voulez, puis appliquez. Le reste demeure dans la liste de chaînes et ne coûte rien.",
           "action": "Faire le tri dans la liste de chaînes"
@@ -8474,7 +8472,6 @@
           "openListLabel": "Ouvrir la liste de chaînes : {{name}}"
         },
         "channelDialog": {
-          "chosen": "(choisi)",
           "sourceName": "Nom dans la source",
           "noGroup": "Dans aucun groupe : uniquement dans « Toutes ».",
           "groupsHint": "Les spectateurs choisissent les chaînes par groupe ; une chaîne peut appartenir à plusieurs groupes. Saisir un nouveau nom crée le groupe.",
@@ -8569,14 +8566,11 @@
         "no_source_list": "Cette source n’a pas de liste de chaînes : une adresse unique et une source de guide n’en apportent pas.",
         "live_list_changed": "La liste de chaînes a changé entre-temps, par exemple à la suite d’une synchronisation. L’aperçu a été recalculé ; vérifiez-le et appliquez de nouveau.",
         "live_selection_changed": "Les résultats ont changé entre-temps. La sélection est conservée ; vérifiez le nombre et réessayez.",
-        "steps": "Le brouillon n’a pas pu être appliqué : une étape est invalide, ou il y en a trop. Abandonnez-le et réessayez.",
         "filter": "Ce filtre ne fonctionne pas. Réinitialisez les filtres et réessayez.",
         "numberFrom": "« Numéros à partir de » doit être un nombre entier de 1 à 99999.",
         "numbers_exceed_max": "Le dernier numéro dépasserait 99999. Choisissez un premier numéro plus petit.",
-        "targets": "Un groupe choisi n’existe plus. Choisissez de nouveau le groupe.",
         "change": "Choisissez exactement une action pour la sélection.",
         "groupGone": "Ce groupe n’existe plus. La liste montre l’état actuel.",
-        "position": "Cette position n’existe pas. Choisissez une position de 1 à {{max, number}}.",
         "q": "Cette recherche ne fonctionne pas : 200 caractères et 10 mots au maximum.",
         "selection": "Cette sélection ne fonctionne pas. Choisissez de nouveau et réessayez."
       },

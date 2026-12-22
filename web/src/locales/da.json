@@ -7373,7 +7373,6 @@
         "groups_other": "{{count}} grupper",
         "xtream": "Genkendt: en Xtream-adgang for {{username}}.",
         "guide": "Genkendt: programdata (XMLTV).",
-        "file": "{{name}} ({{size}}): Serveren læser filen som kanalliste, når den tilføjes.",
         "failed": "Tjek mislykkedes: Serveren kunne ikke tjekke adressen.",
         "unreachable": "Kan ikke nås: Serveren får ingen forbindelse til denne adresse.",
         "timeout": "Timeout: Adressen svarer ikke i tide.",
@@ -7994,7 +7993,6 @@
         "listHintItem_one": "{{count, number}} kanal med »{{query}}« hos »{{source}}«",
         "listHintItem_other": "{{count, number}} kanaler med »{{query}}« hos »{{source}}«",
         "cleanup": {
-          "title": "{{channels, number}} kanaler og {{groups, number}} grupper fra »{{name}}« er i tilbuddet.",
           "titleChannels": "{{channels, number}} kanaler fra »{{name}}« er i tilbuddet.",
           "body": "Sådan var det før kanallisten: alt kom med. Fravælg alle grupper i kanallisten, vælg dem, du vil have, og anvend. Resten bliver på kanallisten og koster intet.",
           "action": "Ryd op i kanallisten"
@@ -8145,7 +8143,6 @@
           "openListLabel": "Åbn kanallisten: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(valgt)",
           "sourceName": "Navn i kilden",
           "noGroup": "I ingen gruppe: kun i »Alle«.",
           "groupsHint": "Seerne vælger kanaler efter gruppe, og en kanal kan stå i flere. Hvis du skriver et nyt navn, oprettes gruppen.",
@@ -8234,14 +8231,11 @@
         "no_source_list": "Denne kilde har ingen kanalliste: En enkelt adresse og en programkilde medbringer ingen.",
         "live_list_changed": "Kanallisten er imens blevet ændret, f.eks. ved en synkronisering. Forhåndsvisningen er beregnet igen. Tjek den, og anvend en gang til.",
         "live_selection_changed": "Resultaterne er imens blevet ændret. Valget består. Tjek antallet, og prøv igen.",
-        "steps": "Kladden kunne ikke anvendes: Et trin er ugyldigt, eller der er for mange. Kassér den, og prøv igen.",
         "filter": "Dette filter virker ikke. Nulstil filtrene, og prøv igen.",
         "numberFrom": "»Numre fra« skal være et helt tal fra 1 til 99999.",
         "numbers_exceed_max": "Det sidste nummer ville blive større end 99999. Vælg et mindre første nummer.",
-        "targets": "En valgt gruppe findes ikke længere. Vælg gruppen igen.",
         "change": "Vælg præcis én handling for valget.",
         "groupGone": "Denne gruppe findes ikke længere. Listen viser den aktuelle tilstand.",
-        "position": "Denne position findes ikke. Vælg en position fra 1 til {{max, number}}.",
         "q": "Denne søgning virker ikke: højst 200 tegn og 10 ord.",
         "selection": "Dette valg virker ikke. Vælg igen, og prøv en gang til."
       },

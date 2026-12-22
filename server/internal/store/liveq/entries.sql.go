@@ -68,6 +68,7 @@ func (q *Queries) ListLiveSourceEntriesToDerive(ctx context.Context, arg ListLiv
 }
 
 const markLiveSourceEntriesMissing = `-- name: MarkLiveSourceEntriesMissing :exec
+
 UPDATE live_source_entries
 SET missing_since = ?1
 WHERE live_source_entries.missing_since IS NULL AND live_source_entries.id IN (/*SLICE:ids*/?)
@@ -78,6 +79,10 @@ type MarkLiveSourceEntriesMissingParams struct {
 	Ids []int64
 }
 
+// The channel list of a source next to the offer, package 14 of concept 31 (package store/liveq, plan
+// section 20.3.2, ADR 0061). live_source_entries holds every entry of a list or an Xtream login,
+// live_source_groups its groups; live_channels stays the offer. Addresses are stored encrypted; the
+// queries never decrypt. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
 func (q *Queries) MarkLiveSourceEntriesMissing(ctx context.Context, arg MarkLiveSourceEntriesMissingParams) error {
 	query := markLiveSourceEntriesMissing
 	var queryParams []interface{}
@@ -116,26 +121,5 @@ func (q *Queries) SetLiveSourceEntryDerived(ctx context.Context, arg SetLiveSour
 		arg.Derived,
 		arg.ID,
 	)
-	return err
-}
-
-const setLiveSourceGroupTarget = `-- name: SetLiveSourceGroupTarget :exec
-
-UPDATE live_source_groups SET group_id = ?1, group_name = ?2 WHERE id = ?3
-`
-
-type SetLiveSourceGroupTargetParams struct {
-	GroupID   sql.NullInt64
-	GroupName sql.NullString
-	ID        int64
-}
-
-// The channel list of a source next to the offer, package 14 of concept 31 (package store/liveq, plan
-// section 20.3.2, ADR 0061). live_source_entries holds every entry of a list or an Xtream login,
-// live_source_groups its groups; live_channels stays the offer. Addresses are stored encrypted; the
-// queries never decrypt. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
-// The viewers' group new channels of a group of a source go to, and the name it is made again with.
-func (q *Queries) SetLiveSourceGroupTarget(ctx context.Context, arg SetLiveSourceGroupTargetParams) error {
-	_, err := q.db.ExecContext(ctx, setLiveSourceGroupTarget, arg.GroupID, arg.GroupName, arg.ID)
 	return err
 }

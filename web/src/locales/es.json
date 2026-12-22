@@ -7633,7 +7633,6 @@
         "groups_other": "{{count}} grupos",
         "xtream": "Reconocido: un acceso Xtream para {{username}}.",
         "guide": "Reconocido: guía de programación (XMLTV).",
-        "file": "{{name}} ({{size}}): al añadirlo, el servidor lee el archivo como lista de canales.",
         "failed": "Error en la comprobación: el servidor no pudo comprobar la dirección.",
         "unreachable": "Inaccesible: el servidor no logra conectar con esta dirección.",
         "timeout": "Tiempo agotado: la dirección no responde a tiempo.",
@@ -8290,7 +8289,6 @@
         "listHintItem_many": "{{count, number}} de canales con «{{query}}» en «{{source}}»",
         "listHintItem_other": "{{count, number}} canales con «{{query}}» en «{{source}}»",
         "cleanup": {
-          "title": "De «{{name}}» hay {{channels, number}} canales y {{groups, number}} grupos en la oferta.",
           "titleChannels": "De «{{name}}» hay {{channels, number}} canales en la oferta.",
           "body": "Así era antes de la lista de canales: todo dentro. En la lista de canales, desmarca todos los grupos, elige los que quieras y aplica. El resto se queda en la lista de canales y no cuesta nada.",
           "action": "Ordenar en la lista de canales"
@@ -8474,7 +8472,6 @@
           "openListLabel": "Abrir la lista de canales: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(elegido)",
           "sourceName": "Nombre en la fuente",
           "noGroup": "En ningún grupo: solo en «Todos».",
           "groupsHint": "Los espectadores eligen los canales por grupo; un canal puede estar en varios. Si escribes un nombre nuevo, se crea el grupo.",
@@ -8569,14 +8566,11 @@
         "no_source_list": "Esta fuente no tiene lista de canales: una dirección individual y una fuente de programación no traen ninguna.",
         "live_list_changed": "Entretanto ha cambiado la lista de canales, por ejemplo por una sincronización. La vista previa se ha recalculado; revísala y aplica otra vez.",
         "live_selection_changed": "Entretanto han cambiado los resultados. La selección se mantiene; revisa el número y repite el cambio.",
-        "steps": "No se pudo aplicar el borrador: un paso no es válido o hay demasiados. Descártalo e inténtalo de nuevo.",
         "filter": "Este filtro no funciona. Restablece los filtros e inténtalo de nuevo.",
         "numberFrom": "«Números desde» debe ser un número entero del 1 al 99999.",
         "numbers_exceed_max": "El último número sería mayor que 99999. Elige un primer número más pequeño.",
-        "targets": "Un grupo elegido ya no existe. Vuelve a elegir el grupo.",
         "change": "Elige exactamente una acción para la selección.",
         "groupGone": "Este grupo ya no existe. La lista muestra el estado actual.",
-        "position": "Esta posición no existe. Elige una posición del 1 al {{max, number}}.",
         "q": "Esta búsqueda no funciona: máximo 200 caracteres y 10 palabras.",
         "selection": "Esta selección no funciona. Elige de nuevo e inténtalo otra vez."
       },

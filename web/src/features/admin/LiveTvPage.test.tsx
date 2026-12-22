@@ -81,8 +81,8 @@ const channels: LiveAdminChannel[] = [
 ];
 
 const groups: LiveAdminGroup[] = [
-  { id: 4, name: 'Schweiz', channelCount: 1, hidden: false, recreatedBy: 0 },
-  { id: 5, name: 'Sport', channelCount: 0, hidden: false, recreatedBy: 0 },
+  { id: 4, name: 'Schweiz', channelCount: 1, hidden: false },
+  { id: 5, name: 'Sport', channelCount: 0, hidden: false },
 ];
 
 const settings: LiveSettings = {

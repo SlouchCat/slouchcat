@@ -88,68 +88,6 @@ func isBackupWord(w string) bool {
 	return w == "+1" || w == "ALT" || strings.EqualFold(strings.Trim(w, "()[]"), "backup")
 }
 
-// keepCaps are the short forms the suggested group name keeps in capitals.
-var keepCaps = map[string]bool{"TV": true, "HD": true, "FHD": true, "UHD": true, "SD": true, "HEVC": true,
-	"4K": true, "8K": true, "VIP": true, "PPV": true, "XXL": true}
-
-// suggestGroupName returns the suggested name of a viewers' group for a group title: the title
-// without its prefix; a title all in capitals gets a capital at the start of every word («CH| SPORT
-// ALPIN» becomes «Sport Alpin»), short forms (keepCaps), words with digits and words under two
-// characters stay; a mixed spelling stays as it is; a title that is only a prefix («DE:») stays the
-// title. Computed when read, never stored; the browser computes none of it (rule 12).
-func suggestGroupName(title string) string {
-	s := title
-	if namePrefix(s) != "" {
-		s = strings.TrimLeft(s[2:], " ")
-		s = s[1:] // the ':' or '|'
-	}
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return strings.TrimSpace(title)
-	}
-	if s != strings.ToUpper(s) || !hasCapitalRun(s, 3) {
-		return s
-	}
-	var b strings.Builder
-	word := []rune{}
-	flush := func() {
-		w := string(word)
-		switch {
-		case keepCaps[w] || strings.ContainsFunc(w, unicode.IsDigit) || len(word) < 2:
-			b.WriteString(w)
-		default:
-			b.WriteRune(word[0])
-			b.WriteString(strings.ToLower(string(word[1:])))
-		}
-		word = word[:0]
-	}
-	for _, r := range s {
-		if unicode.IsSpace(r) || r == '-' || r == '/' {
-			flush()
-			b.WriteRune(r)
-			continue
-		}
-		word = append(word, r)
-	}
-	flush()
-	return b.String()
-}
-
-// hasCapitalRun reports whether s holds n capital letters in a row.
-func hasCapitalRun(s string, n int) bool {
-	run := 0
-	for _, r := range s {
-		if unicode.IsUpper(r) {
-			if run++; run >= n {
-				return true
-			}
-			continue
-		}
-		run = 0
-	}
-	return false
-}
-
 // backfillDerived fills the derived values of every entry computed with older rules than the code
 // (after migration 00108 all of them, derived = 0), in portions of derivePortion, each in a write
 // transaction of its own. It runs at start before the catalog loads.

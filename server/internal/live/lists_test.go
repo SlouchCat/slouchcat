@@ -2,6 +2,7 @@ package live
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
@@ -86,68 +88,115 @@ func names(list []model.LiveChannel) []string {
 	return out
 }
 
-// createListWithout creates a list with «Auswählen …» and then, through the channel list, chooses
-// every group of the source but the titles named («Übernehmen» with the suggested targets), as
-// disabledGroups at creation did before package 14.4.
-func (e *env) createListWithout(name, address string, without ...string) model.LiveSource {
+// changeLists stores changes of channel lists as the pages of the administration do.
+func (e *env) changeLists(c model.LiveListChanges) {
+	e.t.Helper()
+	if _, err := e.s.SaveLists(e.t.Context(), model.LiveListsSave{Changes: c}); err != nil {
+		e.t.Fatalf("save the lists: %v", err)
+	}
+}
+
+// saveWithoutLoad is changeLists without the programme load that follows a save, so a test starts the
+// first load itself; logos are fetched as after any save.
+func (e *env) saveWithoutLoad(c model.LiveListChanges) {
+	e.t.Helper()
+	queue := e.s.o.queue
+	if queue == nil {
+		e.s.bg.Wait()
+		e.s.o.queue = jobs.NewQueue(e.db.Write, time.Now)
+	}
+	e.changeLists(c)
+	dbExec(e.t, e, `DELETE FROM jobs WHERE type = ?`, JobEpgLoad)
+	if queue == nil {
+		dbExec(e.t, e, `DELETE FROM jobs WHERE type = ?`, JobLogosFetch)
+		e.s.o.queue = nil
+		e.s.queueLogos(e.t.Context())
+	}
+}
+
+// offerAll puts the entries of a source into a channel list per group of the source, named like it
+// («Ohne Gruppe» for entries without one), but not those of the groups named; it returns the source.
+func (e *env) offerAll(sourceID int64, without ...string) model.LiveSource {
 	e.t.Helper()
 	ctx := e.t.Context()
-	src := e.createList(name, address, model.LiveSourceInput{Choose: true})
-	page, err := e.s.ListSourceGroups(ctx, src.ID, model.LiveListGroupQuery{})
-	if err != nil {
-		e.t.Fatalf("groups of the list: %v", err)
-	}
-	var steps []model.LiveListStep
-	for _, g := range page.Groups {
-		if !slices.Contains(without, g.Title) {
-			steps = append(steps, model.LiveListStep{Kind: model.LiveStepGroupMode, GroupID: g.ID, Mode: model.LiveGroupModeAll})
-		}
-	}
-	if _, err := e.s.ApplySourceList(ctx, src.ID, model.LiveListApply{Steps: steps, ListVersion: page.ListVersion}); err != nil {
-		e.t.Fatalf("choose the groups: %v", err)
-	}
-	all, err := e.s.ListSources(ctx)
+	groups, err := e.s.ListGroups(ctx)
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	for _, s := range all {
-		if s.ID == src.ID {
-			return s
-		}
-	}
-	e.t.Fatalf("source %d gone", src.ID)
-	return model.LiveSource{}
-}
-
-func (e *env) createList(name, address string, in model.LiveSourceInput) model.LiveSource {
-	e.t.Helper()
-	in.Name, in.Address = &name, &address
-	src, err := e.s.CreateSource(e.t.Context(), in)
+	rows, err := e.db.Read.QueryContext(ctx, `SELECT e.id, g.title FROM live_source_entries AS e JOIN live_source_groups AS g ON g.id = e.source_group_id
+		WHERE e.source_id = ? ORDER BY g.id, e.id`, sourceID)
 	if err != nil {
-		e.t.Fatalf("create list: %v", err)
+		e.t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var lists []model.LiveListChange
+	at := map[string]int{}
+	for rows.Next() {
+		var id int64
+		var title string
+		if err := rows.Scan(&id, &title); err != nil {
+			e.t.Fatal(err)
+		}
+		if slices.Contains(without, title) {
+			continue
+		}
+		name := cmp.Or(title, "Ohne Gruppe")
+		i, ok := at[name]
+		if !ok {
+			i = len(lists)
+			at[name] = i
+			change := model.LiveListChange{LiveListKey: newList(name), Name: &name}
+			for _, g := range groups {
+				if g.Name == name {
+					change = model.LiveListChange{LiveListKey: inList(g.ID)}
+				}
+			}
+			lists = append(lists, change)
+		}
+		lists[i].Add = append(lists[i].Add, model.LiveEntryRef{EntryID: id})
+	}
+	if err := rows.Err(); err != nil {
+		e.t.Fatal(err)
+	}
+	e.saveWithoutLoad(model.LiveListChanges{Lists: lists})
+	src, err := e.s.getSource(ctx, sourceID)
+	if err != nil {
+		e.t.Fatal(err)
 	}
 	return src
 }
 
-// TestListTakeAllNumbersFromList: «Alles übernehmen» at creation numbers the channels by tvg-chno of
-// the list, the others behind the last number in the order of the list.
-func TestListTakeAllNumbersFromList(t *testing.T) {
-	e := newEnv(t, false)
-	e.start()
-	e.answer().set(listAddress, tvList)
-	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
-	if src.ChannelCount != 5 {
-		t.Fatalf("source %+v", src)
+// createSource creates a source; a list brings nothing into television (concept 34, W-2).
+func (e *env) createSource(name, address string, in model.LiveSourceInput) model.LiveSource {
+	e.t.Helper()
+	in.Name, in.Address = &name, &address
+	src, err := e.s.CreateSource(e.t.Context(), in)
+	if err != nil {
+		e.t.Fatalf("create source: %v", err)
 	}
-	if got := e.text(`SELECT group_concat(name || '=' || number, ',') FROM (SELECT * FROM live_channels ORDER BY id)`); got != "Alpen 1=1,Alpen zwei=2,XKT=20,Atelier=21,Pay=22" {
-		t.Fatalf("numbers %s", got)
+	return src
+}
+
+// createList creates a source; the channels of a list without a draft are in television (offerAll).
+func (e *env) createList(name, address string, in model.LiveSourceInput) model.LiveSource {
+	e.t.Helper()
+	src := e.createSource(name, address, in)
+	if src.Kind != model.LiveSourceList || in.Setup {
+		return src
 	}
+	return e.offerAll(src.ID)
+}
+
+// createListWithout is createList without the entries of the groups named.
+func (e *env) createListWithout(name, address string, without ...string) model.LiveSource {
+	e.t.Helper()
+	return e.offerAll(e.createSource(name, address, model.LiveSourceInput{}).ID, without...)
 }
 
 // TestListFromAddress is K31-F-02: an address that answers with a list becomes a list source with
-// its channels: numbers from the list, else behind the last one; groups; a disabled group is not
-// chosen and its entries stay in the channel list only (20.3.4); an entry with DRM comes in off and
-// unplayable (B.14); the viewers' list is ordered by number.
+// its entries; those put into a channel list are channels, numbered behind the last one; the others
+// stay with the source; an entry with DRM comes in off and unplayable (B.14); the viewers' list is
+// ordered by number.
 func TestListFromAddress(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
@@ -156,7 +205,7 @@ func TestListFromAddress(t *testing.T) {
 	src := e.createListWithout("Anbieter", listAddress, "Deutschland")
 	single := e.addSource("Einzeln", testAddress(1))
 	if src.Kind != model.LiveSourceList || src.ChannelCount != 3 || src.ChannelID != 0 || src.LastSync == nil ||
-		src.LastSync.Result != model.LiveSyncOK || src.Offer == nil || src.Offer.ChosenGroups != 1 || src.Origin != "http://198.51.100.9" {
+		src.LastSync.Result != model.LiveSyncOK || src.Offer == nil || src.Offer.Offered != 3 || src.Origin != "http://198.51.100.9" {
 		t.Fatalf("source %+v", src)
 	}
 	list, err := e.channels(t.Context(), nil, viewerSession(1, 1, 10))
@@ -166,12 +215,10 @@ func TestListFromAddress(t *testing.T) {
 	if got := names(list); strings.Join(got, ",") != "Alpen 1,Alpen zwei,Einzeln" {
 		t.Fatalf("channels %q", got)
 	}
-	// The groups are chosen through the channel list (package 14.4): «Übernehmen» numbers Alpen 1 and
-	// Alpen zwei from the list and Pay behind them (3), so the single channel comes after it (4).
+	// Alpen 1, Alpen zwei and Pay (off) are 1 to 3, so the single channel comes after them (4).
 	if list[2].ID != single.ChannelID || list[2].Number != 4 || list[0].Number != 1 || len(list[0].GroupIDs) != 1 || len(list[2].GroupIDs) != 0 {
 		t.Fatalf("numbers %+v", list)
 	}
-	// A group per chosen group of the list; «Deutschland» is not chosen and makes none.
 	if got := groupNames(t, e); got != "Schweiz:3" {
 		t.Fatalf("groups %s", got)
 	}
@@ -185,7 +232,7 @@ func TestListFromAddress(t *testing.T) {
 	}
 	if err := e.db.Read.QueryRow(`SELECT e.name || ':' || e.is_new || ':' || count(c.id) FROM live_source_entries AS e
 		LEFT JOIN live_channels AS c ON c.entry_id = e.id WHERE e.name = 'Atelier'`).Scan(&atelier); err != nil || atelier != "Atelier:0:0" {
-		t.Fatalf("entry of a disabled group: %q %v", atelier, err)
+		t.Fatalf("entry in no channel list: %q %v", atelier, err)
 	}
 	// Nothing of the list's secrets reaches an answer.
 	sources, err := e.s.ListSources(t.Context())
@@ -302,7 +349,7 @@ func TestListFile(t *testing.T) {
 	e.start()
 	name := "Datei"
 	src, err := e.s.CreateSourceFile(t.Context(), model.LiveSourceFile{Name: &name, File: strings.NewReader(tvList)})
-	if err != nil || src.Kind != model.LiveSourceList || src.Origin != "" || src.ChannelCount != 5 {
+	if err != nil || src.Kind != model.LiveSourceList || src.Origin != "" || src.Offer.Total != 5 || src.ChannelCount != 0 {
 		t.Fatalf("create: %+v %v", src, err)
 	}
 	var pe *model.LiveProbeError
@@ -396,7 +443,7 @@ func TestRefreshKeepsOwnSettings(t *testing.T) {
 	if got := e.s.channelOf(alpen1).groups; len(got) != 1 || got[0] != mine.ID {
 		t.Fatalf("alpen1 groups %v, want only «Meine»", got)
 	}
-	if r := read("id:xkt.example"); r.enabled || r.number != 20 {
+	if r := read("id:xkt.example"); r.enabled || r.number != 4 {
 		t.Fatalf("xkt %+v", r)
 	}
 	if r := read("id:alpen2.example"); r.name != "Alpen 2" {
@@ -422,7 +469,7 @@ func TestRefreshKeepsOwnSettings(t *testing.T) {
 	if res, err := e.s.RefreshSource(t.Context(), src.ID, false); err != nil || res.Changed != 1 {
 		t.Fatalf("back: %+v %v", res, err)
 	}
-	if r := read("id:xkt.example"); r.number != 20 || !r.enabled {
+	if r := read("id:xkt.example"); r.number != 4 || !r.enabled {
 		t.Fatalf("xkt back %+v", r)
 	}
 	// Missing for 14 days: removed.
@@ -485,8 +532,8 @@ func TestRefreshProtection(t *testing.T) {
 }
 
 // TestSyncGroups is D4 and D5 of package 10 with decision W-2 of concept 34: a sync changes no
-// viewers' group. New entries stay in the channel list, a renamed group keeps its channels and
-// their order, a deleted one does not come back; a new group of the source is not chosen and «neu»;
+// channel list. New entries stay with the source, a renamed list keeps its channels and their order, a
+// deleted one does not come back; a new group of the source is «neu»;
 // a channel the provider moves to another group keeps its groups and stays in the offer.
 func TestSyncGroups(t *testing.T) {
 	e := newEnv(t, false)
@@ -500,21 +547,16 @@ func TestSyncGroups(t *testing.T) {
 		t.Fatalf("groups %+v %v", groups, err)
 	}
 	swiss, german := groups[0], groups[1]
-	if _, err := e.s.UpdateGroup(ctx, swiss.ID, ptr("CH"), nil); err != nil {
-		t.Fatal(err)
-	}
+	e.changeLists(model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(swiss.ID), Name: ptr("CH")}},
+		DeletedGroupIDs: []int64{german.ID}})
 	if _, err := e.s.CreateGroup(ctx, "Kino"); err != nil { // the name of a group of the source to come
-		t.Fatal(err)
-	}
-	if err := e.s.DeleteGroup(ctx, german.ID); err != nil {
 		t.Fatal(err)
 	}
 	// Package 12 (D2): the administrator puts the last channel of CH first; the order stays.
 	before := groupOrder(t, e, swiss.ID)
 	last := before[len(before)-1]
-	if err := e.s.PlaceGroupChannels(ctx, swiss.ID, model.LiveGroupPlace{ChannelIDs: []int64{last}, Before: before[0], From: swiss.ID}); err != nil {
-		t.Fatal(err)
-	}
+	entryOf, _ := strconv.ParseInt(e.text(`SELECT entry_id FROM live_channels WHERE id = ?`, last), 10, 64)
+	e.changeLists(model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(swiss.ID), Order: entryRefs(entryOf)}}})
 	entry := func(id, group, name string) string {
 		return "#EXTINF:-1 tvg-id=\"" + id + "\" group-title=\"" + group + "\"," + name + "\nhttp://198.51.100.9/live/u/pw-FAKE/" + id + ".ts\n"
 	}
@@ -522,7 +564,7 @@ func TestSyncGroups(t *testing.T) {
 	next := strings.Replace(tvList, "group-title=\"Schweiz\",Alpen zwei", "group-title=\"Sport\",Alpen zwei", 1) +
 		entry("tlx", "Schweiz", "TLX") + entry("sport1", "Sport", "Sport 1") + entry("kino1", "Kino", "Kino 1") + entry("3tal", "Deutschland", "3tal")
 	a.set(listAddress, next)
-	if res, err := e.s.RefreshSource(ctx, src.ID, false); err != nil || res.Added != 4 || res.Changed != 1 || res.Offered != 0 {
+	if res, err := e.s.RefreshSource(ctx, src.ID, false); err != nil || res.Added != 4 || res.Changed != 1 {
 		t.Fatalf("sync: %+v %v", res, err)
 	}
 	// CH: Alpen 1, Alpen zwei (kept) and Pay; Kino stays without channel, the deleted «Deutschland»
@@ -538,8 +580,8 @@ func TestSyncGroups(t *testing.T) {
 		t.Fatalf("group in the source of Alpen zwei %q %v", title, err)
 	}
 	var sourceGroups string
-	if err := e.db.Read.QueryRow(`SELECT group_concat(title || '=' || chosen || is_new, ' ') FROM (SELECT * FROM live_source_groups ORDER BY id)`).Scan(&sourceGroups); err != nil ||
-		sourceGroups != "Schweiz=10 Deutschland=10 Sport=01 Kino=01" {
+	if err := e.db.Read.QueryRow(`SELECT group_concat(title || '=' || is_new, ' ') FROM (SELECT * FROM live_source_groups ORDER BY id)`).Scan(&sourceGroups); err != nil ||
+		sourceGroups != "Schweiz=0 Deutschland=0 Sport=1 Kino=1" {
 		t.Fatalf("groups of the source %q %v", sourceGroups, err)
 	}
 	// A second sync of the same list changes no group.
@@ -551,18 +593,20 @@ func TestSyncGroups(t *testing.T) {
 	}
 }
 
-// TestNumbersPastTheLast: a channel at 99999 does not stop the channels behind it; one without a
-// number of its own takes the lowest free number from 1 once none is left above the last.
+// TestNumbersPastTheLast: a channel at 99999 does not stop new ones; they take the lowest free
+// numbers from 1 once none is left above the last.
 func TestNumbersPastTheLast(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	a := e.answer()
 	list := "#EXTM3U\n" +
-		"#EXTINF:-1 tvg-chno=\"1\",Eins\nhttp://198.51.100.9/live/1.ts\n" +
-		"#EXTINF:-1 tvg-chno=\"99999\",Letzter\nhttp://198.51.100.9/live/99999.ts\n" +
-		"#EXTINF:-1,Neu A\nhttp://198.51.100.9/live/a.ts\n" + "#EXTINF:-1,Neu B\nhttp://198.51.100.9/live/b.ts\n"
+		"#EXTINF:-1 group-title=\"Alt\",Eins\nhttp://198.51.100.9/live/1.ts\n" +
+		"#EXTINF:-1 group-title=\"Alt\",Letzter\nhttp://198.51.100.9/live/99999.ts\n" +
+		"#EXTINF:-1 group-title=\"Neu\",Neu A\nhttp://198.51.100.9/live/a.ts\n" + "#EXTINF:-1 group-title=\"Neu\",Neu B\nhttp://198.51.100.9/live/b.ts\n"
 	a.set(listAddress, list)
-	if src := e.createList("Anbieter", listAddress, model.LiveSourceInput{}); src.ChannelCount != 4 {
+	src := e.createListWithout("Anbieter", listAddress, "Neu")
+	dbExec(t, e, `UPDATE live_channels SET number = 99999 WHERE name = 'Letzter'`)
+	if src = e.offerAll(src.ID, "Alt"); src.ChannelCount != 4 {
 		t.Fatalf("source %+v", src)
 	}
 	for name, want := range map[string]int{"Neu A": 2, "Neu B": 3} {

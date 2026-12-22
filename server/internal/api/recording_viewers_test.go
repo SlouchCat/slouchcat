@@ -102,7 +102,6 @@ func newRecordingEnv(t *testing.T) *recordingEnv {
 	upload := func(name, tvg string, host int) (source, channel int64) {
 		t.Helper()
 		body := "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\n" + name + "\r\n" +
-			"--registry\r\nContent-Disposition: form-data; name=\"take\"\r\n\r\nall\r\n" +
 			"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
 			"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n#EXTINF:-1 tvg-id=\"" + tvg + "\"," + name + "\n" +
 			"https://198.51.100." + strconv.Itoa(host) + "/eins.ts\n\r\n--registry--\r\n"
@@ -115,6 +114,7 @@ func newRecordingEnv(t *testing.T) *recordingEnv {
 			ID int64 `json:"id"`
 		}
 		decodeJSON(t, rec.Body.Bytes(), &created)
+		offerLiveList(t, e.h, created.ID)
 		if err := pf.f.DB.Read.QueryRow(`SELECT id FROM live_channels WHERE source_id = ?`, created.ID).Scan(&channel); err != nil {
 			t.Fatal(err)
 		}

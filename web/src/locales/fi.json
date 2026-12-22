@@ -7373,7 +7373,6 @@
         "groups_other": "{{count}} ryhmää",
         "xtream": "Tunnistettu: Xtream-tunnukset käyttäjälle {{username}}.",
         "guide": "Tunnistettu: ohjelmatiedot (XMLTV).",
-        "file": "{{name}} ({{size}}): palvelin lukee tiedoston kanavaluettelona, kun se lisätään.",
         "failed": "Tarkistus epäonnistui: palvelin ei voinut tarkistaa osoitetta.",
         "unreachable": "Ei tavoitettavissa: palvelin ei saa yhteyttä tähän osoitteeseen.",
         "timeout": "Aikakatkaisu: osoite ei vastaa ajoissa.",
@@ -7994,7 +7993,6 @@
         "listHintItem_one": "{{count, number}} kanava haulla ”{{query}}” lähteessä ”{{source}}”",
         "listHintItem_other": "{{count, number}} kanavaa haulla ”{{query}}” lähteessä ”{{source}}”",
         "cleanup": {
-          "title": "Lähteestä ”{{name}}” on tarjonnassa {{channels, number}} kanavaa ja {{groups, number}} ryhmää.",
           "titleChannels": "Lähteestä ”{{name}}” on tarjonnassa {{channels, number}} kanavaa.",
           "body": "Näin tapahtui ennen kanavaluetteloa: kaikki otettiin mukaan. Poista kanavaluettelossa kaikkien ryhmien valinta, valitse haluamasi ja ota käyttöön. Loput pysyvät kanavaluettelossa eivätkä maksa mitään.",
           "action": "Siivoa kanavaluettelossa"
@@ -8145,7 +8143,6 @@
           "openListLabel": "Avaa kanavaluettelo: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(valittu)",
           "sourceName": "Nimi lähteessä",
           "noGroup": "Ei missään ryhmässä: vain kohdassa ”Kaikki”.",
           "groupsHint": "Katsojat valitsevat kanavat ryhmittäin; kanava voi olla useassa. Uuden nimen kirjoittaminen luo ryhmän.",
@@ -8234,14 +8231,11 @@
         "no_source_list": "Tällä lähteellä ei ole kanavaluetteloa: yksittäinen osoite ja ohjelmalähde eivät tuo sellaista.",
         "live_list_changed": "Kanavaluettelo on sillä välin muuttunut, esimerkiksi synkronoinnin vuoksi. Esikatselu on laskettu uudelleen; tarkista se ja ota käyttöön vielä kerran.",
         "live_selection_changed": "Osumat ovat sillä välin muuttuneet. Valinta säilyy; tarkista määrä ja yritä uudelleen.",
-        "steps": "Luonnosta ei voitu ottaa käyttöön: jokin vaihe on virheellinen tai vaiheita on liikaa. Hylkää luonnos ja yritä uudelleen.",
         "filter": "Tämä suodatin ei toimi. Nollaa suodattimet ja yritä uudelleen.",
         "numberFrom": "”Numerot alkaen” on oltava kokonaisluku väliltä 1–99999.",
         "numbers_exceed_max": "Viimeinen numero olisi suurempi kuin 99999. Valitse pienempi ensimmäinen numero.",
-        "targets": "Valittua ryhmää ei enää ole. Valitse ryhmä uudelleen.",
         "change": "Valitse valinnalle täsmälleen yksi toiminto.",
         "groupGone": "Tätä ryhmää ei enää ole. Luettelo näyttää nykytilan.",
-        "position": "Tätä sijaa ei ole. Valitse sija väliltä 1–{{max, number}}.",
         "q": "Tämä haku ei toimi: enintään 200 merkkiä ja 10 sanaa.",
         "selection": "Tämä valinta ei toimi. Valitse uudelleen ja yritä vielä kerran."
       },

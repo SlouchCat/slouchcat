@@ -7113,7 +7113,6 @@
         "groups_other": "{{count}} 个分组",
         "xtream": "已识别：{{username}} 的 Xtream 账号。",
         "guide": "已识别：节目单（XMLTV）。",
-        "file": "{{name}}（{{size}}）：添加时，服务器会将此文件作为频道列表读取。",
         "failed": "检查失败：服务器无法检查此地址。",
         "unreachable": "无法访问：服务器无法连接到此地址。",
         "timeout": "超时：此地址没有及时响应。",
@@ -7698,7 +7697,6 @@
         "listHint": "未上架，但在频道列表中：<links/>",
         "listHintItem_other": "“{{source}}”中含“{{query}}”的 {{count, number}} 个频道",
         "cleanup": {
-          "title": "“{{name}}”有 {{channels, number}} 个频道和 {{groups, number}} 个分组已上架。",
           "titleChannels": "“{{name}}”有 {{channels, number}} 个频道已上架。",
           "body": "这是有频道列表之前的方式：全部导入。在频道列表中取消选择所有分组，选择需要的分组，然后应用。其余频道留在频道列表中，不占用任何资源。",
           "action": "在频道列表中整理"
@@ -7816,7 +7814,6 @@
           "openListLabel": "打开频道列表：{{name}}"
         },
         "channelDialog": {
-          "chosen": "（已选）",
           "sourceName": "来源中的名称",
           "noGroup": "不在任何分组中：仅在“全部”中。",
           "groupsHint": "观众按分组选择频道；一个频道可以属于多个分组。输入新名称即可创建分组。",
@@ -7899,14 +7896,11 @@
         "no_source_list": "此来源没有频道列表：单个地址和节目单来源不带频道列表。",
         "live_list_changed": "频道列表在此期间已更改，例如因为同步。预览已重新计算；请检查后再次应用。",
         "live_selection_changed": "结果在此期间已更改。选择保持不变；请检查数量后重试。",
-        "steps": "无法应用草稿：某个步骤无效，或步骤过多。请放弃草稿后重试。",
         "filter": "此筛选无效。请重置筛选后重试。",
         "numberFrom": "“起始编号”必须是 1 到 99999 之间的整数。",
         "numbers_exceed_max": "最后一个编号将大于 99999。请选择较小的起始编号。",
-        "targets": "某个已选分组已不存在。请重新选择分组。",
         "change": "请为所选项选择且仅选择一个操作。",
         "groupGone": "此分组已不存在。列表显示当前状态。",
-        "position": "此位置不存在。请选择 1 到 {{max, number}} 之间的位置。",
         "q": "此搜索无效：最多 200 个字符、10 个词。",
         "selection": "此选择无效。请重新选择后重试。"
       },

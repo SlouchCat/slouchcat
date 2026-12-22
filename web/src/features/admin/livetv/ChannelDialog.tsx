@@ -206,10 +206,7 @@ export function ChannelDialog({
           {channel.sourceGroupTitle && (
             <>
               <dt>{t('admin.tv.filter.facets.sourceGroup.title')}</dt>
-              <dd>
-                {channel.sourceGroupTitle}
-                {channel.sourceGroupChosen && ` ${t('admin.tv.channelList.channelDialog.chosen')}`}
-              </dd>
+              <dd>{channel.sourceGroupTitle}</dd>
             </>
           )}
         </dl>

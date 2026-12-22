@@ -827,11 +827,6 @@ type LiveService interface {
 	// model.ErrLiveSelectionChanged (a selection found another number inside the write)
 	// (package 3, groups 10, bulk 14.4).
 	UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (model.LiveChannelsResult, error)
-	// UpdateGroups, MoveGroup and DeleteGroups change groups in bulk (package 14.4):
-	// model.ErrNotFound (MoveGroup), *model.ValidationError (ids, position).
-	UpdateGroups(ctx context.Context, ids []int64, hidden bool) (int, error)
-	MoveGroup(ctx context.Context, groupID int64, position int) error
-	DeleteGroups(ctx context.Context, ids []int64, dryRun bool) (model.LiveGroupsDeleted, error)
 	// Channel lists in guided steps (concept 34, contract 1.62.0). model.ErrNotFound for an unknown
 	// source or list everywhere.
 	// SearchEntries answers the tiles of a source, ListSuggestions the suggestions for channel lists
@@ -858,30 +853,18 @@ type LiveService interface {
 	// SetGrantInterface moves the granted multicast groups of a source to another interface;
 	// *model.ValidationError (interface unknown_interface, no_grants).
 	SetGrantInterface(ctx context.Context, sourceID int64, name string) error
-	// ListSourceGroups, PreviewSourceList, ApplySourceList and MarkSourceEntriesSeen work on the
-	// channel list of a list or a login (package 14.3): model.ErrNotFound, model.ErrLiveNoSourceList,
-	// model.ErrLiveListChanged (apply, «nicht mehr als neu»), *model.ValidationError.
-	ListSourceGroups(ctx context.Context, sourceID int64, in model.LiveListGroupQuery) (model.LiveListGroupPage, error)
-	PreviewSourceList(ctx context.Context, sourceID int64, in model.LiveListQuery) (model.LiveListPage, error)
-	ApplySourceList(ctx context.Context, sourceID int64, in model.LiveListApply) (model.LiveListApplied, error)
+	// MarkSourceEntriesSeen is «Nicht mehr zeigen» on the channel list of a list or a login (package
+	// 14.3): model.ErrNotFound, model.ErrLiveNoSourceList, model.ErrLiveListChanged,
+	// *model.ValidationError.
 	MarkSourceEntriesSeen(ctx context.Context, sourceID int64, in model.LiveSeenInput) (int, error)
 	// DismissSyncReport closes the report of the last sync; model.ErrNotFound (package 14.4).
 	DismissSyncReport(ctx context.Context, sourceID int64) error
 	// Underway reports what is still prepared for new channels (package 14.3).
 	Underway(ctx context.Context) (model.LiveUnderway, error)
-	// ListGroups, CreateGroup, UpdateGroup, DeleteGroup and SetGroupOrder manage the channel groups
-	// (package 10; UpdateGroup renames or hides, package 12): model.ErrNotFound for an unknown group,
-	// *model.ValidationError (name, groupIds), *model.LiveFieldError (name taken, too_many_groups).
+	// ListGroups and CreateGroup read the channel lists for the choice of one and add an empty one
+	// (package 10): *model.ValidationError, *model.LiveFieldError (name taken, too_many_groups).
 	ListGroups(ctx context.Context) ([]model.LiveAdminGroup, error)
 	CreateGroup(ctx context.Context, name string) (model.LiveAdminGroup, error)
-	UpdateGroup(ctx context.Context, groupID int64, name *string, hidden *bool) (model.LiveAdminGroup, error)
-	DeleteGroup(ctx context.Context, groupID int64) error
-	SetGroupOrder(ctx context.Context, groupIDs []int64) error
-	// ListGroupChannels and PlaceGroupChannels read and set the order of the channels of a group
-	// (package 12): model.ErrNotFound for an unknown group, *model.ValidationError (channelIds,
-	// beforeChannelId).
-	ListGroupChannels(ctx context.Context, groupID int64) ([]model.LiveAdminChannel, error)
-	PlaceGroupChannels(ctx context.Context, groupID int64, in model.LiveGroupPlace) error
 	// Settings and UpdateSettings read and change the settings; *model.ValidationError (package 3,
 	// conversions 4, home networks 8).
 	Settings(ctx context.Context) (model.LiveSettings, error)

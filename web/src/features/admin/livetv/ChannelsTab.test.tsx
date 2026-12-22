@@ -53,7 +53,7 @@ const channel = (overrides: Partial<LiveAdminChannel> = {}): LiveAdminChannel =>
 });
 
 const channels: LiveAdminChannel[] = [
-  channel({ groupIds: [4], sourceGroupTitle: 'NORD | ALLGEMEIN', sourceGroupChosen: true }),
+  channel({ groupIds: [4], sourceGroupTitle: 'NORD | ALLGEMEIN' }),
   channel({ id: 12, sourceId: 2, sourceName: 'Zwei', name: 'Zwei', number: 2, enabled: false }),
   channel({
     id: 13,
@@ -67,8 +67,8 @@ const channels: LiveAdminChannel[] = [
 ];
 
 const groups: LiveAdminGroup[] = [
-  { id: 4, name: 'Nord', channelCount: 1, hidden: false, recreatedBy: 0 },
-  { id: 5, name: 'Sport', channelCount: 0, hidden: false, recreatedBy: 0 },
+  { id: 4, name: 'Nord', channelCount: 1, hidden: false },
+  { id: 5, name: 'Sport', channelCount: 0, hidden: false },
 ];
 
 /** A page of the search: the channels of `list` from the request's offset. */
@@ -699,7 +699,7 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
     const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
-    expect(within(dialog).getByText('NORD | ALLGEMEIN (gewählt)')).toBeVisible();
+    expect(within(dialog).getByText('NORD | ALLGEMEIN')).toBeVisible();
     expect(within(dialog).getByText('Anbieter Nord')).toBeVisible();
     await user.type(within(dialog).getByRole('textbox', { name: /^Eigener Name/ }), 'Eins plus');
     const number = within(dialog).getByRole('textbox', { name: /^Nummer/ });
@@ -741,7 +741,7 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     const { calls } = mockApi(
       routes({
         'POST /admin/live/groups': () =>
-          json({ id: 9, name: 'Kino', channelCount: 0, hidden: false, recreatedBy: 0 }, 201),
+          json({ id: 9, name: 'Kino', channelCount: 0, hidden: false }, 201),
         'PATCH /admin/live/channels/11': () => {
           tries += 1;
           return tries === 1
@@ -854,7 +854,7 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     const { calls } = mockApi(
       routes({
         'POST /admin/live/groups': () =>
-          json({ id: 9, name: 'Kino', channelCount: 0, hidden: false, recreatedBy: 0 }, 201),
+          json({ id: 9, name: 'Kino', channelCount: 0, hidden: false }, 201),
         'PATCH /admin/live/channels/11': () => problem(500, 'internal'),
       }),
     );
@@ -880,7 +880,6 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
       name: `Kanalliste ${String(index + 1).padStart(3, '0')}`,
       channelCount: 1,
       hidden: false,
-      recreatedBy: 0,
     }));
     mockApi(
       routes({
@@ -950,10 +949,6 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
                   keepWarm: 0,
                   favorites: 0,
                   favoriteProfiles: 0,
-                  droppedGroups: [],
-                  droppedGroupsCount: 0,
-                  exceptions: [],
-                  exceptionsCount: 0,
                   keptNames: 0,
                   keptMappings: 0,
                   remaining: [{ sourceId: 2, sourceName: 'Anbieter Süd', channels: 0, groups: [] }],
@@ -1006,10 +1001,6 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
                   keepWarm: 0,
                   favorites: 2,
                   favoriteProfiles: 1,
-                  droppedGroups: [],
-                  droppedGroupsCount: 0,
-                  exceptions: [],
-                  exceptionsCount: 0,
                   keptNames: 0,
                   keptMappings: 0,
                   remaining: [{ sourceId: 2, sourceName: 'Anbieter Süd', channels: 0, groups: [] }],
@@ -1092,9 +1083,6 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
                 offer: {
                   total: 24903,
                   offered: 24903,
-                  chosenGroups: 0,
-                  markedGroups: 0,
-                  singles: 0,
                   newGroups: 0,
                   newEntries: 0,
                 },
@@ -1106,7 +1094,7 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     renderApp('/admin/tv?tab=sender');
     expect(
       await screen.findByText(
-        /^Von «Anbieter Nord» sind 24.903 Kanäle und 0 Kanallisten im Fernsehen\.$/,
+        /^Von «Anbieter Nord» sind 24.903 Kanäle im Fernsehen\.$/,
       ),
     ).toBeVisible();
     expect(screen.getByRole('link', { name: 'Kanallisten aufräumen' })).toHaveAttribute(

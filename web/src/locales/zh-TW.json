@@ -7113,7 +7113,6 @@
         "groups_other": "{{count}} 個群組",
         "xtream": "已辨識：{{username}} 的 Xtream 帳號。",
         "guide": "已辨識：節目表（XMLTV）。",
-        "file": "{{name}}（{{size}}）：新增時，伺服器會將此檔案當作頻道目錄讀取。",
         "failed": "檢查失敗：伺服器無法檢查這個位址。",
         "unreachable": "無法連線：伺服器無法連線到這個位址。",
         "timeout": "逾時：這個位址沒有及時回應。",
@@ -7698,7 +7697,6 @@
         "listHint": "不在頻道清單中，但在頻道目錄中：<links/>",
         "listHintItem_other": "「{{source}}」中含「{{query}}」的 {{count, number}} 個頻道",
         "cleanup": {
-          "title": "「{{name}}」有 {{channels, number}} 個頻道和 {{groups, number}} 個群組在頻道清單中。",
           "titleChannels": "「{{name}}」有 {{channels, number}} 個頻道在頻道清單中。",
           "body": "這是頻道目錄推出前的做法：全部加入。請在頻道目錄中取消選擇所有群組，再選擇想要的群組並套用。其餘頻道會留在頻道目錄中，不會佔用任何資源。",
           "action": "在頻道目錄中整理"
@@ -7816,7 +7814,6 @@
           "openListLabel": "開啟頻道目錄：{{name}}"
         },
         "channelDialog": {
-          "chosen": "（已選）",
           "sourceName": "來源中的名稱",
           "noGroup": "不在任何群組：僅在「全部」中。",
           "groupsHint": "觀眾依群組選擇頻道；一個頻道可以屬於多個群組。輸入新名稱即可建立群組。",
@@ -7899,14 +7896,11 @@
         "no_source_list": "這個來源沒有頻道目錄：單一位址和節目表來源不會提供頻道目錄。",
         "live_list_changed": "頻道目錄在此期間已變更，例如因為同步。預覽已重新計算；請檢查後再套用一次。",
         "live_selection_changed": "結果在此期間已變更。選取會保留；請檢查數量後再試一次。",
-        "steps": "無法套用草稿：有步驟無效，或步驟過多。請捨棄草稿後再試一次。",
         "filter": "這個篩選條件無法使用。請重設篩選條件後再試一次。",
         "numberFrom": "「編號起始」必須是 1 到 99999 的整數。",
         "numbers_exceed_max": "最後一個編號會大於 99999。請選擇較小的起始編號。",
-        "targets": "已選的群組已不存在。請重新選擇群組。",
         "change": "請為選取項目選擇一個動作。",
         "groupGone": "這個群組已不存在。清單顯示的是目前狀態。",
-        "position": "這個位置不存在。請選擇 1 到 {{max, number}} 之間的位置。",
         "q": "這個搜尋無法使用：最多 200 個字元和 10 個字詞。",
         "selection": "這個選取無法使用。請重新選擇後再試一次。"
       },

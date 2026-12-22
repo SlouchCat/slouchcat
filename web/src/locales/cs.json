@@ -7893,7 +7893,6 @@
         "groups_other": "{{count}} skupin",
         "xtream": "Rozpoznáno: přístup Xtream pro {{username}}.",
         "guide": "Rozpoznáno: programová data (XMLTV).",
-        "file": "{{name}} ({{size}}): server soubor při přidání načte jako seznam kanálů.",
         "failed": "Ověření se nezdařilo: server adresu nemohl ověřit.",
         "unreachable": "Nedostupné: server k této adrese nezíská spojení.",
         "timeout": "Vypršel čas: adresa neodpovídá včas.",
@@ -8586,7 +8585,6 @@
         "listHintItem_many": "{{count, number}} kanálu s „{{query}}“ u zdroje „{{source}}“",
         "listHintItem_other": "{{count, number}} kanálů s „{{query}}“ u zdroje „{{source}}“",
         "cleanup": {
-          "title": "Ze zdroje „{{name}}“ je v nabídce {{channels, number}} kanálů a {{groups, number}} skupin.",
           "titleChannels": "Ze zdroje „{{name}}“ je v nabídce {{channels, number}} kanálů.",
           "body": "Tak to fungovalo před seznamem kanálů: vše dovnitř. V seznamu kanálů zrušte výběr všech skupin, vyberte ty, které chcete, a převezměte je. Zbytek zůstane v seznamu kanálů a nic nestojí.",
           "action": "Uklidit v seznamu kanálů"
@@ -8803,7 +8801,6 @@
           "openListLabel": "Otevřít seznam kanálů: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(vybráno)",
           "sourceName": "Název ve zdroji",
           "noGroup": "Bez skupiny: jen ve „Vše“.",
           "groupsHint": "Diváci vybírají kanály podle skupiny; kanál může být ve více skupinách. Zadáním nového názvu se skupina vytvoří.",
@@ -8904,14 +8901,11 @@
         "no_source_list": "Tento zdroj nemá seznam kanálů: jednotlivá adresa a programový zdroj žádný nepřinášejí.",
         "live_list_changed": "Seznam kanálů se mezitím změnil, například synchronizací. Náhled byl přepočítán; zkontrolujte ho a převezměte znovu.",
         "live_selection_changed": "Nalezené položky se mezitím změnily. Výběr zůstává; zkontrolujte počet a zkuste změnu znovu.",
-        "steps": "Koncept nešlo použít: některý krok je neplatný, nebo jich je příliš mnoho. Zahoďte ho a zkuste to znovu.",
         "filter": "Tento filtr nefunguje. Zrušte filtry a zkuste to znovu.",
         "numberFrom": "„Čísla od“ musí být celé číslo od 1 do 99999.",
         "numbers_exceed_max": "Poslední číslo by bylo větší než 99999. Zvolte menší první číslo.",
-        "targets": "Některá vybraná skupina už neexistuje. Vyberte skupinu znovu.",
         "change": "Zvolte pro výběr právě jednu akci.",
         "groupGone": "Tato skupina už neexistuje. Seznam ukazuje aktuální stav.",
-        "position": "Tato pozice neexistuje. Zvolte pozici od 1 do {{max, number}}.",
         "q": "Toto hledání nefunguje: nejvýše 200 znaků a 10 slov.",
         "selection": "Tento výběr nefunguje. Vyberte znovu a zkuste to ještě jednou."
       },

@@ -7373,7 +7373,6 @@
         "groups_other": "{{count}} grup",
         "xtream": "Tanındı: {{username}} için bir Xtream girişi.",
         "guide": "Tanındı: program verileri (XMLTV).",
-        "file": "{{name}} ({{size}}): sunucu dosyayı eklenirken kanal listesi olarak okur.",
         "failed": "Denetim başarısız: sunucu adresi denetleyemedi.",
         "unreachable": "Ulaşılamıyor: sunucu bu adrese bağlanamıyor.",
         "timeout": "Zaman aşımı: adres zamanında yanıt vermiyor.",
@@ -7994,7 +7993,6 @@
         "listHintItem_one": "“{{source}}” kaynağında “{{query}}” geçen {{count, number}} kanal",
         "listHintItem_other": "“{{source}}” kaynağında “{{query}}” geçen {{count, number}} kanal",
         "cleanup": {
-          "title": "“{{name}}” kaynağının {{channels, number}} kanalı ve {{groups, number}} grubu katalogda.",
           "titleChannels": "“{{name}}” kaynağının {{channels, number}} kanalı katalogda.",
           "body": "Kanal listesinden önce böyle oluyordu: her şey içeri alınıyordu. Kanal listesinde tüm grupların seçimini kaldırın, istediklerinizi seçin ve uygulayın. Gerisi kanal listesinde kalır ve hiçbir şeye mal olmaz.",
           "action": "Kanal listesinde düzenle"
@@ -8145,7 +8143,6 @@
           "openListLabel": "Kanal listesini aç: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(seçili)",
           "sourceName": "Kaynaktaki ad",
           "noGroup": "Hiçbir grupta değil: yalnızca “Tümü” içinde.",
           "groupsHint": "İzleyiciler kanalları grupla seçer; bir kanal birden çok grupta olabilir. Yeni bir ad yazmak grubu oluşturur.",
@@ -8234,14 +8231,11 @@
         "no_source_list": "Bu kaynağın kanal listesi yok: tek bir adres ve bir program kaynağı kanal listesi getirmez.",
         "live_list_changed": "Bu arada kanal listesi, örneğin bir eşitleme nedeniyle, değişti. Önizleme yeniden hesaplandı; denetleyin ve bir kez daha uygulayın.",
         "live_selection_changed": "Bu arada eşleşmeler değişti. Seçim korunur; sayıyı denetleyin ve değişikliği yeniden deneyin.",
-        "steps": "Taslak uygulanamadı: bir adım geçersiz ya da çok fazla adım var. Taslağı atıp yeniden deneyin.",
         "filter": "Bu filtre çalışmıyor. Filtreleri sıfırlayıp yeniden deneyin.",
         "numberFrom": "“Başlangıç numarası” 1 ile 99999 arasında bir tam sayı olmalıdır.",
         "numbers_exceed_max": "Son numara 99999’dan büyük olurdu. Daha küçük bir ilk numara seçin.",
-        "targets": "Seçili bir grup artık yok. Grubu yeniden seçin.",
         "change": "Seçim için tam olarak bir işlem seçin.",
         "groupGone": "Bu grup artık yok. Liste güncel durumu gösterir.",
-        "position": "Böyle bir sıra yok. 1 ile {{max, number}} arasında bir sıra seçin.",
         "q": "Bu arama çalışmıyor: en fazla 200 karakter ve 10 sözcük.",
         "selection": "Bu seçim çalışmıyor. Yeniden seçip bir kez daha deneyin."
       },

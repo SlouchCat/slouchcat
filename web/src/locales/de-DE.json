@@ -824,7 +824,6 @@
         "listHintItem_one": "{{count, number}} Kanal mit „{{query}}“ bei „{{source}}“",
         "listHintItem_other": "{{count, number}} Kanäle mit „{{query}}“ bei „{{source}}“",
         "cleanup": {
-          "title": "Von „{{name}}“ sind {{channels, number}} Kanäle und {{groups, number}} Kanallisten im Fernsehen.",
           "titleChannels": "Von „{{name}}“ sind {{channels, number}} Kanäle im Fernsehen.",
           "body": "So viele Kanäle machen das Umschalten und den Programmführer unübersichtlich. Lösche unter „Kanallisten“, was du nicht brauchst; die Kanäle bleiben beim Anbieter und kosten nichts."
         },
@@ -900,7 +899,6 @@
         }
       },
       "listErrors": {
-        "steps": "Der Entwurf ließ sich nicht anwenden: Ein Schritt ist ungültig, oder es sind zu viele. Verwirf ihn und versuch es noch einmal.",
         "numberFrom": "„Nummern ab“ muss eine ganze Zahl von 1 bis 99999 sein.",
         "numbers_exceed_max": "Die letzte Nummer wäre größer als 99999. Wähle eine kleinere erste Nummer."
       },

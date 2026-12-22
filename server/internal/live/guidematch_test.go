@@ -278,7 +278,7 @@ func TestMatchEntriesAsLoad(t *testing.T) {
 			for address, body := range map[string]string{listA: files["/a.xml"], listB: files["/b.xml"], listAddress: channels} {
 				a.set(address, body)
 			}
-			e.createList("Liste", listAddress, model.LiveSourceInput{Choose: true})
+			e.createSource("Liste", listAddress, model.LiveSourceInput{})
 			single := e.addSource("Heim", testAddress(1)).ChannelID
 			source, nameOf := map[string]int64{}, map[int64]string{}
 			for i, name := range []string{"A", "B"}[:tc.guides] {

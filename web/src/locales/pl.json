@@ -7893,7 +7893,6 @@
         "groups_other": "{{count}} grupy",
         "xtream": "Rozpoznano: dostęp Xtream dla użytkownika {{username}}.",
         "guide": "Rozpoznano: dane programu (XMLTV).",
-        "file": "{{name}} ({{size}}): serwer odczyta plik jako listę kanałów przy dodawaniu.",
         "failed": "Sprawdzanie nie powiodło się: serwer nie mógł sprawdzić adresu.",
         "unreachable": "Nieosiągalny: serwer nie może połączyć się z tym adresem.",
         "timeout": "Przekroczono czas: adres nie odpowiada na czas.",
@@ -8586,7 +8585,6 @@
         "listHintItem_many": "{{count, number}} kanałów z „{{query}}” w źródle „{{source}}”",
         "listHintItem_other": "{{count, number}} kanału z „{{query}}” w źródle „{{source}}”",
         "cleanup": {
-          "title": "Źródło „{{name}}” ma w ofercie kanałów: {{channels, number}}, grup: {{groups, number}}.",
           "titleChannels": "Źródło „{{name}}” ma w ofercie kanałów: {{channels, number}}.",
           "body": "Tak to wyglądało przed listą kanałów: wszystko trafiało do oferty. Na liście kanałów odznacz wszystkie grupy, wybierz te, które chcesz, i zastosuj. Reszta zostaje na liście kanałów i nic nie kosztuje.",
           "action": "Uporządkuj na liście kanałów"
@@ -8803,7 +8801,6 @@
           "openListLabel": "Otwórz listę kanałów: {{name}}"
         },
         "channelDialog": {
-          "chosen": "(wybrana)",
           "sourceName": "Nazwa w źródle",
           "noGroup": "Bez grupy: tylko w „Wszystkie”.",
           "groupsHint": "Widzowie wybierają kanały według grupy; kanał może należeć do kilku. Wpisanie nowej nazwy tworzy grupę.",
@@ -8904,14 +8901,11 @@
         "no_source_list": "To źródło nie ma listy kanałów: pojedynczy adres i źródło programu jej nie przynoszą.",
         "live_list_changed": "W międzyczasie lista kanałów się zmieniła, na przykład przez synchronizację. Podgląd został obliczony na nowo; sprawdź go i zastosuj jeszcze raz.",
         "live_selection_changed": "W międzyczasie zmieniły się wyniki. Wybór zostaje; sprawdź liczbę i powtórz zmianę.",
-        "steps": "Nie udało się zastosować wersji roboczej: któryś krok jest nieprawidłowy albo kroków jest zbyt wiele. Odrzuć ją i spróbuj ponownie.",
         "filter": "Ten filtr nie działa. Zresetuj filtry i spróbuj ponownie.",
         "numberFrom": "„Numery od” musi być liczbą całkowitą od 1 do 99999.",
         "numbers_exceed_max": "Ostatni numer byłby większy niż 99999. Wybierz mniejszy pierwszy numer.",
-        "targets": "Wybrana grupa już nie istnieje. Wybierz grupę ponownie.",
         "change": "Wybierz dokładnie jedno działanie dla wyboru.",
         "groupGone": "Tej grupy już nie ma. Lista pokazuje aktualny stan.",
-        "position": "Takiej pozycji nie ma. Wybierz pozycję od 1 do {{max, number}}.",
         "q": "To wyszukiwanie nie działa: najwyżej 200 znaków i 10 słów.",
         "selection": "Ten wybór nie działa. Wybierz ponownie i spróbuj jeszcze raz."
       },

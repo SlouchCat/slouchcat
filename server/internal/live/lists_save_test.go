@@ -91,7 +91,7 @@ func stored(t *testing.T, e *env) string {
 		`SELECT group_id || ':' || channel_id || ':' || position AS v FROM live_channel_groups ORDER BY group_id, channel_id`,
 		`SELECT profile_id || ':' || channel_id AS v FROM live_favorites ORDER BY profile_id, channel_id`,
 		`SELECT id || ':' || is_new || ':' || coalesce(kept_own_name, '') || ':' || coalesce(kept_epg_channel_id, '') AS v FROM live_source_entries ORDER BY id`,
-		`SELECT id || ':' || is_new || ':' || coalesce(group_id, 0) || ':' || coalesce(group_name, '') AS v FROM live_source_groups ORDER BY id`,
+		`SELECT id || ':' || is_new AS v FROM live_source_groups ORDER BY id`,
 		`SELECT id || ':' || list_version || ':' || coalesce(setup, '') AS v FROM live_sources ORDER BY id`,
 		`SELECT id || ':' || coalesce(channel_id, 0) AS v FROM recordings ORDER BY id`,
 		`SELECT id || ':' || coalesce(channel_id, 0) AS v FROM recording_rules ORDER BY id`,
@@ -157,7 +157,7 @@ func TestSaveListsLastList(t *testing.T) {
 	res := saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Remove: entryRefs(104)})
 	f := res.Removal
 	if res.Removed != 1 || f == nil || f.Favorites != 1 || f.FavoriteProfiles != 1 || f.RecordingRules != 1 || f.Recordings != 1 ||
-		f.KeptNames != 1 || f.KeptMappings != 1 || f.KeepWarm != 1 || f.DroppedGroupsCount != 0 {
+		f.KeptNames != 1 || f.KeptMappings != 1 || f.KeepWarm != 1 {
 		t.Fatalf("facts: %+v", f)
 	}
 	if got := listVersion(t, e, 1); got != version+1 {
@@ -572,12 +572,6 @@ func TestDraftKeepsOut(t *testing.T) {
 			}
 		}
 	}
-	if err := e.s.PlaceGroupChannels(ctx, 20, model.LiveGroupPlace{ChannelIDs: []int64{1100}}); err != nil {
-		t.Errorf("placed: %v", err)
-	}
-	if _, err := apply(t, e, model.LiveListApply{Steps: []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{501}}}}); fieldCode(err) != "steps/invalid_value" {
-		t.Errorf("applied: %v", err)
-	}
 	for _, r := range []model.LiveEntryRef{singleRef, {EntryID: 501}} {
 		if _, err := e.s.SaveLists(ctx, model.LiveListsSave{Changes: model.LiveListChanges{Lists: []model.LiveListChange{
 			{LiveListKey: inList(20), Add: []model.LiveEntryRef{r}}}}}); fieldCode(err) != "changes/invalid_value" {
@@ -680,16 +674,6 @@ func TestSaveListsAbandoned(t *testing.T) {
 		Lists: []model.LiveListChange{{LiveListKey: inList(21), Add: entryRefs(501)}}}})
 	if err != nil || res.Added != 1 || ctx.Err() == nil {
 		t.Fatalf("saved: %+v %v, request %v", res, err, ctx.Err())
-	}
-	wantFollowUps(t, e)
-}
-
-// TestApplyAbandoned is the same for «Übernehmen» of the channel list.
-func TestApplyAbandoned(t *testing.T) {
-	e, ctx := abandonedSave(t)
-	res, err := e.s.ApplySourceList(ctx, 1, model.LiveListApply{Steps: []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{501}}}})
-	if err != nil || res.Added != 1 {
-		t.Fatalf("applied: %+v %v", res, err)
 	}
 	wantFollowUps(t, e)
 }

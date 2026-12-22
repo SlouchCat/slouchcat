@@ -92,21 +92,18 @@ func (e *env) offerNew(sourceID int64) {
 }
 
 // TestSyncOffersNothing is decision W-2 of concept 34: a sync brings nothing into the offer by
-// itself. A new entry of a group the source had from the start, also one still marked as chosen,
-// stays in the channel list, «neu»; the report names it; the viewers' groups stay and no load of
+// itself. A new entry of a group the source had from the start,
+// stays with the source, «neu»; the report names it; the channel lists stay and no load of
 // programme data is queued.
 func TestSyncOffersNothing(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	e.answer().set(listAddress, tvList)
 	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
-	if got := e.text(`SELECT chosen FROM live_source_groups WHERE title = 'Schweiz'`); got != "1" {
-		t.Fatalf("«Schweiz» chosen %s, want 1 (Alles übernehmen)", got)
-	}
 	groups, channels := groupNames(t, e), e.text(`SELECT count(*) FROM live_channels`)
 	e.s.o.queue = jobs.NewQueue(e.db.Write, time.Now)
 	res := e.refresh(src.ID, tvList+syncList("Schweiz/TLX/30", "Schweiz/TLY"))
-	if res.Added != 2 || res.Offered != 0 || res.Changed != 0 {
+	if res.Added != 2 || res.Changed != 0 {
 		t.Fatalf("sync %+v", res)
 	}
 	if got := e.text(`SELECT group_concat(name || ':' || is_new, ' ') FROM (SELECT * FROM live_source_entries WHERE name IN ('TLX', 'TLY') ORDER BY id)`); got != "TLX:1 TLY:1" {
@@ -115,7 +112,7 @@ func TestSyncOffersNothing(t *testing.T) {
 	if got := e.text(`SELECT count(*) FROM live_channels`); got != channels || groupNames(t, e) != groups {
 		t.Fatalf("%s channels in %s, want %s in %s", got, groupNames(t, e), channels, groups)
 	}
-	if r := e.report(src.ID); r == nil || r.NewChosen != nil || r.NewMarked == nil || r.NewMarked.Channels != 2 {
+	if r := e.report(src.ID); r == nil || r.NewMarked == nil || r.NewMarked.Channels != 2 {
 		t.Fatalf("report %+v", r)
 	}
 	if got := e.text(`SELECT count(*) FROM jobs WHERE type = ?`, JobEpgLoad); got != "0" {
@@ -123,9 +120,9 @@ func TestSyncOffersNothing(t *testing.T) {
 	}
 }
 
-// TestSyncKeepsExceptions: an entry of a chosen group taken out of the offer does not come back,
+// TestSyncKeepsTakenOut: an entry taken out of television does not come back,
 // also when the source changes it.
-func TestSyncKeepsExceptions(t *testing.T) {
+func TestSyncKeepsTakenOut(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	e.answer().set(listAddress, tvList)
@@ -133,21 +130,21 @@ func TestSyncKeepsExceptions(t *testing.T) {
 	if _, err := e.db.Write.Exec(`DELETE FROM live_channels WHERE name = 'Alpen zwei'`); err != nil {
 		t.Fatal(err)
 	}
-	if res := e.refresh(src.ID, tvList); res.Added+res.Changed+res.Offered != 0 {
+	if res := e.refresh(src.ID, tvList); res.Added+res.Changed != 0 {
 		t.Fatalf("same list: %+v", res)
 	}
 	res := e.refresh(src.ID, strings.Replace(tvList, "Alpen zwei", "Alpen 2", 1))
-	if res.Changed != 1 || res.Offered != 0 {
+	if res.Changed != 1 {
 		t.Fatalf("changed entry: %+v", res)
 	}
 	if got := e.text(`SELECT e.name || ':' || e.is_new || ':' || count(c.id) FROM live_source_entries AS e
 		LEFT JOIN live_channels AS c ON c.entry_id = e.id WHERE e.source_key = 'id:alpen2.example'`); got != "Alpen 2:0:0" {
-		t.Fatalf("exception %s", got)
+		t.Fatalf("entry taken out %s", got)
 	}
 }
 
-// TestSyncMarkedGroupDoesNotFollow: a new entry of a group that is not chosen but has entries in the
-// offer («teils markiert») stays in the channel list, «neu».
+// TestSyncMarkedGroupDoesNotFollow: a new entry of a group with entries in television stays with the
+// source, «neu».
 func TestSyncMarkedGroupDoesNotFollow(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
@@ -155,19 +152,19 @@ func TestSyncMarkedGroupDoesNotFollow(t *testing.T) {
 	src := e.createListWithout("Anbieter", listAddress, "Deutschland")
 	e.offerByName("XKT")
 	res := e.refresh(src.ID, tvList+syncList("Deutschland/3tal"))
-	if res.Added != 1 || res.Offered != 0 {
+	if res.Added != 1 {
 		t.Fatalf("sync %+v", res)
 	}
 	if got := e.text(`SELECT e.is_new || ':' || count(c.id) FROM live_source_entries AS e LEFT JOIN live_channels AS c ON c.entry_id = e.id
 		WHERE e.name = '3tal'`); got != "1:0" {
 		t.Fatalf("3tal %s", got)
 	}
-	if r := e.report(src.ID); r == nil || r.NewMarked == nil || r.NewMarked.Channels != 1 || r.NewChosen != nil || r.NewOther != nil {
+	if r := e.report(src.ID); r == nil || r.NewMarked == nil || r.NewMarked.Channels != 1 || r.NewOther != nil {
 		t.Fatalf("report %+v", r)
 	}
 }
 
-// TestSyncNewGroupOnlyInList: a new group of the source is «neu» and not chosen, its entries are «neu»
+// TestSyncNewGroupOnlyInList: a new group of the source is «neu», its entries are «neu»
 // and nothing comes into the offer.
 func TestSyncNewGroupOnlyInList(t *testing.T) {
 	e := newEnv(t, false)
@@ -176,10 +173,10 @@ func TestSyncNewGroupOnlyInList(t *testing.T) {
 	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
 	groups := groupNames(t, e)
 	res := e.refresh(src.ID, tvList+syncList("Kino/Kino 1", "Kino/Kino 2"))
-	if res.Added != 2 || res.Offered != 0 {
+	if res.Added != 2 {
 		t.Fatalf("sync %+v", res)
 	}
-	if got := e.text(`SELECT chosen || ':' || is_new || ':' || coalesce(group_id, '-') || ':' || coalesce(group_name, '-') FROM live_source_groups WHERE title = 'Kino'`); got != "0:1:-:-" {
+	if got := e.text(`SELECT is_new FROM live_source_groups WHERE title = 'Kino'`); got != "1" {
 		t.Fatalf("new group %s", got)
 	}
 	if got := e.text(`SELECT group_concat(e.is_new, '') || ':' || count(c.id) FROM live_source_entries AS e
@@ -191,8 +188,8 @@ func TestSyncNewGroupOnlyInList(t *testing.T) {
 	}
 }
 
-// TestSyncKeepsDeletedGroups: a sync with new entries of a group whose viewers' group was deleted
-// makes no group again (concept 34, W-2).
+// TestSyncKeepsDeletedGroups: a sync with new entries of a group whose channel list was deleted
+// makes no list again (concept 34, W-2).
 func TestSyncKeepsDeletedGroups(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
@@ -204,12 +201,8 @@ func TestSyncKeepsDeletedGroups(t *testing.T) {
 	if err != nil || len(groups) != 3 {
 		t.Fatalf("groups %+v %v", groups, err)
 	}
-	for _, g := range groups[:2] {
-		if err := e.s.DeleteGroup(ctx, g.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if res := e.refresh(src.ID, first+syncList("Schweiz/TLX", "Deutschland/3tal", "Sport/Sport 2")); res.Added != 3 || res.Offered != 0 {
+	e.changeLists(model.LiveListChanges{DeletedGroupIDs: []int64{groups[0].ID, groups[1].ID}})
+	if res := e.refresh(src.ID, first+syncList("Schweiz/TLX", "Deutschland/3tal", "Sport/Sport 2")); res.Added != 3 {
 		t.Fatalf("sync %+v", res)
 	}
 	if got := groupNames(t, e); got != "Sport:1" {
@@ -267,7 +260,7 @@ func TestSyncProtectionCountsWholeList(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	e.answer().set(listAddress, tvList)
-	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{Choose: true})
+	src := e.createSource("Anbieter", listAddress, model.LiveSourceInput{})
 	if src.ChannelCount != 0 {
 		t.Fatalf("source %+v", src)
 	}
@@ -341,7 +334,7 @@ func TestSyncReport(t *testing.T) {
 	if r := e.report(src.ID); r != nil {
 		t.Fatalf("report after the first read %+v", r)
 	}
-	e.offerByName("XKT") // «Deutschland» is partly marked
+	e.offerByName("XKT") // a channel of «Deutschland» is in television
 	without := strings.Replace(tvList, "#EXTINF:-1 group-title=\"Deutschland\",Atelier\nhttp://198.51.100.9/live/u/pw-FAKE/21.ts\n", "", 1)
 	list := without + syncList("Kino/Kino 1", "Musik/Musik 1", "Schweiz/TLX", "Deutschland/3tal", "Deutschland/Falke", "Kino/Kino 2",
 		"N1/N1 a", "N2/N2 a", "N2/N2 b", "N3/N3 a", "N4/N4 a", "N5/N5 a")
@@ -379,53 +372,25 @@ func TestSyncReport(t *testing.T) {
 	}
 }
 
-// TestCreateSourceTakeAllOrChoose: «Alles übernehmen» chooses every group (but the disabled ones)
-// and brings all their entries in, each into the group of its suggested name (an existing one
-// without regard to case, else a new one); «Auswählen …» chooses nothing and brings nothing in.
-// Nothing is «neu» either way, also for a list from a file.
-func TestCreateSourceTakeAllOrChoose(t *testing.T) {
+// TestCreateSourceOffersNothing: the first read of a list, from an address or a file, brings nothing into
+// television, makes no channel list and marks nothing «neu».
+func TestCreateSourceOffersNothing(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
-	ctx := t.Context()
-	if _, err := e.s.CreateGroup(ctx, "sport alpin"); err != nil {
-		t.Fatal(err)
-	}
 	list := syncList("CH| SPORT ALPIN/Alpin 1/1", "CH| SPORT ALPIN/Alpin 2/2", "DE| KINO HD/Kino 1/3", "/Ohne Gruppe/4")
 	e.answer().set(listAddress, list)
-	all := e.createList("Alles", listAddress, model.LiveSourceInput{})
-	if all.ChannelCount != 4 {
-		t.Fatalf("take all: %+v", all)
-	}
-	if got := groupNames(t, e); got != "sport alpin:2,Kino HD:1" {
-		t.Fatalf("groups %s", got)
-	}
-	if got := e.text(`SELECT group_concat(title || '=' || chosen || is_new || ':' || coalesce(group_name, '-'), ' ') FROM
-		(SELECT * FROM live_source_groups WHERE source_id = ? ORDER BY id)`, all.ID); got != "CH| SPORT ALPIN=10:Sport Alpin DE| KINO HD=10:Kino HD =10:-" {
-		t.Fatalf("groups of the source %s", got)
-	}
-
-	e.answer().set("http://198.51.100.9/zwei.m3u", list)
-	choose := e.createList("Auswahl", "http://198.51.100.9/zwei.m3u", model.LiveSourceInput{Choose: true})
-	if choose.ChannelCount != 0 {
-		t.Fatalf("choose: %+v", choose)
-	}
-	if got := e.text(`SELECT group_concat(chosen || is_new, ' ') FROM live_source_groups WHERE source_id = ?`, choose.ID); got != "00 00 00" {
-		t.Fatalf("groups of the source %s", got)
-	}
-	if got := e.text(`SELECT count(*) || ':' || sum(is_new) FROM live_source_entries WHERE source_id = ?`, choose.ID); got != "4:0" {
-		t.Fatalf("entries %s", got)
-	}
-	if got := groupNames(t, e); got != "sport alpin:2,Kino HD:1" {
-		t.Fatalf("groups after «Auswählen» %s", got)
-	}
-
 	name := "Datei"
-	file, err := e.s.CreateSourceFile(ctx, model.LiveSourceFile{Name: &name, File: strings.NewReader(list), Choose: true})
-	if err != nil || file.ChannelCount != 0 {
-		t.Fatalf("file: %+v %v", file, err)
+	file, err := e.s.CreateSourceFile(t.Context(), model.LiveSourceFile{Name: &name, File: strings.NewReader(list)})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := e.text(`SELECT sum(is_new) + (SELECT sum(chosen + is_new) FROM live_source_groups WHERE source_id = ?) FROM live_source_entries WHERE source_id = ?`, file.ID, file.ID); got != "0" {
-		t.Fatalf("file: chosen or «neu» %s", got)
+	for _, src := range []model.LiveSource{e.createSource("Adresse", listAddress, model.LiveSourceInput{}), file} {
+		if src.ChannelCount != 0 || src.Offer == nil || *src.Offer != (model.LiveSourceOffer{Total: 4}) {
+			t.Errorf("%s: %+v, offer %+v", src.Name, src, src.Offer)
+		}
+	}
+	if got := groupNames(t, e); got != "" {
+		t.Errorf("channel lists %s", got)
 	}
 }
 

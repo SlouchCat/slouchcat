@@ -390,7 +390,7 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
     <div className={styles.tab}>
       {/* The facets' headings are h3 (FacetPanel): the tab's own h2 comes first. */}
       <VisuallyHidden as="h2">{t('admin.tv.tabs.channels')}</VisuallyHidden>
-      <CleanupNotices sources={sourceList} groups={groupList} />
+      <CleanupNotices sources={sourceList} />
       <Underway
         onShow={(since) => changeFilter((previous) => ({ ...previous, addedSince: since }))}
       />

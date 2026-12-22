@@ -8,15 +8,16 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/slouchcat/slouchcat/server/internal/api/gen"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
 )
 
-// TestLiveGroupsThroughTheContract is package 10 of concept 31 (D7, D8) over HTTP: a list brings
-// its groups; the administrator adds, renames, orders and deletes groups and puts channels into
-// them one by one or in bulk; an unknown group answers 404, a taken name 422 taken, another set of
-// ids in the order 422 on groupIds; viewers get the groups by id in the order of the administration.
+// TestLiveGroupsThroughTheContract is package 10 of concept 31 (D7, D8) over HTTP: the administrator
+// adds, renames, orders, hides and deletes channel lists and puts channels into them one by one or in
+// bulk; an unknown list answers 404, a taken name 422 taken; viewers get the lists by id in the order of
+// the administration.
 func TestLiveGroupsThroughTheContract(t *testing.T) {
 	t.Parallel()
 	pf := newProfileFixture(t)
@@ -58,15 +59,18 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	}
 
 	body := "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nListe\r\n" +
-		"--registry\r\nContent-Disposition: form-data; name=\"take\"\r\n\r\nall\r\n" +
 		"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
 		"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n" +
 		"#EXTINF:-1 tvg-chno=\"1\" group-title=\"Nachrichten\",Eins\nhttps://198.51.100.7/eins.ts\n" +
 		"#EXTINF:-1 tvg-chno=\"2\" group-title=\"Nachrichten\",Zwei\nhttps://198.51.100.7/zwei.ts\n\r\n--registry--\r\n"
-	if rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources/file", "p18", body,
-		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"}); rec.Code != http.StatusCreated {
-		t.Fatalf("create list: status %d (%s)", rec.Code, rec.Body.String())
+	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources/file", "p18", body,
+		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: status %d (%s), want 201", rec.Code, rec.Body.String())
 	}
+	var created gen.LiveSource
+	decodeJSON(t, rec.Body.Bytes(), &created)
+	offerLiveList(t, h, created.Id)
 
 	type group struct {
 		ID           int64  `json:"id"`
@@ -78,7 +82,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	}
 	decodeJSON(t, call(http.MethodGet, "/admin/live/groups", "", http.StatusOK), &groups)
 	if len(groups.Groups) != 1 || groups.Groups[0].Name != "Nachrichten" || groups.Groups[0].ChannelCount != 2 {
-		t.Fatalf("groups of the list %+v", groups)
+		t.Fatalf("channel lists %+v", groups)
 	}
 	news := groups.Groups[0]
 	var sport group
@@ -86,21 +90,21 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	if sport.Name != "Sport" || sport.ChannelCount != 0 {
 		t.Fatalf("created %+v", sport)
 	}
-	newsPath := "/admin/live/groups/" + strconv.FormatInt(news.ID, 10)
-	refused(http.MethodPost, "/admin/live/groups", `{"name":"SPORT"}`, http.StatusUnprocessableEntity, "taken", "name", "taken")
-	refused(http.MethodPatch, newsPath, `{"name":"sport"}`, http.StatusUnprocessableEntity, "taken", "name", "taken")
-	refused(http.MethodPatch, "/admin/live/groups/9999", `{"name":"Kino"}`, http.StatusNotFound, "not_found", "", "")
-	refused(http.MethodPut, "/admin/live/groups/order", `{"groupIds":[`+strconv.FormatInt(sport.ID, 10)+`,9999]}`,
-		http.StatusUnprocessableEntity, "validation_failed", "groupIds", "invalid_value")
-	var renamed group
-	decodeJSON(t, call(http.MethodPatch, newsPath, `{"name":"News"}`, http.StatusOK), &renamed)
-	if renamed.Name != "News" || renamed.ChannelCount != 2 {
-		t.Fatalf("renamed %+v", renamed)
+	change := func(changes string) {
+		t.Helper()
+		call(http.MethodPost, "/admin/live/lists", `{"changes":`+changes+`}`, http.StatusOK)
 	}
+	newsID, sportID := strconv.FormatInt(news.ID, 10), strconv.FormatInt(sport.ID, 10)
+	refused(http.MethodPost, "/admin/live/groups", `{"name":"SPORT"}`, http.StatusUnprocessableEntity, "taken", "name", "taken")
+	refused(http.MethodPost, "/admin/live/lists", `{"changes":{"lists":[{"groupId":`+newsID+`,"name":"sport"}]}}`,
+		http.StatusUnprocessableEntity, "taken", "changes.lists.0.name", "taken")
+	refused(http.MethodPost, "/admin/live/lists", `{"changes":{"lists":[{"groupId":9999,"name":"Kino"}]}}`, http.StatusNotFound, "not_found", "", "")
+	change(`{"lists":[{"groupId":` + newsID + `,"name":"News"}]}`)
 
 	type channels struct {
 		Channels []struct {
 			ID       int64   `json:"id"`
+			EntryID  int64   `json:"entryId"`
 			GroupIDs []int64 `json:"groupIds"`
 		} `json:"channels"`
 		Groups []struct {
@@ -124,8 +128,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	if updated.Updated != 1 {
 		t.Fatalf("bulk into a group: %+v", updated)
 	}
-	call(http.MethodPut, "/admin/live/groups/order", `{"groupIds":[`+strconv.FormatInt(sport.ID, 10)+`,`+strconv.FormatInt(news.ID, 10)+`]}`,
-		http.StatusNoContent)
+	change(`{"listOrder":[{"groupId":` + sportID + `},{"groupId":` + newsID + `}]}`)
 	if rec := send(t, h, http.MethodPatch, BasePath+"/admin/live/channels/"+one, "p18", `{"groupIds":[]}`, nil); rec.Code != http.StatusOK ||
 		!strings.Contains(rec.Body.String(), `"groupIds":[]`) {
 		t.Fatalf("no group: status %d (%s)", rec.Code, rec.Body.String())
@@ -143,26 +146,18 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 		t.Fatalf("viewers' list %+v", viewer)
 	}
 
-	call(http.MethodDelete, "/admin/live/groups/"+strconv.FormatInt(sport.ID, 10), "", http.StatusNoContent)
-	refused(http.MethodDelete, "/admin/live/groups/"+strconv.FormatInt(sport.ID, 10), "", http.StatusNotFound, "not_found", "", "")
+	// Channel two is in News too, so it stays.
+	change(`{"deletedGroupIds":[` + sportID + `]}`)
 	decodeJSON(t, call(http.MethodGet, "/live/channels", "", http.StatusOK), &viewer)
 	if len(viewer.Groups) != 1 || viewer.Groups[0].Name != "News" || len(viewer.Channels) != 2 {
 		t.Fatalf("viewers' list after deleting %+v", viewer)
 	}
 
-	// Package 12: News holds channel two only (one left it above). Channel one comes in front of it,
-	// the group's order reaches the viewers in channelIds; hiding News turns off both channels.
-	call(http.MethodPost, newsPath+"/channels", `{"channelIds":[`+one+`],"beforeChannelId":`+two+`}`, http.StatusNoContent)
-	refused(http.MethodPost, newsPath+"/channels", `{"channelIds":[`+one+`],"beforeChannelId":9999}`,
-		http.StatusUnprocessableEntity, "validation_failed", "beforeChannelId", "invalid_value")
-	refused(http.MethodPost, newsPath+"/channels", `{"channelIds":[`+one+`],"fromGroupId":9999}`, http.StatusNotFound, "not_found", "", "")
-	refused(http.MethodPost, "/admin/live/groups/9999/channels", `{"channelIds":[`+one+`]}`, http.StatusNotFound, "not_found", "", "")
-	refused(http.MethodGet, "/admin/live/groups/9999/channels", "", http.StatusNotFound, "not_found", "", "")
-	refused(http.MethodPatch, newsPath, `{}`, http.StatusUnprocessableEntity, "validation_failed", "name", "required")
-	decodeJSON(t, call(http.MethodGet, newsPath+"/channels", "", http.StatusOK), &admin)
-	if len(admin.Channels) != 2 || strconv.FormatInt(admin.Channels[0].ID, 10) != one {
-		t.Fatalf("channels of News %+v", admin)
-	}
+	decodeJSON(t, call(http.MethodPost, "/admin/live/channels/search", `{}`, http.StatusOK), &admin)
+	// News holds channel two only (one left it above). Channel one comes in front of it, the order of the
+	// list reaches the viewers in channelIds; hiding News turns off both channels.
+	refOne := `{"entryId":` + strconv.FormatInt(admin.Channels[0].EntryID, 10) + `}`
+	change(`{"lists":[{"groupId":` + newsID + `,"add":[` + refOne + `],"order":[` + refOne + `]}]}`)
 	var ordered struct {
 		Groups []struct {
 			ID         int64   `json:"id"`
@@ -173,13 +168,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	if len(ordered.Groups) != 1 || len(ordered.Groups[0].ChannelIDs) != 2 || strconv.FormatInt(ordered.Groups[0].ChannelIDs[0], 10) != one {
 		t.Fatalf("viewers' ring of News %+v", ordered)
 	}
-	var hidden struct {
-		Hidden bool `json:"hidden"`
-	}
-	decodeJSON(t, call(http.MethodPatch, newsPath, `{"hidden":true}`, http.StatusOK), &hidden)
-	if !hidden.Hidden {
-		t.Fatal("not hidden")
-	}
+	change(`{"lists":[{"groupId":` + newsID + `,"hidden":true}]}`)
 	decodeJSON(t, call(http.MethodGet, "/live/channels", "", http.StatusOK), &viewer)
 	if len(viewer.Groups) != 0 || len(viewer.Channels) != 0 {
 		t.Fatalf("viewers' list with News hidden %+v", viewer)
@@ -190,9 +179,8 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	}
 }
 
-// TestLiveBulkAtTheContractLimit: updateLiveChannels takes the 5000 ids of its contract and
-// placeLiveGroupChannels the 50000 of its contract, both beyond the default body limit; one id
-// more than updateLiveChannels allows is 422 on ids.
+// TestLiveBulkAtTheContractLimit: updateLiveChannels takes the 5000 ids of its contract, beyond the
+// default body limit; one id more is 422 on ids.
 func TestLiveBulkAtTheContractLimit(t *testing.T) {
 	t.Parallel()
 	pf := newProfileFixture(t)
@@ -222,17 +210,5 @@ func TestLiveBulkAtTheContractLimit(t *testing.T) {
 	if rec := send(t, h, http.MethodPatch, BasePath+"/admin/live/channels", "p18", `{"ids":`+ids(5001)+`,"enabled":true}`, nil); rec.Code != http.StatusUnprocessableEntity ||
 		!strings.Contains(rec.Body.String(), `"field":"ids"`) {
 		t.Fatalf("5001 ids: status %d (%s)", rec.Code, rec.Body.String()[:min(rec.Body.Len(), 300)])
-	}
-	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/groups", "p18", `{"name":"Alle"}`, nil)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("create group: status %d (%s)", rec.Code, rec.Body.String())
-	}
-	var g struct {
-		ID int64 `json:"id"`
-	}
-	decodeJSON(t, rec.Body.Bytes(), &g)
-	place := BasePath + "/admin/live/groups/" + strconv.FormatInt(g.ID, 10) + "/channels"
-	if rec := send(t, h, http.MethodPost, place, "p18", `{"channelIds":`+ids(50000)+`}`, nil); rec.Code != http.StatusNoContent {
-		t.Fatalf("50000 ids: status %d (%s)", rec.Code, rec.Body.String()[:min(rec.Body.Len(), 300)])
 	}
 }
