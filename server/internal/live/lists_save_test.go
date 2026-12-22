@@ -840,6 +840,52 @@ func TestFormerEntry(t *testing.T) {
 	former("")
 }
 
+// TestListMembersMulticast: how a member comes is that of its address now, for an entry and for a single
+// address, without a catalog read anew and without the address in the answer.
+func TestListMembersMulticast(t *testing.T) {
+	e := savingFixture(t)
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Add: []model.LiveEntryRef{singleRef}})
+	multicast := func() string {
+		t.Helper()
+		members, err := e.s.ListMembers(t.Context(), 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lists, err := e.s.Lists(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []int64
+		for _, l := range lists.Lists {
+			if l.ID == 20 && fmt.Sprintf("%+v", l.First) != fmt.Sprintf("%+v", members) {
+				t.Fatalf("first members %+v, want %+v", l.First, members)
+			}
+		}
+		for _, m := range members {
+			if m.Multicast {
+				ids = append(ids, m.ChannelID)
+			}
+		}
+		if text := fmt.Sprintf("%+v", members); strings.Contains(text, "://") {
+			t.Fatalf("an address in %s", text)
+		}
+		return fmt.Sprint(ids)
+	}
+	if got := multicast(); got != "[]" {
+		t.Fatalf("multicast %s", got)
+	}
+	for id, address := range map[int64]string{1004: "udp://239.1.1.1:5000", 1100: "rtp://239.1.1.2:5000"} {
+		sealed, err := e.s.keys.Encrypt(address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dbExec(t, e, `UPDATE live_channels SET stream_url_enc = ? WHERE id = ?`, sealed, id)
+	}
+	if got := multicast(); got != "[1004 1100]" {
+		t.Fatalf("multicast %s", got)
+	}
+}
+
 // TestSaveListsSwitchesOn: a channel that is off and in no list goes on when it is put into one; off by
 // hand in a list it stays off, and so does one with DRM.
 func TestSaveListsSwitchesOn(t *testing.T) {
