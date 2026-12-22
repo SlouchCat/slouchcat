@@ -60,17 +60,21 @@ interface StepGuideProps {
   setup: LiveSetup;
   /** Every chosen channel. */
   refs: LiveEntryRef[];
+  /** The channels the draft takes out of television; null while that is worked out. */
+  removed?: readonly LiveEntryRef[] | null;
   onChange: (next: LiveSetup) => void;
 }
 
 const NO_MATCHES: LiveEntryMatch[] = [];
+const NONE: readonly LiveEntryRef[] = [];
 
 /**
  * Step 3, «Programm» (concept 34, 4.4): where the programme comes from, then what every chosen
  * channel gets of it. Nothing here holds the page up: what is mapped for sure later on works
- * without this step, so «Weiter» of the page stays possible at any time, also while data load.
+ * without this step, so «Weiter» of the page stays possible once a source is chosen, also while
+ * data load.
  */
-export function StepGuide({ source, setup, refs, onChange }: StepGuideProps) {
+export function StepGuide({ source, setup, refs, removed = NONE, onChange }: StepGuideProps) {
   const { t } = useTranslation();
   const titleRef = useRef<HTMLDivElement>(null);
   const [choosing, setChoosing] = useState(false);
@@ -137,6 +141,7 @@ export function StepGuide({ source, setup, refs, onChange }: StepGuideProps) {
           guideSourceId={guide.sourceId}
           setup={setup}
           refs={refs}
+          removed={removed}
           onChange={onChange}
           onOther={() => setChoosing(true)}
           onMatches={(matches) => {
@@ -159,6 +164,7 @@ function GuideResult({
   guideSourceId,
   setup,
   refs,
+  removed = NONE,
   onChange,
   onOther,
   onMatches,
@@ -166,8 +172,11 @@ function GuideResult({
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const queryClient = useQueryClient();
-  const refsKey = useMemo(() => refs.map(keyOf).join(), [refs]);
-  const query = useQuery(entryMatchesQuery(refs, refsKey, guideSourceId));
+  const refsKey = useMemo(
+    () => [refs, removed ?? []].map((some) => some.map(keyOf).join()).join('|'),
+    [refs, removed],
+  );
+  const query = useQuery(entryMatchesQuery(refs, removed, refsKey, guideSourceId));
   const { data } = query;
   const matches = data?.matches ?? NO_MATCHES;
   const isLoading = data?.loading ?? false;

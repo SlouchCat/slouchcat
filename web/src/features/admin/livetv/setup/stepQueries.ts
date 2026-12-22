@@ -20,6 +20,7 @@ export type LiveEntryMatches = components['schemas']['LiveEntryMatches'];
 /** The programme of the chosen channels, worked out against every channel in television. */
 async function matchLiveEntries(
   refs: readonly LiveEntryRef[],
+  removed: readonly LiveEntryRef[],
   guideSourceId: number,
   signal: AbortSignal,
 ): Promise<LiveEntryMatches> {
@@ -29,7 +30,16 @@ async function matchLiveEntries(
   }
   const answers = await Promise.all(
     parts.map((part) =>
-      request(api.POST('/admin/live/epg/match', { body: { refs: part, guideSourceId }, signal })),
+      request(
+        api.POST('/admin/live/epg/match', {
+          body: {
+            refs: part,
+            guideSourceId,
+            ...(removed.length > 0 ? { removed: removed.slice(0, REFS_MAX) } : {}),
+          },
+          signal,
+        }),
+      ),
     ),
   );
   return {
@@ -42,16 +52,20 @@ async function matchLiveEntries(
 /** While programme data load, the step asks again this often. */
 export const GUIDE_POLL_MS = 2_000;
 
-/** `refsKey` stands for `refs` in the key: thousands of references would be hashed each render. */
+/**
+ * `refsKey` stands for `refs` and `removed` in the key: thousands of references would be hashed
+ * each render. `removed`: the channels the same change takes out of television; null while unknown.
+ */
 export const entryMatchesQuery = (
   refs: readonly LiveEntryRef[],
+  removed: readonly LiveEntryRef[] | null,
   refsKey: string,
   guideSourceId: number,
 ) =>
   queryOptions({
     queryKey: [...liveTvKeys.all, 'epg', 'match', guideSourceId, refsKey],
-    queryFn: ({ signal }) => matchLiveEntries(refs, guideSourceId, signal),
-    enabled: refs.length > 0,
+    queryFn: ({ signal }) => matchLiveEntries(refs, removed ?? [], guideSourceId, signal),
+    enabled: refs.length > 0 && removed !== null,
     refetchInterval: ({ state }) => (state.data?.loading ? GUIDE_POLL_MS : false),
   });
 

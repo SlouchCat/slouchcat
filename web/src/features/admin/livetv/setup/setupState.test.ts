@@ -6,6 +6,7 @@ import {
   fromChanges,
   hideList,
   isDirty,
+  leavingKeys,
   listViews,
   membersOf,
   moveList,
@@ -127,5 +128,23 @@ describe('changed channel lists', () => {
   it('moves one entry to a place, within the ends', () => {
     expect(moved(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(moved(['a', 'b', 'c'], 2, -5)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('the channels that leave television', () => {
+  const held = new Map([
+    [1, ['e1', 'e2', 'e3']],
+    [2, ['e2', 'e4']],
+  ]);
+
+  it('are those taken out of their last list, not those another list keeps', () => {
+    const edits = takeOut(NO_EDITS, 'g1', ['e1', 'e2'], () => true);
+    expect(leavingKeys(edits, held)).toEqual(['e1']);
+  });
+
+  it('are those of a deleted list too, unless they are put in elsewhere', () => {
+    const edits = putIn(deleteList(NO_EDITS, 'g2'), 'g1', ['e4'], none);
+    expect(leavingKeys(edits, held)).toEqual([]);
+    expect(leavingKeys(deleteList(NO_EDITS, 'g2'), held)).toEqual(['e4']);
   });
 });

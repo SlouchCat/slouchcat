@@ -39,6 +39,7 @@ import { Stepper, type StepEntry } from './Stepper';
 import { StepSource } from './StepSource';
 import { useDraftNetwork } from './useDraftNetwork';
 import { useDraftSave } from './useDraftSave';
+import { useLeaving } from './useLeaving';
 
 const route = getRouteApi('/_authed/_active/_chrome/admin/tv/quelle/$sourceId/einrichten');
 
@@ -348,6 +349,7 @@ function Draft({ source, stored, wanted }: DraftProps) {
   const { save, dialog } = useSaveLists();
 
   const chosen = chosenKeys(edits);
+  const leaving = useLeaving(edits, lists.data?.lists ?? []);
   // The step of the address, as far as there is something for it to work on.
   let step: Step =
     wanted !== undefined && wanted >= 2 && wanted <= 5 ? (wanted as Step) : (stored.step as Step);
@@ -418,6 +420,13 @@ function Draft({ source, stored, wanted }: DraftProps) {
       (answer) => go(answer.networkOpen.length > 0 ? 4 : 5),
       () => undefined, // said by `failure`; a no in «Was wegfällt» stays here
     );
+
+  // The source was discarded elsewhere: the page above says so once the sources are read again.
+  const isGone = isApiError(draft.error, 404) || isApiError(failure, 404);
+  const { refetch: readSources } = sources;
+  useEffect(() => {
+    if (isGone) void readSources();
+  }, [isGone, readSources]);
 
   if (done || setupDone(draft.error)) {
     return (
@@ -568,6 +577,7 @@ function Draft({ source, stored, wanted }: DraftProps) {
           source={source}
           setup={setup}
           refs={chosen.map(refOf)}
+          removed={leaving}
           onChange={({ guide: choice, mappings }) =>
             setGuide({ ...(choice ? { guide: choice } : {}), mappings })
           }

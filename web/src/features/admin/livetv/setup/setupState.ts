@@ -251,6 +251,21 @@ export const chosenKeys = (edits: Edits): RefKey[] => [
   ...new Set(edits.lists.flatMap((list) => list.add)),
 ];
 
+/**
+ * The channels the changes take out of their last list; `held` has what every stored list holds.
+ * One that was in no list before stays in television and is not among them.
+ */
+export function leavingKeys(edits: Edits, held: ReadonlyMap<number, readonly RefKey[]>): RefKey[] {
+  const out = new Set<RefKey>();
+  const kept = new Set<RefKey>(chosenKeys(edits));
+  for (const [id, keys] of held) {
+    const removed = new Set(editOf(edits, listIdOf(id)).remove);
+    const isDeleted = edits.deleted.includes(id);
+    for (const key of keys) (isDeleted || removed.has(key) ? out : kept).add(key);
+  }
+  return [...out].filter((key) => !kept.has(key));
+}
+
 /** The changes as the draft and `saveLiveLists` take them. */
 export function toChanges(edits: Edits): LiveListChanges {
   const target = (id: string) => {

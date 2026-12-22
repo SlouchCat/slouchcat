@@ -377,6 +377,81 @@ describe('the draft of a source', () => {
     );
   });
 
+  it('says that the source is gone when it was discarded in another window', async () => {
+    let gone = false;
+    const { user } = open({
+      'GET /admin/live/sources': () => json({ sources: gone ? [] : [source()] }),
+      'GET /admin/live/sources/7/setup': () => json(withArena),
+      'PUT /admin/live/sources/7/setup': () =>
+        gone ? problem(404, 'not_found') : new Response(null, { status: 204 }),
+    });
+    const other = await screen.findByRole('button', { name: /^Arena 2/ });
+    gone = true;
+    await user.click(other);
+    expect(
+      await screen.findByText('Diese Quelle gibt es nicht mehr', {}, { timeout: 3000 }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Zu Fernsehen' })).toHaveAttribute('href', '/admin/tv');
+  });
+
+  it('works the programme out without the channels that lose their last list', async () => {
+    const member = { ref: { entryId: 3 }, channelId: 103, name: 'Kinderkanal', number: 3 };
+    const { calls } = open(
+      {
+        'GET /admin/live/lists': () =>
+          json({
+            lists: [{ id: 3, name: 'Kinder', hidden: false, count: 1, first: [] }],
+            withoutList: 0,
+          }),
+        'GET /admin/live/lists/3/members': () => json({ members: [member] }),
+        'GET /admin/live/sources/7/setup': () =>
+          json({
+            ...withArena,
+            changes: {
+              lists: [
+                ...(withArena.changes.lists ?? []),
+                { groupId: 3, add: [], remove: [{ entryId: 3 }] },
+              ],
+            },
+            guide: { kind: 'source', sourceId: 50 },
+          }),
+        'GET /admin/live/grants': () => json({ proposals: [], grants: [] }),
+        'POST /admin/live/epg/match': () => json({ matches: [], loading: false, needsLoad: false }),
+      },
+      '/admin/tv/quelle/7/einrichten?schritt=3',
+    );
+    await waitFor(() =>
+      expect(of(calls, 'POST', '/admin/live/epg/match').map((call) => call.body)).toEqual([
+        { refs: [{ entryId: 1 }], removed: [{ entryId: 3 }], guideSourceId: 50 },
+      ]),
+    );
+  });
+
+  it('says in plain words that the changes are too many, before «Was wegfällt»', async () => {
+    const { user } = open(
+      {
+        'GET /admin/live/lists': () =>
+          json({
+            lists: [{ id: 3, name: 'Kinder', hidden: false, count: 1, first: [] }],
+            withoutList: 0,
+          }),
+        'GET /admin/live/lists/3/members': () => json({ members: [] }),
+        'GET /admin/live/sources/7/setup': () =>
+          json({
+            ...withArena,
+            changes: { ...withArena.changes, deletedGroupIds: [3] },
+            guide: { kind: 'none' },
+          }),
+        'GET /admin/live/grants': () => json({ proposals: [], grants: [] }),
+        'POST /admin/live/lists': () =>
+          problem(422, 'validation_failed', { errors: [{ field: 'changes', code: 'too_many' }] }),
+      },
+      '/admin/tv/quelle/7/einrichten?schritt=3',
+    );
+    await user.click(await screen.findByRole('button', { name: 'Speichern und fertigstellen' }));
+    expect(await screen.findByText(/^Zu viele Änderungen auf einmal/)).toBeVisible();
+  });
+
   it('saves lists, mappings and the end of the draft in one request', async () => {
     const { calls, user, history } = open(
       {

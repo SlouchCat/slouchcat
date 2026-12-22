@@ -30,6 +30,7 @@ import {
   liveSourcesQuery,
   type LiveGrantProposal,
 } from '../queries';
+import { changesErrorText } from './lists/texts';
 import { isCancelled } from './lists/useSaveLists';
 import { SignalResults } from './SignalResults';
 import type { LiveListsSaved } from './queries';
@@ -366,7 +367,7 @@ function NetworkSteps({
       )}
       {fault && (
         <Notice tone="danger" title={t(`admin.tv.setupNetwork.fault.${fault.at}`)}>
-          {problemMessage(t, fault.error)}
+          {fault.at === 'save' ? changesErrorText(t, fault.error) : problemMessage(t, fault.error)}
         </Notice>
       )}
       {halt && (
