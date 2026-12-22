@@ -18,8 +18,8 @@
   font-weight: var(--sc-font-weight-semibold);
 }
 
-/* They take the focus by script when a button went; only the keyboard shows it. */
-.step:focus:not(:focus-visible),
+/* The step takes the focus by script when a pressed control went, like a title, and shows no ring. */
+.step:focus,
 .blockTitle:focus:not(:focus-visible) {
   outline: none;
 }
@@ -249,5 +249,10 @@
   .step button,
   .step a {
     min-height: var(--sc-size-control-height);
+  }
+
+  .actions > button {
+    line-height: var(--sc-font-line-height-snug);
+    white-space: normal;
   }
 }

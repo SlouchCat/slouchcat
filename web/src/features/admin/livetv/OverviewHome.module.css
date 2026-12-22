@@ -119,6 +119,8 @@
 @media (width < 600px) {
   .card button,
   .card a,
+  .fresh button,
+  .fresh a,
   .section a {
     min-height: var(--sc-size-control-height);
   }

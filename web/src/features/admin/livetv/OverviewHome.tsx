@@ -152,31 +152,32 @@ export function OverviewHome({ titleRef, onMessage }: OverviewHomeProps) {
       ) : (
         <>
           {fresh.map((source) => (
-            <Notice
-              key={source.id}
-              live={false}
-              title={t('admin.tv.overview.home.newChannels', {
-                count: source.offer?.newEntries,
-                name: source.name,
-              })}
-              actions={
-                <>
-                  <ButtonLink size="sm" href={setupPaths.lists}>
-                    {t('admin.tv.overview.home.showNew')}
-                  </ButtonLink>
-                  <AriaButton
-                    size="sm"
-                    variant="ghost"
-                    isPending={seen.isPending && seen.variables.id === source.id}
-                    onPress={() => seen.mutate(source)}
-                  >
-                    {t('admin.tv.overview.home.hideNew')}
-                  </AriaButton>
-                </>
-              }
-            >
-              {t('admin.tv.overview.home.newHelp')}
-            </Notice>
+            <div key={source.id} className={styles.fresh}>
+              <Notice
+                live={false}
+                title={t('admin.tv.overview.home.newChannels', {
+                  count: source.offer?.newEntries,
+                  name: source.name,
+                })}
+                actions={
+                  <>
+                    <ButtonLink size="sm" href={setupPaths.lists}>
+                      {t('admin.tv.overview.home.showNew')}
+                    </ButtonLink>
+                    <AriaButton
+                      size="sm"
+                      variant="ghost"
+                      isPending={seen.isPending && seen.variables.id === source.id}
+                      onPress={() => seen.mutate(source)}
+                    >
+                      {t('admin.tv.overview.home.hideNew')}
+                    </AriaButton>
+                  </>
+                }
+              >
+                {t('admin.tv.overview.home.newHelp')}
+              </Notice>
+            </div>
           ))}
           <Lists lists={lists.data?.lists ?? []} withoutList={lists.data?.withoutList ?? 0} />
           {used.length > 0 && <Sources sources={used} />}
