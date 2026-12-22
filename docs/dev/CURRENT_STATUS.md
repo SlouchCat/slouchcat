@@ -32,21 +32,24 @@ Konzept 32 nach `main`. Keine Migration, Vertrag 1.61.0 (additiv).
 - **Server:** `getLiveMulticast` mit `configured`, `switch` und `order`; neu `enableLiveMulticastCompanion` und
   `disableLiveMulticastCompanion`; gegenseitiger Ausschluss mit Update, Sicherung, Wiederherstellung und
   Neustart (409 `companion_switching`).
-- **Web:** Karte «Multicast-Begleiter» unter Fernsehen, Einstellungen; Frage im bestehenden Schritt des
+- **Web:** Karte «Multicast-Begleiter» unter Fernsehen, Einstellungen, seit Marcos Rückmeldung vom selben Tag mit
+  einem Schalter statt Knöpfen und dem Hinweis auf den Neustart darunter; Frage im bestehenden Schritt des
   Quell-Dialogs; Wartefläche über den Neustart; ohne schaltbaren Updater die Schritte von Hand.
 - **Skripte:** `refresh.sh` legt den Ordner `multicast/` an und bricht bei laufendem Schaltauftrag ab.
   `dev-deploy.sh` nimmt `--keep-data` mit `--replace` auch für einen Zweig, der auf dem laufenden Stand
-  aufsetzt (Entscheidungsprotokoll, 22. Dezember 2026).
+  aufsetzt, und gibt dev einen eigenen Updater aus demselben Commit, nur zum Schalten; Releases installiert er dort
+  nicht (Entscheidungsprotokoll, 22. Dezember 2026).
 
 **Geprüft:** gezielte Tests je Teil (Stufe 1) und unabhängige Prüfungen von Updater (drei Runden, die letzte
 Korrektur nur vom Koordinator gelesen), Server, Web und Gestaltung; Befunde eingearbeitet. Der Updater lief nur
 gegen die Docker-Attrappe der Tests, nie gegen echtes Docker.
 
-**Auf dev** (CT 192) seit dem 22. Dezember 2026 mit `5fc5ef5be`, Daten erhalten. Die Verwaltung wurde dort noch
-nicht angemeldet angesehen.
+**Auf dev** (CT 192) seit dem 22. Dezember 2026, zuletzt `029ef0b05` mit Schalter und Updater, Daten erhalten. Server,
+Updater und Begleiter laufen ohne Neustart. Die Verwaltung wurde dort vom Agenten nicht angemeldet angesehen.
 
-**Offen:** Den Knopf kann erst ein Kandidat auf test zeigen, dev hat keinen Updater (Konzept 33, 11.2). `task ci`,
-Push und Pull Request auf Marcos Wort. Übersetzungen der neuen Texte in die übrigen Sprachen vor dem Release.
+**Offen:** Das wirkliche Ein- und Ausschalten gegen echtes Docker, zuerst auf dev durch Marco, dann mit einem
+Kandidaten auf test. Die Korrekturen in `029ef0b05` hat nach dem Bau niemand unabhängig geprüft. `task ci`, Push und
+Pull Request auf Marcos Wort. Übersetzungen der neuen Texte in die übrigen Sprachen vor dem Release.
 
 ## Konzept 32 (Fernsehaufnahmen): Spezifikation und Bauplan zur Freigabe vorgelegt (19. Dezember 2026)
 
