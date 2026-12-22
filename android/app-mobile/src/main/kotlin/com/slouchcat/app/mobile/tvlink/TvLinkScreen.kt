@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -103,6 +104,7 @@ fun TvLinkScreen(state: TvLinkUiState, scanner: CodeScanner, actions: TvLinkActi
             loading = state.scannerLoading,
             aim = stringResource(R.string.app_tv_scan_aim),
             actions = ScanActions(actions.accepts, actions.onScanned, actions.onScanClosed, actions.onScannerLoading, actions.onScannerTrouble),
+            insets = WindowInsets(0),
             modifier = modifier,
         )
         return

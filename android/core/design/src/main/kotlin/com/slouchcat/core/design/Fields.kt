@@ -55,6 +55,8 @@ fun SlouchcatTextField(
     trailing: (@Composable () -> Unit)? = null,
     /** What a password manager fills in (`ContentType.Password`, `EmailAddress` …; security review L-3). */
     contentType: ContentType? = null,
+    /** On the line of the [error], for a page that announces it or brings it into view. */
+    errorModifier: Modifier = Modifier,
 ) {
     val c = SlouchcatTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -115,7 +117,7 @@ fun SlouchcatTextField(
         if (error != null) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(start = 2.dp, top = 8.dp),
+                modifier = errorModifier.padding(start = 2.dp, top = 8.dp),
             ) {
                 SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 16.dp, tint = c.danger, modifier = Modifier.padding(top = 2.dp))
                 Text(error, style = SlouchcatType.label.copy(fontSize = SlouchcatType.bodySmall.fontSize), color = c.danger)

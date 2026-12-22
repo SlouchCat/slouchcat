@@ -304,6 +304,20 @@ class SetupViewModelTest {
     }
 
     @Test
+    fun aSecondCodeBringsItsOwnKey() = runTest(dispatcher) {
+        val probe = FakeProbe(foundWith(otherKey))
+        val model = vm(probe)
+        model.scan(code("https://media.example.test"))
+        advanceUntilIdle()
+        assertEquals(SetupScanProblem.OtherServer, model.state.value.scanProblem)
+        model.scan(code("https://nas.example.test", otherKey))
+        advanceUntilIdle()
+        assertNull(model.state.value.scanProblem)
+        assertEquals(otherKey, model.state.value.found!!.serverKey)
+        assertEquals("https://nas.example.test/".toHttpUrl(), probe.asked.last())
+    }
+
+    @Test
     fun aTypedAddressForgetsTheKeyOfTheCode() = runTest(dispatcher) {
         val saved = SavedStateHandle()
         val model = vm(FakeProbe(foundWith(otherKey)), saved = saved)

@@ -4,15 +4,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -71,7 +78,7 @@ fun SetupScreen(
     scan: ScanActions = ScanActions(),
 ) {
     if (state.scanning) {
-        ScanPage(scanner, state.scannerLoading, stringResource(R.string.app_setup_scan_aim), scan, modifier)
+        ScanPage(scanner, state.scannerLoading, stringResource(R.string.app_setup_scan_aim), scan, WindowInsets.safeDrawing, modifier)
         return
     }
     EntryLayout(modifier) { wide ->
@@ -106,6 +113,14 @@ private fun SetupPane(
     wide: Boolean,
 ) {
     val c = SlouchcatTheme.colors
+    // What a scan or «Verbinden» led to may lie below the visible part (a phone, the large font).
+    val result = remember { BringIntoViewRequester() }
+    LaunchedEffect(state.scanProblem, state.error, state.found) {
+        if (state.scanProblem == null && state.error == null && state.found == null) return@LaunchedEffect
+        // The result has its place only after the next frame.
+        withFrameNanos {}
+        result.bringIntoView()
+    }
     Column(Modifier.fillMaxWidth()) {
         Wordmark(stringResource(R.string.app_name), wide = wide)
         Text(
@@ -121,7 +136,7 @@ private fun SetupPane(
             color = c.tx,
             modifier = Modifier.padding(bottom = 16.dp).semantics { heading() },
         )
-        if (state.found == null) ScanEntry(state, onScan)
+        if (state.found == null) ScanEntry(state, onScan, Modifier.announced(result))
         val example = stringResource(R.string.app_setup_addressExample)
         SlouchcatTextField(
             value = state.address,
@@ -138,6 +153,7 @@ private fun SetupPane(
                 capitalization = KeyboardCapitalization.None,
             ),
             keyboardActions = KeyboardActions(onGo = { onConnect() }),
+            errorModifier = Modifier.announced(result),
         )
         Spacer(Modifier.height(14.dp))
         val found = state.found
@@ -150,15 +166,18 @@ private fun SetupPane(
                 busy = state.busy,
             )
         } else {
-            ServerCard(
-                address = found.address,
-                version = found.version,
-                encrypted = found.encrypted,
-                found = true,
-                userCertificate = found.userCertificate,
-                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
-            )
-            SlouchcatButton(stringResource(R.string.app_setup_next), onClick = onNext, block = true, trailingIcon = SlouchcatIcon.Right)
+            // «Weiter» comes into view with the card.
+            Column(Modifier.bringIntoViewRequester(result)) {
+                ServerCard(
+                    address = found.address,
+                    version = found.version,
+                    encrypted = found.encrypted,
+                    found = true,
+                    userCertificate = found.userCertificate,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                SlouchcatButton(stringResource(R.string.app_setup_next), onClick = onNext, block = true, trailingIcon = SlouchcatIcon.Right)
+            }
             SlouchcatButton(
                 stringResource(R.string.app_setup_otherAddress),
                 onClick = onChangeAddress,
@@ -170,12 +189,16 @@ private fun SetupPane(
     }
 }
 
-/** «QR-Code scannen» above the field (concept 35, 4.2; mockup 35 `/setup`), with what the last scan led to. */
+/** A message of the page: a screen reader says it when it appears, and [requester] brings it into view. */
+private fun Modifier.announced(requester: BringIntoViewRequester): Modifier =
+    bringIntoViewRequester(requester).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+
+/** «QR-Code scannen» above the field (concept 35, 4.2; mockup 35 `/setup`), with what the last scan led to ([problemModifier]). */
 @Composable
-private fun ScanEntry(state: SetupUiState, onScan: () -> Unit) {
+private fun ScanEntry(state: SetupUiState, onScan: () -> Unit, problemModifier: Modifier) {
     val c = SlouchcatTheme.colors
     state.scanProblem?.let { problem ->
-        Note(problemText(problem), warning = true, modifier = Modifier.padding(bottom = 14.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        Note(problemText(problem), warning = true, modifier = problemModifier.padding(bottom = 14.dp))
     }
     SlouchcatButton(stringResource(R.string.app_setup_scan_action), onClick = onScan, block = true, enabled = !state.busy, leadingIcon = SlouchcatIcon.Qr)
     Text(

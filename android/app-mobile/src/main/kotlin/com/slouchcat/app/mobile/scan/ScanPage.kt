@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,11 +57,12 @@ fun ScannerTrouble.text(): String = stringResource(
 /**
  * The scanner (mockup `tvScan`): the camera area with the viewfinder, the close button and the
  * title on top, the hint below. With Google's scanner its own screen lies above all of this.
- * [aim] says what to point at. Inside the shell the safe area is consumed already; on an entry page
- * the controls keep clear of the system's bars here.
+ * [aim] says what to point at. [insets] is what the controls keep clear of by themselves: nothing on
+ * a page in the frame of the shell, which already ends above its bars, the system's bars on an entry
+ * page, which fills the whole window. The camera always fills the page.
  */
 @Composable
-fun ScanPage(scanner: CodeScanner, loading: Boolean, aim: String, actions: ScanActions, modifier: Modifier = Modifier) {
+fun ScanPage(scanner: CodeScanner, loading: Boolean, aim: String, actions: ScanActions, insets: WindowInsets, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     BackHandler(onBack = actions.onClosed)
     Box(modifier.fillMaxSize().background(c.bg)) {
@@ -75,7 +75,7 @@ fun ScanPage(scanner: CodeScanner, loading: Boolean, aim: String, actions: ScanA
             modifier = Modifier.fillMaxSize(),
         )
         Viewfinder(Modifier.align(Alignment.Center))
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(insets)) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp).heightIn(min = 60.dp),
                 verticalAlignment = Alignment.CenterVertically,

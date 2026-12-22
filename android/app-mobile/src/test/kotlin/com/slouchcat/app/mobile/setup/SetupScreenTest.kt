@@ -15,13 +15,13 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import com.slouchcat.app.mobile.scan.ScanActions
 import com.slouchcat.app.mobile.scan.ScannerTrouble
 import com.slouchcat.app.mobile.testing.TestScanner
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
+import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappableWhenScrolled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -88,7 +88,7 @@ class SetupScreenTest {
         compose.onNodeWithText(s(R.string.app_setup_title)).assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         compose.onNodeWithText(s(R.string.app_setup_tagline)).assertIsDisplayed()
-        compose.assertEveryControlLabelledAndTappable()
+        compose.assertEveryControlLabelledAndTappableWhenScrolled()
         compose.onNodeWithText(s(R.string.app_setup_addressHint)).performScrollTo().assertIsDisplayed()
         compose.onNode(hasSetTextAction() and hasText(s(R.string.app_setup_addressLabel)))
             .performScrollTo()
@@ -113,10 +113,10 @@ class SetupScreenTest {
     private fun scanEntry() {
         show(SetupUiState(scanProblem = SetupScanProblem.OtherServer))
         compose.onNodeWithText(s(R.string.app_setup_scan_error_otherServer)).performScrollTo().assertIsDisplayed()
-        compose.onNode(hasAnyDescendant(hasText(s(R.string.app_setup_scan_error_otherServer))) and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertExists()
+        compose.onNode(hasText(s(R.string.app_setup_scan_error_otherServer)) and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertExists()
         compose.onNodeWithText(s(R.string.app_setup_scan_hint)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(s(R.string.app_setup_scan_or)).performScrollTo().assertIsDisplayed()
-        compose.assertEveryControlLabelledAndTappable()
+        compose.assertEveryControlLabelledAndTappableWhenScrolled()
         compose.onNodeWithText(s(R.string.app_setup_scan_action)).performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(listOf("scan"), events)
     }
@@ -173,6 +173,41 @@ class SetupScreenTest {
         }
     }
 
+    /** What a scan led to is said and shown without a scroll of the reader, also on a low screen. */
+    private fun results() {
+        var state by mutableStateOf(SetupUiState(scanning = true))
+        compose.setContent {
+            SlouchcatTheme { SetupScreen(state, {}, {}, {}, {}, {}, {}, scanner = TestScanner()) }
+        }
+        val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        val address = "http://192.0.2.10:8096"
+        val errors = mapOf(
+            SetupError.TooOld("1.41.3", "1.42.0") to s(R.string.app_setup_error_tooOld, "1.41.3", "1.42.0"),
+            SetupError.NotSlouchcat to s(R.string.app_setup_error_notSlouchcat),
+            SetupError.HttpsRequired("https://192.0.2.10") to s(R.string.app_tls_httpsRequired, "https://192.0.2.10"),
+        )
+        for ((error, text) in errors) {
+            compose.runOnUiThread { state = SetupUiState(scanning = true) }
+            compose.waitForIdle()
+            compose.runOnUiThread { state = SetupUiState(address = address, error = error) }
+            compose.onNode(hasText(text) and polite).assertIsDisplayed()
+        }
+        compose.runOnUiThread { state = SetupUiState(scanning = true) }
+        compose.waitForIdle()
+        compose.runOnUiThread { state = SetupUiState(address = address, found = ServerInfo("$address/".toHttpUrl(), "1.63.0", "1.63.0")) }
+        compose.onNode(hasText(s(R.string.app_setup_found)) and polite).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.app_setup_next)).assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "w412dp-h560dp")
+    fun resultsLowPhone() = results()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun resultsPhoneLargeFont() = results()
+
+    @Test @Config(qualifiers = TABLET)
+    fun resultsTablet() = results()
+
     private fun foundPage() {
         show(
             SetupUiState(
@@ -182,7 +217,7 @@ class SetupScreenTest {
         )
         compose.onNodeWithText(s(R.string.app_setup_found)).assertIsDisplayed()
         compose.onNodeWithText(s(R.string.app_setup_scan_action)).assertDoesNotExist()
-        compose.assertEveryControlLabelledAndTappable()
+        compose.assertEveryControlLabelledAndTappableWhenScrolled()
         compose.onNodeWithText(s(R.string.app_setup_notEncrypted)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(s(R.string.app_setup_next)).performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
         compose.onNodeWithText(s(R.string.app_setup_otherAddress)).performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
