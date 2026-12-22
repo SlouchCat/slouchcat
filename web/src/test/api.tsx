@@ -19,6 +19,7 @@ import { ratingSystemOf } from './fixtures';
 const lazyPages = {
   ...import.meta.glob('../features/*/*Page.tsx'),
   ...import.meta.glob('../features/admin/AdminLayout.tsx'),
+  ...import.meta.glob('../features/admin/livetv/setup/SetupPage.tsx'),
 };
 
 beforeAll(async () => {

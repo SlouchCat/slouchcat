@@ -1,0 +1,245 @@
+/* «Kanäle hinzufügen» (concept 34; mockup of the same name): the five steps, the body of one, and
+   the foot with the way on. */
+
+.setup,
+.body,
+.source,
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-5);
+  min-width: 0;
+}
+
+/* A focused tile or row never hides under the foot (WCAG 2.2, 2.4.11). */
+:global(:root:has([data-setup-foot])) {
+  scroll-padding-block-end: 6rem;
+}
+
+.steps {
+  container-type: inline-size;
+}
+
+.steps ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: var(--sc-space-2) var(--sc-space-1) 0;
+  border: 0;
+  border-top: 3px solid var(--sc-color-surface-3);
+  background: none;
+  color: var(--sc-color-text-primary);
+  font: inherit;
+  text-align: start;
+}
+
+button.step {
+  cursor: pointer;
+}
+
+button.step:focus-visible {
+  outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
+  outline-offset: var(--sc-focus-ring-offset);
+}
+
+.steps [data-state='now'] .step,
+.steps [data-state='done'] .step {
+  border-top-color: var(--sc-accent);
+}
+
+.stepNumber {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--sc-color-border-control);
+  border-radius: var(--sc-radius-full);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-bold);
+}
+
+.steps [data-state='now'] .stepNumber {
+  border-color: var(--sc-accent);
+  background-color: var(--sc-accent);
+  color: var(--sc-on-accent);
+}
+
+.steps [data-state='done'] .stepNumber {
+  border-color: var(--sc-accent);
+}
+
+.stepText {
+  display: grid;
+  min-width: 0;
+}
+
+.stepLabel {
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.steps [data-state='todo'] .stepLabel,
+.steps [data-state='skip'] .stepLabel {
+  color: var(--sc-color-text-secondary);
+  font-weight: var(--sc-font-weight-regular);
+}
+
+.stepDetail {
+  overflow: hidden;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  button.step:hover .stepLabel {
+    text-decoration: underline;
+  }
+}
+
+.title h2 {
+  margin: 0;
+  font-size: var(--sc-font-size-xl);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.title h2:focus-visible {
+  outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
+  outline-offset: var(--sc-focus-ring-offset);
+}
+
+.title p {
+  max-width: 60rem;
+  margin: var(--sc-space-1) 0 0;
+  color: var(--sc-color-text-secondary);
+}
+
+.foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2) var(--sc-space-4);
+  align-items: center;
+  justify-content: space-between;
+
+  /* Covers the marks at the corners of the tiles, which stand out a little. */
+  margin-inline: calc(-1 * var(--sc-space-2));
+  padding: var(--sc-space-3) var(--sc-space-2);
+  border-top: 1px solid var(--sc-color-border-frame);
+  background-color: var(--sc-color-bg-base);
+}
+
+.footInfo {
+  color: var(--sc-color-text-secondary);
+}
+
+.footButtons,
+.ways,
+.foundHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
+.footButtons {
+  margin-inline-start: auto;
+}
+
+/* ---------- step 1 ---------- */
+
+.source {
+  max-width: 60rem;
+}
+
+.name,
+.fields {
+  max-width: 32rem;
+}
+
+.fields {
+  display: grid;
+  gap: var(--sc-space-4);
+}
+
+.result:empty {
+  display: none;
+}
+
+.found {
+  display: grid;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-4);
+  border: 1px solid var(--sc-color-state-success);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+}
+
+.found h3,
+.found p {
+  margin: 0;
+}
+
+.found h3 {
+  font-size: var(--sc-font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.found p {
+  color: var(--sc-color-text-secondary);
+}
+
+/* ---------- the tab «Kanallisten» ---------- */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  min-width: 0;
+}
+
+/* Beside the sidebar of the administration a tablet has less room than its width says. */
+@container (width <= 46rem) {
+  .steps ol {
+    display: flex;
+  }
+
+  .steps li {
+    flex: 0 1 auto;
+  }
+
+  .steps li[data-state='now'] {
+    flex: 1;
+  }
+
+  /* Only this step shows its words; the others keep them for a screen reader. */
+  .steps li:not([data-state='now']) .stepText {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (width <= 600px) {
+  .footButtons,
+  .footButtons > button {
+    flex: 1;
+  }
+}

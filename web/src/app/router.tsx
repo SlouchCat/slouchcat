@@ -534,6 +534,35 @@ const adminTvSourceRoute = createRoute({
   ),
 });
 
+/** The step of the guided steps in the address: 2 (channel lists) to 5 (done); step 1 is `neu`. */
+export interface TvSetupSearch {
+  schritt?: number;
+}
+
+// «Kanäle hinzufügen» (concept 34): step 1 has no source yet; from step 2 on the source exists with
+// its draft, so the steps have its address and can be taken up on another device.
+const adminTvNewRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/tv/neu',
+  component: lazyRouteComponent(
+    () => import('@/features/admin/livetv/setup/SetupPage'),
+    'SetupStartPage',
+  ),
+});
+
+const adminTvSetupRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/tv/quelle/$sourceId/einrichten',
+  validateSearch: (search: Record<string, unknown>): TvSetupSearch => {
+    const step = Number(search.schritt);
+    return Number.isInteger(step) && step >= 2 && step <= 5 ? { schritt: step } : {};
+  },
+  component: lazyRouteComponent(
+    () => import('@/features/admin/livetv/setup/SetupPage'),
+    'SetupPage',
+  ),
+});
+
 // The "Zugriff" page became part of "Konten" (ADR 0014): the invitations sit below the account
 // list, where the account an invitation creates is managed. Old links and bookmarks go there.
 const accessRoute = createRoute({
@@ -995,6 +1024,8 @@ export const routeTree = rootRoute.addChildren([
           adminRadioRoute,
           adminTvRoute,
           adminTvSourceRoute,
+          adminTvNewRoute,
+          adminTvSetupRoute,
           // admin M7
           picksRoute,
           collectionsAdminRoute,

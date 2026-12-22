@@ -38,5 +38,17 @@ export const Unknown: Story = {
   },
 };
 
+/** An option without a count (concept 34: «Kanäle hinzufügen» beside «In der Liste»). */
+export const WithoutCount: Story = {
+  args: {
+    label: 'Ansicht',
+    value: 'add',
+    options: [
+      { value: 'add', label: 'Kanäle hinzufügen' },
+      { value: 'order', label: 'In der Liste', count: '3' },
+    ],
+  },
+};
+
 /** In the administration's compact density (ADR 0020). */
 export const Compact: Story = { globals: { density: 'compact' } };

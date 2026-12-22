@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
+import { noGuideData } from '@/test/liveTv';
 import type { LiveAdminChannel, LiveAdminGroup, LiveSettings, LiveSource } from './livetv/queries';
 
 /** An answer of `searchLiveAdminChannels` with every channel on one page. */
@@ -97,6 +98,7 @@ const settings: LiveSettings = {
 
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
+  ...noGuideData,
   'GET /admin/live/sources': () => json({ sources }),
   'POST /admin/live/channels/search': () => searchPage(channels),
   'GET /admin/live/settings': () => json(settings),
@@ -644,9 +646,9 @@ describe('admin live TV (concept 31 package 1)', () => {
         },
       }),
     );
-    renderApp('/admin/tv?tab=quellen');
+    renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+    await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Neu');
     const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
@@ -686,9 +688,9 @@ describe('admin live TV (concept 31 package 1)', () => {
           }),
       }),
     );
-    renderApp('/admin/tv?tab=quellen');
+    renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+    await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
     const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
     expect(address).toHaveAttribute('type', 'text');
@@ -715,9 +717,9 @@ describe('admin live TV (concept 31 package 1)', () => {
           }),
       }),
     );
-    renderApp('/admin/tv?tab=quellen');
+    renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+    await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Eins');
     const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });

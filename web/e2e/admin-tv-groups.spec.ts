@@ -69,9 +69,10 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
     await page.goto('/admin/tv');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
 
-    // The tabs by arrows: «Übersicht», «Quellen», «Sender», «Gruppen».
+    // The tabs by arrows: «Übersicht», «Kanallisten», «Quellen», «Sender», «Gruppen».
     await resetFocus(page);
     await tabTo(page, page.getByRole('tab', { name: 'Übersicht' }), 30);
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');

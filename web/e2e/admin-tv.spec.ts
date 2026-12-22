@@ -7,11 +7,11 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { TABS_TO_PAGE_ACTION, adminArea, adminEntry } from './admin';
+import { adminArea, adminEntry } from './admin';
 import { E2E_LIST, removeSources } from './livetv';
 
 // /admin/tv «Quellen» (concept 31, 9.1, 9.3 and 11.6) by keyboard (rule 8) against the real
-// administration API, without a stream (build plan B.32): Tab to «Quelle hinzufügen», Enter opens
+// administration API, without a stream (build plan B.32): Tab to «Programmquelle hinzufügen», Enter opens
 // the dialog on its name; an address under the reserved name `.example` is checked by itself and
 // its sentence names the class «Nicht erreichbar»; Escape closes the dialog onto its button. A
 // list file goes up by the file chooser; the form asks «Alles übernehmen» or «Auswählen …» (a file
@@ -77,10 +77,16 @@ test('add a list by file, sync it and remove it by keyboard; an address names it
       'true',
     );
 
-    // «Quelle hinzufügen» by Tab, Enter opens the dialog on the name.
-    const add = page.getByRole('button', { name: 'Quelle hinzufügen' });
+    // «Programmdaten» by arrows; its «Programmquelle hinzufügen» opens the dialog on the name (a
+    // source with channels is made in the guided steps, admin-tv-setup.spec.ts).
     await resetFocus(page);
-    await tabTo(page, add, TABS_TO_PAGE_ACTION + 4);
+    await tabTo(page, page.getByRole('tab', { name: 'Übersicht' }), 30);
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page).toHaveURL(/\?tab=programmdaten$/);
+    const add = page.getByRole('button', { name: 'Programmquelle hinzufügen' });
+    await tabTo(page, add);
     await expectVisibleFocus(page);
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Quelle hinzufügen' });
@@ -130,11 +136,12 @@ test('add a list by file, sync it and remove it by keyboard; an address names it
       done.getByText(/^3 Sender sind im Angebot, in 2 Gruppen\. Nummern /),
     ).toBeVisible();
     await expectFocusOn(page, done.getByRole('link', { name: 'Ersten Sender abspielen' }));
-    // Escape closes the step onto «Quelle hinzufügen» and says it on the page.
+    // Escape closes the step; the page says it and shows the source in «Quellen».
     await page.keyboard.press('Escape');
     await expect(done).toHaveCount(0);
     await expect(page.getByText(`${NAME} ist hinzugefügt.`)).toBeVisible();
-    await expectFocusOn(page, add);
+    await expect(page).toHaveURL(/\?tab=quellen$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeFocused();
     const table = page.getByRole('table', { name: 'Quellen' });
     const row = table.getByRole('row').filter({ hasText: NAME });
     await expect(row).toContainText('Senderliste');
@@ -242,12 +249,13 @@ test('grant the multicast group of a new source and revoke it by keyboard @keybo
   await removeSources(owner);
   try {
     await page.goto('/admin');
-    await page.goto('/admin/tv');
+    await page.goto('/admin/tv?tab=programmdaten');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
 
-    const add = page.getByRole('button', { name: 'Quelle hinzufügen' });
+    const add = page.getByRole('button', { name: 'Programmquelle hinzufügen' });
+    await expect(add).toBeVisible();
     await resetFocus(page);
-    await tabTo(page, add, TABS_TO_PAGE_ACTION + 4);
+    await tabTo(page, add);
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Quelle hinzufügen' });
     await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Name/ }));
@@ -402,11 +410,12 @@ test('an Xtream login from an address and from its three fields, the password wr
   );
   try {
     await page.goto('/admin');
-    await page.goto('/admin/tv');
+    await page.goto('/admin/tv?tab=programmdaten');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
-    const add = page.getByRole('button', { name: 'Quelle hinzufügen' });
+    const add = page.getByRole('button', { name: 'Programmquelle hinzufügen' });
+    await expect(add).toBeVisible();
     await resetFocus(page);
-    await tabTo(page, add, TABS_TO_PAGE_ACTION + 4);
+    await tabTo(page, add);
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Quelle hinzufügen' });
     await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Name/ }));
@@ -476,7 +485,7 @@ test('an Xtream login from an address and from its three fields, the password wr
     expect(await leaks(page, 'pw-FAKE')).toBe(false);
     await expect(page.locator('body')).not.toContainText('{{');
 
-    // Escape closes onto «Quelle hinzufügen»; nothing was stored.
+    // Escape closes onto its button; nothing was stored.
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expectFocusOn(page, add);

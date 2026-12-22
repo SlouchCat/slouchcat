@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, renderApp, signedIn, type Routes } from '@/test/api';
+import { noGuideData } from '@/test/liveTv';
 import type {
   LiveGrant,
   LiveGrantOverview,
@@ -68,6 +69,7 @@ function server(proposals: LiveGrantProposal[], extra: Routes = {}, multicast = 
   const sources: LiveSource[] = [];
   const routes: Routes = {
     ...signedIn,
+    ...noGuideData,
     'GET /admin/live/sources': () => json({ sources }),
     'POST /admin/live/sources/probe': () =>
       json({ kind: 'multicast', grantsNeeded: { multicast: 1, local: 0 } }),
@@ -88,9 +90,9 @@ function server(proposals: LiveGrantProposal[], extra: Routes = {}, multicast = 
 }
 
 async function addMulticast() {
-  renderApp('/admin/tv?tab=quellen');
+  renderApp('/admin/tv?tab=programmdaten');
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+  await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
   const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
   await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Kabel Multicast');
   await user.type(
