@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import type { LiveEntryRef, LiveSource } from '../queries';
 import type { LiveSetup } from './queries';
 
@@ -9,6 +10,4 @@ interface StepGuideProps {
 }
 
 /** Package W2 replaces this file: step 3, the programme data of the chosen channels. */
-export function StepGuide(_: StepGuideProps) {
-  return null;
-}
+export const StepGuide: ComponentType<StepGuideProps> = () => null;

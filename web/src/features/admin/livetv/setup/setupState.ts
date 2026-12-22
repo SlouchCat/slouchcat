@@ -137,6 +137,13 @@ function withEdit(edits: Edits, id: string, change: (edit: ListEdit) => ListEdit
   };
 }
 
+/** The edit without one of its optional parts. */
+function omit(edit: ListEdit, part: 'name' | 'hidden' | 'order'): ListEdit {
+  const rest = { ...edit };
+  delete rest[part];
+  return rest;
+}
+
 /** A new list at the end. `key` is the browser's name for it until it is saved. */
 export const addList = (edits: Edits, key: string, name: string): Edits => ({
   ...edits,
@@ -145,12 +152,12 @@ export const addList = (edits: Edits, key: string, name: string): Edits => ({
 });
 
 export const renameList = (edits: Edits, id: string, name: string, storedName?: string): Edits =>
-  withEdit(edits, id, ({ name: _, ...edit }) =>
-    name.trim() === storedName ? edit : { ...edit, name: name.trim() },
+  withEdit(edits, id, (edit) =>
+    name.trim() === storedName ? omit(edit, 'name') : { ...edit, name: name.trim() },
   );
 
 export const hideList = (edits: Edits, id: string, hidden: boolean, stored?: boolean): Edits =>
-  withEdit(edits, id, ({ hidden: _, ...edit }) => (hidden === stored ? edit : { ...edit, hidden }));
+  withEdit(edits, id, (edit) => (hidden === stored ? omit(edit, 'hidden') : { ...edit, hidden }));
 
 export function deleteList(edits: Edits, id: string): Edits {
   const groupId = groupIdOf(id);
@@ -223,7 +230,8 @@ export function reorder(
   stored: readonly RefKey[],
   order: readonly RefKey[],
 ): Edits {
-  return withEdit(edits, id, ({ order: _, ...edit }) => {
+  return withEdit(edits, id, (before) => {
+    const edit = omit(before, 'order');
     const natural = membersOf(stored, edit);
     const same = natural.length === order.length && natural.every((key, i) => key === order[i]);
     return same ? edit : { ...edit, order };

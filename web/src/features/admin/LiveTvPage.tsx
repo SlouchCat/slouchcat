@@ -8,7 +8,10 @@ import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { Notice } from '@/ui';
 import {
   AdminPage,
+  afterDialogsClosed,
+  afterRender,
   AriaButton,
+  focusTitleIfLost,
   StatusRegion,
   Tabs,
   useSearchSelection,
@@ -52,8 +55,9 @@ const TABS = [
  * sources, package 6), «Einstellungen» and «Aufnahmen» (concept 32, 14.7: the recording folder,
  * the quotas and what the recordings do now). The tab is `?tab=` (S-14). «Quelle hinzufügen» is
  * the page's main action from every tab and leads into the guided steps (concept 34, /admin/tv/neu);
- * «Programmdaten» adds its programme sources in a dialog. An order that switches the multicast companion (concept 33) shows its
- * steps above the tabs from every tab, since it restarts the server.
+ * «Programmdaten» adds its programme sources in a dialog. An order that switches the multicast
+ * companion (concept 33) shows its steps above the tabs from every tab, since it restarts the
+ * server.
  */
 export function LiveTvPage() {
   const { t } = useTranslation();
@@ -103,6 +107,10 @@ function LiveTvContent() {
               setListEdits(discarded);
               setMessage(null);
               selectTab('kanallisten');
+              // The button goes with its line; the focus goes on in the list.
+              void afterRender().then(() =>
+                document.querySelector<HTMLElement>('[data-list][aria-pressed="true"]')?.focus(),
+              );
             }}
           >
             {t('admin.tv.lists.undo')}
@@ -228,8 +236,12 @@ function LiveTvContent() {
             });
             setMessage(note ? `${done} ${note}` : done);
             setDialog(null);
-            // A programme source added from «Programmdaten» shows there; any other in «Quellen».
-            if (dialog === 'new' && tab !== 'programmdaten') selectTab('quellen');
+            // A programme source shows in «Programmdaten», where it was added; any other in «Quellen»,
+            // and the button the dialog gives the focus back to goes with the tab.
+            if (dialog === 'new' && saved.kind !== 'guide') {
+              selectTab('quellen');
+              void afterDialogsClosed().then(() => focusTitleIfLost(titleRef));
+            }
             void invalidateLiveTv(queryClient);
           }}
         />

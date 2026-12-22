@@ -111,18 +111,13 @@ export function ListsEditor({
 
   const groupId = active?.groupId;
   const members = useQuery({ ...listMembersQuery(groupId ?? 0), enabled: groupId !== undefined });
+  const memberRows = groupId === undefined ? undefined : members.data;
   const byKey = useMemo(
-    () =>
-      new Map(
-        (groupId === undefined ? [] : (members.data ?? [])).map((member) => [
-          keyOf(member.ref),
-          infoOfMember(member),
-        ]),
-      ),
-    [groupId, members.data],
+    () => new Map((memberRows ?? []).map((member) => [keyOf(member.ref), infoOfMember(member)])),
+    [memberRows],
   );
   const storedKeys = useMemo(() => [...byKey.keys()], [byKey]);
-  const ready = groupId === undefined || members.data !== undefined;
+  const ready = groupId === undefined || memberRows !== undefined;
   const keys = useMemo(
     () => (active ? membersOf(storedKeys, active.edit) : []),
     // The edit is the list's own part of the changes.
@@ -401,7 +396,7 @@ export function ListsEditor({
               value={part}
               onChange={(value) => setPart(value === 'order' ? 'order' : 'add')}
               options={[
-                { value: 'add', label: t('admin.tv.lists.addPart'), count: '' },
+                { value: 'add', label: t('admin.tv.lists.addPart') },
                 {
                   value: 'order',
                   label: t('admin.tv.lists.orderPart'),

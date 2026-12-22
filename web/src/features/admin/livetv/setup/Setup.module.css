@@ -16,6 +16,10 @@
   scroll-padding-block-end: 6rem;
 }
 
+.steps {
+  container-type: inline-size;
+}
+
 .steps ol {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -44,8 +48,7 @@ button.step {
   cursor: pointer;
 }
 
-button.step:focus-visible,
-.title h2:focus-visible {
+button.step:focus-visible {
   outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
   outline-offset: var(--sc-focus-ring-offset);
 }
@@ -112,6 +115,11 @@ button.step:focus-visible,
   font-weight: var(--sc-font-weight-semibold);
 }
 
+.title h2:focus-visible {
+  outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
+  outline-offset: var(--sc-focus-ring-offset);
+}
+
 .title p {
   max-width: 60rem;
   margin: var(--sc-space-1) 0 0;
@@ -127,7 +135,10 @@ button.step:focus-visible,
   gap: var(--sc-space-2) var(--sc-space-4);
   align-items: center;
   justify-content: space-between;
-  padding: var(--sc-space-3) var(--sc-space-1);
+
+  /* Covers the marks at the corners of the tiles, which stand out a little. */
+  margin-inline: calc(-1 * var(--sc-space-2));
+  padding: var(--sc-space-3) var(--sc-space-2);
   border-top: 1px solid var(--sc-color-border-frame);
   background-color: var(--sc-color-bg-base);
 }
@@ -201,7 +212,8 @@ button.step:focus-visible,
   min-width: 0;
 }
 
-@media (width <= 600px) {
+/* Beside the sidebar of the administration a tablet has less room than its width says. */
+@container (width <= 46rem) {
   .steps ol {
     display: flex;
   }
@@ -223,7 +235,9 @@ button.step:focus-visible,
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
 
+@media (width <= 600px) {
   .footButtons,
   .footButtons > button {
     flex: 1;

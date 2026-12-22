@@ -374,7 +374,7 @@ function Draft({ source, stored, wanted }: DraftProps) {
   if (step > reached) setReached(step);
 
   const setup: LiveSetup = {
-    step: Math.min(4, step) as LiveSetup['step'],
+    step: Math.min(4, step),
     changes: toChanges(edits),
     ...guide,
   };

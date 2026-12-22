@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import type { LiveListsSaved } from './queries';
 
 interface StepNetworkProps {
@@ -7,6 +8,4 @@ interface StepNetworkProps {
 }
 
 /** Package W2 replaces this file: step 4, saving, the grants and the test of the reception. */
-export function StepNetwork(_: StepNetworkProps) {
-  return null;
-}
+export const StepNetwork: ComponentType<StepNetworkProps> = () => null;
