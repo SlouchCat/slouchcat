@@ -616,6 +616,7 @@ type LiveGrant struct {
 	Interface string
 	AccountID sql.NullInt64
 	DecidedAt int64
+	Exact     int64
 }
 
 type LiveGroup struct {

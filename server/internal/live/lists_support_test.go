@@ -3,6 +3,7 @@ package live
 import (
 	"errors"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
@@ -454,4 +456,73 @@ func (p *askedPaths) has(path string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.by[path]
+}
+
+// TestAllowLocalFolder: an address that ends in «/» is one address, not its folder: the yes opens
+// nothing below it. The folder is open only once it is granted for the segments of an HLS channel.
+func TestAllowLocalFolder(t *testing.T) {
+	e, r := grantEnv(t)
+	e.seedViewer()
+	e.s.probeOpen = nil
+	var paths askedPaths
+	up := livetest.NewUpstream(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		paths.add(req.URL.Path)
+		if req.URL.Path != "/tv/" {
+			http.NotFound(w, req)
+			return
+		}
+		_, _ = w.Write([]byte("#EXTM3U\n#EXTINF:-1,Eins\nhttp://10.0.0.5:8080/tv/eins.ts\n#EXTINF:-1,Zwei\nhttp://10.0.0.5:8080/tv/zwei.m3u8\n"))
+	}))
+	t.Cleanup(up.Close)
+	r.set("10.0.0.5:8080", "10.0.0.5:8080", up)
+	name, address := "Heim", "http://10.0.0.5:8080/tv/"
+	src, err := e.s.CreateSource(t.Context(), model.LiveSourceInput{Name: &name, Address: &address, Setup: true, AllowLocal: true, AccountID: 1})
+	if err != nil || src.Offer.Total != 2 {
+		t.Fatalf("with the yes: %+v %v", src, err)
+	}
+	if res, err := e.s.RefreshSource(t.Context(), src.ID, false); err != nil || res.Refused != "" {
+		t.Fatalf("sync with the grant: %+v %v", res, err)
+	}
+	proposed := func() string {
+		t.Helper()
+		ov, err := e.s.ListGrants(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, p := range ov.Proposals {
+			for _, i := range p.Items {
+				out = append(out, i.Path)
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	if got := proposed(); got != "" {
+		t.Fatalf("the granted address is proposed again: %s", got)
+	}
+	e.offerByName("Eins")
+	if err := e.s.reload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	eins := e.channelsOf(src.ID)["Eins"].id
+	if got := proposed(); got != "/tv/eins.ts" {
+		t.Fatalf("proposed %q", got)
+	}
+	if err := openChannel(t, e, eins); err == nil || paths.has("/tv/eins.ts") {
+		t.Fatalf("a file of the folder is open: %v", err)
+	}
+	e.offerByName("Zwei")
+	if err := e.s.reload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := proposed(); got != "/tv/eins.ts /tv/zwei.m3u8 /tv/" {
+		t.Fatalf("proposed %q", got)
+	}
+	if err := e.s.DecideGrants(t.Context(), model.Session{Account: model.Account{ID: 1}}, src.ID, model.LiveGrantDecision{Kind: model.LiveGrantLocal, Decision: decisionGrant}); err != nil {
+		t.Fatal(err)
+	}
+	set := e.s.cat.Load().grantsOf(src.ID).set
+	if got := proposed(); got != "" || set.Match("http", netip.MustParseAddr("10.0.0.5"), 8080, "/tv/seg1.ts") != grants.Allowed {
+		t.Fatalf("segments after the grant of the folder, proposed %q", got)
+	}
 }

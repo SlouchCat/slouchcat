@@ -25,7 +25,7 @@ func (q *Queries) DeleteLiveGrant(ctx context.Context, id int64) (int64, error) 
 
 const listLiveGrants = `-- name: ListLiveGrants :many
 
-SELECT g.id, g.source_id, g.kind, g.state, g.ip, g.port, g.scheme, g.path, g.source_ip, g.interface,
+SELECT g.id, g.source_id, g.kind, g.state, g.ip, g.port, g.scheme, g.path, g.exact, g.source_ip, g.interface,
        g.account_id, g.decided_at, a.email AS decided_by
 FROM live_grants AS g
 LEFT JOIN accounts AS a ON a.id = g.account_id
@@ -41,6 +41,7 @@ type ListLiveGrantsRow struct {
 	Port      int64
 	Scheme    string
 	Path      string
+	Exact     int64
 	SourceIp  string
 	Interface string
 	AccountID sql.NullInt64
@@ -71,6 +72,7 @@ func (q *Queries) ListLiveGrants(ctx context.Context) ([]ListLiveGrantsRow, erro
 			&i.Port,
 			&i.Scheme,
 			&i.Path,
+			&i.Exact,
 			&i.SourceIp,
 			&i.Interface,
 			&i.AccountID,
@@ -91,10 +93,10 @@ func (q *Queries) ListLiveGrants(ctx context.Context) ([]ListLiveGrantsRow, erro
 }
 
 const upsertLiveGrant = `-- name: UpsertLiveGrant :exec
-INSERT INTO live_grants (source_id, kind, state, ip, port, scheme, path, source_ip, interface, account_id, decided_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+INSERT INTO live_grants (source_id, kind, state, ip, port, scheme, path, exact, source_ip, interface, account_id, decided_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
 ON CONFLICT (source_id, kind, ip, port, scheme, path, source_ip, interface)
-DO UPDATE SET state = excluded.state, account_id = excluded.account_id, decided_at = excluded.decided_at
+DO UPDATE SET state = excluded.state, exact = excluded.exact, account_id = excluded.account_id, decided_at = excluded.decided_at
 `
 
 type UpsertLiveGrantParams struct {
@@ -105,6 +107,7 @@ type UpsertLiveGrantParams struct {
 	Port      int64
 	Scheme    string
 	Path      string
+	Exact     int64
 	SourceIp  string
 	Interface string
 	AccountID sql.NullInt64
@@ -112,7 +115,8 @@ type UpsertLiveGrantParams struct {
 }
 
 // A decision of one target: a new target is stored, a decided one takes the new state, person and
-// time (a refused target granted later, or the other way round).
+// time (a refused target granted later, or the other way round); the grant of a folder widens one of the
+// address that ends in "/" (exact).
 func (q *Queries) UpsertLiveGrant(ctx context.Context, arg UpsertLiveGrantParams) error {
 	_, err := q.db.ExecContext(ctx, upsertLiveGrant,
 		arg.SourceID,
@@ -122,6 +126,7 @@ func (q *Queries) UpsertLiveGrant(ctx context.Context, arg UpsertLiveGrantParams
 		arg.Port,
 		arg.Scheme,
 		arg.Path,
+		arg.Exact,
 		arg.SourceIp,
 		arg.Interface,
 		arg.AccountID,

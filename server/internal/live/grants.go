@@ -61,7 +61,7 @@ func targetOfRow(r liveq.ListLiveGrantsRow) (grants.Target, bool) {
 	if err != nil || r.Port < 1 || r.Port > 65535 {
 		return grants.Target{}, false
 	}
-	t := grants.Target{Kind: r.Kind, Scheme: r.Scheme, IP: ip.Unmap(), Port: uint16(r.Port), Path: r.Path, Interface: r.Interface}
+	t := grants.Target{Kind: r.Kind, Scheme: r.Scheme, IP: ip.Unmap(), Port: uint16(r.Port), Path: r.Path, Exact: r.Exact == 1, Interface: r.Interface}
 	if r.SourceIp != "" {
 		src, err := netip.ParseAddr(r.SourceIp)
 		if err != nil {
@@ -78,7 +78,11 @@ func targetKey(t grants.Target) string {
 	if t.SourceIP.IsValid() {
 		src = t.SourceIP.String()
 	}
-	return strings.Join([]string{t.Kind, t.Scheme, t.IP.String(), strconv.Itoa(int(t.Port)), t.Path, src, t.Interface}, "|")
+	path := t.Path
+	if t.Exact {
+		path += "|exact"
+	}
+	return strings.Join([]string{t.Kind, t.Scheme, t.IP.String(), strconv.Itoa(int(t.Port)), path, src, t.Interface}, "|")
 }
 
 // onInterface is t on the interface name.
@@ -286,7 +290,7 @@ func (s *Service) propose(ctx context.Context, cat *catalog, d draftNeeds, rows 
 	for _, t := range need {
 		k := t
 		k.Channels = 0
-		if !decided[targetKey(k)] && !foreign[targetKey(k)] {
+		if !decided[targetKey(k)] && !decided[targetKey(k.Folder())] && !foreign[targetKey(k)] {
 			out.targets[t.Kind] = append(out.targets[t.Kind], k)
 		}
 	}
@@ -407,6 +411,9 @@ func (s *Service) DecideGrants(ctx context.Context, session model.Session, sourc
 			if d.Kind == model.LiveGrantMulticast {
 				t.Interface = iface
 			}
+			// The path shown is the path granted: one ending in "/" is the folder, which a playlist without
+			// an .m3u8 address needs for its segments.
+			t = t.Folder()
 			if state == model.LiveGrantGranted && grants.Check(t, s.own, home...) != nil {
 				continue // never grantable: the form refuses it (K31-S-08)
 			}
@@ -437,7 +444,7 @@ func upsertOf(sourceID int64, t grants.Target, state string, account sql.NullInt
 		src = t.SourceIP.String()
 	}
 	return liveq.UpsertLiveGrantParams{SourceID: sourceID, Kind: t.Kind, State: state, Ip: t.IP.String(), Port: int64(t.Port),
-		Scheme: t.Scheme, Path: t.Path, SourceIp: src, Interface: t.Interface, AccountID: account, Now: now}
+		Scheme: t.Scheme, Path: t.Path, Exact: boolInt(t.Exact), SourceIp: src, Interface: t.Interface, AccountID: account, Now: now}
 }
 
 // companionAllows reports whether the companion allows the interface.

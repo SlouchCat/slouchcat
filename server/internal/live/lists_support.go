@@ -220,7 +220,7 @@ func (s *Service) startSetup(ctx context.Context, q *liveq.Queries, sourceID int
 
 // allowedLocal are the grants of LiveSourceInput.AllowLocal: the address in the home network as it
 // resolves now, with its scheme, port and path and nothing beyond it (not the segment folder of an HLS
-// playlist, no target of a redirect). An address that can never be granted was refused before (validate).
+// playlist, no target of a redirect, nothing below a path that ends in "/"). An address that can never be granted was refused before (validate).
 func (s *Service) allowedLocal(ctx context.Context, address string) ([]grants.Target, error) {
 	home := s.homePrefixes()
 	targets, err := grants.Parse(ctx, s.lookup, grants.Entry{Address: address}, home...)

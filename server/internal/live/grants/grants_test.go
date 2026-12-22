@@ -19,6 +19,8 @@ func local(scheme, addr string, port uint16, path string) Target {
 	return Target{Kind: model.LiveGrantLocal, Scheme: scheme, IP: ip(addr), Port: port, Path: path}
 }
 
+func exact(t Target) Target { t.Exact = true; return t }
+
 func group(scheme, addr string, port uint16, iface string) Target {
 	return Target{Kind: model.LiveGrantMulticast, Scheme: scheme, IP: ip(addr), Port: port, Interface: iface}
 }
@@ -50,7 +52,8 @@ func TestParse(t *testing.T) {
 		{Entry{Address: "https://[::ffff:10.0.0.5]/a.ts?token=x"}, []Target{local("https", "10.0.0.5", 443, "/a.ts")}, nil},
 		{Entry{Address: "http://tv.lan/live/index.m3u8", HLS: true},
 			[]Target{local("http", "192.168.1.20", 80, "/live/index.m3u8"), local("http", "192.168.1.20", 80, "/live/")}, nil},
-		{Entry{Address: "http://192.168.1.20"}, []Target{local("http", "192.168.1.20", 80, "/")}, nil},
+		{Entry{Address: "http://192.168.1.20"}, []Target{exact(local("http", "192.168.1.20", 80, "/"))}, nil},
+		{Entry{Address: "http://192.168.1.20/tv/"}, []Target{exact(local("http", "192.168.1.20", 80, "/tv/"))}, nil},
 		{Entry{Address: "http://tv.example.org/a.ts"}, nil, nil}, // public: no grant needed
 		{Entry{Address: "http://203.0.113.7/a.ts"}, nil, nil},
 		{Entry{Address: "udp://@239.192.0.1:5000", Interface: "eth0"}, []Target{group("udp", "239.192.0.1", 5000, "eth0")}, nil},
@@ -73,6 +76,33 @@ func TestParse(t *testing.T) {
 		case !slices.Equal(got, tc.want):
 			t.Errorf("%s: %+v, want %+v", tc.entry.Address, got, tc.want)
 		}
+	}
+}
+
+// TestExact: the grant of an address that ends in "/" opens nothing below it; the folder covers it, not
+// the other way round, and both needed are one target.
+func TestExact(t *testing.T) {
+	address, folder := exact(local("http", "10.0.0.5", 80, "/tv/")), local("http", "10.0.0.5", 80, "/tv/")
+	for _, tc := range []struct {
+		granted Target
+		path    string
+		want    Verdict
+	}{{address, "/tv/", Allowed}, {address, "/tv/a.ts", Missing}, {folder, "/tv/", Allowed}, {folder, "/tv/a.ts", Allowed}} {
+		if got := NewSet([]Target{tc.granted}).Match("http", ip("10.0.0.5"), 80, tc.path); got != tc.want {
+			t.Errorf("%+v, %s: %v, want %v", tc.granted, tc.path, got, tc.want)
+		}
+	}
+	for _, tc := range []struct {
+		needed, own Target
+		open        int
+	}{{address, address, 0}, {address, folder, 0}, {folder, address, 1}, {folder, folder, 0}} {
+		if got := Propose(1, []Target{tc.needed}, []Target{tc.own}, nil); len(got.Open) != tc.open {
+			t.Errorf("needs %+v with %+v: %d proposals, want %d", tc.needed, tc.own, len(got.Open), tc.open)
+		}
+	}
+	got := Collect(context.Background(), fakeLookup(nil), []Entry{{Address: "http://10.0.0.5/tv/"}, {Address: "http://10.0.0.5/tv/b.m3u8", HLS: true}})
+	if len(got) != 2 || got[0].Path != "/tv/b.m3u8" || got[1].key() != folder {
+		t.Errorf("collected %+v", got)
 	}
 }
 

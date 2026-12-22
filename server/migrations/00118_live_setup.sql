@@ -4,6 +4,9 @@
 -- is followed any more, so a sync brings nothing into the offer by itself. The channels in the
 -- offer, their groups and every other value stay as they are.
 --
+-- live_grants.exact: a path that ends in '/' is that address itself (1, the yes to read an address in the
+-- home network) or, as every row so far, the folder of the segments of an HLS playlist (0).
+--
 -- live_source_ids holds the highest id a source ever had. SQLite hands the id of a deleted last row out
 -- again, so a browser that still shows the draft of a deleted source would discard or overwrite that of
 -- another one. The queries that insert a source take last + 1, the trigger keeps the counter for every
@@ -15,6 +18,8 @@ PRAGMA foreign_keys=OFF;
 BEGIN;
 
 ALTER TABLE live_sources ADD COLUMN setup TEXT CHECK (setup IS NULL OR json_valid(setup));
+
+ALTER TABLE live_grants ADD COLUMN exact INTEGER NOT NULL DEFAULT 0 CHECK (exact IN (0, 1));
 
 CREATE TABLE live_source_ids (
     one  INTEGER PRIMARY KEY CHECK (one = 1),
