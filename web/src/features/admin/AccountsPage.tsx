@@ -36,6 +36,7 @@ import {
   ownAccountDraftOf,
   type OwnAccountDraft,
 } from './accounts/OwnAccountForm';
+import { ServerCodeDialog } from './accounts/ServerCodeDialog';
 import { AccountRecordings } from './livetv/AccountRecordings';
 import { accountsQuery, invitationsQuery } from './queries';
 import styles from './accounts/Accounts.module.css';
@@ -122,11 +123,12 @@ function AccountsContent() {
   const unsaved = useUnsavedChanges(access.dirty || own.dirty);
 
   const [inviting, setInviting] = useState(false);
+  const [showingCode, setShowingCode] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // The dialogs of «Meine Profile» hold the page's queries as well.
   const [profilesHeld, setProfilesHeld] = useState(false);
-  const hold = confirmOpen || inviting || profilesHeld || unsaved.pausePolling;
+  const hold = confirmOpen || inviting || showingCode || profilesHeld || unsaved.pausePolling;
   // «Meine Profile» scrolls into view once per arrival at `#meine-profile`, not on every fold.
   const scrolledFor = useRef<string | undefined>(undefined);
   const claimScroll = useCallback((arrival: string) => {
@@ -476,15 +478,20 @@ function AccountsContent() {
       titleRef={titleRef}
       status={status}
       actions={
-        <AriaButton
-          ref={inviteButton}
-          variant="primary"
-          icon="plus"
-          isDisabled={!libraries.isReady}
-          onPress={() => setInviting(true)}
-        >
-          {t('admin.accounts.invitations.invite')}
-        </AriaButton>
+        <>
+          <AriaButton onPress={() => setShowingCode(true)}>
+            {t('admin.accounts.serverCode.show')}
+          </AriaButton>
+          <AriaButton
+            ref={inviteButton}
+            variant="primary"
+            icon="plus"
+            isDisabled={!libraries.isReady}
+            onPress={() => setInviting(true)}
+          >
+            {t('admin.accounts.invitations.invite')}
+          </AriaButton>
+        </>
       }
     >
       {libraries.isError && (
@@ -607,6 +614,7 @@ function AccountsContent() {
         </ConfirmDialog>
       )}
       <ConfirmDialog {...unsaved.dialog} />
+      <ServerCodeDialog isOpen={showingCode} onOpenChange={setShowingCode} />
       {inviting && (
         <InviteDialog
           options={libraries.options}

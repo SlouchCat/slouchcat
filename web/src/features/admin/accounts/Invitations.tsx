@@ -1,23 +1,27 @@
 import type { Invitation, InvitationCreated, InvitationRequest } from '@slouchcat/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, request } from '@/api/client';
 import { formErrors } from '@/api/errors';
 import { useRatingSystem } from '@/app/session';
+import { paths } from '@/app/paths';
 import { formatDateTime } from '@/lib/format';
 import { formText } from '@/lib/form';
 import { useTransientMutation } from '@/lib/useTransientMutation';
-import { Chip, Notice, Text } from '@/ui';
+import { Chip, Notice, Text, TextLink } from '@/ui';
 import {
   AriaButton,
+  CopyField,
   DataTable,
+  DisclosureGroup,
   Form,
   FormDialog,
   RadioGroup,
   Switch,
   TextField,
+  focusOnMount,
   type DataColumn,
 } from '@/ui/aria';
 import { NO_AGE_LIMIT, ratingLabel, ratingOf, ratingOptions } from '../../shared/choices';
@@ -27,6 +31,7 @@ import {
   libraryIdsOf,
   type LibraryOption,
 } from '../../shared/useLibraryOptions';
+import { ServerShareCode } from '../../shared/ServerShareCode';
 import {
   wishLimitFieldNames,
   WishLimitFields,
@@ -36,6 +41,7 @@ import {
   type WishLimitDraft,
 } from '../../shared/WishLimitFields';
 import { invitationsQuery, seerrStatusQuery, wishSettingsQuery } from '../queries';
+import { invitationLink, useInvitationAddress, type InvitationAddress } from './invitationLink';
 import styles from './Accounts.module.css';
 import { intlLocale } from '@/i18n';
 
@@ -50,50 +56,61 @@ const stateTone = {
 export const invitationNote = (t: TFunction, invitation: Invitation) =>
   invitation.note || t('admin.accounts.invitations.noNote');
 
-/** The link of a just created invitation: shown once, with a copy button. */
-function CreatedLink({ created, onDone }: { created: InvitationCreated; onDone: () => void }) {
+/**
+ * The link of a just created invitation: shown once, with a copy button. It appears when the
+ * server's public address is known (or could not be read) and never changes after that (concept
+ * 35, section 6). The server code below it is for the phone app and does not replace the link.
+ */
+function CreatedLink({
+  created,
+  address,
+  onDone,
+}: {
+  created: InvitationCreated;
+  address: InvitationAddress | null;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
-  const input = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState<'copied' | 'failed' | null>(null);
-  // The server returns a path; the invited person needs the address of this very server.
-  const link = `${window.location.origin}${created.url}`;
 
-  // The link is shown once: put the cursor on it (selected), so Ctrl+C is all that is left to do.
-  useEffect(() => {
-    input.current?.focus();
-  }, []);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setStatus('copied');
-    } catch {
-      // No clipboard on plain-HTTP origins: select the text for Ctrl+C instead.
-      input.current?.focus();
-      input.current?.select();
-      setStatus('failed');
-    }
-  };
-
+  if (!address) {
+    return (
+      // The submit button is gone: the focus waits here until the link takes it.
+      <p role="status" tabIndex={-1} ref={focusOnMount} className={styles.status}>
+        {t('admin.accounts.invitations.created.preparing')}
+      </p>
+    );
+  }
   return (
     <div className={styles.form}>
       <Notice tone="warning">{t('admin.accounts.invitations.created.once')}</Notice>
-      <TextField
+      <CopyField
         label={t('admin.accounts.invitations.created.label')}
-        value={link}
-        isReadOnly
-        mono
-        selectOnFocus
-        inputRef={input}
+        value={invitationLink(address, created.url)}
+        copyLabel={t('admin.accounts.invitations.created.copy')}
+        copiedMessage={t('admin.accounts.invitations.created.copied')}
+        copyFailedMessage={t('admin.accounts.invitations.created.copyFailed')}
+        primary
+        takesFocus
       />
-      <p role="status" className={styles.status}>
-        {status === 'copied' && t('admin.accounts.invitations.created.copied')}
-        {status === 'failed' && t('admin.accounts.invitations.created.copyFailed')}
-      </p>
+      {address.source === 'own' && (
+        <Notice
+          tone="warning"
+          actions={
+            <TextLink href={paths.adminIntegrations}>{t('ui.serverCode.setPublicUrl')}</TextLink>
+          }
+        >
+          {t('admin.accounts.invitations.created.ownAddress')}
+        </Notice>
+      )}
+      {address.source === 'failed' && (
+        <Notice tone="warning">{t('admin.accounts.invitations.created.addressFailed')}</Notice>
+      )}
+      <DisclosureGroup title={t('admin.accounts.serverCode.title')}>
+        <ServerShareCode settingsHref={paths.adminIntegrations} ownHint={false}>
+          <p>{t('admin.accounts.serverCode.notTheLink')}</p>
+        </ServerShareCode>
+      </DisclosureGroup>
       <div className={styles.dialogActions}>
-        <AriaButton variant="primary" icon="copy" onPress={() => void copy()}>
-          {t('admin.accounts.invitations.created.copy')}
-        </AriaButton>
         <AriaButton variant="ghost" onPress={onDone}>
           {t('admin.accounts.invitations.created.dismiss')}
         </AriaButton>
@@ -252,6 +269,8 @@ export function InviteDialog({
 }) {
   const { t } = useTranslation();
   const [created, setCreated] = useState<InvitationCreated | null>(null);
+  // Asked as the dialog opens, so the answer is usually there before the link is needed.
+  const address = useInvitationAddress();
 
   return (
     <FormDialog
@@ -263,7 +282,7 @@ export function InviteDialog({
       description={t('admin.accounts.invitations.intro')}
     >
       {created ? (
-        <CreatedLink created={created} onDone={onClose} />
+        <CreatedLink created={created} address={address} onDone={onClose} />
       ) : (
         <InvitationForm
           options={options}

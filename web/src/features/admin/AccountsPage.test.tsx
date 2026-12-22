@@ -77,12 +77,16 @@ const invitation = (overrides: Partial<Invitation> = {}): Invitation => ({
   ...overrides,
 });
 
+const SERVER_KEY = 'mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4';
+const PUBLIC = 'https://medien.example.org';
+
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
   'GET /libraries': () => json(accountLibraries),
   'GET /admin/accounts': () => json([owner, guest]),
   'GET /admin/invitations': () => json([]),
   'GET /profiles': () => json(profiles),
+  'GET /server/share': () => json({ serverKey: SERVER_KEY }),
   ...extra,
 });
 
@@ -866,6 +870,94 @@ describe('invitations (K-6, KON-1, KON-5)', { timeout: 15_000 }, () => {
     await user.click(await screen.findByRole('button', { name: 'Link kopieren' }));
     expect(await screen.findByText(/Kopieren nicht möglich/)).toBeVisible();
     expect(screen.getByLabelText('Einladungslink')).toHaveFocus();
+  });
+
+  /** Creates an invitation through the dialog with the public address answered by `share`. */
+  async function invite(share: Routes[string]) {
+    mockApi(
+      routes({
+        'GET /server/share': share,
+        'POST /admin/invitations': () =>
+          json({ ...invitation(), url: '/invite/abc', token: 'abc' }, 201),
+      }),
+    );
+    const view = renderApp('/admin/accounts');
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Konto einladen' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Konto einladen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Einladung erstellen' }));
+    return { ...view, user, dialog };
+  }
+
+  it('the link takes the public address, although the page is open at another one (concept 35)', async () => {
+    const { dialog, user } = await invite(() => json({ publicUrl: PUBLIC, serverKey: SERVER_KEY }));
+    expect(await within(dialog).findByLabelText('Einladungslink')).toHaveValue(
+      `${PUBLIC}/invite/abc`,
+    );
+    expect(within(dialog).queryByText(/gerade verbunden/)).toBeNull();
+    // The server code is folded away and says that it is not the link.
+    const toggle = within(dialog).getByRole('button', { name: 'Server-Code für die Handy-App' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(
+      within(dialog).getByRole('img', { name: `QR-Code mit der Adresse ${PUBLIC}` }),
+    ).toBeVisible();
+    expect(within(dialog).getByText(/ersetzt den Einladungslink nicht/)).toBeVisible();
+  });
+
+  it('without a public address the link takes the own one, with the hint and the way to set it', async () => {
+    const { dialog } = await invite(() => json({ serverKey: SERVER_KEY }));
+    expect(await within(dialog).findByLabelText('Einladungslink')).toHaveValue(
+      `${window.location.origin}/invite/abc`,
+    );
+    expect(within(dialog).getByText(/über die du gerade verbunden bist/)).toBeVisible();
+    expect(
+      within(dialog).getByRole('link', { name: 'Öffentliche Adresse eintragen' }),
+    ).toHaveAttribute('href', '/admin/integrations');
+  });
+
+  it('a failed answer gives the own address with a warning; a later answer does not swap the link', async () => {
+    let fail = true;
+    const { dialog, queryClient } = await invite(() =>
+      fail ? problem(500, 'internal') : json({ publicUrl: PUBLIC, serverKey: SERVER_KEY }),
+    );
+    const own = `${window.location.origin}/invite/abc`;
+    const link = await within(dialog).findByLabelText('Einladungslink');
+    expect(link).toHaveValue(own);
+    expect(within(dialog).getByText(/liess sich nicht laden/)).toBeVisible();
+    fail = false;
+    await act(() => queryClient.refetchQueries({ queryKey: ['server-share'] }));
+    expect(queryClient.getQueryData(['server-share'])).toMatchObject({ publicUrl: PUBLIC });
+    expect(link).toHaveValue(own);
+  });
+
+  it('shows no link before the address is known', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const { dialog } = await invite(() => new Promise<Response>((resolve) => (answer = resolve)));
+    const waiting = await within(dialog).findByText('Der Link wird vorbereitet …');
+    await waitFor(() => expect(waiting).toHaveFocus());
+    expect(within(dialog).queryByLabelText('Einladungslink')).toBeNull();
+    answer(json({ publicUrl: PUBLIC, serverKey: SERVER_KEY }));
+    const link = await within(dialog).findByLabelText('Einladungslink');
+    expect(link).toHaveValue(`${PUBLIC}/invite/abc`);
+    expect(link).toHaveFocus();
+  });
+
+  it('«Server-Code zeigen» opens the code and gives the focus back', async () => {
+    mockApi(
+      routes({ 'GET /server/share': () => json({ publicUrl: PUBLIC, serverKey: SERVER_KEY }) }),
+    );
+    renderApp('/admin/accounts');
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Server-Code zeigen' });
+    await user.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Server-Code für die Handy-App' });
+    expect(await within(dialog).findByRole('img', { name: /^QR-Code/ })).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Schliessen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it('lists invitations with their state and revokes an open one after confirmation', async () => {
