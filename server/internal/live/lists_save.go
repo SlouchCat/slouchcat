@@ -94,6 +94,8 @@ func (s *Service) logAfterSave(ctx context.Context, step string, err error) {
 func (s *Service) afterSave(ctx context.Context, p *listsPlan, done listsDone, out *model.LiveListsSaved) {
 	ctx, cancel := afterCommit(ctx)
 	defer cancel()
+	s.list.touch()
+	s.removeLogos(ctx, done.removed) // before the logo job: a new channel may have the id of a removed one
 	if out.Added > 0 || len(done.mapped) > 0 || p.endsDraft {
 		if err := s.loadGuidesAfterSave(ctx); err != nil {
 			s.logAfterSave(ctx, "queueing the programme load", err)
@@ -102,8 +104,6 @@ func (s *Service) afterSave(ctx context.Context, p *listsPlan, done listsDone, o
 	if out.Added > 0 {
 		s.queueLogos(ctx)
 	}
-	s.list.touch()
-	s.removeLogos(ctx, done.removed)
 	s.dropSuggestions(done.mapped, nil)
 	if len(p.sources) == 0 { // only names, order and places
 		if err := s.reload(ctx); err != nil {
