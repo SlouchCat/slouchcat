@@ -1190,10 +1190,10 @@ func TestListStateRebuiltOnlyByListWrites(t *testing.T) {
 	}
 }
 
-// TestApplyTargetFollowsSync: the target «Übernehmen» stores for a chosen group also holds for a
-// group without a title, so a later new entry of it lands there; beyond groupsMax the named target
-// keeps its name (no group now) for a later sync instead of forgetting it.
-func TestApplyTargetFollowsSync(t *testing.T) {
+// TestApplyKeepsTarget: the target «Übernehmen» stores for a chosen group also holds for a group
+// without a title, so an entry of it taken over after a later sync lands there; beyond groupsMax the named target
+// keeps its name (no group now) for later instead of forgetting it.
+func TestApplyKeepsTarget(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	list := syncList("/Lokal Eins", "News/Nachrichten Eins")
@@ -1215,6 +1215,11 @@ func TestApplyTargetFollowsSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.refresh(src.ID, list+syncList("/Lokal Zwei")[len("#EXTM3U url-tvg=\"http://198.51.100.9/epg.xml\"\n"):])
+	entry, _ = strconv.ParseInt(e.text(`SELECT id FROM live_source_entries WHERE name = 'Lokal Zwei'`), 10, 64)
+	if _, err := e.s.ApplySourceList(t.Context(), src.ID, model.LiveListApply{ListVersion: listVersion(t, e, src.ID),
+		Steps: []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{entry}}}}); err != nil {
+		t.Fatal(err)
+	}
 	if got := e.text(`SELECT group_concat(c.name, ',') FROM live_channels AS c JOIN live_channel_groups AS cg ON cg.channel_id = c.id
 		JOIN live_groups AS g ON g.id = cg.group_id WHERE g.name = 'Lokal' ORDER BY c.id`); got != "Lokal Eins,Lokal Zwei" {
 		t.Fatalf("group «Lokal» %q", got)

@@ -564,3 +564,10 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   die Sicht `visible_recording_rules` dem Profil des Eigentümers seine Regel und dem Kinderprofil und dem Gast
   keine zeigt, dass die Markierung in keiner Liste erscheint und dass die Regeln `home_only` und
   `AUTOINCREMENT` tragen.
+- `kanaele-hinzufuegen.sql`: Stand vor Migration 00118 von Konzept 34 «Kanäle hinzufügen» (Migration 00117), für die
+  späteren Pakete des Konzepts. Erzeugt am 22. Dezember 2026 aus `aufnahmen-8.sql`: Stand eingespielt, mit
+  `store.Open` bis 00117 migriert, dann `store.Dump`; keine neuen Zeilen. Er trägt die Liste, den
+  Xtream-Zugang und die einzelne Adresse aus `fernsehen-13.sql` mit ihren Kanälen im Angebot und acht noch
+  gewählte Gruppen der Quellen. `TestMigration00118LiveSetup` prüft, dass 00118 alle Kanäle, Gruppen, Plätze und
+  Einträge lässt, wie sie sind, und nur die Wahl der Gruppen aufhebt; `TestFrozenStatesMigrate` prüft mit
+  `frozenKanaeleHinzufuegenCoversTheStage`, dass der Stand nach den späteren Migrationen vollständig ist.

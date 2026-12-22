@@ -376,15 +376,13 @@ func createMode(choose bool) syncMode {
 // syncLocked brings the channel list of a source in line with a list by the stable keys of its
 // entries (9.3, plan 20.3.4), inside the transaction of q. l nil means the answer was no list.
 //
-// Every entry is written to the channel list (live_source_entries). Only a new entry of a chosen
-// group comes into the offer, switched on, with a number by 9.3, at the end of the group's target
-// (offerEntries); an entry that is not in the offer stays out, also in a chosen group (the
-// exception stays). A new group of the source is not chosen and «neu», like a new entry of a group
-// that is not chosen. A known entry in the offer carries the source's values to its channel; the
-// own values stay (K31-F-03). A missing entry and its channel are marked and go after 14 days, a
-// group of the source without entries with them. The first read when a source is created (mode)
-// marks nothing «neu»: with «Alles übernehmen» every group but the disabled ones is chosen and
-// every entry of them comes in, with «Auswählen …» nothing.
+// Every entry is written to the channel list (live_source_entries). A sync brings nothing into the
+// offer (concept 34, W-2: the administrator puts channels into lists): a new entry is «neu», like a
+// new group of the source, which is not chosen. A known entry in the offer carries the source's
+// values to its channel; the own values stay (K31-F-03). A missing entry and its channel are marked
+// and go after 14 days, a group of the source without entries with them. The first read when a
+// source is created (mode) marks nothing «neu»: with «Alles übernehmen» every group but the
+// disabled ones is chosen and every entry of them comes in, with «Auswählen …» nothing.
 //
 // Without mode.first() the protection rule refuses an empty list, no list, a list that ends inside
 // an entry and one with less than half of the entries present so far; the old state stays. force
@@ -475,7 +473,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		if err != nil {
 			return model.LiveSyncResult{}, err
 		}
-		offer := sg.Chosen == 1
+		offer := mode == syncCreateAll && sg.Chosen == 1
 		d := deriveFromName(e.Name)
 		entry, err := q.InsertLiveSourceEntry(ctx, liveq.InsertLiveSourceEntryParams{SourceID: sourceID, SourceKey: key, SourceGroupID: sg.ID,
 			Name: e.Name, TvgID: p.TvgID, TvgName: p.TvgName, ListNumber: listNumber(e), LogoUrlEnc: p.LogoUrlEnc,
@@ -502,7 +500,6 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 				return model.LiveSyncResult{}, err
 			}
 			res.Offered++
-			report.newChosen.add(sg.Title)
 		case sg.created:
 			report.newGroups.add(sg.Title)
 		case sg.Offered > 0:
@@ -642,7 +639,7 @@ func listNumber(e m3u.Entry) sql.NullInt64 {
 
 // syncReport collects the parts of model.LiveSyncReport during a sync.
 type syncReport struct {
-	newChosen, newMarked, newOther, newGroups, missing reportPart
+	newMarked, newOther, newGroups, missing reportPart
 }
 
 // reportPart counts entries and keeps the titles of their groups in the order they come.
@@ -675,7 +672,7 @@ func (p *reportPart) out() *model.LiveSyncPart {
 }
 
 func (r *syncReport) out(at time.Time, scheduled bool) model.LiveSyncReport {
-	return model.LiveSyncReport{At: at.UTC(), Scheduled: scheduled, NewChosen: r.newChosen.out(), NewMarked: r.newMarked.out(),
+	return model.LiveSyncReport{At: at.UTC(), Scheduled: scheduled, NewMarked: r.newMarked.out(),
 		NewOther: r.newOther.out(), NewGroups: r.newGroups.out(), Missing: r.missing.out()}
 }
 

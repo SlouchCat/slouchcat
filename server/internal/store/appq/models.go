@@ -671,6 +671,7 @@ type LiveSource struct {
 	UpdatedAt         int64
 	ListVersion       int64
 	SyncReport        sql.NullString
+	Setup             sql.NullString
 }
 
 type LiveSourceEntry struct {

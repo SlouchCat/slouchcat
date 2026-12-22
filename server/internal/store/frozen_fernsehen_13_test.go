@@ -16,8 +16,8 @@ import (
 // credentials and a hidden group; the group title «Doku» in both sources, in the list also as «DOKU»,
 // a name «Erwachsene» in disabled_groups no channel carries, and a group «Alt» whose source title no
 // channel carries any more. Migration 00108 (plan 20.3.3) must keep every channel in the offer
-// with all of that, make one entry per channel of a list or a login, choose every group of a source
-// but the disabled ones, and keep target and origin of the groups.
+// with all of that, make one entry per channel of a list or a login and one row per group of a
+// source, and keep target and origin of the groups.
 func TestFrozenFernsehen13Migrates(t *testing.T) {
 	t.Parallel()
 	cfg := t.TempDir()
@@ -58,11 +58,12 @@ func TestFrozenFernsehen13Migrates(t *testing.T) {
 		`SELECT count(*) FROM live_channels WHERE id = 1 AND entry_id IS NULL`:                                                        "1",
 		`SELECT count(*) FROM live_source_entries WHERE is_new = 0 AND derived = 0 AND list_number IS NULL AND kept_own_name IS NULL`: "14",
 		`SELECT count(*) FROM live_source_entries WHERE drm = 1 AND missing_since IS NULL`:                                            "1",
-		// The groups of the sources: chosen but «Ausland»; the target of a renamed group by its id with
+		// The groups of the sources: none is chosen since 00118 (concept 34, W-2; 00108 chose all but
+		// «Ausland», TestMigration00118LiveSetup); the target of a renamed group by its id with
 		// its name now, the deleted «Sport» by its title to make again; no group without a title.
 		`SELECT group_concat(source_id || ':' || title || ':' || prefix || ':' || chosen || is_new || ':' || coalesce(group_id, '-') || ':' || coalesce(group_name, '-'), ' | ')
-			FROM (SELECT * FROM live_source_groups ORDER BY source_id, title)`: "2::" + ":10:-:- | 2:Ausland::00:2:Ausland | 2:DE: Nachrichten:DE:10:1:Nachrichten | " +
-			"2:DOKU::10:6:Doku | 2:Doku::10:6:Doku | 2:Erwachsene::00:-:Erwachsene | 2:Sport::10:-:Sport | 4:Doku::10:6:Doku | 4:Filme::10:4:Filme | 4:Kinder::10:5:Kinder",
+			FROM (SELECT * FROM live_source_groups ORDER BY source_id, title)`: "2::" + ":00:-:- | 2:Ausland::00:2:Ausland | 2:DE: Nachrichten:DE:00:1:Nachrichten | " +
+			"2:DOKU::00:6:Doku | 2:Doku::00:6:Doku | 2:Erwachsene::00:-:Erwachsene | 2:Sport::00:-:Sport | 4:Doku::00:6:Doku | 4:Filme::00:4:Filme | 4:Kinder::00:5:Kinder",
 		// Titles that differ only in case are two groups of the source, both with the target «Doku».
 		`SELECT count(*) FROM live_source_groups WHERE source_id = 2 AND title IN ('Doku', 'DOKU') AND group_id = 6`: "2",
 		// A name of disabled_groups no channel carries: a group of the source, not chosen, no entries.

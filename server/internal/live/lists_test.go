@@ -484,11 +484,10 @@ func TestRefreshProtection(t *testing.T) {
 	}
 }
 
-// TestSyncGroups is D4 and D5 of package 10 with the rule of package 14.2 (plan 20.3.4): only a
-// new channel gets a group, the target of its group in the source, also after renaming it, at the
-// end of the group; a deleted target comes back at the end for a new channel; a new group of the
-// source stays in the channel list, not chosen and «neu»; a channel the provider moves to another
-// group keeps its groups and stays in the offer.
+// TestSyncGroups is D4 and D5 of package 10 with decision W-2 of concept 34: a sync changes no
+// viewers' group. New entries stay in the channel list, a renamed group keeps its channels and
+// their order, a deleted one does not come back; a new group of the source is not chosen and «neu»;
+// a channel the provider moves to another group keeps its groups and stays in the offer.
 func TestSyncGroups(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
@@ -510,7 +509,7 @@ func TestSyncGroups(t *testing.T) {
 	if err := e.s.DeleteGroup(ctx, german.ID); err != nil {
 		t.Fatal(err)
 	}
-	// Package 12 (D2): the administrator puts the last channel of CH first; a new one comes last.
+	// Package 12 (D2): the administrator puts the last channel of CH first; the order stays.
 	before := groupOrder(t, e, swiss.ID)
 	last := before[len(before)-1]
 	if err := e.s.PlaceGroupChannels(ctx, swiss.ID, model.LiveGroupPlace{ChannelIDs: []int64{last}, Before: before[0], From: swiss.ID}); err != nil {
@@ -519,25 +518,20 @@ func TestSyncGroups(t *testing.T) {
 	entry := func(id, group, name string) string {
 		return "#EXTINF:-1 tvg-id=\"" + id + "\" group-title=\"" + group + "\"," + name + "\nhttp://198.51.100.9/live/u/pw-FAKE/" + id + ".ts\n"
 	}
-	// Alpen zwei moves to «Sport» in the source; four new entries, two of them in chosen groups.
+	// Alpen zwei moves to «Sport» in the source; four new entries.
 	next := strings.Replace(tvList, "group-title=\"Schweiz\",Alpen zwei", "group-title=\"Sport\",Alpen zwei", 1) +
 		entry("tlx", "Schweiz", "TLX") + entry("sport1", "Sport", "Sport 1") + entry("kino1", "Kino", "Kino 1") + entry("3tal", "Deutschland", "3tal")
 	a.set(listAddress, next)
-	if res, err := e.s.RefreshSource(ctx, src.ID, false); err != nil || res.Added != 4 || res.Changed != 1 || res.Offered != 2 {
+	if res, err := e.s.RefreshSource(ctx, src.ID, false); err != nil || res.Added != 4 || res.Changed != 1 || res.Offered != 0 {
 		t.Fatalf("sync: %+v %v", res, err)
 	}
-	// CH: Alpen 1, Alpen zwei (kept), Pay, TLX (new, renamed group); Kino stays without channel; the
-	// deleted «Deutschland» is made again at the end for 3tal; «Sport» and «Kino» of the source
-	// make no group.
-	if got := groupNames(t, e); got != "CH:4,Kino:0,Deutschland:1" {
+	// CH: Alpen 1, Alpen zwei (kept) and Pay; Kino stays without channel, the deleted «Deutschland»
+	// stays deleted; «Sport» and «Kino» of the source make no group.
+	if got := groupNames(t, e); got != "CH:3,Kino:0" {
 		t.Fatalf("groups %s", got)
 	}
-	var tlx int64
-	if err := e.db.Read.QueryRow(`SELECT id FROM live_channels WHERE source_key = 'id:tlx'`).Scan(&tlx); err != nil {
-		t.Fatal(err)
-	}
-	if want := append(append([]int64{last}, before[:len(before)-1]...), tlx); !slices.Equal(groupOrder(t, e, swiss.ID), want) {
-		t.Fatalf("order of CH %v, want %v (TLX last)", groupOrder(t, e, swiss.ID), want)
+	if want := append([]int64{last}, before[:len(before)-1]...); !slices.Equal(groupOrder(t, e, swiss.ID), want) {
+		t.Fatalf("order of CH %v, want %v", groupOrder(t, e, swiss.ID), want)
 	}
 	var title string
 	if err := e.db.Read.QueryRow(`SELECT group_title FROM live_channels WHERE source_key = 'id:alpen2.example'`).Scan(&title); err != nil || title != "Sport" {
@@ -552,30 +546,24 @@ func TestSyncGroups(t *testing.T) {
 	if res, err := e.s.RefreshSource(ctx, src.ID, false); err != nil || res.Added+res.Changed != 0 {
 		t.Fatalf("second sync: %+v %v", res, err)
 	}
-	if got := groupNames(t, e); got != "CH:4,Kino:0,Deutschland:1" {
+	if got := groupNames(t, e); got != "CH:3,Kino:0" {
 		t.Fatalf("groups after the second sync %s", got)
 	}
 }
 
-// TestSyncNumbersPastTheLast: a channel at 99999 does not stop later syncs; a new channel without
-// a number of its own takes the lowest free number from 1 once none is left above the last.
-func TestSyncNumbersPastTheLast(t *testing.T) {
+// TestNumbersPastTheLast: a channel at 99999 does not stop the channels behind it; one without a
+// number of its own takes the lowest free number from 1 once none is left above the last.
+func TestNumbersPastTheLast(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	a := e.answer()
 	list := "#EXTM3U\n" +
 		"#EXTINF:-1 tvg-chno=\"1\",Eins\nhttp://198.51.100.9/live/1.ts\n" +
-		"#EXTINF:-1 tvg-chno=\"99999\",Letzter\nhttp://198.51.100.9/live/99999.ts\n"
+		"#EXTINF:-1 tvg-chno=\"99999\",Letzter\nhttp://198.51.100.9/live/99999.ts\n" +
+		"#EXTINF:-1,Neu A\nhttp://198.51.100.9/live/a.ts\n" + "#EXTINF:-1,Neu B\nhttp://198.51.100.9/live/b.ts\n"
 	a.set(listAddress, list)
-	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
-	if src.ChannelCount != 2 {
+	if src := e.createList("Anbieter", listAddress, model.LiveSourceInput{}); src.ChannelCount != 4 {
 		t.Fatalf("source %+v", src)
-	}
-	list += "#EXTINF:-1,Neu A\nhttp://198.51.100.9/live/a.ts\n" + "#EXTINF:-1,Neu B\nhttp://198.51.100.9/live/b.ts\n"
-	a.set(listAddress, list)
-	res, err := e.s.RefreshSource(t.Context(), src.ID, false)
-	if err != nil || res.Added != 2 {
-		t.Fatalf("sync: %+v %v", res, err)
 	}
 	for name, want := range map[string]int{"Neu A": 2, "Neu B": 3} {
 		var n int

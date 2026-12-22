@@ -1,0 +1,73 @@
+package store
+
+import (
+	"context"
+	"testing"
+)
+
+// Migration 00118 (concept 34, W-2) on testdata/db/kanaele-hinzufuegen.sql, the state at 00117: every
+// source counts as set up (setup NULL), no group of a source is followed any more, and the channels in
+// the offer, their viewers' groups, the entries and the targets of the groups stay as they were.
+func TestMigration00118LiveSetup(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := t.TempDir()
+	replay(t, dir+"/"+FileName, frozenState(t, "kanaele-hinzufuegen.sql"))
+	opts := testOptions(t, dir)
+	opts.migrations = migrationsBefore(t, "00118")
+	db, err := Open(ctx, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := []string{
+		`SELECT group_concat(id || ':' || coalesce(entry_id, '-') || ':' || name || ':' || coalesce(number, '-') || ':' || enabled || keep_warm || ':' || epg_mode, ' ')
+			FROM (SELECT * FROM live_channels ORDER BY id)`,
+		`SELECT group_concat(channel_id || '@' || group_id || '.' || position, ' ') FROM (SELECT * FROM live_channel_groups ORDER BY group_id, position)`,
+		`SELECT group_concat(id || ':' || source_group_id || ':' || is_new, ' ') FROM (SELECT * FROM live_source_entries ORDER BY id)`,
+		`SELECT group_concat(id || ':' || title || ':' || is_new || ':' || coalesce(group_id, '-') || ':' || coalesce(group_name, '-'), ' ')
+			FROM (SELECT * FROM live_source_groups ORDER BY id)`,
+		`SELECT group_concat(id || ':' || name || ':' || list_version || ':' || updated_at, ' ') FROM (SELECT * FROM live_sources ORDER BY id)`,
+	}
+	text := func(db *DB, query string) string {
+		t.Helper()
+		var s string
+		if err := db.Read.QueryRowContext(ctx, query).Scan(&s); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+		return s
+	}
+	before := make([]string, len(kept))
+	for i, q := range kept {
+		before[i] = text(db, q)
+	}
+	if got := text(db, `SELECT sum(chosen) FROM live_source_groups`); got != "8" {
+		t.Fatalf("chosen groups before %s, want 8", got)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = Open(ctx, testOptions(t, dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for i, q := range kept {
+		if got := text(db, q); got != before[i] {
+			t.Errorf("%s\n= %s\nwant %s", q, got, before[i])
+		}
+	}
+	for query, want := range map[string]string{
+		`SELECT count(*) FROM goose_db_version WHERE version_id = 118 AND is_applied = 1`: "1",
+		`SELECT count(*) FROM pragma_foreign_key_check`:                                   "0",
+		`SELECT sum(chosen) FROM live_source_groups`:                                      "0",
+		`SELECT count(*) FROM live_sources WHERE setup IS NOT NULL`:                       "0",
+	} {
+		if got := text(db, query); got != want {
+			t.Errorf("%s = %s, want %s", query, got, want)
+		}
+	}
+	mustExec(t, db.Write, `UPDATE live_sources SET setup = '{"step":2}' WHERE id = 2`)
+	if _, err := db.Write.ExecContext(ctx, `UPDATE live_sources SET setup = 'no json' WHERE id = 2`); err == nil {
+		t.Error("a draft that is no JSON was stored")
+	}
+}
