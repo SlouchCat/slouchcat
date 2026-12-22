@@ -324,6 +324,16 @@ const profilesRoute = createRoute({
 });
 
 /**
+ * «Zugang erstellt» (concept 35, 5.1): where an accepted invitation leads, on an address of its own
+ * so that a reload does not end at the used link. An account session is enough.
+ */
+const welcomeRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/welcome',
+  component: lazyRouteComponent(() => import('@/features/invite/WelcomePage'), 'WelcomePage'),
+});
+
+/**
  * The owner's steps of the wizard (concept 22, 3.3, steps 3 to 9): behind the login with the
  * primary profile, without the app header. An unknown step leads to the region.
  */
@@ -981,6 +991,7 @@ export const routeTree = rootRoute.addChildren([
   offlinePlayRoute,
   authedRoute.addChildren([
     profilesRoute,
+    welcomeRoute,
     activeRoute.addChildren([
       chromeRoute.addChildren([
         homeRoute,

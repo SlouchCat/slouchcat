@@ -8,7 +8,7 @@ import {
 } from './accounts';
 import { GUEST_PASSWORD, OWNER } from './env';
 import { expect, test } from './fixtures';
-import { expectFocusOn, expectNoFocusTrap } from './keyboard';
+import { expectFocusOn, expectNoFocusTrap, tabTo } from './keyboard';
 
 // The public page of an invitation link (K-6) as a visitor without a session.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -81,7 +81,7 @@ test('validation: short password and a taken e-mail address are shown at the fie
   await expect(page).toHaveURL(/\/invite\//);
 });
 
-test('Enter in the last field creates the account and opens the start page', async ({
+test('Enter in the last field creates the account; «Zugang erstellt» leads to the start page', async ({
   page,
   owner,
 }) => {
@@ -91,6 +91,14 @@ test('Enter in the last field creates the account and opens the start page', asy
   await page.getByLabel(/^Passwort/).fill(GUEST.password);
   await page.getByLabel(/^Profilname/).fill('Einlader');
   await page.getByLabel(/^Profilname/).press('Enter');
+  // Concept 35, 5.1: a page of its own, which a reload keeps (the link is used up).
+  const title = page.getByRole('heading', { level: 1, name: 'Dein Zugang ist erstellt' });
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(title).toBeFocused();
+  await page.reload();
+  await expect(title).toBeVisible();
+  await tabTo(page, page.getByRole('link', { name: 'Weiter zu Slouchcat' }));
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('link', { name: 'Profil wechseln, aktuell Einlader' })).toBeVisible();
 });
