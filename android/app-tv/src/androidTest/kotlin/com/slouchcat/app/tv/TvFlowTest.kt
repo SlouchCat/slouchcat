@@ -21,7 +21,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.slouchcat.core.session.DataStoreRelaySettings
-import com.slouchcat.app.tv.ui.QrContent
+import com.slouchcat.core.design.QrContent
 import com.slouchcat.core.api.ClientIdentity
 import com.slouchcat.core.api.SlouchcatApi
 import com.slouchcat.core.api.SlouchcatHttp

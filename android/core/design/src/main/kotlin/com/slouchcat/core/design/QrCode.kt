@@ -1,4 +1,4 @@
-package com.slouchcat.app.tv.ui
+package com.slouchcat.core.design
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -15,7 +15,6 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import com.slouchcat.core.design.SlouchcatTheme
 
 /**
  * The text a QR code carries, in the semantics of its node: the emulator flow reads it (the code is
@@ -24,7 +23,7 @@ import com.slouchcat.core.design.SlouchcatTheme
 val QrContent = SemanticsPropertyKey<String>("QrContent")
 var SemanticsPropertyReceiver.qrContent by QrContent
 
-/** The modules of a QR code for [text]: error correction M, no quiet zone (the box draws it). */
+/** The modules of a QR code for [text]: error correction M, no quiet zone ([QrCode] or its box draws it). */
 fun qrModules(text: String): BitMatrix = QRCodeWriter().encode(
     text,
     BarcodeFormat.QR_CODE,
@@ -35,10 +34,11 @@ fun qrModules(text: String): BitMatrix = QRCodeWriter().encode(
 
 /**
  * A QR code drawn module by module (ZXing core only encodes; no bitmap, no Android parts): dark
- * modules in `--bg` on a ground of `--tx` (`--qr-fg`, `--qr-bg` of the mockup).
+ * modules in `--bg` on a ground of `--tx` (`--qr-fg`, `--qr-bg` of the mockup). [quietZone]: the
+ * modules of ground around the code, 0 when the box around it has the same colour.
  */
 @Composable
-fun QrCode(text: String, description: String, modifier: Modifier = Modifier) {
+fun QrCode(text: String, description: String, modifier: Modifier = Modifier, quietZone: Int = 0) {
     val c = SlouchcatTheme.colors
     val matrix = remember(text) { qrModules(text) }
     Canvas(
@@ -48,7 +48,7 @@ fun QrCode(text: String, description: String, modifier: Modifier = Modifier) {
         },
     ) {
         drawRect(c.tx)
-        val cell = minOf(size.width / matrix.width, size.height / matrix.height)
+        val cell = minOf(size.width / (matrix.width + 2 * quietZone), size.height / (matrix.height + 2 * quietZone))
         val left = (size.width - cell * matrix.width) / 2
         val top = (size.height - cell * matrix.height) / 2
         for (y in 0 until matrix.height) {

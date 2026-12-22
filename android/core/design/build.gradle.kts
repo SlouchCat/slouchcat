@@ -32,5 +32,7 @@ androidComponents {
 
 dependencies {
     api(project(":core:strings"))
+    // The QR codes of both apps (QrCode.kt): ZXing only computes the modules.
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
 }
