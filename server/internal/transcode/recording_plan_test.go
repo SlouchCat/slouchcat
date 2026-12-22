@@ -57,6 +57,17 @@ func TestNewRecordingPlan(t *testing.T) {
 	if p.Target.AudioCopy || p.Target.AudioCodec != "" || delayedInit(pr, p.Target) {
 		t.Errorf("AC-3 target %+v", p.Target)
 	}
+	// AAC copied out of a transport stream would leave the head without its AudioSpecificConfig: it
+	// is encoded, with the channels of the track and the rate of the encoder.
+	pr = recordingProbe()
+	pr.Streams[1].Channels = 6
+	p, err = NewRecordingPlan(pr, Target{Mode: ModeRemux, VideoCopy: true, AudioCopy: true, AudioRate: 96_000, AudioStream: -1}, segs(0, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tg := p.Target; tg.AudioCopy || !tg.VideoCopy || tg.AudioCodec != "" || tg.AudioChannels != 6 || OutputAudioBitrate(pr, tg) != 384_000 {
+		t.Errorf("AAC target %+v", tg)
+	}
 	for _, bad := range [][]RecordingSegment{
 		nil,
 		{{Offset: 0, End: 0, Duration: time.Second}},

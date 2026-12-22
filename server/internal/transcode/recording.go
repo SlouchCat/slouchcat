@@ -56,7 +56,10 @@ const recordingTargetDuration = 10
 // resolved as NewPlan does (rung, bit-rate cap, cost, size, bandwidth) from the recording's probe;
 // the segments come from the index (segs), with a forced boundary at every seam, and carry their
 // bytes. A recording burns in no subtitle. Audio that only the split layout carries (AC-3 and
-// E-AC-3 copied, an AC-3 encode, delayedInit) is encoded as AAC instead. NewPlan stays as it is.
+// E-AC-3 copied, an AC-3 encode, delayedInit) is encoded as AAC instead. So is AAC itself, with the
+// channels of the track: a transport stream carries it as ADTS, the mp4 muxer writes the head
+// (+empty_moov) before the first packet gave it the AudioSpecificConfig, and the browser's MSE
+// refuses a head without it. NewPlan stays as it is.
 func NewRecordingPlan(p Probe, t Target, segs []RecordingSegment) (Plan, error) {
 	if t.Mode != ModeRemux && t.Mode != ModeTranscode {
 		return Plan{}, fmt.Errorf("unknown mode %q", t.Mode)
@@ -70,6 +73,9 @@ func NewRecordingPlan(p Probe, t Target, segs []RecordingSegment) (Plan, error) 
 	}
 	if delayedInit(p, t) {
 		t.AudioCopy, t.AudioCodec = false, ""
+	}
+	if a, ok := selectedAudio(p, t); ok && t.AudioCopy && a.Codec == "aac" {
+		t.AudioCopy, t.AudioCodec, t.AudioChannels, t.AudioRate = false, "", a.Channels, 0
 	}
 	v, hasVideo := videoStream(p)
 	if _, hasAudio := audioStream(p); !hasVideo && !hasAudio {

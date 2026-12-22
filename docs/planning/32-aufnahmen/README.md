@@ -1376,6 +1376,11 @@ vorhandenen Tests des Transcoders sind dafür der Pflichtnachweis [E]:
      Grenze des Kerns für ein Argument bleiben); danach beginnt ein neuer Lauf.
    - Die Aufnahme wird je Vorbereitung eines Laufs einmal geöffnet; Anker, Grenzen und die Bytes des Laufs
      kommen über denselben Leser.
+
+   **Nachtrag vom 22. Dezember 2026 (Befund auf dev).** Die Form Wandlung kopiert AAC-Ton nie, sie kodiert ihn
+   neu als AAC mit derselben Kanalzahl. Ein MPEG-TS führt AAC als ADTS; der Kopf der fMP4-Ausgabe entsteht vor
+   dem ersten Tonpaket, und ihm fehlte darum die Beschreibung des Tons (`AudioSpecificConfig`). Chromium lehnte
+   die Aufnahme deshalb ab. Das Bild wird weiter kopiert, die Form Original ist nicht betroffen.
 3. **Playlist** (`playlist.go`). Neben der vorhandenen Playlist für fertige Dateien eine für Aufnahmen: Typ
    `EVENT`, Diskontinuitäten, ein Kopf je Abschnitt, Ende erst, wenn die Aufnahme endet.
 

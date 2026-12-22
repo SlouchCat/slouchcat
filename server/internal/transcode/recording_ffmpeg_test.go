@@ -3,6 +3,7 @@ package transcode
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -388,6 +389,56 @@ func TestRecordingLateSound(t *testing.T) {
 	if !s.Plan().Target.AudioCopy && audioStart(t, r, init, all[0]) < 12.9 {
 		t.Errorf("the sound begins before it does in the stream")
 	}
+}
+
+// TestRecordingAACHeadNamesTheSound: AAC of a transport stream (ADTS) carries no
+// AudioSpecificConfig in its tables, and a head written without it is refused by the browser's MSE
+// (CHUNK_DEMUXER_ERROR_APPEND_FAILED in Chromium). The head of every section names the sound, also
+// when the decision was to copy it, and the sound keeps its channels.
+func TestRecordingAACHeadNamesTheSound(t *testing.T) {
+	r := hlsRunner(t)
+	for _, channels := range []int{1, 2, 6} {
+		t.Run(strconv.Itoa(channels)+" channels", func(t *testing.T) {
+			rec := &testRecording{}
+			rec.appendTS(t, r, avTS(t, r, 5, "-ac", strconv.Itoa(channels)))
+			rec.appendTS(t, r, avTS(t, r, 5, "-ac", strconv.Itoa(channels), "-output_ts_offset", "5000"))
+			segs := rec.segments()
+			m := newFFmpegManager(t, r, BackendSoftware)
+			s := startRec(t, m, rec, segs, Target{Mode: ModeRemux, VideoCopy: true, AudioCopy: true, AudioStream: -1}, true, 0)
+			sec1 := slices.IndexFunc(segs, func(s RecordingSegment) bool { return s.Seam })
+			if sec1 <= 0 {
+				t.Fatalf("no seam in %v", segs)
+			}
+			for section, first := range []int{0, sec1} {
+				init, all := segmentsOf(t, s, section, first, first+1)
+				checkTimes(t, "section "+strconv.Itoa(section), init, all, segs, first)
+				asc, err := audioSpecificConfig(soundOnly(t, init))
+				if err != nil || len(asc) < 2 || asc[0]>>3 != 2 {
+					t.Errorf("section %d: AudioSpecificConfig %x, %v; want AAC-LC", section, asc, err)
+				}
+				if ch := initChannels(t, r, init); ch != channels {
+					t.Errorf("section %d: %d channels, want %d", section, ch, channels)
+				}
+			}
+		})
+	}
+}
+
+// soundOnly is a moov box with only the sound track of init, for audioSpecificConfig.
+func soundOnly(t *testing.T, init []byte) []byte {
+	t.Helper()
+	for _, trak := range childList(t, children(t, init)["moov"], "trak") {
+		if string(children(t, children(t, trak)["mdia"])["hdlr"][8:12]) == "soun" {
+			return testBox("moov", testBox("trak", trak))
+		}
+	}
+	t.Fatal("init has no sound track")
+	return nil
+}
+
+// testBox is an MP4 box of the type name around payload.
+func testBox(name string, payload []byte) []byte {
+	return append(append(binary.BigEndian.AppendUint32(nil, uint32(len(payload)+8)), name...), payload...)
 }
 
 // audioStart is the time of the first sound sample of init and seg.
