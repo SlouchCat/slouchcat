@@ -302,6 +302,9 @@ func (s *Service) planLists(ctx context.Context, q *liveq.Queries, in model.Live
 			after[m] = true
 		}
 	}
+	if err := numbersFor(ctx, q, len(p.fresh)); err != nil {
+		return nil, err
+	}
 	sources := map[int64]bool{}
 	if in.SourceID != 0 {
 		sources[in.SourceID] = true
@@ -370,6 +373,24 @@ func (s *Service) planLists(ctx context.Context, q *liveq.Queries, in model.Live
 		p.mappings = append(p.mappings, plannedMapping{member: member, source: m.EpgSourceID, channelID: m.EpgChannelID})
 	}
 	return p, nil
+}
+
+// numbersFor checks that n new channels get a number (offerFresh): *model.ValidationError (changes
+// too_many) when every number up to 99999 is taken before.
+func numbersFor(ctx context.Context, q *liveq.Queries, n int) error {
+	if n == 0 {
+		return nil
+	}
+	numbers, err := newOfferNumbers(ctx, q, 0, nil)
+	if err != nil {
+		return err
+	}
+	for range n {
+		if _, err := numbers.take(0); err != nil {
+			return (&model.ValidationError{}).Add("changes", model.LiveTooMany)
+		}
+	}
+	return nil
 }
 
 // planNames fills the lists of the plan in their order afterwards, with names and hidden, and returns
@@ -771,10 +792,6 @@ func (s *Service) offerFresh(ctx context.Context, q *liveq.Queries, p *listsPlan
 		}
 		channels, err := s.offerEntries(ctx, q, source, run, numbers, true, offerTarget{}, now)
 		if err != nil {
-			var verr *model.ValidationError
-			if errors.As(err, &verr) { // the only refusal: every number up to 99999 is taken
-				return nil, (&model.ValidationError{}).Add("changes", model.LiveTooMany)
-			}
 			return nil, err
 		}
 		for i, id := range channels {

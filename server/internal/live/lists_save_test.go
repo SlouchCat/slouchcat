@@ -779,3 +779,21 @@ func TestSaveListsSwitchesOn(t *testing.T) {
 		t.Fatalf("%s programme loads", n)
 	}
 }
+
+// TestSaveListsNoNumberLeft: with every number taken the dry run refuses as the save does.
+func TestSaveListsNoNumberLeft(t *testing.T) {
+	e := savingFixture(t)
+	dbExec(t, e, `INSERT INTO live_channels (source_id, source_key, name, number, stream_url_enc, enabled, created_at)
+		WITH RECURSIVE n(v) AS (SELECT 1 UNION ALL SELECT v + 1 FROM n WHERE v < 99998)
+		SELECT 1, 'n' || v, 'N', v, 'x', 0, 1 FROM n WHERE v NOT IN (SELECT number FROM live_channels)`)
+	for _, dry := range []bool{true, false} {
+		in := model.LiveListsSave{DryRun: dry, Changes: model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(21), Add: entryRefs(501, 502)}}}}
+		if _, err := e.s.SaveLists(t.Context(), in); fieldCode(err) != "changes/too_many" {
+			t.Errorf("dry run %t: %v", dry, err)
+		}
+		in.DryRun, in.Changes.Lists[0].Add = true, entryRefs(501) // 99999 is free
+		if res, err := e.s.SaveLists(t.Context(), in); err != nil || res.Added != 1 {
+			t.Errorf("one number left: %+v %v", res, err)
+		}
+	}
+}
