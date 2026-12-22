@@ -815,9 +815,16 @@ type LiveGuideWindow struct {
 
 // LiveGuide is the answer of getLiveGuide: the programmes per channel in the window and how far the
 // programme data of the channels the profile sees reaches (DataUntil; zero: no programme ahead).
+// Gaps are the stretches before DataUntil in which none of these channels has a programme.
 type LiveGuide struct {
 	Channels  []LiveGuideChannel
 	DataUntil time.Time
+	Gaps      []LiveGuideGap
+}
+
+// LiveGuideGap is a stretch of the guide without a programme on any channel.
+type LiveGuideGap struct {
+	Start, End time.Time
 }
 
 // LiveGuideChannel is the programmes of one channel in the window.

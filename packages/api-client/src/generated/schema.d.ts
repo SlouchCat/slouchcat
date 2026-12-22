@@ -6851,6 +6851,9 @@ export interface paths {
          *     Changed in contract 1.60.0 (decision E-M24 of 21 December 2026, concept 32 section 14.10):
          *     `from` reaches 7 days (168 hours) ahead instead of 48 hours, and the answer names how far the
          *     programme data reaches (`dataUntil`), so a client offers the days up to there.
+         *
+         *     Since contract 1.61.0 the answer names where the programme data has holes (`gaps`), so a client
+         *     leaves out the days without any programme.
          */
         get: operations["getLiveGuide"];
         put?: never;
@@ -16311,9 +16314,24 @@ export interface components {
              *     channels of `listLiveChannels` for this session and place, at most now plus 7 days. It
              *     does not depend on `from` and `hours`, so every window of the guide names the same
              *     value. Absent when none of these channels has a programme that starts after now; a
-             *     client then keeps its own reach of 24 hours. Only the channels the profile sees count.
+             *     client then keeps its own reach of 24 hours. Only the channels the profile sees count,
+             *     and since contract 1.61.0 no entry of 6 hours or more (see `gaps`).
              */
             dataUntil?: string;
+            /**
+             * @description Since contract 1.61.0: the stretches of an hour or more between now and `dataUntil` in
+             *     which none of these channels has a programme, by start; an entry of 6 hours or more (a
+             *     «Sendepause» over days) counts as none. Like `dataUntil` the same in
+             *     every window. A client leaves out the days that lie in one of them. Absent without one.
+             */
+            gaps?: components["schemas"]["LiveGuideGap"][];
+        };
+        /** @description Since contract 1.61.0. A stretch of the guide without a programme on any channel (UTC). */
+        LiveGuideGap: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
         };
         LiveGuideChannel: {
             /**

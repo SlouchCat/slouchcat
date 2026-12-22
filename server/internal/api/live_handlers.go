@@ -442,6 +442,13 @@ func (s *server) GetLiveGuide(ctx context.Context, req gen.GetLiveGuideRequestOb
 		until := guide.DataUntil.UTC()
 		out.DataUntil = &until
 	}
+	if len(guide.Gaps) > 0 {
+		gaps := make([]gen.LiveGuideGap, 0, len(guide.Gaps))
+		for _, g := range guide.Gaps {
+			gaps = append(gaps, gen.LiveGuideGap{Start: g.Start.UTC(), End: g.End.UTC()})
+		}
+		out.Gaps = &gaps
+	}
 	for _, c := range list {
 		programmes := make([]gen.LiveProgramme, 0, len(c.Programmes))
 		for _, p := range c.Programmes {

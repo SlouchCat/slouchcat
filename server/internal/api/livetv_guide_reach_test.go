@@ -34,9 +34,9 @@ func TestLiveGuideReach(t *testing.T) {
 			if err := json.Unmarshal(res.Body.Bytes(), &g); err != nil || res.Code != http.StatusOK {
 				t.Fatalf("%q from %q: status %d, %v", c.query, remote, res.Code, err)
 			}
-			// «Eins» starts its last programme at e.long; the next of «Heim» comes earlier.
-			if g.DataUntil == nil || !g.DataUntil.Equal(e.long) {
-				t.Errorf("%q from %q: dataUntil %v, want %v", c.query, remote, g.DataUntil, e.long)
+			// The last programme starts at e.later; the entry of twelve hours at e.long is a filler.
+			if g.DataUntil == nil || !g.DataUntil.Equal(e.later) {
+				t.Errorf("%q from %q: dataUntil %v, want %v", c.query, remote, g.DataUntil, e.later)
 			}
 			programmes := 0
 			for _, ch := range g.Channels {

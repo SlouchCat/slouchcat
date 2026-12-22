@@ -22,20 +22,36 @@ export interface GuideAxis {
   until: number;
   /** The start of the last programme there is (without `dataUntil` the end of the axis). */
   reach: number;
+  /** The stretches in which no channel has a programme, by start (`gaps` of the server). */
+  gaps: readonly GuideGap[];
 }
+
+/** A stretch of the axis without a programme on any channel. */
+export interface GuideGap {
+  start: number;
+  end: number;
+}
+
+/** A day whose programmes end before this local hour is the tail of the night before. */
+const NIGHT_ENDS_MS = 6 * HOUR_MS;
+const NO_GAPS: readonly GuideGap[] = [];
 
 /**
  * The axis from `from` to the last programme the server names, with at least an hour of room
  * after its start, so its cell can be read. The server decides how far (rule 12); one window is
  * the least, so a guide with little ahead still has the width it always had.
  */
-export function axisOf(from: number, dataUntil: number | undefined): GuideAxis {
+export function axisOf(
+  from: number,
+  dataUntil: number | undefined,
+  gaps: readonly GuideGap[] = NO_GAPS,
+): GuideAxis {
   const last = dataUntil === undefined ? from + DEFAULT_REACH_MS - 1 : Math.max(from, dataUntil);
   const end =
     dataUntil === undefined
       ? from + DEFAULT_REACH_MS
       : from + (Math.ceil((last - from) / HALF_HOUR_MS) + 2) * HALF_HOUR_MS;
-  return { from, until: Math.max(from + GUIDE_WINDOW_MS, end), reach: last };
+  return { from, until: Math.max(from + GUIDE_WINDOW_MS, end), reach: last, gaps };
 }
 
 /** A day of the day bar: its calendar day and an instant in it, to name it. */
@@ -44,15 +60,34 @@ export interface GuideDay {
   at: number;
 }
 
-/** The days the reach falls into, in order; half a day at a time, so a day of 23 hours counts. */
+/**
+ * The days the reach falls into, in order; half a day at a time, so a day of 23 hours counts. A day
+ * without a programme on any channel after the night (6 o'clock) is left out, except the first (today).
+ */
 export function daysOf(axis: GuideAxis, timeZone?: string): GuideDay[] {
   const days: GuideDay[] = [];
   for (let at = axis.from; ; at = Math.min(at + DAY_MS / 2, axis.reach)) {
     const key = dayOf(at, timeZone);
     if (days.at(-1)?.key !== key) days.push({ key, at });
-    if (at >= axis.reach) return days;
+    if (at >= axis.reach) break;
   }
+  return days.filter(({ key }, index) => {
+    const next = days[index + 1];
+    // Today is always there, and the last programme starts on the last day.
+    if (index === 0 || !next) return true;
+    const start = instantOn(key, NIGHT_ENDS_MS, timeZone);
+    const end = instantOn(next.key, 0, timeZone);
+    return !axis.gaps.some((gap) => gap.start <= start && gap.end >= end);
+  });
 }
+
+/** The calendar day after the one of `at`. */
+export const tomorrowOf = (at: number, timeZone?: string): string =>
+  new Date(Date.parse(`${dayOf(at, timeZone)}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+
+/** The entry of the day bar for the day `key`: that day, or when it is left out the one before. */
+export const shownDayOf = <T extends { value: string }>(days: readonly T[], key: string) =>
+  days.findLast((day) => day.value <= key) ?? days[0];
 
 /** What the clock of the zone shows at `at`, written as if it were UTC. */
 function wallClock(at: number, timeZone: string | undefined): number {
@@ -82,8 +117,11 @@ function wallClock(at: number, timeZone: string | undefined): number {
  * 23 or 25 hours keeps the clock time, not the distance. A time that comes twice (summer time
  * ends) is the first of the two; one that is left out (it starts) is as long after the change.
  */
-export function sameTimeOn(day: string, at: number, timeZone?: string): number {
-  const time = wallClock(at, timeZone) % DAY_MS;
+export const sameTimeOn = (day: string, at: number, timeZone?: string): number =>
+  instantOn(day, wallClock(at, timeZone) % DAY_MS, timeZone);
+
+/** The instant on the calendar day `day` when the local clock shows `time` (after its midnight). */
+function instantOn(day: string, time: number, timeZone: string | undefined): number {
   const wanted = Date.parse(`${day}T00:00:00Z`) + time;
   // The offsets of the zone before and after any change near that day.
   const before = wanted - (wallClock(wanted - DAY_MS, timeZone) - (wanted - DAY_MS));
@@ -95,7 +133,8 @@ export function sameTimeOn(day: string, at: number, timeZone?: string): number {
 /**
  * The left edge of the grid after a day was chosen (rule 4 of E-M25): that day at the time of day
  * the left edge `left` stands at; what is over leads to now, what the axis does not hold leads to
- * its end (`visible` is what the screen shows at once).
+ * its end (`visible` is what the screen shows at once). Where no channel has a programme at that
+ * time it leads to the first one after it that day, or to the last hour before.
  */
 export function jumpTo(
   axis: GuideAxis,
@@ -105,7 +144,12 @@ export function jumpTo(
   timeZone?: string,
 ): number {
   const furthest = Math.max(axis.from, axis.until - visible);
-  return Math.min(furthest, Math.max(axis.from, sameTimeOn(day, left, timeZone)));
+  const wanted = sameTimeOn(day, left, timeZone);
+  const gap = axis.gaps.find((entry) => isIn(entry, wanted));
+  let at = wanted;
+  if (gap && dayOf(gap.end, timeZone) === day) at = gap.end;
+  else if (gap && dayOf(gap.start - 1, timeZone) === day) at = gap.start - HOUR_MS;
+  return Math.min(furthest, Math.max(axis.from, at));
 }
 
 /** The window `at` lies in; the windows count from `base`, where the axis began on opening. */

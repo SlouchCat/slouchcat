@@ -1966,6 +1966,10 @@ Tage, Stunden etc nach hinten verschieben. Sprich: Ich sehe nicht was in 3 Tagen
 | E-M25 | Wie kommt man im Programmführer zu einem späteren Tag? | «Tagesleiste und Rollen»: Über dem Raster stehen «Jetzt», «Heute», «Morgen» und die Wochentage; ein Klick springt zum Tag. Dazu rollt das Raster weiter und lädt nach | Die Achse reicht bis `dataUntil` (ohne den Wert 24 Stunden wie bisher); geladen wird nach Sichtbarkeit in Fenstern; Sprung, Anzeige des Tages und Fokus stehen beim Bau (`docs/dev/CURRENT_STATUS.md`, «Abnahme auf dev: Programmführer») |
 | E-M26 | Für welche Clients? | «Web, Handy und TV», alle drei gleich | Der Server wird in jedem Fall angepasst |
 
+**Nachtrag vom 22. Dezember 2026 zu E-M25** (Marcos Befund auf dev: zu viele Tage, zu wenig Daten): Die Tagesleiste
+lässt Tage weg, an denen von 6 Uhr bis Mitternacht kein sichtbarer Sender ein Programm hat. Der Server nennt diese
+Lücken in `gaps` (Vertrag 1.61.0, additiv).
+
 ## 15. Benachrichtigungen
 
 [M DVR-002, DVR-006] Genutzt werden die vorhandenen Wege (`notify.Emit`, Eingang in der App, E-Mail, Push,

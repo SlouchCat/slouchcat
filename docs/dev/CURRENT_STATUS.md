@@ -1,5 +1,24 @@
 # Aktueller Stand
 
+## Programmführer: Tage ohne Programm fallen weg (22. Dezember 2026)
+
+Marcos Befund auf dev: zu viele Tage zur Auswahl, zu wenig Programmdaten. Gemessen auf dev: Die Quelle «GIT Daten
+Init7» hat Daten bis in die Nacht auf den 23. Dezember und dann erst wieder ab dem 27. Dezember, 18 Uhr. Die Lücke
+entspricht genau der öffentlichen Datei `tv7_init7_epg.xml.gz` (die Adresse selbst ist verschlüsselt und nicht gelesen). Die volle Datei desselben
+Anbieters (`tv7_epg.xml.gz`) hat für den 23. bis 26. Dezember Daten für 106 von 146 zugeordneten Sendern. Die Adresse
+ändert Marco in der Verwaltung; der Server sucht nicht selbst nach einer anderen Datei.
+
+- **Server, Vertrag 1.61.0 (additiv):** `getLiveGuide` nennt in `gaps` die Strecken ab einer Stunde zwischen jetzt und
+  `dataUntil`, in denen kein sichtbarer Sender eine Sendung hat. Ein Eintrag ab 6 Stunden zählt nicht als Sendung: Auf
+  dev überdeckte eine «Sendepause» von 131 Stunden auf einem Sender die Lücke aller anderen. Aus demselben Grund
+  zählt er auch für `dataUntil` nicht. Der Wert kommt aus der
+  Tabelle im Speicher; die Abfrage dazu brauchte auf dev 121 ms, nach jedem Laden und alle 30 Minuten.
+- **Web, Handy und TV (E-M26):** Die Tagesleiste lässt einen Tag weg, der von 6 Uhr bis Mitternacht in einer Lücke
+  liegt. Heute und der letzte Tag bleiben immer. Ein Sprung in eine Lücke führt an ihr Ende am selben Tag, sonst eine
+  Stunde vor ihren Beginn. Das Raster rollt weiter auch durch die Lücke.
+- **Grenze:** Die Lücken gelten für alle sichtbaren Sender, nicht je Gruppe. Eine Gruppe ohne Daten zeigt also auch
+  Tage, an denen nur andere Sender ein Programm haben.
+
 ## Konzept 33 (Multicast-Begleiter in der Verwaltung): gebaut auf eigenem Zweig (22. Dezember 2026)
 
 Marcos Bauauftrag vom 22. Dezember 2026: «Baue und spiele es am schluss selbständig auf dev». Gebaut auf

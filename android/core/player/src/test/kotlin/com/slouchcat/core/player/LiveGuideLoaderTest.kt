@@ -4,6 +4,7 @@ import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveGuide
 import com.slouchcat.core.api.generated.models.LiveGuideChannel
+import com.slouchcat.core.api.generated.models.LiveGuideGap
 import com.slouchcat.core.api.generated.models.LiveProgramme
 import java.time.Duration
 import java.time.Instant
@@ -208,6 +209,22 @@ class LiveGuideLoaderTest {
         loader.want(listOf(0))
         runCurrent()
         assertFalse(loader.load.value.empty)
+    }
+
+    @Test
+    fun theGapsComeWithTheNewestAnswerAndStayOverARefusal() = runTest {
+        val gap = LiveGuideGap(from.plusSeconds(90_000).atOffset(ZoneOffset.UTC), from.plusSeconds(200_000).atOffset(ZoneOffset.UTC))
+        refuse = { ApiResult.Ok(LiveGuide(listOf(LiveGuideChannel(1, emptyList())), dataUntil = dataUntil?.atOffset(ZoneOffset.UTC), gaps = listOf(gap))) }
+        val loader = LiveGuideLoader(this, source)
+        loader.open(windows)
+        loader.want(listOf(0))
+        runCurrent()
+        val want = listOf(LiveGuideHole(from.plusSeconds(90_000), from.plusSeconds(200_000)))
+        assertEquals(want, loader.load.value.gaps)
+        refuse = { ApiResult.NotFound }
+        loader.want(listOf(1))
+        runCurrent()
+        assertEquals(want, loader.load.value.gaps)
     }
 
     @Test

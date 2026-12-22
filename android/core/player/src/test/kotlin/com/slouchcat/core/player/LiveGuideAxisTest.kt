@@ -100,6 +100,36 @@ class LiveGuideAxisTest {
         }
     }
 
+    // ---------- the gaps ----------
+
+    /** Data for today and the night after it, then again from Sunday at 17:00. */
+    private val hole = LiveGuideHole(at("2026-12-23T01:00:00Z"), at("2026-12-27T16:00:00Z"))
+    private val morning = at("2026-12-22T08:00:00Z")
+    private val holed = LiveGuideAxis.of(morning, at("2026-12-28T05:00:00Z"), listOf(hole))
+
+    @Test
+    fun aDayWithoutProgrammesIsLeftOut() {
+        assertEquals(listOf(day("2026-12-22"), day("2026-12-27"), day("2026-12-28")), holed.days(zurich))
+        // A programme in the evening of the 24th keeps that day.
+        val evening = at("2026-12-24T19:00:00Z")
+        val split = holed.copy(gaps = listOf(LiveGuideHole(hole.start, evening), LiveGuideHole(evening.plus(hours(2)), hole.end)))
+        assertTrue(day("2026-12-24") in split.days(zurich))
+        assertFalse(day("2026-12-25") in split.days(zurich))
+        // Today and the last day stay in any case.
+        assertEquals(2, holed.copy(gaps = listOf(LiveGuideHole(morning, holed.reach))).days(zurich).size)
+        // The grid may stand in a day that is left out: the bar marks the one before.
+        assertEquals(day("2026-12-22"), holed.shownDay(null, at("2026-12-25T12:00:00Z"), zurich))
+    }
+
+    @Test
+    fun aJumpIntoAGapLeadsToWhereTheProgrammesAre() {
+        assertEquals(hole.end, holed.jump(day("2026-12-27"), morning, hours(2), zurich))
+        // Nothing more that day: the last hour before.
+        val ends = at("2026-12-24T12:00:00Z")
+        val early = holed.copy(gaps = listOf(LiveGuideHole(ends, hole.end)))
+        assertEquals(ends.minus(hours(1)), early.jump(day("2026-12-24"), morning.plus(hours(8)), hours(2), zurich))
+    }
+
     // ---------- the jump ----------
 
     @Test

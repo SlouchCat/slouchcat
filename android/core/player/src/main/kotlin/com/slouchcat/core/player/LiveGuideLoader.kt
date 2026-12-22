@@ -28,6 +28,8 @@ class LiveGuideLoad internal constructor(
     val failed: Set<Int> = emptySet(),
     /** 404: the profile may not watch TV (any more). */
     val notAllowed: Boolean = false,
+    /** `gaps` of the newest answer: where no channel the profile may see has a programme. */
+    val gaps: List<LiveGuideHole> = emptyList(),
 ) {
     val loaded: Set<Int> get() = programmes.keys
 
@@ -53,13 +55,14 @@ class LiveGuideLoad internal constructor(
         programmes: Map<Int, Map<Long, List<LiveProgramme>>> = this.programmes,
         failed: Set<Int> = this.failed,
         notAllowed: Boolean = this.notAllowed,
-    ) = LiveGuideLoad(programmes, dataUntil, answered, failed, notAllowed)
+    ) = LiveGuideLoad(programmes, dataUntil, answered, failed, notAllowed, gaps)
 
     internal fun plus(window: Int, guide: LiveGuide, keep: (Int) -> Boolean) = LiveGuideLoad(
         programmes.filterKeys { it == window || keep(it) } + (window to guide.channels.filter { it.programmes.isNotEmpty() }.associate { it.id to it.programmes }),
         guide.dataUntil?.toInstant(),
         answered = true,
         failed = failed - window,
+        gaps = guide.gaps.orEmpty().map { LiveGuideHole(it.start.toInstant(), it.end.toInstant()) },
     )
 }
 

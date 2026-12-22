@@ -326,8 +326,10 @@ func (q *Queries) ListLiveChannelEpisodes(ctx context.Context, arg ListLiveChann
 
 const listLiveChannelLastStarts = `-- name: ListLiveChannelLastStarts :many
 SELECT c.id AS channel_id,
-       CAST(COALESCE((SELECT MAX(p.start_ms) FROM live_programmes AS p
-                      WHERE p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id), 0) AS INTEGER) AS last_start_ms
+       CAST(COALESCE((SELECT p.start_ms FROM live_programmes AS p
+                      WHERE p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+                        AND p.stop_ms - p.start_ms < CAST(?1 AS INTEGER)
+                      ORDER BY p.start_ms DESC LIMIT 1), 0) AS INTEGER) AS last_start_ms
 FROM live_channels AS c
 WHERE c.epg_mode IN ('id', 'name', 'manual') AND c.epg_source_id IS NOT NULL
 `
@@ -338,9 +340,10 @@ type ListLiveChannelLastStartsRow struct {
 }
 
 // The start of the latest programme of every mapped channel (dataUntil of the guide, read into the
-// table in memory): one search on the primary key of the programmes per channel, 0 without one.
-func (q *Queries) ListLiveChannelLastStarts(ctx context.Context) ([]ListLiveChannelLastStartsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLiveChannelLastStarts)
+// table in memory): one search on the primary key of the programmes per channel, 0 without one. An
+// entry of @filler_ms or longer is no programme, as in ListLiveChannelSpans.
+func (q *Queries) ListLiveChannelLastStarts(ctx context.Context, fillerMs int64) ([]ListLiveChannelLastStartsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelLastStarts, fillerMs)
 	if err != nil {
 		return nil, err
 	}
@@ -403,6 +406,60 @@ func (q *Queries) ListLiveChannelProgrammes(ctx context.Context, arg ListLiveCha
 			&i.Subtitle,
 			&i.Description,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveChannelSpans = `-- name: ListLiveChannelSpans :many
+SELECT channel_id, CAST(MIN(start_ms) AS INTEGER) AS start_ms, CAST(MAX(stop_ms) AS INTEGER) AS stop_ms
+FROM (SELECT channel_id, start_ms, stop_ms,
+             SUM(CASE WHEN start_ms - before_ms < CAST(?1 AS INTEGER) THEN 0 ELSE 1 END)
+                 OVER (PARTITION BY channel_id ORDER BY start_ms) AS stretch
+      FROM (SELECT c.id AS channel_id, p.start_ms, p.stop_ms,
+                   LAG(p.stop_ms) OVER (PARTITION BY c.id ORDER BY p.start_ms) AS before_ms
+            FROM live_channels AS c
+            JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+            WHERE c.epg_mode IN ('id', 'name', 'manual')
+              AND p.stop_ms - p.start_ms < CAST(?2 AS INTEGER)))
+GROUP BY channel_id, stretch
+ORDER BY channel_id, start_ms
+`
+
+type ListLiveChannelSpansParams struct {
+	GapMs    int64
+	FillerMs int64
+}
+
+type ListLiveChannelSpansRow struct {
+	ChannelID int64
+	StartMs   int64
+	StopMs    int64
+}
+
+// The stretches of every mapped channel with programmes (the gaps of the guide, read into the table
+// in memory): programmes less than an hour (@gap_ms) apart are one stretch, so a row per hole and
+// not per programme leaves the database. An entry of @filler_ms or longer (a "Sendepause" over days) is
+// no programme here: one such channel would hide the hole of all others. Disabled channels are read
+// too: one enabled later counts at once, and the guide takes only the channels the profile sees.
+func (q *Queries) ListLiveChannelSpans(ctx context.Context, arg ListLiveChannelSpansParams) ([]ListLiveChannelSpansRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelSpans, arg.GapMs, arg.FillerMs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveChannelSpansRow{}
+	for rows.Next() {
+		var i ListLiveChannelSpansRow
+		if err := rows.Scan(&i.ChannelID, &i.StartMs, &i.StopMs); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

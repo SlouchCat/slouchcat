@@ -19,10 +19,13 @@ import { Button, ChoiceChips, Notice, Skeleton, VisuallyHidden } from '@/ui';
 import {
   axisOf,
   daysOf,
+  type GuideGap,
   isIn,
   GUIDE_WINDOW_HOURS,
   GUIDE_WINDOW_MS,
   jumpTo,
+  shownDayOf,
+  tomorrowOf,
   loadedParts,
   wantedWindows,
   windowOf,
@@ -138,9 +141,10 @@ interface Windows {
   error: unknown;
 }
 
-/** The `dataUntil` of an answer (null: it names none) and when it came. */
+/** The `dataUntil` (null: it names none) and the `gaps` of an answer, and when it came. */
 interface Reach {
   until: number | null;
+  gaps: GuideGap[];
   at: number;
 }
 
@@ -151,7 +155,14 @@ const combineWindows = (
   let reach: Reach | null = null;
   for (const { data, dataUpdatedAt: at } of results) {
     if (!data || at <= (reach?.at ?? 0)) continue;
-    reach = { until: data.dataUntil === undefined ? null : Date.parse(data.dataUntil), at };
+    reach = {
+      until: data.dataUntil === undefined ? null : Date.parse(data.dataUntil),
+      gaps: (data.gaps ?? []).map((gap) => ({
+        start: Date.parse(gap.start),
+        end: Date.parse(gap.end),
+      })),
+      at,
+    };
   }
   return {
     guides: Object.fromEntries(wanted.map((window, index) => [window, results[index]?.data])),
@@ -230,7 +241,8 @@ export function ProgrammeGuide({
   // The reach of the newest answer so far, kept while a jump waits for its first window.
   const [reach, setReach] = useState<Reach | null>(null);
   const reachUntil = reach?.until ?? undefined;
-  const axis = useMemo(() => axisOf(from, reachUntil), [from, reachUntil]);
+  const gaps = reach?.gaps;
+  const axis = useMemo(() => axisOf(from, reachUntil, gaps), [from, reachUntil, gaps]);
 
   // ---------- the marked cell and what is in view ----------
 
@@ -501,20 +513,21 @@ export function ProgrammeGuide({
 
   const days = useMemo(
     () =>
-      daysOf(axis).map(({ key, at }, index) => ({
+      daysOf(axis).map(({ key, at }) => ({
         value: key,
         date: weekdayAndDate(at, locale),
         label:
-          index === 0
+          key === dayOf(axis.from)
             ? t('liveTv.recordings.today')
-            : index === 1
+            : key === tomorrowOf(axis.from)
               ? t('liveTv.recordings.tomorrow')
               : weekdayAndDate(at, locale),
       })),
     [axis, locale, t],
   );
-  // Data that reach less far than before may have taken the day away: the last one there is (L-5).
-  const shownDay = days.find((day) => day.value === (chosenDay ?? edgeDay)) ?? days.at(-1);
+  // Data that reach less far than before may have taken the day away (L-5), and the grid may stand
+  // in a day that is left out: the last one before it.
+  const shownDay = shownDayOf(days, chosenDay ?? edgeDay);
   const onDay = (value: string) => {
     const toNow = value === NOW;
     const at = toNow ? axis.from : jumpTo(axis, value, left.current, measure().visible);

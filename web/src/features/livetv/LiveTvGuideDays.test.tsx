@@ -45,6 +45,8 @@ interface Setup {
   silent?: number[];
   /** Channels whose programmes end before the others': their last one starts before this. */
   ends?: Record<number, number>;
+  /** A stretch without a programme on any channel; the answer names it. */
+  gap?: { start: number; end: number };
 }
 
 /** The windows asked for, as their place in the sequence of six hours from the opening. */
@@ -55,6 +57,7 @@ function setup({
   fails = () => false,
   silent = [],
   ends = {},
+  gap,
 }: Setup = {}) {
   windows = [];
   const reach = () => (typeof dataUntil === 'function' ? dataUntil() : dataUntil);
@@ -81,9 +84,18 @@ function setup({
                 start: new Date(start).toISOString(),
                 end: new Date(start + HOUR).toISOString(),
               };
-            }).filter((programme) => Date.parse(programme.start) < (ends[entry.id] ?? Infinity)),
+            }).filter((programme) => {
+              const start = Date.parse(programme.start);
+              if (gap && start >= gap.start && start < gap.end) return false;
+              return start < (ends[entry.id] ?? Infinity);
+            }),
           })),
         ...(reach() === null ? {} : { dataUntil: new Date(reach()!).toISOString() }),
+        ...(gap && {
+          gaps: [
+            { start: new Date(gap.start).toISOString(), end: new Date(gap.end).toISOString() },
+          ],
+        }),
       });
     },
   });
@@ -149,6 +161,26 @@ describe('the programme guide over several days', () => {
     expect(await cell('Eins 21/23')).toBeInTheDocument();
     await settled();
     expect(windows).toHaveLength(3);
+  });
+
+  it('leaves out the days without programmes and leads to where they begin again', async () => {
+    layOut(1744);
+    // Nothing from Tuesday 01:00 to Thursday 18:00; the bar goes on with Thursday.
+    setup({
+      gap: {
+        start: new Date(2026, 11, 22, 1).getTime(),
+        end: new Date(2026, 11, 24, 18).getTime(),
+      },
+    });
+    renderApp('/tv?view=guide');
+    await cell('Eins 21/14');
+    const bar = await days();
+    await waitFor(() => expect(bar.queryByRole('button', { name: /23/ })).toBeNull());
+    expect(bar.queryByRole('button', { name: 'Morgen' })).toBeNull();
+    await userEvent.click(bar.getByRole('button', { name: /24/ }));
+    expect(await cell('Eins 24/18')).toBeInTheDocument();
+    expect(leftEdge()).toBe(76);
+    expect(bar.getByRole('button', { name: /24/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('loads what the mouse scrolls to, and nothing of what it only passes', async () => {

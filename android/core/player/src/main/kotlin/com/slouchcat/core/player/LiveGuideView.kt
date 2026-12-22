@@ -169,11 +169,11 @@ data class LiveGuideView(
     }
 
     /**
-     * The axis of this moment, as far as the data reach ([dataUntil] of the newest answer). Its start
+     * The axis of this moment, as far as the data reach ([dataUntil] and [gaps] of the newest answer). Its start
      * goes on under a grid that stands there; anywhere else the grid stays.
      */
-    fun follow(dataUntil: Instant?): LiveGuideView {
-        val axis = LiveGuideAxis.of(LiveGuideTimes.slotStart(now, zone), dataUntil)
+    fun follow(dataUntil: Instant?, gaps: List<LiveGuideHole> = emptyList()): LiveGuideView {
+        val axis = LiveGuideAxis.of(LiveGuideTimes.slotStart(now, zone), dataUntil, gaps)
         return copy(axis = axis, left = maxOf(left, axis.from), time = maxOf(time, axis.from))
     }
 

@@ -6,6 +6,7 @@ import com.slouchcat.core.api.generated.models.LiveProgramme
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -18,15 +19,29 @@ import java.util.Locale
  * the windows the guide asks for and the cells of a row. Pure functions; [LiveGuideLoader] loads.
  */
 
+/** A stretch of the axis in which no channel has a programme (`gaps` of the server). */
+data class LiveGuideHole(val start: Instant, val end: Instant)
+
 /**
  * The axis from [from], the running half hour, to [until]. [reach] is the start of the last
- * programme there is; without `dataUntil` it is the end of the axis.
+ * programme there is; without `dataUntil` it is the end of the axis. [gaps] are by start.
  */
-data class LiveGuideAxis(val from: Instant, val until: Instant, val reach: Instant) {
-    /** The days the reach falls into, in order: the entries of the day bar. */
+data class LiveGuideAxis(val from: Instant, val until: Instant, val reach: Instant, val gaps: List<LiveGuideHole> = emptyList()) {
+    /**
+     * The days the reach falls into, in order: the entries of the day bar. A day without a programme
+     * on any channel after the night ([NIGHT_ENDS]) is left out; today and the last day, on which the
+     * last programme starts, are always there.
+     */
     fun days(zone: ZoneId): List<LocalDate> {
+        val first = dayOf(from, zone)
         val last = dayOf(reach, zone)
-        return generateSequence(dayOf(from, zone)) { it.plusDays(1) }.takeWhile { it <= last }.toList()
+        return generateSequence(first) { it.plusDays(1) }.takeWhile { it <= last }.filter { it == first || it == last || !empty(it, zone) }.toList()
+    }
+
+    private fun empty(day: LocalDate, zone: ZoneId): Boolean {
+        val start = day.atTime(NIGHT_ENDS).atZone(zone).toInstant()
+        val end = day.plusDays(1).atStartOfDay(zone).toInstant()
+        return gaps.any { it.start <= start && it.end >= end }
     }
 
     /** [left] as the left edge of a grid that shows [visible] at once: never before now nor beyond the end. */
@@ -35,16 +50,32 @@ data class LiveGuideAxis(val from: Instant, val until: Instant, val reach: Insta
     /**
      * The left edge after [day] was chosen (rule 4 of E-M25): that day at the time of day the edge
      * [left] stands at; what is over leads to now, what the axis does not hold to its end. The day
-     * the edge stands in already changes nothing.
+     * the edge stands in already changes nothing, unless the edge stands in a gap. Where no channel has a programme at that time it
+     * leads to the first one after it that day, or to the last hour before.
      */
-    fun jump(day: LocalDate, left: Instant, visible: Duration, zone: ZoneId): Instant = clamp(sameTimeOn(day, left, zone), visible)
+    fun jump(day: LocalDate, left: Instant, visible: Duration, zone: ZoneId): Instant {
+        val wanted = sameTimeOn(day, left, zone)
+        val gap = gaps.firstOrNull { it.start <= wanted && wanted < it.end }
+        val to = when {
+            gap == null -> wanted
+            dayOf(gap.end, zone) == day -> gap.end
+            dayOf(gap.start.minusMillis(1), zone) == day -> gap.start.minus(ROOM)
+            else -> wanted
+        }
+        return clamp(to, visible)
+    }
 
     /**
      * The day the day bar marks: the one [chosen] last while the grid stands where it led to (the
      * last day may lie to the right of the edge), else the day of the edge [left]. Data that reach
-     * less far than before may have taken the day away: then the last one there is.
+     * less far than before may have taken the day away, and the grid may stand in a day that is left
+     * out: then the last one before it.
      */
-    fun shownDay(chosen: LocalDate?, left: Instant, zone: ZoneId): LocalDate = (chosen ?: dayOf(left, zone)).coerceIn(dayOf(from, zone), dayOf(reach, zone))
+    fun shownDay(chosen: LocalDate?, left: Instant, zone: ZoneId): LocalDate {
+        val day = chosen ?: dayOf(left, zone)
+        val days = days(zone)
+        return days.lastOrNull { it <= day } ?: days.first()
+    }
 
     /**
      * The left edge that brings [start]..[end] into view: unchanged ([left]) while its beginning is
@@ -62,6 +93,9 @@ data class LiveGuideAxis(val from: Instant, val until: Instant, val reach: Insta
         /** The end of the axis lies at least this long after the start of the last programme, so its cell can be read. */
         private val ROOM: Duration = Duration.ofHours(1)
 
+        /** A day whose programmes end before this time is the tail of the night before. */
+        private val NIGHT_ENDS: LocalTime = LocalTime.of(6, 0)
+
         /** A programme that begins this close to the right edge is not in view. */
         private val LEAST_VIEW: Duration = Duration.ofMinutes(15)
 
@@ -69,7 +103,7 @@ data class LiveGuideAxis(val from: Instant, val until: Instant, val reach: Insta
          * The axis from [from] to the last programme the server names ([dataUntil]): the server
          * decides how far (rule 12). Without it [LiveGuideTimes.MAX_HOURS]; one window is the least.
          */
-        fun of(from: Instant, dataUntil: Instant?): LiveGuideAxis {
+        fun of(from: Instant, dataUntil: Instant?, gaps: List<LiveGuideHole> = emptyList()): LiveGuideAxis {
             val least = from.plus(LiveGuideWindows.LENGTH)
             if (dataUntil == null) {
                 val end = from.plus(Duration.ofHours(LiveGuideTimes.MAX_HOURS.toLong()))
@@ -78,7 +112,7 @@ data class LiveGuideAxis(val from: Instant, val until: Instant, val reach: Insta
             val reach = maxOf(from, dataUntil)
             val slot = LiveGuideTimes.SLOT.toMillis()
             val slots = Math.floorDiv(Duration.between(from, reach).toMillis() + slot - 1, slot)
-            return LiveGuideAxis(from, maxOf(least, from.plusMillis(slots * slot).plus(ROOM)), reach)
+            return LiveGuideAxis(from, maxOf(least, from.plusMillis(slots * slot).plus(ROOM)), reach, gaps)
         }
 
         fun dayOf(at: Instant, zone: ZoneId): LocalDate = at.atZone(zone).toLocalDate()

@@ -1,6 +1,7 @@
 package live
 
 import (
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -133,6 +134,92 @@ func TestGuideDataUntil(t *testing.T) {
 	}
 }
 
+// TestGuideGaps: the answer names the stretches of an hour or more in which no channel the profile
+// sees has a programme, up to dataUntil, the same in every window. A programme of another channel
+// fills a hole, a short pause is none, and a disabled channel fills nothing.
+func TestGuideGaps(t *testing.T) {
+	e := newEnv(t, false)
+	e.seedViewer()
+	ids := e.insertChannels(model.LiveSourceList, 0, 3, 1)
+	now := time.Date(2026, 12, 21, 18, 7, 0, 0, time.UTC)
+	e.s.now = func() time.Time { return now }
+	if _, err := e.db.Write.Exec(`UPDATE live_channels SET enabled = 0 WHERE id = ?`, ids[2]); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO live_epg_channels (source_id, epg_channel_id, names) SELECT source_id, 'c' || id, '[]' FROM live_channels`,
+		`UPDATE live_channels SET epg_source_id = source_id, epg_channel_id = 'c' || id, epg_mode = 'id'`,
+	} {
+		if _, err := e.db.Write.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.s.reload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	programme := func(channel int64, from, to time.Duration) {
+		t.Helper()
+		if _, err := e.db.Write.Exec(`INSERT INTO live_programmes (source_id, epg_channel_id, start_ms, stop_ms, title)
+			SELECT source_id, 'c' || id, ?, ?, 'Sendung' FROM live_channels WHERE id = ?`,
+			now.Add(from).UnixMilli(), now.Add(to).UnixMilli(), channel); err != nil {
+			t.Fatal(err)
+		}
+		e.s.refreshNowNext(t.Context())
+	}
+	check := func(what string, want ...[2]time.Duration) {
+		t.Helper()
+		for _, w := range []model.LiveGuideWindow{{}, {From: now.Add(72 * time.Hour), Hours: 6}} {
+			g, err := e.s.GuideAnswer(t.Context(), nil, viewerSession(1, 1, 10), w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got [][2]time.Duration
+			for _, p := range g.Gaps {
+				got = append(got, [2]time.Duration{p.Start.Sub(now), p.End.Sub(now)})
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s, window %+v: gaps %v, want %v", what, w, got, want)
+			}
+		}
+	}
+	const h = time.Hour
+	check("without programme data")
+	programme(ids[0], -h, 2*h)
+	check("only a running programme")
+	programme(ids[0], 2*h+30*time.Minute, 5*h) // a pause of half an hour
+	programme(ids[0], 120*h, 121*h)
+	check("a hole of days", [2]time.Duration{5 * h, 120 * h})
+	programme(ids[2], 40*h, 90*h) // disabled
+	check("a disabled channel", [2]time.Duration{5 * h, 120 * h})
+	programme(ids[1], 5*h, 119*h) // «Sendepause» over days
+	check("a filler", [2]time.Duration{5 * h, 120 * h})
+	for at := 4 * h; at < 50*h; at += 2 * h {
+		programme(ids[1], at, at+2*h)
+	}
+	check("another channel fills a part", [2]time.Duration{50 * h, 120 * h})
+	for at := 50 * h; at < 120*h; at += 2 * h {
+		programme(ids[1], at, at+2*h)
+	}
+	check("another channel fills it")
+	programme(ids[1], 144*h, 160*h) // «Sendepause» again: the reach stays at 120 hours
+	check("a filler at the end")
+	if g, err := e.s.GuideAnswer(t.Context(), nil, viewerSession(1, 1, 10), model.LiveGuideWindow{}); err != nil || !g.DataUntil.Equal(now.Add(120*h)) {
+		t.Errorf("dataUntil %v, %v; want %v", g.DataUntil, err, now.Add(120*h))
+	}
+	programme(ids[0], 150*h, 151*h)
+	programme(ids[2], 121*h, 126*h)
+	programme(ids[2], 126*h, 131*h)
+	check("a hole a disabled channel would fill", [2]time.Duration{121 * h, 150 * h})
+	// Enabled between two refreshes of the table in memory: its programmes count at once.
+	if _, err := e.db.Write.Exec(`UPDATE live_channels SET enabled = 1 WHERE id = ?`, ids[2]); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.reload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	check("the channel enabled", [2]time.Duration{131 * h, 150 * h})
+}
+
 // TestGuideDataUntilQueryUsesTheKey: the latest start per channel is read with the primary key of
 // the programmes, one search per mapped channel; no table of programmes is scanned. It runs with
 // the table in memory (after a load and every 30 minutes), never per guide request.
@@ -152,7 +239,7 @@ func TestGuideDataUntilQueryUsesTheKey(t *testing.T) {
 			lines = append(lines, line)
 		}
 	}
-	rows, err := e.db.Read.QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+strings.Join(lines, "\n"))
+	rows, err := e.db.Read.QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+strings.Join(lines, "\n"), sql.Named("filler_ms", 1))
 	if err != nil {
 		t.Fatal(err)
 	}

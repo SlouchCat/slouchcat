@@ -6,6 +6,8 @@ import {
   jumpTo,
   loadedParts,
   sameTimeOn,
+  shownDayOf,
+  tomorrowOf,
   wantedWindows,
   windowOf,
 } from './guideAxis';
@@ -57,6 +59,50 @@ describe('daysOf', () => {
     expect(days).toHaveLength(8);
     expect(new Set(days).size).toBe(8);
     expect(days.at(-1)).toBe('2026-10-28');
+  });
+});
+
+describe('gaps', () => {
+  // Data for today and the night after it, then again from Sunday at 17:00 (Zurich).
+  const from = at('2026-12-22T08:00:00Z');
+  const gap = { start: at('2026-12-23T01:00:00Z'), end: at('2026-12-27T16:00:00Z') };
+  const axis = axisOf(from, at('2026-12-28T05:00:00Z'), [gap]);
+
+  it('leave out the days without a programme, also one with the night before only', () => {
+    expect(daysOf(axis, ZURICH).map((day) => day.key)).toEqual([
+      '2026-12-22',
+      '2026-12-27',
+      '2026-12-28',
+    ]);
+    // A programme in the evening of the 24th keeps that day.
+    const evening = at('2026-12-24T19:00:00Z');
+    const split = axisOf(from, axis.reach, [
+      { start: gap.start, end: evening },
+      { start: evening + 2 * HOUR_MS, end: gap.end },
+    ]);
+    expect(daysOf(split, ZURICH).map((day) => day.key)).toContain('2026-12-24');
+    expect(daysOf(split, ZURICH).map((day) => day.key)).not.toContain('2026-12-25');
+  });
+
+  it('never leave out today or the last day', () => {
+    const none = axisOf(from, axis.reach, [{ start: from, end: axis.reach }]);
+    expect(daysOf(none, ZURICH).map((day) => day.key)).toEqual(['2026-12-22', '2026-12-28']);
+  });
+
+  it('move a jump to where the programmes are', () => {
+    // 09:00 on the 27th has none: 17:00, where they begin again.
+    expect(iso(jumpTo(axis, '2026-12-27', from, HOUR_MS, ZURICH))).toBe('2026-12-27T16:00:00.000Z');
+    // Nothing more that day: the last hour before.
+    const ends = at('2026-12-24T12:00:00Z');
+    const early = axisOf(from, axis.reach, [{ start: ends, end: gap.end }]);
+    expect(jumpTo(early, '2026-12-24', from + 8 * HOUR_MS, HOUR_MS, ZURICH)).toBe(ends - HOUR_MS);
+  });
+
+  it('mark the day before while the grid stands in a day that is left out', () => {
+    const days = daysOf(axis, ZURICH).map((day) => ({ value: day.key }));
+    expect(shownDayOf(days, '2026-12-25')?.value).toBe('2026-12-22');
+    expect(shownDayOf(days, '2026-12-27')?.value).toBe('2026-12-27');
+    expect(tomorrowOf(from, ZURICH)).toBe('2026-12-23');
   });
 });
 

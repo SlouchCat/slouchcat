@@ -196,7 +196,7 @@ class LiveTvGuideViewModel(
     private fun refreshed() {
         if (state.value.state == GuideState.Closed) return
         val load = loader.load.value
-        val next = view.follow(load.dataUntil)
+        val next = view.follow(load.dataUntil, load.gaps)
         show(
             next,
             when {
