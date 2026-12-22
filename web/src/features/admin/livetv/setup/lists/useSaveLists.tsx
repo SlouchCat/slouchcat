@@ -15,14 +15,17 @@ const mayLose = ({ changes }: LiveListsSave): boolean =>
 
 /**
  * Saving channel lists (concept 34, 5.2), for the guided steps, «Kanallisten» and the dialogs of
- * «Alle Kanäle»: a request
- * that takes something away is asked without storing first, and what leaves television is said in
- * «Was wegfällt» before it is stored. Saying no rejects with an `AbortError` (isCancelled) and
- * changes nothing. `before` runs after the yes and before the lists are stored, for what else a
- * form stores. The holder renders `dialog`.
+ * «Alle Kanäle»: a request that takes something away is asked without storing first, and what
+ * leaves television is said in «Was wegfällt» before it is stored. Saying no rejects with an
+ * `AbortError` (isCancelled) and changes nothing. `before` runs after the yes and before the lists
+ * are stored, for what else a form stores; it answers the body to store when that changed it. The
+ * holder renders `dialog`.
  */
 export function useSaveLists(): {
-  save: (body: LiveListsSave, before?: () => Promise<unknown>) => Promise<LiveListsSaved>;
+  save: (
+    body: LiveListsSave,
+    before?: () => Promise<LiveListsSave | undefined>,
+  ) => Promise<LiveListsSaved>;
   dialog: ReactNode;
 } {
   const queryClient = useQueryClient();
@@ -37,7 +40,7 @@ export function useSaveLists(): {
   useEffect(() => () => answer.current?.(false), []);
 
   const save = useCallback(
-    async (body: LiveListsSave, before?: () => Promise<unknown>) => {
+    async (body: LiveListsSave, before?: () => Promise<LiveListsSave | undefined>) => {
       if (mayLose(body)) {
         const { removal } = await saveLiveLists({ ...body, dryRun: true });
         if (removal && removal.channels > 0) {
@@ -48,8 +51,7 @@ export function useSaveLists(): {
           if (!yes) throw new DOMException('Cancelled', 'AbortError');
         }
       }
-      await before?.();
-      const saved = await saveLiveLists(body);
+      const saved = await saveLiveLists((await before?.()) ?? body);
       await invalidateLiveTv(queryClient);
       return saved;
     },

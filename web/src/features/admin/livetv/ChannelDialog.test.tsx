@@ -94,6 +94,22 @@ describe('the quality of a channel', () => {
     expect(calls.find((call) => call.method === 'PATCH')?.body).toMatchObject({ entryId: 101 });
   });
 
+  it('puts the channel into a list with the quality chosen in the same save, not the old one', async () => {
+    const { calls, onSaved } = open({
+      'POST /admin/live/lists': () => json({ created: [], added: 1, removed: 0, networkOpen: [] }),
+    });
+    const user = setup();
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Qualität' }), 'SD');
+    await user.click(screen.getByRole('combobox', { name: 'Kanalliste hinzufügen' }));
+    await user.keyboard('Kino{ArrowDown}{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('Eins', false));
+    // The old entry would be a second channel by now.
+    expect(calls.filter((call) => call.path === '/admin/live/lists').at(-1)?.body).toEqual({
+      changes: { lists: [{ key: 'n0', name: 'Kino', add: [{ entryId: 101 }] }] },
+    });
+  });
+
   it('shows a quality another channel took meanwhile at the field and reads them again', async () => {
     const { calls } = open({
       'PATCH /admin/live/channels/11': () => problem(409, 'live_quality_in_use'),

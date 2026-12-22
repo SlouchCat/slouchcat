@@ -22,6 +22,7 @@ import {
   type LiveAdminGroup,
   type LiveChannelCheck,
   type LiveChannelUpdate,
+  type LiveEntryRef,
 } from './queries';
 import { refOfChannel } from './channels/listMembers';
 import { checkChannel } from './setup/channelCheck';
@@ -99,9 +100,8 @@ export function ChannelDialog({
       if (name.trim() !== (channel.ownName ?? '')) body.name = name.trim();
       if (Number(number) !== channel.number) body.number = Number(number);
       if (entryId !== channel.entryId) body.entryId = entryId;
-      const ref = refOfChannel(channel);
       const before = channel.groupIds.map(String);
-      const lists: NonNullable<LiveListsSave['changes']['lists']> = [
+      const listsWith = (ref: LiveEntryRef): NonNullable<LiveListsSave['changes']['lists']> => [
         ...groupIds
           .filter((id) => !before.includes(id))
           .map((id, index) => {
@@ -114,14 +114,17 @@ export function ChannelDialog({
           .filter((id) => !groupIds.includes(id))
           .map((id) => ({ groupId: Number(id), remove: [ref] })),
       ];
+      const lists = listsWith(refOfChannel(channel));
       if (lists.length === 0) {
         return { name: (await updateLiveChannel(channel.id, body)).name, hasLeft: false };
       }
       let now = channel.name;
       const { removed } = await saveLists({ changes: { lists } }, async () => {
-        if (Object.keys(body).length === 0) return;
+        if (Object.keys(body).length === 0) return undefined;
         now = (await updateLiveChannel(channel.id, body)).name;
         isPartly.current = true;
+        // With another quality the lists name its entry: the old one is no channel any more.
+        return { changes: { lists: listsWith(refOfChannel({ ...channel, entryId })) } };
       });
       return { name: now, hasLeft: removed > 0 };
     },
