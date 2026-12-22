@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +13,11 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/api/gen"
+	"github.com/slouchcat/slouchcat/server/internal/live"
+	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/updater"
+	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
 )
 
 // Concept 33 (contract 1.61.0) over HTTP: the two orders against a fake updater (202 with the
@@ -132,6 +137,81 @@ func TestMulticastCompanionOverHTTP(t *testing.T) {
 	for _, path := range []string{enable, disable} {
 		if rec = send(t, h, http.MethodPost, path, "pg", "", nil); rec.Code != http.StatusForbidden {
 			t.Errorf("guest %s = %d", path, rec.Code)
+		}
+	}
+}
+
+// answeringCompanion is a multicast companion that names its interfaces and joins nothing.
+type answeringCompanion struct{}
+
+func (answeringCompanion) Join(context.Context, companion.Join) (*os.File, error) {
+	return nil, companion.ErrMissing
+}
+
+func (answeringCompanion) Interfaces(context.Context) ([]companion.Interface, error) {
+	return []companion.Interface{{Name: "eth0", Default: true}}, nil
+}
+
+// Every row of the table in concept 33 section 7.1 as getLiveMulticast answers it: whether the
+// multicast companion answers, whether it is in the compose project, and what the updater can do.
+func TestMulticastStatesOverHTTP(t *testing.T) {
+	t.Parallel()
+	pf := newProfileFixture(t)
+	ring, err := secrets.Load(t.TempDir(), vistest.Logger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := live.New(pf.f.DB, ring, vistest.Logger(), live.WithMulticast(answeringCompanion{}))
+	if err := svc.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(svc.Stop)
+	o := pf.opts
+	o.Live = svc
+	handlers := map[string]http.Handler{"missing": pf.h, "running": NewHandler(o)}
+
+	const token = "updater-FAKE-token-0123456789abcdef"
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, updater.TokenFile), []byte(token), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	serve := func(status int, body string) string {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+		}))
+		t.Cleanup(srv.Close)
+		return srv.URL
+	}
+	const drift = `,"refusal":"env_drift","refusalMessage":"the image would change"}`
+	offReady, offRefuses := serve(200, `{"configured":false}`), serve(200, `{"configured":false`+drift)
+	onReady, onRefuses := serve(200, `{"configured":true}`), serve(200, `{"configured":true`+drift)
+	unreadable, outdated := serve(200, `{"configured":false,"refusal":"no_compose_labels"}`), serve(404, `404 page not found`)
+
+	for _, row := range []struct{ companion, url, configured, state, code string }{
+		{"missing", offReady, "no", "ready", ""},
+		{"missing", offRefuses, "no", "refuses", "env_drift"},
+		{"missing", unreadable, "unknown", "refuses", "no_compose_labels"},
+		{"missing", outdated, "unknown", "outdated", ""},
+		{"missing", "", "unknown", "missing", ""},
+		{"running", onReady, "yes", "ready", ""},
+		{"running", onRefuses, "yes", "refuses", "env_drift"},
+		{"running", unreadable, "unknown", "refuses", "no_compose_labels"},
+		{"running", outdated, "unknown", "outdated", ""},
+		{"running", "", "unknown", "missing", ""},
+		{"running", offReady, "no", "ready", ""},
+		{"running", offRefuses, "no", "refuses", "env_drift"},
+		{"missing", onReady, "yes", "ready", ""},
+		{"missing", onRefuses, "yes", "refuses", "env_drift"},
+	} {
+		pf.admin.WithUpdater(row.url, dir, nil)
+		rec := send(t, handlers[row.companion], http.MethodGet, BasePath+"/admin/live/multicast", "p18", "", nil)
+		var m gen.LiveMulticast
+		decode(t, rec, &m)
+		if rec.Code != http.StatusOK || string(m.Companion) != row.companion || string(m.Configured) != row.configured ||
+			string(m.Switch.State) != row.state || deref(m.Switch.Code) != row.code || m.Order != nil ||
+			(len(m.Interfaces) == 1) != (row.companion == "running") {
+			t.Errorf("%+v: got %d %s", row, rec.Code, rec.Body.String())
 		}
 	}
 }

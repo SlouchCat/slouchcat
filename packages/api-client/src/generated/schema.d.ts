@@ -7726,8 +7726,8 @@ export interface paths {
          * @description Since contract 1.59.0 (concept 31 package 2, sections 8.2 and 8.5). Whether the companion answers
          *     on its socket, and the interfaces it allows. Since contract 1.61.0 (concept 33) also whether it
          *     is part of the Compose project (`configured`), whether the updater companion can switch it
-         *     (`switch`) and the last order (`order`). What the updater says is up to ten seconds old, and the
-         *     answer waits for it three seconds at most.
+         *     (`switch`) and the last order (`order`). What the updater says is normally at most ten seconds old, but
+         *     never from before the last order began or ended; the answer waits for it a few seconds at most.
          */
         get: operations["getLiveMulticast"];
         put?: never;
@@ -18122,7 +18122,9 @@ export interface components {
             interfaces: components["schemas"]["LiveMulticastInterface"][];
             /**
              * @description Whether the multicast companion is part of the Compose project of the running server;
-             *     `unknown` unless `switch.state` is `ready` or `refuses`.
+             *     `unknown` when `switch.state` is `outdated` or `missing`, and with `refuses` when the updater
+             *     found no Compose project (`no_compose_labels`) or has not answered yet (`busy` without a
+             *     `message`).
              * @enum {string}
              */
             configured: "yes" | "no" | "unknown";
@@ -18143,8 +18145,8 @@ export interface components {
              */
             state: "ready" | "refuses" | "outdated" | "missing";
             /**
-             * @description Only with `refuses`: `busy` (an update or an order runs, or an order ended less than a minute
-             *     ago), `no_compose_labels`, `outside_deploy_dir`, `compose_file_not_in_env` (no env file has a
+             * @description Only with `refuses`: `busy` (an update or an order runs, an order ended less than a minute
+             *     ago, or the updater is reachable but has not answered yet: ask again), `no_compose_labels`, `outside_deploy_dir`, `compose_file_not_in_env` (no env file has a
              *     `COMPOSE_FILE` line), `compose_file_unsupported` (the line is not a plain list of names),
              *     `compose_file_mismatch` (the line and the running project name different files), `env_drift`
              *     (recreating the server would change its image), `container_name_taken`, `deploy_files` (the
