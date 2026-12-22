@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/api/gen"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -28,6 +29,15 @@ type liveListsFake struct {
 	matches model.LiveEntryMatches
 	channel model.LiveChannelInput
 	create  model.LiveSourceInput
+	checks  []model.LiveChannelCheck
+}
+
+func (l *liveListsFake) CheckChannel(context.Context, int64) (model.LiveChannelCheck, error) {
+	return l.checks[0], l.err
+}
+
+func (l *liveListsFake) Status(context.Context) (model.LiveStatus, error) {
+	return model.LiveStatus{Checks: l.checks}, l.err
 }
 
 func (l *liveListsFake) SearchEntries(_ context.Context, _ int64, in model.LiveEntrySearch) (model.LiveEntryPage, error) {
@@ -189,6 +199,21 @@ func TestLiveCreateForSetup(t *testing.T) {
 	for _, body := range []string{`{"name":"x","guideHint":"other"}`, `{"name":"x","guideHint":"tv7","address":"http://192.0.2.1/g.xml"}`} {
 		refusedWith(t, h, http.MethodPost, "/admin/live/sources", body, http.StatusUnprocessableEntity, "validation_failed", "guideHint")
 	}
+}
+
+// TestLiveChannelCheckResults: the states of a check with their fields, in both answers.
+func TestLiveChannelCheckResults(t *testing.T) {
+	t.Parallel()
+	h, fake := liveListsServer(t)
+	at := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	fake.checks = []model.LiveChannelCheck{{ID: 5, ChannelID: 1, State: "running", RequestedAt: at}, {ID: 6, ChannelID: 2, State: "ok", RequestedAt: at, FinishedAt: at},
+		{ID: 7, ChannelID: 3, State: "no_signal", Problem: "no_multicast_data", RequestedAt: at, FinishedAt: at}}
+	running := `{"id":5,"channelId":1,"state":"running","requestedAt":"2026-12-22T12:00:00Z"}`
+	jsonEqual(t, liveCall(t, h, http.MethodPost, "/admin/live/channels/1/check", "", http.StatusAccepted), running)
+	jsonEqual(t, liveCall(t, h, http.MethodGet, "/admin/live/status", "", http.StatusOK),
+		`{"sources":[],"viewers":[],"warm":[],"openGrants":0,"problems":[],"checks":[`+running+`,
+		{"id":6,"channelId":2,"state":"ok","requestedAt":"2026-12-22T12:00:00Z","finishedAt":"2026-12-22T12:00:00Z"},
+		{"id":7,"channelId":3,"state":"no_signal","problem":"no_multicast_data","requestedAt":"2026-12-22T12:00:00Z","finishedAt":"2026-12-22T12:00:00Z"}]}`)
 }
 
 // TestLiveListsBodyLimit: the bodies with many references may be larger than others, up to 4 MiB.
