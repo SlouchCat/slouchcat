@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -24,7 +27,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.slouchcat.app.mobile.common.EntryLayout
 import com.slouchcat.app.mobile.common.KeyCheckSheet
+import com.slouchcat.app.mobile.scan.CodeScanner
+import com.slouchcat.app.mobile.scan.ScanActions
+import com.slouchcat.app.mobile.scan.ScanPage
+import com.slouchcat.app.mobile.scan.flavorScanner
+import com.slouchcat.app.mobile.scan.text
 import com.slouchcat.core.design.ButtonKind
+import com.slouchcat.core.design.Note
 import com.slouchcat.core.design.SheetActions
 import com.slouchcat.core.design.SheetHeadIcon
 import com.slouchcat.core.design.SheetText
@@ -57,9 +66,16 @@ fun SetupScreen(
     onOwnNetwork: (Boolean) -> Unit = {},
     onAcceptKey: () -> Unit = {},
     onDismissKey: () -> Unit = {},
+    scanner: CodeScanner = flavorScanner(),
+    onScan: () -> Unit = {},
+    scan: ScanActions = ScanActions(),
 ) {
+    if (state.scanning) {
+        ScanPage(scanner, state.scannerLoading, stringResource(R.string.app_setup_scan_aim), scan, modifier)
+        return
+    }
     EntryLayout(modifier) { wide ->
-        SetupPane(state, onAddressChange, onConnect, onChangeAddress, onNext, wide = wide)
+        SetupPane(state, onAddressChange, onConnect, onChangeAddress, onNext, onScan, wide = wide)
     }
     val insecure = state.insecureAddress
     if (insecure != null) {
@@ -86,6 +102,7 @@ private fun SetupPane(
     onConnect: () -> Unit,
     onChangeAddress: () -> Unit,
     onNext: () -> Unit,
+    onScan: () -> Unit,
     wide: Boolean,
 ) {
     val c = SlouchcatTheme.colors
@@ -104,6 +121,7 @@ private fun SetupPane(
             color = c.tx,
             modifier = Modifier.padding(bottom = 16.dp).semantics { heading() },
         )
+        if (state.found == null) ScanEntry(state, onScan)
         val example = stringResource(R.string.app_setup_addressExample)
         SlouchcatTextField(
             value = state.address,
@@ -127,6 +145,7 @@ private fun SetupPane(
             SlouchcatButton(
                 text = stringResource(if (state.busy) R.string.app_setup_connecting else R.string.app_setup_connect),
                 onClick = onConnect,
+                kind = ButtonKind.Secondary,
                 block = true,
                 busy = state.busy,
             )
@@ -149,6 +168,39 @@ private fun SetupPane(
             )
         }
     }
+}
+
+/** «QR-Code scannen» above the field (concept 35, 4.2; mockup 35 `/setup`), with what the last scan led to. */
+@Composable
+private fun ScanEntry(state: SetupUiState, onScan: () -> Unit) {
+    val c = SlouchcatTheme.colors
+    state.scanProblem?.let { problem ->
+        Note(problemText(problem), warning = true, modifier = Modifier.padding(bottom = 14.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    }
+    SlouchcatButton(stringResource(R.string.app_setup_scan_action), onClick = onScan, block = true, enabled = !state.busy, leadingIcon = SlouchcatIcon.Qr)
+    Text(
+        stringResource(R.string.app_setup_scan_hint),
+        style = SlouchcatType.caption,
+        color = c.tx3,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(Modifier.weight(1f), color = c.frame)
+        // Capped, so the large font wraps the words instead of squeezing the lines away.
+        Text(stringResource(R.string.app_setup_scan_or), style = SlouchcatType.bodySmall, color = c.tx2, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 240.dp))
+        HorizontalDivider(Modifier.weight(1f), color = c.frame)
+    }
+}
+
+@Composable
+private fun problemText(problem: SetupScanProblem): String = when (problem) {
+    SetupScanProblem.Unreachable -> stringResource(R.string.app_setup_scan_error_unreachable)
+    SetupScanProblem.OtherServer -> stringResource(R.string.app_setup_scan_error_otherServer)
+    SetupScanProblem.Newer -> stringResource(R.string.app_setup_scan_error_newer)
+    SetupScanProblem.TvCode -> stringResource(R.string.app_setup_scan_error_tvCode)
+    SetupScanProblem.Foreign -> stringResource(R.string.app_setup_scan_error_foreign)
+    is SetupScanProblem.Scanner -> problem.trouble.text()
 }
 
 @Composable

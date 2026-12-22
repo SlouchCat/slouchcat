@@ -11,22 +11,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,12 +36,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.slouchcat.app.mobile.BuildConfig
+import com.slouchcat.app.mobile.common.NumberedStep
 import com.slouchcat.app.mobile.common.RowGroup
 import com.slouchcat.app.mobile.devices.DeviceSignOutError
+import com.slouchcat.app.mobile.scan.CodeScanner
+import com.slouchcat.app.mobile.scan.ScanActions
+import com.slouchcat.app.mobile.scan.ScanPage
+import com.slouchcat.app.mobile.scan.ScannerTrouble
+import com.slouchcat.app.mobile.scan.text
 import com.slouchcat.core.api.generated.models.MyDevice
 import com.slouchcat.core.design.BarNavigation
 import com.slouchcat.core.design.ButtonKind
@@ -58,22 +58,17 @@ import com.slouchcat.core.design.SheetText
 import com.slouchcat.core.design.SheetTitle
 import com.slouchcat.core.design.SlouchcatButton
 import com.slouchcat.core.design.SlouchcatIcon
-import com.slouchcat.core.design.SlouchcatIconButton
 import com.slouchcat.core.design.SlouchcatIconImage
 import com.slouchcat.core.design.SlouchcatSheet
-import com.slouchcat.core.design.SlouchcatTextField
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.design.gutter
 import com.slouchcat.core.session.RelaySettings
-import com.slouchcat.core.session.ServerAddress
-import com.slouchcat.core.session.parseRelay
 import com.slouchcat.core.strings.R
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import okhttp3.HttpUrl
 
 /** What the page does on a tap; one object so the screen stays readable. */
 class TvLinkActions(
@@ -103,7 +98,13 @@ class TvLinkActions(
 fun TvLinkScreen(state: TvLinkUiState, scanner: CodeScanner, actions: TvLinkActions, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     if (state.step == TvLinkStep.Scan) {
-        ScanPage(scanner, state.scannerLoading, actions, modifier)
+        ScanPage(
+            scanner = scanner,
+            loading = state.scannerLoading,
+            aim = stringResource(R.string.app_tv_scan_aim),
+            actions = ScanActions(actions.accepts, actions.onScanned, actions.onScanClosed, actions.onScannerLoading, actions.onScannerTrouble),
+            modifier = modifier,
+        )
         return
     }
     // Steps after the intro go back to it first, as the mockup's arrow does; «Verbunden» leaves.
@@ -192,9 +193,9 @@ private fun Intro(state: TvLinkUiState, scanner: CodeScanner, actions: TvLinkAct
     Title(stringResource(R.string.app_tv_intro_title))
     Lede(stringResource(R.string.app_tv_intro_lede))
     Column(Modifier.fillMaxWidth().padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        IntroStep(1, SlouchcatIcon.Tv, stringResource(R.string.app_tv_intro_step1))
-        IntroStep(2, SlouchcatIcon.Qr, stringResource(R.string.app_tv_intro_step2))
-        IntroStep(3, SlouchcatIcon.Check, stringResource(R.string.app_tv_intro_step3))
+        NumberedStep(1, stringResource(R.string.app_tv_intro_step1), SlouchcatIcon.Tv)
+        NumberedStep(2, stringResource(R.string.app_tv_intro_step2), SlouchcatIcon.Qr)
+        NumberedStep(3, stringResource(R.string.app_tv_intro_step3), SlouchcatIcon.Check)
     }
     state.signedOutTv?.let { name ->
         Note(stringResource(R.string.app_tv_notMine_done, name), icon = SlouchcatIcon.Check, modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite })
@@ -226,31 +227,6 @@ private fun Intro(state: TvLinkUiState, scanner: CodeScanner, actions: TvLinkAct
     if (state.relay != RelaySettings.DEFAULT) Hint(stringResource(R.string.tv_pair_ownRelay, state.relay.host), Modifier.padding(top = 16.dp))
 }
 
-/** `.su-steps li`: the number, the icon and the text in a framed row. */
-@Composable
-private fun IntroStep(n: Int, icon: SlouchcatIcon, text: String) {
-    val c = SlouchcatTheme.colors
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.s1)
-            .border(BorderStroke(1.dp, c.frame), shape)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-            .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(28.dp).clip(CircleShape).background(c.tx), contentAlignment = Alignment.Center) {
-            Text(n.toString(), style = SlouchcatType.label, color = c.bg)
-        }
-        SlouchcatIconImage(icon, contentDescription = null, size = 20.dp, tint = c.tx2)
-        Text(text, style = SlouchcatType.bodySmall, color = c.tx, modifier = Modifier.weight(1f))
-    }
-}
-
 @Composable
 private fun TvRow(tv: MyDevice, onDevices: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
@@ -269,66 +245,8 @@ private fun problemText(problem: ScanProblem): String = when (problem) {
     ScanProblem.OtherVersion -> stringResource(R.string.app_tv_problem_otherVersion)
     ScanProblem.OtherRelay -> stringResource(R.string.app_tv_problem_otherRelay)
     ScanProblem.NoSession -> stringResource(R.string.app_state_failed)
-    is ScanProblem.Scanner -> stringResource(
-        when (problem.trouble) {
-            ScannerTrouble.Loading -> R.string.app_tv_problem_loading
-            ScannerTrouble.NoPlayServices -> R.string.app_tv_problem_noPlayServices
-            ScannerTrouble.NoCamera -> R.string.app_tv_problem_noCamera
-            ScannerTrouble.Failed -> R.string.app_tv_problem_scannerFailed
-        },
-    )
-}
-
-/**
- * The scanner (mockup `tvScan`): the camera area with the viewfinder, the close button and the
- * title on top, the hint below. With Google's scanner its own screen lies above all of this.
- */
-@Composable
-private fun ScanPage(scanner: CodeScanner, loading: Boolean, actions: TvLinkActions, modifier: Modifier) {
-    val c = SlouchcatTheme.colors
-    BackHandler(onBack = actions.onScanClosed)
-    Box(modifier.fillMaxSize().background(c.bg)) {
-        scanner.Camera(
-            accepts = actions.accepts,
-            onCode = actions.onScanned,
-            onClose = actions.onScanClosed,
-            onLoading = actions.onScannerLoading,
-            onTrouble = actions.onScannerTrouble,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Viewfinder(Modifier.align(Alignment.Center))
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp).heightIn(min = 60.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SlouchcatIconButton(SlouchcatIcon.Close, contentDescription = stringResource(R.string.app_tv_scan_close), onClick = actions.onScanClosed)
-            Text(stringResource(R.string.app_tv_scan_title), style = SlouchcatType.barTitle, color = c.tx, modifier = Modifier.semantics { heading() })
-        }
-        // While Google's scanner module downloads, the page says so (code review M-2).
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = gutter(), vertical = 32.dp).semantics(mergeDescendants = true) {
-                liveRegion = LiveRegionMode.Polite
-            },
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = c.tx2, strokeWidth = 2.dp)
-            Text(
-                stringResource(if (loading) R.string.app_tv_scan_loading else R.string.app_tv_scan_aim),
-                style = SlouchcatType.body,
-                color = c.tx,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-/** `.su-vf`: four corners around the place the code should be. */
-@Composable
-private fun Viewfinder(modifier: Modifier) {
-    val c = SlouchcatTheme.colors
-    Box(modifier.size(240.dp).border(BorderStroke(3.dp, c.tx), RoundedCornerShape(28.dp)))
+    ScanProblem.ServerCode -> stringResource(R.string.app_tv_problem_serverCode)
+    is ScanProblem.Scanner -> problem.trouble.text()
 }
 
 /** The question before anything leaves the phone (K-5): account, server, who confirms. */

@@ -13,6 +13,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.slouchcat.app.mobile.AppGraph
 import com.slouchcat.app.mobile.more.DevicesRoute
+import com.slouchcat.app.mobile.scan.CodeScanner
+import com.slouchcat.app.mobile.scan.flavorScanner
 import com.slouchcat.app.mobile.shell.AppScope
 import com.slouchcat.app.mobile.shell.Feature
 import com.slouchcat.app.mobile.shell.MoreEntry

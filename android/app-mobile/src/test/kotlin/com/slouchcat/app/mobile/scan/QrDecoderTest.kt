@@ -1,4 +1,4 @@
-package com.slouchcat.app.mobile.tvlink
+package com.slouchcat.app.mobile.scan
 
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter

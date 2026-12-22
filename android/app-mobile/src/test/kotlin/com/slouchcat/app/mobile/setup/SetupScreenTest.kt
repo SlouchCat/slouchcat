@@ -2,6 +2,10 @@ package com.slouchcat.app.mobile.setup
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,11 +14,15 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import com.slouchcat.app.mobile.scan.ScanActions
+import com.slouchcat.app.mobile.scan.ScannerTrouble
+import com.slouchcat.app.mobile.testing.TestScanner
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -52,7 +60,7 @@ private fun s(id: Int, vararg args: Any): String =
 @Config(sdk = [36])
 class SetupScreenTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<String>()
 
@@ -67,6 +75,9 @@ class SetupScreenTest {
                     onDismissInsecure = { events += "dismiss" },
                     onChangeAddress = { events += "change" },
                     onNext = { events += "next" },
+                    scanner = TestScanner(),
+                    onScan = { events += "scan" },
+                    scan = ScanActions(onClosed = { events += "closed" }),
                 )
             }
         }
@@ -78,8 +89,9 @@ class SetupScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         compose.onNodeWithText(s(R.string.app_setup_tagline)).assertIsDisplayed()
         compose.assertEveryControlLabelledAndTappable()
-        compose.onNodeWithText(s(R.string.app_setup_addressHint)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.app_setup_addressHint)).performScrollTo().assertIsDisplayed()
         compose.onNode(hasSetTextAction() and hasText(s(R.string.app_setup_addressLabel)))
+            .performScrollTo()
             .assertHeightIsAtLeast(48.dp)
             .performTextInput("medien.example.test")
         compose.onNodeWithText(s(R.string.app_setup_connect))
@@ -98,6 +110,69 @@ class SetupScreenTest {
     @Config(qualifiers = TABLET)
     fun emptyPageTablet() = emptyPage()
 
+    private fun scanEntry() {
+        show(SetupUiState(scanProblem = SetupScanProblem.OtherServer))
+        compose.onNodeWithText(s(R.string.app_setup_scan_error_otherServer)).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasAnyDescendant(hasText(s(R.string.app_setup_scan_error_otherServer))) and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertExists()
+        compose.onNodeWithText(s(R.string.app_setup_scan_hint)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.app_setup_scan_or)).performScrollTo().assertIsDisplayed()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithText(s(R.string.app_setup_scan_action)).performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("scan"), events)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun scanEntryPhone() = scanEntry()
+
+    @Test @Config(qualifiers = TABLET)
+    fun scanEntryTablet() = scanEntry()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun scanEntryPhoneLargeFont() = scanEntry()
+
+    @Test @Config(qualifiers = TABLET, fontScale = 2f)
+    fun scanEntryTabletLargeFont() = scanEntry()
+
+    private fun scanPage() {
+        show(SetupUiState(scanning = true))
+        compose.onNodeWithText(s(R.string.app_setup_scan_aim)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.app_setup_connect)).assertDoesNotExist()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithContentDescription(s(R.string.app_tv_scan_close)).performClick()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(listOf("closed", "closed"), events)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun scanPagePhone() = scanPage()
+
+    @Test @Config(qualifiers = TABLET)
+    fun scanPageTablet() = scanPage()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun scanPagePhoneLargeFont() = scanPage()
+
+    @Test @Config(qualifiers = PHONE)
+    fun everyScanProblemHasItsText() {
+        var problem by mutableStateOf<SetupScanProblem>(SetupScanProblem.Unreachable)
+        compose.setContent {
+            SlouchcatTheme { SetupScreen(SetupUiState(scanProblem = problem), {}, {}, {}, {}, {}, {}, scanner = TestScanner()) }
+        }
+        val texts = mapOf(
+            SetupScanProblem.Unreachable to R.string.app_setup_scan_error_unreachable,
+            SetupScanProblem.OtherServer to R.string.app_setup_scan_error_otherServer,
+            SetupScanProblem.Newer to R.string.app_setup_scan_error_newer,
+            SetupScanProblem.TvCode to R.string.app_setup_scan_error_tvCode,
+            SetupScanProblem.Foreign to R.string.app_setup_scan_error_foreign,
+            SetupScanProblem.Scanner(ScannerTrouble.NoPlayServices) to R.string.app_tv_problem_noPlayServices,
+        )
+        for ((value, text) in texts) {
+            compose.runOnUiThread { problem = value }
+            compose.onNodeWithText(s(text)).performScrollTo().assertIsDisplayed()
+        }
+    }
+
     private fun foundPage() {
         show(
             SetupUiState(
@@ -106,6 +181,7 @@ class SetupScreenTest {
             ),
         )
         compose.onNodeWithText(s(R.string.app_setup_found)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.app_setup_scan_action)).assertDoesNotExist()
         compose.assertEveryControlLabelledAndTappable()
         compose.onNodeWithText(s(R.string.app_setup_notEncrypted)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(s(R.string.app_setup_next)).performScrollTo().assertHeightIsAtLeast(48.dp).performClick()

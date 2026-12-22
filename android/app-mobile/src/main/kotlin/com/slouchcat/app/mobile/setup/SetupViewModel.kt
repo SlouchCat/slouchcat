@@ -3,6 +3,8 @@ package com.slouchcat.app.mobile.setup
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.slouchcat.app.mobile.scan.ScannerTrouble
+import com.slouchcat.app.mobile.scan.isTvCode
 import com.slouchcat.core.api.log.Log
 import com.slouchcat.core.session.HomeNetwork
 import com.slouchcat.core.session.HostResolver
@@ -10,6 +12,7 @@ import com.slouchcat.core.session.ParsedAddress
 import com.slouchcat.core.session.ProbeResult
 import com.slouchcat.core.session.SavedServer
 import com.slouchcat.core.session.ServerAddress
+import com.slouchcat.core.session.ServerCode
 import com.slouchcat.core.session.ServerInfo
 import com.slouchcat.core.session.ServerProbe
 import com.slouchcat.core.session.ServerStore
@@ -41,6 +44,25 @@ sealed interface SetupError {
     data class HttpsRequired(val address: String) : SetupError
 }
 
+/** Why a scan did not lead to «Gefunden» (concept 35, 4.2); the page shows it above «QR-Code scannen». */
+sealed interface SetupScanProblem {
+    /** The server of the code does not answer. */
+    data object Unreachable : SetupScanProblem
+
+    /** Another server than the one of the code answers: its key is not the one in the code. */
+    data object OtherServer : SetupScanProblem
+
+    /** A server code of a higher version. */
+    data object Newer : SetupScanProblem
+
+    /** The code of a TV. */
+    data object TvCode : SetupScanProblem
+
+    data object Foreign : SetupScanProblem
+
+    data class Scanner(val trouble: ScannerTrouble) : SetupScanProblem
+}
+
 data class SetupUiState(
     /** What the field shows; after «Verbinden» the address as the app read it. */
     val address: String = "",
@@ -59,11 +81,18 @@ data class SetupUiState(
      */
     val keyChange: Pair<String, String>? = null,
     val ownNetwork: Boolean = false,
+    /** The scanner is open. */
+    val scanning: Boolean = false,
+    /** Google's scanner module is being downloaded. */
+    val scannerLoading: Boolean = false,
+    val scanProblem: SetupScanProblem? = null,
 )
 
 /**
  * The page «Serveradresse» (concept 27, 6; mockup /setup): read the address, warn about plain HTTP
  * outside the home network (decided on the resolved address), ask `getHealth`, store the address.
+ * The address may also come from the server code of another phone (concept 35, 4.2): then only the
+ * server with the key of the code counts as found. The scanned text is never logged.
  */
 class SetupViewModel(
     private val saved: SavedStateHandle,
@@ -83,6 +112,17 @@ class SetupViewModel(
     /** One event when the address is stored: the page moves on. An event, not a state. */
     val done: Flow<Unit> = _done.receiveAsFlow()
 
+    /**
+     * The key the server at the address must have, from the scanned code; `null` for a typed
+     * address. It is saved with the address, so the end of the process never turns a scanned
+     * address into a typed one, whose key would be trusted unseen.
+     */
+    private var expectedKey: String?
+        get() = saved[EXPECTED_KEY]
+        set(value) {
+            saved[EXPECTED_KEY] = value
+        }
+
     init {
         // Changing the address starts from the stored one (mockup: `U.addr = S.server`).
         if (saved.get<String>(ADDRESS) == null) {
@@ -101,7 +141,41 @@ class SetupViewModel(
 
     fun onAddressChange(text: String) {
         if (_state.value.found != null || _state.value.busy) return
-        update { it.copy(address = text, error = null) }
+        expectedKey = null
+        update { it.copy(address = text, error = null, scanProblem = null) }
+    }
+
+    /** «QR-Code scannen». */
+    fun onScan() {
+        val now = _state.value
+        if (now.busy || now.found != null) return
+        update { it.copy(scanning = true, scannerLoading = false, scanProblem = null, error = null) }
+    }
+
+    fun onScanClosed() = endScan(null)
+
+    fun onScannerLoading(loading: Boolean) {
+        if (_state.value.scanning) update { it.copy(scannerLoading = loading) }
+    }
+
+    fun onScannerTrouble(trouble: ScannerTrouble) = endScan(SetupScanProblem.Scanner(trouble))
+
+    /** The scanner read [text]: the address of a server code is checked at once, as «Verbinden» does. */
+    fun onScanned(text: String) {
+        if (!_state.value.scanning) return
+        when (val read = ServerCode.read(text)) {
+            is ServerCode.Read.Ok -> {
+                expectedKey = read.serverKey
+                endScan(null)
+                connect(read.address)
+            }
+            ServerCode.Read.Newer -> endScan(SetupScanProblem.Newer)
+            ServerCode.Read.Foreign -> endScan(if (isTvCode(text)) SetupScanProblem.TvCode else SetupScanProblem.Foreign)
+        }
+    }
+
+    private fun endScan(problem: SetupScanProblem?) {
+        if (_state.value.scanning) update { it.copy(scanning = false, scannerLoading = false, scanProblem = problem) }
     }
 
     fun onConnect() {
@@ -110,11 +184,13 @@ class SetupViewModel(
         when (val parsed = ServerAddress.parse(now.address)) {
             ParsedAddress.Empty -> update { it.copy(error = SetupError.Empty) }
             ParsedAddress.Invalid -> update { it.copy(error = SetupError.Invalid) }
-            is ParsedAddress.Valid -> {
-                update { it.copy(address = ServerAddress.display(parsed.url), error = null) }
-                if (parsed.encrypted) check(parsed.url) else checkPlain(parsed.url)
-            }
+            is ParsedAddress.Valid -> connect(parsed.url)
         }
+    }
+
+    private fun connect(url: HttpUrl) {
+        update { it.copy(address = ServerAddress.display(url), error = null, scanProblem = null) }
+        if (url.isHttps) check(url) else checkPlain(url)
     }
 
     /** Plain HTTP: no warning in the home network, a warning with confirmation outside it. */
@@ -125,7 +201,7 @@ class SetupViewModel(
                 resolver.resolve(url.host).let { all -> all.isNotEmpty() && all.all(HomeNetwork::isHome) }
             } catch (e: UnknownHostException) {
                 Log.i(TAG, "host not resolved", error = e)
-                update { it.copy(busy = false, error = SetupError.Unreachable) }
+                unreachable()
                 return@launch
             }
             if (home) {
@@ -151,17 +227,33 @@ class SetupViewModel(
         viewModelScope.launch { runCheck(url) }
     }
 
-    private suspend fun runCheck(url: HttpUrl) {
+    /** No answer; after a scan the page also asks whether the address only works at home. */
+    private fun unreachable() {
+        val scanned = expectedKey != null
+        update { it.copy(busy = false, error = if (scanned) null else SetupError.Unreachable, scanProblem = if (scanned) SetupScanProblem.Unreachable else null) }
+    }
+
+    /** [mayFollow]: a scanned http address goes on to https of the same host once by itself (concept 35, 4.2). */
+    private suspend fun runCheck(url: HttpUrl, mayFollow: Boolean = true) {
+        val expected = expectedKey
         val error = when (val result = probe.probe(url)) {
             is ProbeResult.Found -> {
-                update { it.copy(busy = false, found = result.info) }
+                if (expected != null && result.info.serverKey != expected) {
+                    update { it.copy(busy = false, scanProblem = SetupScanProblem.OtherServer) }
+                } else {
+                    update { it.copy(busy = false, found = result.info) }
+                }
                 return
             }
-            ProbeResult.Unreachable -> SetupError.Unreachable
+            ProbeResult.Unreachable -> return unreachable()
             ProbeResult.NotSlouchcat -> SetupError.NotSlouchcat
             is ProbeResult.TooOld -> SetupError.TooOld(result.serverVersion, result.required)
             is ProbeResult.RequiresHttps -> {
                 val https = ServerAddress.display(result.address)
+                if (expected != null && mayFollow && result.address.host == url.host) {
+                    update { it.copy(address = https) }
+                    return runCheck(result.address, mayFollow = false)
+                }
                 update { it.copy(busy = false, address = https, error = SetupError.HttpsRequired(https)) }
                 return
             }
@@ -171,7 +263,7 @@ class SetupViewModel(
 
     /** «Andere Adresse»: back to the field, the address stays to be edited. */
     fun onChangeAddress() {
-        update { it.copy(found = null, error = null) }
+        update { it.copy(found = null, error = null, scanProblem = null) }
     }
 
     /** «Weiter»: store the server and move on; another key under the stored address asks first. */
@@ -218,5 +310,6 @@ class SetupViewModel(
         const val TAG = "setup"
         const val ADDRESS = "address"
         const val INSECURE = "insecureAddress"
+        const val EXPECTED_KEY = "expectedKey"
     }
 }

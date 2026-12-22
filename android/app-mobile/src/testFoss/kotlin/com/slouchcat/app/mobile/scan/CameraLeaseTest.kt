@@ -1,4 +1,4 @@
-package com.slouchcat.app.mobile.tvlink
+package com.slouchcat.app.mobile.scan
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

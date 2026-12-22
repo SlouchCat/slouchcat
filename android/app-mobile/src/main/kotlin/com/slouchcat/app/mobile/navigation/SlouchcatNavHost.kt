@@ -28,6 +28,7 @@ import com.slouchcat.app.mobile.browse.ProfilesSettingsRoute
 import com.slouchcat.app.mobile.common.SessionEventHandler
 import com.slouchcat.app.mobile.profiles.ProfilesScreen
 import com.slouchcat.app.mobile.profiles.ProfilesViewModel
+import com.slouchcat.app.mobile.scan.ScanActions
 import com.slouchcat.app.mobile.setup.SetupScreen
 import com.slouchcat.app.mobile.setup.SetupViewModel
 import com.slouchcat.app.mobile.shell.AppLink
@@ -183,6 +184,13 @@ private fun NavGraphBuilder.setupDestination(graph: AppGraph, navigator: Navigat
             onOwnNetwork = vm::onOwnNetwork,
             onAcceptKey = vm::onAcceptKey,
             onDismissKey = vm::onDismissKey,
+            onScan = vm::onScan,
+            scan = ScanActions(
+                onCode = vm::onScanned,
+                onClosed = vm::onScanClosed,
+                onLoading = vm::onScannerLoading,
+                onTrouble = vm::onScannerTrouble,
+            ),
         )
     }
 }

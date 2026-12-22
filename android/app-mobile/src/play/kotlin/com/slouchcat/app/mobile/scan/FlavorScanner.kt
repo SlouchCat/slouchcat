@@ -1,4 +1,4 @@
-package com.slouchcat.app.mobile.tvlink
+package com.slouchcat.app.mobile.scan
 
 import android.content.Context
 import androidx.compose.foundation.layout.Box

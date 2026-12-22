@@ -1,8 +1,13 @@
 package com.slouchcat.app.mobile.setup
 
+import com.slouchcat.app.mobile.scan.ScannerTrouble
+import com.slouchcat.app.mobile.scan.isSlouchcatCode
+import com.slouchcat.app.mobile.testing.TV_CODE
+import com.slouchcat.core.api.crypto.Base64Url
 import com.slouchcat.core.session.HostResolver
 import com.slouchcat.core.session.ProbeResult
 import com.slouchcat.core.session.SavedServer
+import com.slouchcat.core.session.ServerCode
 import com.slouchcat.core.session.ServerInfo
 import com.slouchcat.core.session.ServerProbe
 import com.slouchcat.core.session.ServerStore
@@ -248,5 +253,232 @@ class SetupViewModelTest {
         assertNull(model.state.value.found)
         model.onAddressChange("https://media.example.test")
         assertEquals("https://media.example.test", model.state.value.address)
+    }
+
+    // --- «QR-Code scannen» (concept 35, 4.2) ---
+
+    private val key = Base64Url.encode(ByteArray(32) { 7 })
+    private val otherKey = Base64Url.encode(ByteArray(32) { 8 })
+    private fun foundWith(key: String?) = { url: HttpUrl -> ProbeResult.Found(ServerInfo(url, "1.63.0", "1.63.0", serverKey = key)) }
+    private fun code(address: String, key: String = this.key) = ServerCode.encode(address.toHttpUrl(), key)!!
+
+    private fun SetupViewModel.scan(text: String) {
+        onScan()
+        assertTrue(state.value.scanning)
+        onScanned(text)
+        assertFalse(state.value.scanning)
+    }
+
+    @Test
+    fun aScannedServerWithItsKeyIsFoundAndStoredWithIt() = runTest(dispatcher) {
+        val store = FakeStore()
+        val probe = FakeProbe(foundWith(key))
+        val model = vm(probe, store)
+        model.scan(code("https://media.example.test"))
+        assertEquals("https://media.example.test", model.state.value.address)
+        assertTrue(model.state.value.busy)
+        advanceUntilIdle()
+        assertEquals(listOf("https://media.example.test/".toHttpUrl()), probe.asked)
+        assertTrue(model.state.value.found!!.encrypted)
+        assertNull(model.state.value.scanProblem)
+        model.onNext()
+        advanceUntilIdle()
+        assertEquals(key, store.flow.value!!.serverKey)
+    }
+
+    @Test
+    fun anotherKeyOrNoneIsAnotherServer() = runTest(dispatcher) {
+        for (answer in listOf(otherKey, null)) {
+            val model = vm(FakeProbe(foundWith(answer)))
+            model.scan(code("https://media.example.test"))
+            advanceUntilIdle()
+            assertNull(model.state.value.found)
+            assertFalse(model.state.value.busy)
+            assertEquals(SetupScanProblem.OtherServer, model.state.value.scanProblem)
+            // «Verbinden» with the same address still asks for the key of the code.
+            model.onConnect()
+            advanceUntilIdle()
+            assertNull(model.state.value.found)
+            assertEquals(SetupScanProblem.OtherServer, model.state.value.scanProblem)
+        }
+    }
+
+    @Test
+    fun aTypedAddressForgetsTheKeyOfTheCode() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val model = vm(FakeProbe(foundWith(otherKey)), saved = saved)
+        model.scan(code("https://media.example.test"))
+        advanceUntilIdle()
+        model.onAddressChange("https://media.example.test")
+        assertNull(model.state.value.scanProblem)
+        assertNull(saved.get<String>("expectedKey"))
+        model.onConnect()
+        advanceUntilIdle()
+        assertEquals(otherKey, model.state.value.found!!.serverKey)
+    }
+
+    @Test
+    fun aScannedServerWithoutAnswerAsksForTheNetwork() = runTest(dispatcher) {
+        // No answer, and a name that does not exist here (a server only known at home).
+        for (address in listOf("https://media.example.test", "http://nowhere.example.test")) {
+            val model = vm(FakeProbe { ProbeResult.Unreachable })
+            model.scan(code(address))
+            advanceUntilIdle()
+            assertEquals(SetupScanProblem.Unreachable, model.state.value.scanProblem)
+            assertNull(model.state.value.error)
+            assertFalse(model.state.value.busy)
+        }
+    }
+
+    @Test
+    fun theOtherAnswersOfAScannedServerStayTheErrorsOfTheField() = runTest(dispatcher) {
+        val answers = mapOf(
+            ProbeResult.TooOld("1.41.3", "1.42.0") to SetupError.TooOld("1.41.3", "1.42.0"),
+            ProbeResult.NotSlouchcat to SetupError.NotSlouchcat,
+        )
+        for ((answer, error) in answers) {
+            val model = vm(FakeProbe { answer })
+            model.scan(code("https://media.example.test"))
+            advanceUntilIdle()
+            assertEquals(error, model.state.value.error)
+            assertNull(model.state.value.scanProblem)
+        }
+    }
+
+    @Test
+    fun codesThatAreNoServerCodeOfThisVersionAreNamed() = runTest(dispatcher) {
+        val probe = FakeProbe(found)
+        val model = vm(probe)
+        val problems = mapOf(
+            "SLOUCHCAT-SERVER.2.abc" to SetupScanProblem.Newer,
+            TV_CODE to SetupScanProblem.TvCode,
+            "https://example.test/" to SetupScanProblem.Foreign,
+        )
+        for ((text, problem) in problems) {
+            model.scan(text)
+            assertEquals(problem, model.state.value.scanProblem)
+            assertEquals("the field stays as it was", "", model.state.value.address)
+        }
+        advanceUntilIdle()
+        assertTrue(probe.asked.isEmpty())
+        assertTrue(isSlouchcatCode(TV_CODE) && isSlouchcatCode("SLOUCHCAT-SERVER.2.abc") && isSlouchcatCode(code("https://media.example.test")))
+        assertFalse(isSlouchcatCode("https://example.test/"))
+    }
+
+    @Test
+    fun theScannerClosesReportsAndLoads() = runTest(dispatcher) {
+        val model = vm()
+        model.onScannerLoading(true)
+        assertFalse("nothing without an open scanner", model.state.value.scannerLoading)
+        model.onScan()
+        model.onScannerLoading(true)
+        assertTrue(model.state.value.scannerLoading)
+        model.onScanClosed()
+        assertFalse(model.state.value.scanning)
+        assertFalse(model.state.value.scannerLoading)
+        assertNull(model.state.value.scanProblem)
+        model.onScan()
+        model.onScannerTrouble(ScannerTrouble.NoCamera)
+        assertEquals(SetupScanProblem.Scanner(ScannerTrouble.NoCamera), model.state.value.scanProblem)
+        // A code that arrives after the scanner closed does nothing.
+        model.onScanned(code("https://media.example.test"))
+        assertEquals("", model.state.value.address)
+    }
+
+    @Test
+    fun noScanWhileTheServerIsAskedOrFound() = runTest(dispatcher) {
+        val model = vm()
+        model.onAddressChange("https://media.example.test")
+        model.onConnect()
+        model.onScan()
+        assertFalse(model.state.value.scanning)
+        advanceUntilIdle()
+        assertTrue(model.state.value.found != null)
+        model.onScan()
+        assertFalse(model.state.value.scanning)
+    }
+
+    @Test
+    fun plainHttpAtHomeFromACodeGoesOnAtOnce() = runTest(dispatcher) {
+        val model = vm(FakeProbe(foundWith(key)))
+        model.scan(code("http://nas.example.test:8096"))
+        advanceUntilIdle()
+        assertNull(model.state.value.insecureAddress)
+        assertFalse(model.state.value.found!!.encrypted)
+    }
+
+    @Test
+    fun theKeyOfTheCodeSurvivesTheProcessWithAnOpenWarning() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val first = vm(FakeProbe(foundWith(otherKey)), saved = saved)
+        first.scan(code("http://media.example.test"))
+        advanceUntilIdle()
+        assertEquals("http://media.example.test", first.state.value.insecureAddress)
+
+        // The process ends with the warning open; the address must not turn into a typed one.
+        val probe = FakeProbe(foundWith(otherKey))
+        val second = vm(probe, saved = saved)
+        assertEquals("http://media.example.test", second.state.value.insecureAddress)
+        second.onConfirmInsecure()
+        advanceUntilIdle()
+        assertEquals(1, probe.asked.size)
+        assertNull(second.state.value.found)
+        assertEquals(SetupScanProblem.OtherServer, second.state.value.scanProblem)
+
+        probe.result = foundWith(key)
+        val third = vm(probe, saved = saved)
+        third.onConnect()
+        advanceUntilIdle()
+        third.onConfirmInsecure()
+        advanceUntilIdle()
+        assertEquals(key, third.state.value.found!!.serverKey)
+    }
+
+    @Test
+    fun aScannedHttpAddressFollowsToHttpsOnce() = runTest(dispatcher) {
+        val https = "https://nas.example.test:8443/".toHttpUrl()
+        val probe = FakeProbe { if (it.isHttps) foundWith(key)(it) else ProbeResult.RequiresHttps(https) }
+        val model = vm(probe)
+        model.scan(code("http://nas.example.test:8096"))
+        advanceUntilIdle()
+        assertEquals("https://nas.example.test:8443", model.state.value.address)
+        assertTrue(model.state.value.found!!.encrypted)
+        assertNull(model.state.value.error)
+        assertEquals(2, probe.asked.size)
+
+        // The https address answers with another key: no «Gefunden».
+        val other = vm(FakeProbe { if (it.isHttps) foundWith(otherKey)(it) else ProbeResult.RequiresHttps(https) })
+        other.scan(code("http://nas.example.test:8096"))
+        advanceUntilIdle()
+        assertNull(other.state.value.found)
+        assertEquals(SetupScanProblem.OtherServer, other.state.value.scanProblem)
+
+        // Only one step by itself; another host never.
+        val again = FakeProbe { ProbeResult.RequiresHttps(https) }
+        val twice = vm(again)
+        twice.scan(code("http://nas.example.test:8096"))
+        advanceUntilIdle()
+        assertEquals(2, again.asked.size)
+        assertEquals(SetupError.HttpsRequired("https://nas.example.test:8443"), twice.state.value.error)
+        val elsewhere = FakeProbe { ProbeResult.RequiresHttps("https://media.example.test/".toHttpUrl()) }
+        val moved = vm(elsewhere)
+        moved.scan(code("http://nas.example.test:8096"))
+        advanceUntilIdle()
+        assertEquals(1, elsewhere.asked.size)
+        assertEquals(SetupError.HttpsRequired("https://media.example.test"), moved.state.value.error)
+    }
+
+    @Test
+    fun aScannedKeyStillMeetsTheQuestionAboutAChangedKey() = runTest(dispatcher) {
+        val address = "https://media.example.test/".toHttpUrl()
+        val store = FakeStore(SavedServer(address, "1.63.0", serverKey = otherKey))
+        val model = vm(FakeProbe(foundWith(key)), store)
+        advanceUntilIdle()
+        model.scan(code("https://media.example.test"))
+        advanceUntilIdle()
+        model.onNext()
+        advanceUntilIdle()
+        assertTrue(model.state.value.keyChange != null)
+        assertEquals("nothing stored before the answer", 0, store.saves)
     }
 }

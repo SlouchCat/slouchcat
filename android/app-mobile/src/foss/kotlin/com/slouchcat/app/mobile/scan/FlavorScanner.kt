@@ -1,4 +1,4 @@
-package com.slouchcat.app.mobile.tvlink
+package com.slouchcat.app.mobile.scan
 
 import android.Manifest
 import android.content.Context
@@ -112,7 +112,7 @@ private object CameraCodeScanner : CodeScanner {
     }
 
     /**
-     * The picture of the back camera and the analysis of every frame until the first pairing code
+     * The picture of the back camera and the analysis of every frame until the first code
      * ([accepts]); other QR codes in the picture are skipped (code review m-4). The camera is bound
      * through a [CameraLease]: closed before the provider arrived, it is never bound (M-1).
      */
@@ -132,7 +132,7 @@ private object CameraCodeScanner : CodeScanner {
             val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
             analysis.setAnalyzer(analyzer) { image ->
                 val text = image.use { read(it) }
-                // A text the page would refuse ends nothing: the user keeps aiming at the TV.
+                // A text the page would refuse ends nothing: the user keeps aiming.
                 if (text != null && !found.get()) {
                     main.execute { if (wanted(text) && found.compareAndSet(false, true)) code(text) }
                 }
