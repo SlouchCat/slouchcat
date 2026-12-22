@@ -1,6 +1,7 @@
 // Package logo fetches and recodes the logos of live TV channels (concept 31 section 10.3,
-// K31-S-05), after the pattern of the webradio's station logos: the server fetches a logo itself,
-// only in the background and never on a viewer's request; only raster images (PNG, JPEG, GIF,
+// K31-S-05), after the pattern of the webradio's station logos: the server fetches a logo itself, in
+// the background job or, for an entry of a channel list the administration shows, on the
+// administrator's request (entry.go; concept 34 section 4.2), never on a viewer's request; only raster images (PNG, JPEG, GIF,
 // WebP) whose dimensions are checked before anything decodes them; always encoded anew through
 // package transcode as one WebP in the logo's own proportion (longer side Width) below
 // <cacheDir>/images/live/<channel>/, versioned by the SHA-256 of the source marked with the form of
@@ -230,42 +231,50 @@ func Store(ctx context.Context, r Recoder, cacheDir string, channelID int64, src
 	if cacheDir == "" {
 		return "", errors.New("logo: no cache directory")
 	}
-	demuxer, err := Check(src)
-	if err != nil {
+	hash := Hash(src)
+	if err := encode(ctx, r, filepath.Join(cacheDir, File(channelID, hash)), src); err != nil {
 		return "", err
 	}
-	dir := filepath.Join(cacheDir, Dir(channelID))
+	if err := os.Remove(filepath.Join(cacheDir, Dir(channelID), legacyName)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("logo: remove the square logo: %w", err)
+	}
+	return hash, nil
+}
+
+// encode checks src and encodes it anew as the WebP final, in its own proportion, by a temporary name
+// in the same folder.
+func encode(ctx context.Context, r Recoder, final string, src []byte) error {
+	demuxer, err := Check(src)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(final)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return "", fmt.Errorf("logo: folder: %w", err)
+		return fmt.Errorf("logo: folder: %w", err)
 	}
 	in, err := os.CreateTemp(dir, "source-*.tmp")
 	if err != nil {
-		return "", fmt.Errorf("logo: source file: %w", err)
+		return fmt.Errorf("logo: source file: %w", err)
 	}
 	inPath := in.Name()
 	defer func() { _ = os.Remove(inPath) }()
 	if _, err := in.Write(src); err != nil {
 		_ = in.Close()
-		return "", fmt.Errorf("logo: source file: %w", err)
+		return fmt.Errorf("logo: source file: %w", err)
 	}
 	if err := in.Close(); err != nil {
-		return "", fmt.Errorf("logo: source file: %w", err)
+		return fmt.Errorf("logo: source file: %w", err)
 	}
-	hash := Hash(src)
-	final := filepath.Join(cacheDir, File(channelID, hash))
 	tmp := final + ".tmp"
 	if err := r.FitImage(ctx, inPath, demuxer, []transcode.ImageOutput{{Path: tmp, Width: Width, Format: transcode.ImageWebP}}); err != nil {
 		_ = os.Remove(tmp)
-		return "", fmt.Errorf("logo: recode: %w", err)
+		return fmt.Errorf("logo: recode: %w", err)
 	}
 	if err := os.Rename(tmp, final); err != nil {
 		_ = os.Remove(tmp)
-		return "", fmt.Errorf("logo: store: %w", err)
+		return fmt.Errorf("logo: store: %w", err)
 	}
-	if err := os.Remove(filepath.Join(dir, legacyName)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("logo: remove the square logo: %w", err)
-	}
-	return hash, nil
+	return nil
 }
 
 // Remove deletes the logo folder of a channel (a channel removed, a logo gone from the source).

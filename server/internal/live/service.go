@@ -167,6 +167,7 @@ type Service struct {
 	// were switched on or synced while it waited or ran); logoPortion overrides logoPortion in
 	// the tests.
 	logosFromStart atomic.Bool
+	entryLogos     entryLogos // logos of the entries of a channel list (entrylogos.go)
 	logoPortion    int
 	suggest        atomic.Pointer[map[int64][]epg.Candidate]
 	reloadRead     func()
@@ -349,6 +350,7 @@ func (s *Service) stop() {
 	for _, rc := range running {
 		<-rc.done
 	}
+	s.entryLogos.stop()
 	s.bg.Wait()
 	if !s.guideHook.stop(guideHookWait) {
 		s.log.Warn("live guide hook still running at stop")

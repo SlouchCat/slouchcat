@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -16,29 +15,10 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
-// Around the channel lists of concept 34: logos before the choice (section 4.2), mapping before saving
-// (4.4), the interface of the grants (4.5), the switch of the quality (4.3) and creating a source for the
-// guided steps (4.1). The grouping of the qualities is in quality.go.
-
-// errListsSupportPending is the answer of the operations of this file that server package S2 of concept
-// 34 implements (501 not_implemented until then).
-var errListsSupportPending = fmt.Errorf("live: channel lists, concept 34 package S2: %w", model.ErrNotImplemented)
-
-// ServeEntryLogo answers getAdminLiveEntryLogo: the logo of an entry from the cache of the entry logos,
-// else fetched now through the guarded fetch of the logo job (logo.Fetch: no grants, no credentials of
-// the source, encoded anew), at most four at a time. A failed fetch is not repeated for an hour. The
-// cache is a folder of its own with an upper limit, the oldest go first; nothing is stored in the
-// database and no address is logged. model.ErrNotFound for an unknown entry and one without a logo.
-func (s *Service) ServeEntryLogo(w http.ResponseWriter, r *http.Request, entryID int64) error {
-	src, err := liveq.New(s.db.Read).GetLiveEntryLogoSource(r.Context(), entryID)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !src.LogoUrlEnc.Valid) {
-		return model.ErrNotFound
-	}
-	if err != nil {
-		return fmt.Errorf("live: entry logo: %w", err)
-	}
-	return errListsSupportPending
-}
+// Around the channel lists of concept 34: the interface of the grants (section 4.5), the switch of the
+// quality (4.3) and creating a source for the guided steps (4.1). The grouping of the qualities is in
+// quality.go, the logos before the choice (4.2) are in entrylogos.go, the mapping before saving (4.4) in
+// guidematch.go.
 
 // SetGrantInterface answers setLiveGrantInterface: every granted multicast group of the source uses the
 // interface name from now on; the receptions that change end (reload). model.ErrNotFound;
