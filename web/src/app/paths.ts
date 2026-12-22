@@ -87,6 +87,15 @@ export const paths = {
   adminRadio: '/admin/radio',
   /** Live TV in the administration (concept 31 package 1): the TV sources. */
   adminTv: '/admin/tv',
+  /** «Kanäle hinzufügen», step 1 (concept 34): a new TV source in guided steps. */
+  adminTvNew: '/admin/tv/neu',
+  /** The guided steps of a TV source, 2 (channel lists) to 5; without `step` where the draft is. */
+  adminTvSetup: (sourceId: number, step?: number) =>
+    `/admin/tv/quelle/${sourceId}/einrichten${step === undefined ? '' : `?schritt=${step}`}`,
+  /** The tab «Kanallisten» of live TV in the administration (concept 34). */
+  adminTvLists: '/admin/tv?tab=kanallisten',
+  /** The tab «Programmdaten» of live TV in the administration. */
+  adminTvGuide: '/admin/tv?tab=programmdaten',
   /** The tab «Quellen» of live TV in the administration. */
   adminTvSources: '/admin/tv?tab=quellen',
   /** «Aufnahmen» of the TV administration (concept 32, 14.7). */

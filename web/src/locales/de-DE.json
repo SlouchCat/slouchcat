@@ -996,6 +996,39 @@
         "failed": {
           "more": "Mehr dazu steht unter „Einstellungen“ auf der Karte „Multicast-Begleiter“."
         }
+      },
+      "setup": {
+        "discardBody": "Die Quelle „{{name}}“ und deine Auswahl werden gelöscht. Im Fernsehen ändert sich nichts, denn gespeichert war noch nichts.",
+        "draftFailed": "Der Entwurf ließ sich nicht sichern",
+        "savedTitle": "„{{name}}“ ist schon eingerichtet",
+        "source": {
+          "creating": "Slouchcat liest die Kanäle der Quelle. Bei großen Quellen dauert das einen Moment.",
+          "sameTitle": "Von diesem Anbieter gibt es schon „{{name}}“",
+          "homeAnywhere": "Auch außer Haus"
+        }
+      },
+      "lists": {
+        "fitting": "Passend zu „{{name}}“",
+        "ofThese": ", davon {{count, number}} in „{{name}}“",
+        "noHit": "Kein Kanal passt zu „{{q}}“.",
+        "pageFailed": "Ein Teil der Kanäle ließ sich nicht laden.",
+        "wall": "Kanäle für „{{name}}“",
+        "orderList": "Kanäle in „{{name}}“",
+        "orderEmpty": "Diese Liste ist noch leer. Wechsle zu „Kanäle hinzufügen“.",
+        "sortFailed": "Nicht sortiert: Einige Namen ließen sich nicht laden. Versuch es noch einmal.",
+        "done": {
+          "put_one": "{{count, number}} Kanal in „{{name}}“ gelegt.",
+          "put_other": "{{count, number}} Kanäle in „{{name}}“ gelegt.",
+          "taken_one": "{{count, number}} Kanal aus „{{name}}“ genommen.",
+          "taken_other": "{{count, number}} Kanäle aus „{{name}}“ genommen.",
+          "deleted": "Kanalliste „{{name}}“ entfernt."
+        },
+        "errors": {
+          "mappings": "Eine Zuordnung zum Programm gilt nicht mehr. Prüfe sie im Schritt „Programm“."
+        },
+        "loss": {
+          "watching": "{{who}} schaut „{{channel}}“. Das Bild stoppt innert Sekunden."
+        }
       }
     }
   },

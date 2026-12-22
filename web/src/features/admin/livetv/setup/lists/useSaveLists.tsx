@@ -1,0 +1,61 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { invalidateLiveTv, type LiveRemovalFacts } from '../../queries';
+import { saveLiveLists, type LiveListsSave, type LiveListsSaved } from '../queries';
+import { LossDialog } from './LossDialog';
+
+/** Whether a save ended because the administrator said no to what would go. */
+export const isCancelled = (error: unknown): boolean =>
+  error instanceof DOMException && error.name === 'AbortError';
+
+/** A request that takes channels out or deletes a list; only then something can leave television. */
+const mayLose = ({ changes }: LiveListsSave): boolean =>
+  (changes.deletedGroupIds?.length ?? 0) > 0 ||
+  (changes.lists ?? []).some((list) => (list.remove?.length ?? 0) > 0);
+
+/**
+ * Saving channel lists (concept 34, 5.2), for the guided steps and for «Kanallisten»: a request
+ * that takes something away is asked without storing first, and what leaves television is said in
+ * «Was wegfällt» before it is stored. Saying no rejects with an `AbortError` (isCancelled) and
+ * changes nothing. The holder renders `dialog`.
+ */
+export function useSaveLists(): {
+  save: (body: LiveListsSave) => Promise<LiveListsSaved>;
+  dialog: ReactNode;
+} {
+  const queryClient = useQueryClient();
+  const [facts, setFacts] = useState<LiveRemovalFacts | null>(null);
+  const answer = useRef<((yes: boolean) => void) | null>(null);
+  const settle = useCallback((yes: boolean) => {
+    setFacts(null);
+    answer.current?.(yes);
+    answer.current = null;
+  }, []);
+  // A page left with the question open never saves.
+  useEffect(() => () => answer.current?.(false), []);
+
+  const save = useCallback(
+    async (body: LiveListsSave) => {
+      if (mayLose(body)) {
+        const { removal } = await saveLiveLists({ ...body, dryRun: true });
+        if (removal && removal.channels > 0) {
+          const yes = await new Promise<boolean>((resolve) => {
+            answer.current = resolve;
+            setFacts(removal);
+          });
+          if (!yes) throw new DOMException('Cancelled', 'AbortError');
+        }
+      }
+      const saved = await saveLiveLists(body);
+      await invalidateLiveTv(queryClient);
+      return saved;
+    },
+    [queryClient],
+  );
+  return {
+    save,
+    dialog: (
+      <LossDialog facts={facts} onCancel={() => settle(false)} onConfirm={() => settle(true)} />
+    ),
+  };
+}
