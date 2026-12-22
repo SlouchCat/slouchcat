@@ -43,9 +43,9 @@ func (s *server) ProveServer(ctx context.Context, req gen.ProveServerRequestObje
 }
 
 // GetServerShare names the parts of the server code (concept 35): the public address, if one is
-// set, and the server's key. Without a key there is no code, so nil Pairing answers 501.
+// set, and the server's key. Without a key there is no code: nil Pairing or Admin answers 501.
 func (s *server) GetServerShare(ctx context.Context, _ gen.GetServerShareRequestObject) (gen.GetServerShareResponseObject, error) {
-	if s.opts.Pairing == nil {
+	if s.opts.Pairing == nil || s.opts.Admin == nil {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
 	publicURL, err := s.opts.Admin.PublicURL(ctx)

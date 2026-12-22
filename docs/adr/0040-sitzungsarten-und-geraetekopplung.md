@@ -368,3 +368,15 @@ Nicht gebaut: ein neues Laden der Seiten, wenn das Netz nach einer Zeit ohne Net
   Tokens, nicht den eines bekannten Passworts.
 - Ein verlorenes Gerät bleibt angemeldet, bis jemand es abmeldet («Meine Geräte», Teil 2), die Verwaltung es
   vergisst oder das Passwort sich ändert (`updateAccount` entzieht jede andere Sitzung, auch App und Gerät).
+
+## Nachtrag 23. Dezember 2026: Server-Code für die Handy-App (Konzept 35, Frage 44)
+
+- **Neue Operation:** `getServerShare` (`GET /server/share`, Vertrag 1.63.0, additiv) ist `account` mit
+  `x-clients: [app]` und liefert `serverKey` und, wenn gesetzt, `publicUrl`. `getHealth` nennt die
+  öffentliche Adresse mit Absicht nicht, weil es ohne Anmeldung antwortet.
+- **Der Code** `SLOUCHCAT-SERVER.1.<Adresse>.<Serverschlüssel>` ist reiner Text ohne Zugang. Die App nimmt
+  ihn nur aus dem eigenen Scanner, es gibt weiterhin keinen Deep Link. Web und App teilen die Testvektoren
+  `testdata/crypto/server-code.json`.
+- **Erster Kontakt:** Nach einem Scan kennt die App den Schlüssel, bevor sie den Server fragt. Ein anderer
+  Schlüssel beendet das Einrichten. Den Beweis leistet wie bisher `proveServer` vor der Anmeldung.
+- **Bibliothek:** Die Web-App kodiert mit `uqr` 0.1.3 (MIT, verträglich mit der AGPL, ohne Abhängigkeiten).
