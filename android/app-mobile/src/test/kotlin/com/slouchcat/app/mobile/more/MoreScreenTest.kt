@@ -43,6 +43,7 @@ class MoreScreenTest {
     private val rows = listOf(
         MoreRow("devices", MoreSection.Devices, SlouchcatIcon.Phone, "Devices row", "2 signed in") { events += "devices" },
         MoreRow("account", MoreSection.Settings, SlouchcatIcon.User, "Account row", EMAIL) { events += "account" },
+        MoreRow("share", MoreSection.Server, SlouchcatIcon.Qr, "Share row", "QR code") { events += "share" },
     )
 
     private fun show(state: MoreUiState) = compose.setContent {
@@ -70,9 +71,10 @@ class MoreScreenTest {
         compose.onNodeWithText("Devices row").performScrollTo().performClick()
         compose.onNodeWithText("Account row").performScrollTo().performClick()
         compose.onNodeWithText(server.address.host).performScrollTo().performClick()
+        compose.onNodeWithText("Share row").performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.nav_logout)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.app_more_footer, "0.1.0")).performScrollTo().assertIsDisplayed()
-        assertEquals(listOf("switch", "devices", "account", "server", "ask"), events)
+        assertEquals(listOf("switch", "devices", "account", "server", "share", "ask"), events)
     }
 
     private fun insecure() {

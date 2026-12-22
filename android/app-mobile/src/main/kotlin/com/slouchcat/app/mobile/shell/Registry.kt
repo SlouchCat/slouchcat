@@ -96,7 +96,7 @@ fun interface MediaEntries {
 }
 
 /** The groups of the page «Mehr», in the order of the mockup. */
-enum class MoreSection { Library, Devices, Settings }
+enum class MoreSection { Library, Devices, Settings, Server }
 
 /** One row of «Mehr» (mockup `/more`). */
 data class MoreEntry(

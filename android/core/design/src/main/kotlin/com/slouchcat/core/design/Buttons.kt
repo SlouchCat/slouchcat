@@ -143,13 +143,21 @@ fun SlouchcatChip(
     /** After the label, for a chip that opens a choice (`.bx-drop`: «Genre ⌄»). */
     trailingIcon: SlouchcatIcon? = null,
     enabled: Boolean = true,
+    /** The label in the middle, for a chip wider than its text (columns of the same width). */
+    centered: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
     androidx.compose.material3.FilterChip(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
-        label = { Text(text, style = SlouchcatType.chip) },
+        label = {
+            if (centered) {
+                Text(text, style = SlouchcatType.chip, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            } else {
+                Text(text, style = SlouchcatType.chip)
+            }
+        },
         modifier = modifier.defaultMinSize(minHeight = 36.dp),
         leadingIcon = icon?.let { { SlouchcatIconImage(it, contentDescription = null, size = 18.dp) } },
         trailingIcon = trailingIcon?.let { { SlouchcatIconImage(it, contentDescription = null, size = 16.dp) } },

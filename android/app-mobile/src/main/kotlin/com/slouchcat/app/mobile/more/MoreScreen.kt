@@ -19,13 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.slouchcat.app.mobile.common.DetailRows
+import com.slouchcat.app.mobile.common.InsecureNote
 import com.slouchcat.app.mobile.common.KeyCheckSheet
 import com.slouchcat.app.mobile.common.RowGroup
 import com.slouchcat.app.mobile.common.ServerUnconfirmedNote
@@ -41,9 +38,7 @@ import com.slouchcat.core.design.SheetHeadIcon
 import com.slouchcat.core.design.SheetText
 import com.slouchcat.core.design.SheetTitle
 import com.slouchcat.core.design.SlouchcatButton
-import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.core.design.SlouchcatIcon
-import com.slouchcat.core.design.SlouchcatIconImage
 import com.slouchcat.core.design.SlouchcatSheet
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
@@ -101,11 +96,12 @@ fun MoreScreen(
             val library = rowsOf(rows, MoreSection.Library)
             val devices = rowsOf(rows, MoreSection.Devices)
             val settings = rowsOf(rows, MoreSection.Settings)
+            val share = rowsOf(rows, MoreSection.Server)
             if (wide) {
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                     Column(Modifier.weight(1f)) {
                         Section(R.string.app_more_section_library, library)
-                        ServerSection(state, appVersion, onServer, onSignOutAsk)
+                        ServerSection(state, share, appVersion, onServer, onSignOutAsk)
                     }
                     Column(Modifier.weight(1f)) {
                         Section(R.string.app_more_section_devices, devices)
@@ -116,7 +112,7 @@ fun MoreScreen(
                 Section(R.string.app_more_section_library, library)
                 Section(R.string.app_more_section_devices, devices)
                 Section(R.string.app_more_section_settings, settings)
-                ServerSection(state, appVersion, onServer, onSignOutAsk)
+                ServerSection(state, share, appVersion, onServer, onSignOutAsk)
             }
         }
     }
@@ -144,8 +140,10 @@ private fun rowsOf(rows: List<MoreRow>, section: MoreSection) = rows.filter { it
 private fun Section(title: Int, rows: List<MoreRow>) {
     if (rows.isEmpty()) return
     SectionTitle(stringResource(title), inset = false)
-    RowGroup(rows = rows.map { row -> { ListRow(row.title, icon = row.icon, subtitle = row.subtitle, onClick = row.onClick) } })
+    RowGroup(rows = rows.map(::featureRow))
 }
+
+private fun featureRow(row: MoreRow): @Composable () -> Unit = { ListRow(row.title, icon = row.icon, subtitle = row.subtitle, onClick = row.onClick) }
 
 /** `.su-me`: avatar, name, role and account, «Profil wechseln». */
 @Composable
@@ -181,38 +179,9 @@ private fun ProfileCard(state: MoreUiState, onSwitchProfile: () -> Unit) {
     }
 }
 
-/** `.note.warn.su-http`: stays as long as the connection is unencrypted (concept 27 section 6). */
+/** «Server»: the server (opens its sheet), the rows of the features ([more]) and the connection, then «Abmelden» and the version of the app. */
 @Composable
-private fun InsecureNote(modifier: Modifier = Modifier) {
-    val c = SlouchcatTheme.colors
-    val shape = RoundedCornerShape(SlouchcatDimens.radius)
-    val title = stringResource(R.string.app_more_insecureTitle)
-    val body = stringResource(R.string.app_more_insecureBody)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.s1)
-            .border(BorderStroke(1.dp, c.warn), shape)
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SlouchcatIconImage(SlouchcatIcon.Alert, contentDescription = null, size = 20.dp, tint = c.warn, modifier = Modifier.padding(top = 1.dp))
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.tx)) { append(title) }
-                append(" ")
-                append(body)
-            },
-            style = SlouchcatType.bodySmall,
-            color = c.tx2,
-        )
-    }
-}
-
-/** «Server»: the server (opens its sheet) and the connection, then «Abmelden» and the version of the app. */
-@Composable
-private fun ServerSection(state: MoreUiState, appVersion: String, onServer: () -> Unit, onSignOutAsk: () -> Unit) {
+private fun ServerSection(state: MoreUiState, more: List<MoreRow>, appVersion: String, onServer: () -> Unit, onSignOutAsk: () -> Unit) {
     val c = SlouchcatTheme.colors
     val server = state.server ?: return
     val address = ServerAddress.display(server.address)
@@ -223,8 +192,9 @@ private fun ServerSection(state: MoreUiState, appVersion: String, onServer: () -
         else -> stringResource(R.string.app_setup_encrypted)
     }
     RowGroup(
-        rows = listOf(
+        rows = listOf<@Composable () -> Unit>(
             { ListRow(server.address.host, icon = SlouchcatIcon.Server, subtitle = stringResource(R.string.app_more_serverLine, server.version, address), onClick = onServer) },
+        ) + more.map(::featureRow) + listOf<@Composable () -> Unit>(
             {
                 StaticRow(
                     connection,
