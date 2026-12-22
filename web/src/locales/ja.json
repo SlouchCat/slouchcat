@@ -6891,7 +6891,6 @@
     "tv": {
       "title": "テレビ",
       "intro": "テレビのソースとチャンネルです。ソースは単一のストリームかチャンネルリストです。サーバーは誰かが視聴しているときだけチャンネルを受信します。",
-      "add": "ソースを追加",
       "list": "ソース",
       "empty": "ソースはまだありません。",
       "columns": {
@@ -6997,7 +6996,7 @@
       "fromFile": "ファイルから",
       "slotsValue": "{{slots}}枠中{{inUse}}枠使用中",
       "channels": {
-        "count_other": "{{count}}チャンネル",
+        "count_other": "{{count, number}}チャンネル",
         "columns": {
           "number": "番号",
           "name": "名前",
@@ -7017,11 +7016,11 @@
         "source": "ソース",
         "selectNone": "選択を解除",
         "groupDialog": {
-          "addTitle_other": "{{count}}チャンネルをグループに追加",
+          "addTitle_other": "{{count, number}}チャンネルをグループに追加",
           "group": "グループ",
           "add": "追加"
         },
-        "bulkDone_other": "{{count}}チャンネルを変更しました。",
+        "bulkDone_other": "{{count, number}}チャンネルを変更しました。",
         "switchedOn": "{{name}}をオンにしました。",
         "switchedOff": "{{name}}をオフにしました。",
         "warmOn": "{{name}}を常時受信します。",
@@ -7108,9 +7107,9 @@
         "stream": "検出結果：1チャンネルの単一ストリーム（MPEG-TS）。",
         "hls": "検出結果：1チャンネルのHLSストリーム。",
         "multicast": "検出結果：1チャンネルのMulticastストリーム。",
-        "list_other": "検出結果：{{count}}チャンネルのチャンネルリスト。",
-        "listWithGroups_other": "検出結果：{{groups}}に{{count}}チャンネルを含むチャンネルリスト。",
-        "groups_other": "{{count}}グループ",
+        "list_other": "検出結果：{{count, number}}チャンネルのチャンネルリスト。",
+        "listWithGroups_other": "検出結果：{{groups}}に{{count, number}}チャンネルを含むチャンネルリスト。",
+        "groups_other": "{{count, number}}グループ",
         "xtream": "検出結果：{{username}}のXtreamログイン。",
         "guide": "検出結果：番組表データ（XMLTV）。",
         "failed": "確認失敗：サーバーはアドレスを確認できませんでした。",
@@ -7149,13 +7148,13 @@
           "multicast": "Multicastグループ",
           "local": "ホームネットワーク内のアドレス"
         },
-        "multicastWhat_other": "許可すると、{{range}}、{{ports}}の{{count}}個のMulticastグループが、インターフェース{{iface}}経由で{{channels}}に開放されます。",
-        "multicastWhatNoInterface_other": "許可すると、{{range}}、{{ports}}の{{count}}個のMulticastグループが{{channels}}に開放されます。",
-        "localWhat_other": "許可すると、ホームネットワーク内の{{count}}個のアドレスが、それぞれポートとパスを厳密に指定して{{channels}}に開放されます：",
+        "multicastWhat_other": "許可すると、{{range}}、{{ports}}の{{count, number}}個のMulticastグループが、インターフェース{{iface}}経由で{{channels}}に開放されます。",
+        "multicastWhatNoInterface_other": "許可すると、{{range}}、{{ports}}の{{count, number}}個のMulticastグループが{{channels}}に開放されます。",
+        "localWhat_other": "許可すると、ホームネットワーク内の{{count, number}}個のアドレスが、それぞれポートとパスを厳密に指定して{{channels}}に開放されます：",
         "mixedRange": "IPv4とIPv6",
         "ports_other": "ポート{{ports}}",
-        "portsMany_other": "{{count}}種類のポート",
-        "moreInDetails_other": "ほかに{{count}}個のアドレスがあり、詳細に表示されています。",
+        "portsMany_other": "{{count, number}}種類のポート",
+        "moreInDetails_other": "ほかに{{count, number}}個のアドレスがあり、詳細に表示されています。",
         "reason": {
           "multicast": "理由：このソースのチャンネルを受信するため。許可がなければ、SlouchcatはどのMulticastグループにも参加しません。",
           "local": "理由：このソースのチャンネルを受信するため。許可がなければ、Slouchcatはホームネットワーク内のアドレスをブロックします。"
@@ -7190,10 +7189,10 @@
         "waiting": "Multicastまたはホームネットワーク内のアドレスが必要なチャンネルは、決定するまでオフのままです。",
         "open": "許可を表示",
         "openLabel": "{{name}}の許可を表示",
-        "groupCount_other": "{{count}}個のMulticastグループ",
-        "addressCount_other": "ホームネットワーク内の{{count}}個のアドレス",
+        "groupCount_other": "{{count, number}}個のMulticastグループ",
+        "addressCount_other": "ホームネットワーク内の{{count, number}}個のアドレス",
         "title": "ネットワーク許可",
-        "count_other": "{{count}}件の許可",
+        "count_other": "{{count, number}}件の許可",
         "help": "ソースごとに、Slouchcatが参加できるMulticastグループと、アクセスできるホームネットワーク内のアドレスを示します。取り消すと、実行中の受信はすぐに終了します。",
         "empty": "許可はまだありません。",
         "caption": "{{name}}の許可",
@@ -7261,7 +7260,7 @@
           "offTitle": "Multicastコンパニオンをオフにしますか？",
           "body": "そのためにSlouchcatが一時的に再起動します。再生中の映像は停止します。",
           "someSources": "Multicastチャンネルを含むソースは、以後受信できなくなります。",
-          "sources_other": "{{count}}件のソースは、以後受信できなくなります。"
+          "sources_other": "{{count, number}}件のソースは、以後受信できなくなります。"
         },
         "ask": {
           "title": "このソースにはMulticastコンパニオンが必要です",
@@ -7364,7 +7363,7 @@
           "unknown": "状態不明"
         },
         "until": "{{date}}まで",
-        "connections_other": "プロバイダーへの接続：{{count}}件中{{active}}件",
+        "connections_other": "プロバイダーへの接続：{{count, number}}件中{{active}}件",
         "noticeTitle": "Xtreamログイン{{name}}",
         "warn": {
           "login_failed": "プロバイダーがユーザー名またはパスワードを拒否しています。プロバイダーにロックされないよう、Slouchcatは自動で再試行しません：「編集」でログイン情報を修正するか、「ログインを確認」を選んでください。",
@@ -7421,7 +7420,7 @@
         "searchLabel": "チャンネルを検索",
         "searchHelp": "2文字以上。すべての番組表ソースから検索します。",
         "hits": "見つかったチャンネル",
-        "hitCount_other": "{{count}}チャンネルが見つかりました。",
+        "hitCount_other": "{{count, number}}チャンネルが見つかりました。",
         "noHits": "検索に一致するチャンネルはありません。",
         "searching": "検索中…",
         "hit": "{{name}} · {{source}} · {{evidence}}",
@@ -7437,7 +7436,6 @@
         "viewers": "視聴者",
         "warm": "視聴者なしで受信中",
         "problems": "問題",
-        "grants": "未決定の許可",
         "noProblems": "問題はありません。",
         "noViewers": "現在テレビを見ている人はいません。",
         "noWarm": "視聴者なしで受信中のチャンネルはありません。",
@@ -7471,11 +7469,11 @@
         "endBody": "「{{channel}}」の映像は数秒以内にデバイス上で停止します。その後、デバイスはチャンネルを再び開くことができます。",
         "endConfirm": "テレビを終了",
         "ended": "{{channel}}での{{profile}}のテレビを終了しました。",
-        "channels_other": "{{count}}チャンネル",
-        "homeChannels_other": "ホームネットワーク専用の{{count}}チャンネル",
+        "channels_other": "{{count, number}}チャンネル",
+        "homeChannels_other": "ホームネットワーク専用の{{count, number}}チャンネル",
         "withClass": "{{label}}：{{cause}}",
         "detail": "最後のメッセージ",
-        "grantsOpen_other": "{{count}}件のネットワーク許可が決定を待っています",
+        "grantsOpen_other": "{{count, number}}件のネットワーク許可が決定を待っています",
         "grantsHelp": "許可するまで、該当チャンネルはオフのままです。提案は各ソースに表示されています。",
         "grantsShow": "ソースへ"
       },
@@ -7961,7 +7959,7 @@
         "filesystemUnknown": "アクセスできません",
         "running": "実行中の録画",
         "unknown": "不明なファイル",
-        "unknownValue_other": "{{count}}件、{{size}}",
+        "unknownValue_other": "{{count, number}}件、{{size}}",
         "unknownNone": "なし",
         "unknownHelp": "録画フォルダー内の、サーバーが認識していない項目です。これらは一切削除されません。",
         "folderState": "フォルダーの状態",
@@ -7995,7 +7993,7 @@
         "activeRunning_other": "{{number}}件実行中",
         "activeWaiting": "{{number}}件待機中",
         "savedPartlyFirst": "未保存：{{first}}。",
-        "savedPartlyMore_other": "未保存：{{first}}ほか{{count}}行。"
+        "savedPartlyMore_other": "未保存：{{first}}ほか{{count, number}}行。"
       }
     },
     "recordingLoad": {

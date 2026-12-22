@@ -6891,7 +6891,6 @@
     "tv": {
       "title": "电视",
       "intro": "电视的来源和频道。来源可以是单个串流，也可以是频道列表。只有在有人观看时，服务器才会接收频道。",
-      "add": "添加来源",
       "list": "来源",
       "empty": "还没有来源。",
       "columns": {
@@ -6997,7 +6996,7 @@
       "fromFile": "来自文件",
       "slotsValue": "已占用 {{inUse}} / {{slots}}",
       "channels": {
-        "count_other": "{{count}} 个频道",
+        "count_other": "{{count, number}} 个频道",
         "columns": {
           "number": "编号",
           "name": "名称",
@@ -7017,11 +7016,11 @@
         "source": "来源",
         "selectNone": "取消选择",
         "groupDialog": {
-          "addTitle_other": "将 {{count}} 个频道添加到分组",
+          "addTitle_other": "将 {{count, number}} 个频道添加到分组",
           "group": "分组",
           "add": "添加"
         },
-        "bulkDone_other": "已更改 {{count}} 个频道。",
+        "bulkDone_other": "已更改 {{count, number}} 个频道。",
         "switchedOn": "{{name}} 已开启。",
         "switchedOff": "{{name}} 已关闭。",
         "warmOn": "{{name}} 将保持就绪。",
@@ -7108,9 +7107,9 @@
         "stream": "已识别：单个串流（MPEG-TS），含一个频道。",
         "hls": "已识别：HLS 串流，含一个频道。",
         "multicast": "已识别：Multicast 串流，含一个频道。",
-        "list_other": "已识别：频道列表，含 {{count}} 个频道。",
-        "listWithGroups_other": "已识别：频道列表，含 {{count}} 个频道，分为 {{groups}}。",
-        "groups_other": "{{count}} 个分组",
+        "list_other": "已识别：频道列表，含 {{count, number}} 个频道。",
+        "listWithGroups_other": "已识别：频道列表，含 {{count, number}} 个频道，分为 {{groups}}。",
+        "groups_other": "{{count, number}} 个分组",
         "xtream": "已识别：{{username}} 的 Xtream 账号。",
         "guide": "已识别：节目单（XMLTV）。",
         "failed": "检查失败：服务器无法检查此地址。",
@@ -7149,13 +7148,13 @@
           "multicast": "Multicast 组",
           "local": "家庭网络中的地址"
         },
-        "multicastWhat_other": "授权后将开放 {{range}} 中的 {{count}} 个 Multicast 组（{{ports}}），经由网络接口 {{iface}}，涉及 {{channels}}。",
-        "multicastWhatNoInterface_other": "授权后将开放 {{range}} 中的 {{count}} 个 Multicast 组（{{ports}}），涉及 {{channels}}。",
-        "localWhat_other": "授权后将开放家庭网络中的 {{count}} 个地址，每个地址都精确到端口和路径，涉及 {{channels}}：",
+        "multicastWhat_other": "授权后将开放 {{range}} 中的 {{count, number}} 个 Multicast 组（{{ports}}），经由网络接口 {{iface}}，涉及 {{channels}}。",
+        "multicastWhatNoInterface_other": "授权后将开放 {{range}} 中的 {{count, number}} 个 Multicast 组（{{ports}}），涉及 {{channels}}。",
+        "localWhat_other": "授权后将开放家庭网络中的 {{count, number}} 个地址，每个地址都精确到端口和路径，涉及 {{channels}}：",
         "mixedRange": "IPv4 和 IPv6",
         "ports_other": "端口 {{ports}}",
-        "portsMany_other": "{{count}} 个不同端口",
-        "moreInDetails_other": "另有 {{count}} 个地址，列在“详情”中。",
+        "portsMany_other": "{{count, number}} 个不同端口",
+        "moreInDetails_other": "另有 {{count, number}} 个地址，列在“详情”中。",
         "reason": {
           "multicast": "原因：接收此来源的频道。未经授权，Slouchcat 不会加入任何 Multicast 组。",
           "local": "原因：接收此来源的频道。未经授权，Slouchcat 会阻止家庭网络中的地址。"
@@ -7190,10 +7189,10 @@
         "waiting": "需要 Multicast 或家庭网络地址的频道将保持关闭，直到你做出决定。",
         "open": "查看授权",
         "openLabel": "查看 {{name}} 的授权",
-        "groupCount_other": "{{count}} 个 Multicast 组",
-        "addressCount_other": "家庭网络中的 {{count}} 个地址",
+        "groupCount_other": "{{count, number}} 个 Multicast 组",
+        "addressCount_other": "家庭网络中的 {{count, number}} 个地址",
         "title": "网络授权",
-        "count_other": "{{count}} 项授权",
+        "count_other": "{{count, number}} 项授权",
         "help": "按来源列出 Slouchcat 可以加入哪些 Multicast 组、可以访问家庭网络中的哪些地址。撤销授权会立即结束正在进行的接收。",
         "empty": "还没有授权。",
         "caption": "{{name}} 的授权",
@@ -7261,7 +7260,7 @@
           "offTitle": "要关闭 Multicast 辅助程序吗？",
           "body": "为此 Slouchcat 会短暂重启。正在进行的播放会中断。",
           "someSources": "之后，含 Multicast 频道的来源将收不到任何内容。",
-          "sources_other": "之后有 {{count}} 个来源将收不到任何内容。"
+          "sources_other": "之后有 {{count, number}} 个来源将收不到任何内容。"
         },
         "ask": {
           "title": "此来源需要 Multicast 辅助程序",
@@ -7364,7 +7363,7 @@
           "unknown": "状态未知"
         },
         "until": "至 {{date}}",
-        "connections_other": "提供商处 {{active}} / {{count}} 个连接",
+        "connections_other": "提供商处 {{active}} / {{count, number}} 个连接",
         "noticeTitle": "Xtream 账号 {{name}}",
         "warn": {
           "login_failed": "提供商拒绝了用户名或密码。为避免提供商锁定账号，Slouchcat 不会自动重试：请在“编辑”中更正账号，或选择“检查登录”。",
@@ -7421,7 +7420,7 @@
         "searchLabel": "搜索节目单频道",
         "searchHelp": "至少 2 个字符，在所有节目单来源中搜索。",
         "hits": "找到的频道",
-        "hitCount_other": "找到 {{count}} 个频道。",
+        "hitCount_other": "找到 {{count, number}} 个频道。",
         "noHits": "没有符合搜索的频道。",
         "searching": "正在搜索…",
         "hit": "{{name}} · {{source}} · {{evidence}}",
@@ -7437,7 +7436,6 @@
         "viewers": "观众",
         "warm": "无观众接收",
         "problems": "问题",
-        "grants": "待处理的授权",
         "noProblems": "没有问题。",
         "noViewers": "目前没有人在看电视。",
         "noWarm": "没有在无观众状态下接收的频道。",
@@ -7471,11 +7469,11 @@
         "endBody": "设备上“{{channel}}”的画面将在几秒内停止。之后设备可以重新打开此频道。",
         "endConfirm": "结束观看",
         "ended": "{{profile}} 在 {{channel}} 上的电视观看已结束。",
-        "channels_other": "{{count}} 个频道",
-        "homeChannels_other": "{{count}} 个仅限家庭网络的频道",
+        "channels_other": "{{count, number}} 个频道",
+        "homeChannels_other": "{{count, number}} 个仅限家庭网络的频道",
         "withClass": "{{label}}：{{cause}}",
         "detail": "最后一条消息",
-        "grantsOpen_other": "{{count}} 项网络授权等待你处理",
+        "grantsOpen_other": "{{count, number}} 项网络授权等待你处理",
         "grantsHelp": "在授权之前，相关频道保持关闭。建议列在各自的来源旁。",
         "grantsShow": "前往来源"
       },
@@ -7961,7 +7959,7 @@
         "filesystemUnknown": "无法访问",
         "running": "正在进行的录制",
         "unknown": "未知文件",
-        "unknownValue_other": "{{count}} 项，{{size}}",
+        "unknownValue_other": "{{count, number}} 项，{{size}}",
         "unknownNone": "无",
         "unknownHelp": "录制文件夹中服务器无法识别的内容。这些内容不会被删除。",
         "folderState": "文件夹状态",
@@ -7995,7 +7993,7 @@
         "activeRunning_other": "{{number}} 个进行中",
         "activeWaiting": "{{number}} 个等待中",
         "savedPartlyFirst": "未保存：{{first}}。",
-        "savedPartlyMore_other": "未保存：{{first}} 及另外 {{count}} 行。"
+        "savedPartlyMore_other": "未保存：{{first}} 及另外 {{count, number}} 行。"
       }
     },
     "recordingLoad": {

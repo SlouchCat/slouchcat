@@ -6891,7 +6891,6 @@
     "tv": {
       "title": "電視",
       "intro": "電視的來源和頻道。來源可以是單一串流或頻道目錄。伺服器只在有人觀看時才接收頻道。",
-      "add": "新增來源",
       "list": "來源",
       "empty": "尚無來源。",
       "columns": {
@@ -6997,7 +6996,7 @@
       "fromFile": "來自檔案",
       "slotsValue": "已使用 {{inUse}} / {{slots}}",
       "channels": {
-        "count_other": "{{count}} 個頻道",
+        "count_other": "{{count, number}} 個頻道",
         "columns": {
           "number": "編號",
           "name": "名稱",
@@ -7017,11 +7016,11 @@
         "source": "來源",
         "selectNone": "取消選取",
         "groupDialog": {
-          "addTitle_other": "將 {{count}} 個頻道新增至群組",
+          "addTitle_other": "將 {{count, number}} 個頻道新增至群組",
           "group": "群組",
           "add": "新增"
         },
-        "bulkDone_other": "已變更 {{count}} 個頻道。",
+        "bulkDone_other": "已變更 {{count, number}} 個頻道。",
         "switchedOn": "已開啟 {{name}}。",
         "switchedOff": "已關閉 {{name}}。",
         "warmOn": "{{name}} 已保持待命。",
@@ -7108,9 +7107,9 @@
         "stream": "已辨識：含一個頻道的單一串流（MPEG-TS）。",
         "hls": "已辨識：含一個頻道的 HLS 串流。",
         "multicast": "已辨識：含一個頻道的 Multicast 串流。",
-        "list_other": "已辨識：含 {{count}} 個頻道的頻道目錄。",
-        "listWithGroups_other": "已辨識：含 {{count}} 個頻道的頻道目錄，分為 {{groups}}。",
-        "groups_other": "{{count}} 個群組",
+        "list_other": "已辨識：含 {{count, number}} 個頻道的頻道目錄。",
+        "listWithGroups_other": "已辨識：含 {{count, number}} 個頻道的頻道目錄，分為 {{groups}}。",
+        "groups_other": "{{count, number}} 個群組",
         "xtream": "已辨識：{{username}} 的 Xtream 帳號。",
         "guide": "已辨識：節目表（XMLTV）。",
         "failed": "檢查失敗：伺服器無法檢查這個位址。",
@@ -7149,13 +7148,13 @@
           "multicast": "Multicast 群組",
           "local": "家用網路中的位址"
         },
-        "multicastWhat_other": "授權後將為 {{channels}} 開放 {{range}} 中的 {{count}} 個 Multicast 群組，{{ports}}，經由介面 {{iface}}。",
-        "multicastWhatNoInterface_other": "授權後將為 {{channels}} 開放 {{range}} 中的 {{count}} 個 Multicast 群組，{{ports}}。",
-        "localWhat_other": "授權後將為 {{channels}} 開放家用網路中的 {{count}} 個位址，每個位址僅限其連接埠和路徑：",
+        "multicastWhat_other": "授權後將為 {{channels}} 開放 {{range}} 中的 {{count, number}} 個 Multicast 群組，{{ports}}，經由介面 {{iface}}。",
+        "multicastWhatNoInterface_other": "授權後將為 {{channels}} 開放 {{range}} 中的 {{count, number}} 個 Multicast 群組，{{ports}}。",
+        "localWhat_other": "授權後將為 {{channels}} 開放家用網路中的 {{count, number}} 個位址，每個位址僅限其連接埠和路徑：",
         "mixedRange": "IPv4 和 IPv6",
         "ports_other": "連接埠 {{ports}}",
-        "portsMany_other": "{{count}} 個不同的連接埠",
-        "moreInDetails_other": "另有 {{count}} 個位址，列於「詳細資料」中。",
+        "portsMany_other": "{{count, number}} 個不同的連接埠",
+        "moreInDetails_other": "另有 {{count, number}} 個位址，列於「詳細資料」中。",
         "reason": {
           "multicast": "原因：接收這個來源的頻道。未經授權，Slouchcat 不會加入任何 Multicast 群組。",
           "local": "原因：接收這個來源的頻道。未經授權，Slouchcat 會封鎖家用網路中的位址。"
@@ -7190,10 +7189,10 @@
         "waiting": "需要 Multicast 或家用網路位址的頻道，在你做出決定前會保持關閉。",
         "open": "檢視授權",
         "openLabel": "檢視 {{name}} 的授權",
-        "groupCount_other": "{{count}} 個 Multicast 群組",
-        "addressCount_other": "家用網路中的 {{count}} 個位址",
+        "groupCount_other": "{{count, number}} 個 Multicast 群組",
+        "addressCount_other": "家用網路中的 {{count, number}} 個位址",
         "title": "網路授權",
-        "count_other": "{{count}} 項授權",
+        "count_other": "{{count, number}} 項授權",
         "help": "各來源允許 Slouchcat 加入哪些 Multicast 群組，以及可存取家用網路中的哪些位址。撤銷後，進行中的接收會立即結束。",
         "empty": "尚無授權。",
         "caption": "{{name}} 的授權",
@@ -7261,7 +7260,7 @@
           "offTitle": "要關閉 Multicast 輔助程式嗎？",
           "body": "Slouchcat 會為此短暫重新啟動。進行中的播放會中斷。",
           "someSources": "之後，含 Multicast 頻道的來源將收不到任何內容。",
-          "sources_other": "之後有 {{count}} 個來源將收不到任何內容。"
+          "sources_other": "之後有 {{count, number}} 個來源將收不到任何內容。"
         },
         "ask": {
           "title": "這個來源需要 Multicast 輔助程式",
@@ -7364,7 +7363,7 @@
           "unknown": "狀態不明"
         },
         "until": "至 {{date}}",
-        "connections_other": "提供者連線 {{active}} / {{count}}",
+        "connections_other": "提供者連線 {{active}} / {{count, number}}",
         "noticeTitle": "Xtream 帳號 {{name}}",
         "warn": {
           "login_failed": "提供者拒絕了使用者名稱或密碼。為避免提供者鎖定帳號，Slouchcat 不會自行重試：請在「編輯」中修正帳號，或選擇「檢查登入」。",
@@ -7421,7 +7420,7 @@
         "searchLabel": "搜尋頻道",
         "searchHelp": "至少 2 個字元，搜尋所有節目表來源。",
         "hits": "找到的頻道",
-        "hitCount_other": "找到 {{count}} 個頻道。",
+        "hitCount_other": "找到 {{count, number}} 個頻道。",
         "noHits": "沒有符合搜尋的頻道。",
         "searching": "搜尋中…",
         "hit": "{{name}} · {{source}} · {{evidence}}",
@@ -7437,7 +7436,6 @@
         "viewers": "觀眾",
         "warm": "無觀眾接收",
         "problems": "問題",
-        "grants": "待處理的授權",
         "noProblems": "沒有問題。",
         "noViewers": "目前沒有人在看電視。",
         "noWarm": "沒有在無觀眾時接收的頻道。",
@@ -7471,11 +7469,11 @@
         "endBody": "「{{channel}}」的畫面將在幾秒內於裝置上停止。之後裝置仍可重新開啟這個頻道。",
         "endConfirm": "結束觀看",
         "ended": "已結束 {{profile}} 在 {{channel}} 的電視觀看。",
-        "channels_other": "{{count}} 個頻道",
-        "homeChannels_other": "{{count}} 個頻道僅限家用網路",
+        "channels_other": "{{count, number}} 個頻道",
+        "homeChannels_other": "{{count, number}} 個頻道僅限家用網路",
         "withClass": "{{label}}：{{cause}}",
         "detail": "最後訊息",
-        "grantsOpen_other": "有 {{count}} 項網路授權等待你處理",
+        "grantsOpen_other": "有 {{count, number}} 項網路授權等待你處理",
         "grantsHelp": "在授權之前，受影響的頻道會保持關閉。建議列於各自的來源中。",
         "grantsShow": "前往來源"
       },
@@ -7961,7 +7959,7 @@
         "filesystemUnknown": "無法存取",
         "running": "進行中的錄影",
         "unknown": "不明檔案",
-        "unknownValue_other": "{{count}} 個項目，{{size}}",
+        "unknownValue_other": "{{count, number}} 個項目，{{size}}",
         "unknownNone": "無",
         "unknownHelp": "錄影資料夾中伺服器不認得的項目。這些內容一概不會刪除。",
         "folderState": "資料夾狀態",
@@ -7995,7 +7993,7 @@
         "activeRunning_other": "{{number}} 筆進行中",
         "activeWaiting": "{{number}} 筆等待中",
         "savedPartlyFirst": "未儲存：{{first}}。",
-        "savedPartlyMore_other": "未儲存：{{first}} 及另外 {{count}} 列。"
+        "savedPartlyMore_other": "未儲存：{{first}} 及另外 {{count, number}} 列。"
       }
     },
     "recordingLoad": {
