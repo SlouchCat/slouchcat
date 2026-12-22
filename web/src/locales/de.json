@@ -7585,7 +7585,7 @@
           "unread": "Slouchcat hat noch nicht gemeldet, ob der Multicast-Begleiter läuft. Die Seite fragt weiter.",
           "unknown": "Der Multicast-Begleiter antwortet nicht.",
           "off": "Der Multicast-Begleiter ist aus.",
-          "silent": "Es läuft kein Multicast-Begleiter. Ohne den Updater richtest du ihn von Hand ein.",
+          "silent": "Der Multicast-Begleiter antwortet nicht. Ohne den Updater richtest du ihn von Hand ein. Hast du das schon, nennt docker compose logs multicast den Grund.",
           "running": "Der Multicast-Begleiter läuft.",
           "byHand": "Der Multicast-Begleiter läuft. Slouchcat kann ihn nicht selbst ausschalten.",
           "outside": "Der Multicast-Begleiter läuft, steht aber nicht in den Compose-Dateien von Slouchcat. Slouchcat kann ihn darum nicht ausschalten.",
@@ -7679,7 +7679,8 @@
         "unanswered": {
           "title": "Keine Antwort auf den Auftrag",
           "asking": "Der Auftrag kann trotzdem laufen. Die Seite fragt weiter, bis Slouchcat antwortet.",
-          "none": "Slouchcat meldet keinen neuen Auftrag. Versuche es noch einmal."
+          "none": "Slouchcat meldet keinen neuen Auftrag.",
+          "retry": "Versuche es noch einmal."
         }
       },
       "networkTitle": "{{name}}: {{problem}}",

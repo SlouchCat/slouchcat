@@ -57,16 +57,15 @@ interface Sent {
 /** A refusal with the time it came, ms; whether the server answered since follows from that. */
 type Refused = Omit<CompanionRefusal, 'outcome'> & { at: number; lost: boolean };
 
-/** An order the updater took: it runs and is past the checks, which may still refuse it. */
-const isUnderway = (order: LiveMulticastOrder): boolean =>
-  isOrderRunning(order) && order.phase !== 'checking';
-
 /** Whether the order is a new one in the direction of the click: then it is the click's own. */
 const isOwn = (sent: Sent, order: LiveMulticastOrder): boolean =>
   order.direction === sent.direction &&
   !(sent.known?.order && isSameOrder(order, sent.known.order));
 
-/** Whether a refusal says nothing any more: it is as wanted, or the updater is ready again. */
+/**
+ * Whether a refusal says nothing any more: it is as wanted, the updater is ready again, or it
+ * refuses for another reason by now.
+ */
 function isSettled(refusal: Refused, data: LiveMulticast, answeredAt: number): boolean {
   if (answeredAt <= refusal.at) return false;
   const reached =
@@ -74,9 +73,13 @@ function isSettled(refusal: Refused, data: LiveMulticast, answeredAt: number): b
       ? data.companion === 'running'
       : data.companion === 'missing' && data.configured !== 'yes';
   if (reached) return true;
+  if (refusal.lost) return false;
+  const { state, code } = data.switch;
+  const refusedCode = isApiError(refusal.error) ? refusal.error.code : undefined;
+  if (state === 'refuses' && code !== 'busy' && code !== refusedCode) return true;
   // The first answers may still be the one the server remembers from before.
-  const isReady = data.switch.state === 'ready' && answeredAt - refusal.at >= BUSY_POLL_MS;
-  return isReady && !refusal.lost && isCalm(refusal.error);
+  const isReady = state === 'ready' && answeredAt - refusal.at >= BUSY_POLL_MS;
+  return isReady && isCalm(refusal.error);
 }
 
 interface CompanionProviderProps {
@@ -129,9 +132,9 @@ export function CompanionProvider({
     refetchInterval: ({ state: { data } }) => {
       if (!data) return BUSY_POLL_MS;
       if (data.order && isOrderRunning(data.order)) return RESTART_POLL_MS;
-      const isLost = sent.current?.lostAt !== undefined;
       const busy = data.switch.state === 'refuses' && data.switch.code === 'busy';
-      return isLost || busy || Date.now() - busySince.current < BUSY_FOR_MS
+      // A click counts until its order runs, however long its answer or the server stays away.
+      return sent.current || busy || Date.now() - busySince.current < BUSY_FOR_MS
         ? BUSY_POLL_MS
         : SLOW_POLL_MS;
     },
@@ -149,6 +152,8 @@ export function CompanionProvider({
       setRefusal(null);
     },
     onSuccess: async (accepted, asked) => {
+      // The page saw the order run before this answer, and may be further by now.
+      if (sent.current !== asked) return;
       // An answer from before the order must not land on top of it.
       await queryClient.cancelQueries({ queryKey: liveMulticastQuery.queryKey });
       sent.current = null;
@@ -162,8 +167,8 @@ export function CompanionProvider({
     onError: (error, asked) => {
       // Only a problem body is an answer of Slouchcat; anything else is a proxy's or none.
       const lost = !isApiError(error) || error.problem === null;
-      // Its order already ran to its end, and the page said so.
-      if (lost && sent.current !== asked) return;
+      // The page follows its order already, or a newer click took its place.
+      if (sent.current !== asked && (lost || sent.current !== null)) return;
       const { direction, place, isOpen } = asked;
       const at = Date.now();
       if (lost) {
@@ -177,7 +182,8 @@ export function CompanionProvider({
       if (isAlready || (isOpen && !isOpen())) {
         // The notice would vanish with the next answer, or its place is gone.
         const outcome = lost ? 'asking' : 'refused';
-        onMessage(refusalSentence(t, { ...refused, outcome }), isAlready ? 'info' : 'danger');
+        const text = refusalSentence(t, { ...refused, outcome });
+        onMessage(text, isAlready ? 'info' : 'danger');
       } else {
         setRefusal(refused);
       }
@@ -218,7 +224,8 @@ export function CompanionProvider({
 
   /** Takes in what an answer says about orders: one that runs, one that ended, or none. */
   const track = useCallback(
-    (current: LiveMulticastOrder | undefined, updatedAt: number) => {
+    (answer: LiveMulticast, updatedAt: number) => {
+      const current = answer.order;
       const asked = sent.current;
       const isLost = asked?.lostAt !== undefined;
       const own = asked && current && isOwn(asked, current) ? asked : null;
@@ -226,7 +233,8 @@ export function CompanionProvider({
       const isSame = before !== null && current !== undefined && isSameOrder(before.order, current);
       if (current && isOrderRunning(current)) {
         followed.current = { order: current, place: isSame ? before.place : null };
-        if (own && isLost) {
+        // Past the checks it is taken, even while the answer to the click is still on its way.
+        if (own && (isLost || current.phase !== 'checking')) {
           sent.current = null;
           followed.current.place = own.place;
           own.settle(true);
@@ -234,23 +242,31 @@ export function CompanionProvider({
         return;
       }
       followed.current = null;
-      if (own && (isLost || isSame)) {
-        // It ended before its answer or the next one came.
+      if (own && current) {
+        // It ended before the answer to the click came, or before the page saw it run.
         sent.current = null;
         own.settle(false);
-        void ended(current!, own.place);
+        void ended(current, own.place);
         return;
       }
+      const canRetry = companionView(answer).action !== null;
       if (isSame) {
         void ended(current, before.place);
       } else if (before?.place) {
         // The updater refused it after its answer was lost: the notice says so where it was asked.
-        if (before.place.at === 'dialog') onMessage(unansweredSentence(t, 'none'), 'danger');
+        if (before.place.at === 'dialog')
+          onMessage(unansweredSentence(t, 'none', canRetry), 'danger');
         void goBack(before.place);
       }
       if (!asked || !isLost || updatedAt <= asked.lostAt!) return;
       // An answer without the order: it may still turn up, but not for ever.
-      asked.answeredAt ??= updatedAt;
+      if (asked.answeredAt === undefined) {
+        asked.answeredAt = updatedAt;
+        // The status line said that the page asks on; a place that is still there says it itself.
+        if (asked.isOpen && !asked.isOpen()) {
+          onMessage(unansweredSentence(t, 'none', canRetry), 'danger');
+        }
+      }
       if (updatedAt - asked.answeredAt >= BUSY_FOR_MS) {
         sent.current = null;
         asked.settle(false);
@@ -258,10 +274,10 @@ export function CompanionProvider({
     },
     [ended, goBack, onMessage, t],
   );
-  const reported = query.data?.order;
+  const answer = query.data;
   useEffect(() => {
-    if (dataUpdatedAt > 0) track(reported, dataUpdatedAt);
-  }, [reported, dataUpdatedAt, track]);
+    if (answer) track(answer, dataUpdatedAt);
+  }, [answer, dataUpdatedAt, track]);
 
   const focusProgress = useCallback(async () => {
     const signal = unmounted.current?.signal;
@@ -270,12 +286,16 @@ export function CompanionProvider({
   }, [progressRef]);
 
   // While the updater checks a click it already reports the order and calls itself busy. The
-  // button says that; the panel comes once the order is taken.
+  // button says that; the panel comes once the order is taken, even if the click's answer hangs.
   const { isPending, variables, mutate } = order;
-  const data =
-    isPending && variables.known && (!reported || !isUnderway(reported))
-      ? variables.known
-      : query.data;
+  const known = isPending ? variables.known : undefined;
+  const reported = answer?.order;
+  const isChecked =
+    known !== undefined &&
+    (!reported ||
+      reported.phase === 'checking' ||
+      (known.order !== undefined && isSameOrder(reported, known.order)));
+  const data = isChecked ? known : answer;
   const view = useMemo(() => data && companionView(data), [data]);
   const running = view?.running ?? null;
   const away = running !== null && query.isError;
@@ -322,7 +342,7 @@ export function CompanionProvider({
     if (!signal?.aborted && focusLost()) progressRef.current?.focus();
   };
 
-  const pending = isPending ? variables.direction : null;
+  const pending = isPending && isChecked ? variables.direction : null;
   const firstError = data ? null : query.error;
   const shownRefusal = useMemo<CompanionRefusal | null>(() => {
     if (!refusal || running) return null;

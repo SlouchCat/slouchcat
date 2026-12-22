@@ -7585,7 +7585,7 @@
           "unread": "Slouchcat has not reported yet whether the multicast companion is running. The page keeps asking.",
           "unknown": "The multicast companion does not answer.",
           "off": "The multicast companion is off.",
-          "silent": "No multicast companion is running. Without the updater you set it up by hand.",
+          "silent": "The multicast companion does not answer. Without the updater you set it up by hand. If you already did, docker compose logs multicast names the reason.",
           "running": "The multicast companion is running.",
           "byHand": "The multicast companion is running. Slouchcat cannot switch it off itself.",
           "outside": "The multicast companion is running but is not in the Compose files of Slouchcat, so Slouchcat cannot switch it off.",
@@ -7679,7 +7679,8 @@
         "unanswered": {
           "title": "No answer to the order",
           "asking": "The order may run all the same. The page keeps asking until Slouchcat answers.",
-          "none": "Slouchcat reports no new order. Try again."
+          "none": "Slouchcat reports no new order.",
+          "retry": "Try again."
         }
       },
       "networkTitle": "{{name}}: {{problem}}",

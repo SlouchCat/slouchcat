@@ -217,7 +217,9 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       name: 'off, no updater',
       data: { ...off, configured: 'unknown', switch: { state: 'missing' } },
       state: 'Antwortet nicht',
-      shows: ['Es läuft kein Multicast-Begleiter. Ohne den Updater richtest du ihn von Hand ein.'],
+      shows: [
+        'Der Multicast-Begleiter antwortet nicht. Ohne den Updater richtest du ihn von Hand ein. Hast du das schon, nennt docker compose logs multicast den Grund.',
+      ],
       folded: 'Schritte von Hand',
     },
     {
@@ -723,8 +725,11 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
       ),
     ).toBeVisible();
     expect(within(card).queryByText(/nicht eingeschaltet/)).toBeNull();
-    // Longer away than the minute the updater is busy: the page goes on asking.
-    await advance(100_000);
+    // Longer away than the minute the updater is busy: the page goes on asking, every 5 s.
+    await advance(80_000);
+    const before = getsOf(lost.calls);
+    await advance(20_000);
+    expect(getsOf(lost.calls)).toBeGreaterThanOrEqual(before + 3);
     lost.state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
     await advance(5_000);
     expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
@@ -799,7 +804,91 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     const notice = await within(card).findByText(LOST);
     await waitFor(() => expect(notice.closest('[tabindex="-1"]')).toHaveFocus());
     expect(within(card).getByText('recreating the server would change its image')).toBeVisible();
+    // The reason stands beside it and there is no button: nothing to try again.
+    expect(within(card).getByText('Slouchcat meldet keinen neuen Auftrag.')).toBeVisible();
     expect(screen.queryByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeNull();
+  });
+
+  it('follows the order although the answer to the click never comes', async () => {
+    const { state } = server(
+      { ...off, order: earlier },
+      { 'POST /admin/live/multicast/enable': () => new Promise<Response>(() => undefined) },
+    );
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    expect(await within(card).findByRole('button', { name: 'Updater prüft …' })).toBeVisible();
+    state.multicast = { ...off, order: order('restarting', { startedAt: T2 }) };
+    await advance(5_000);
+    const title = await screen.findByText('Der Multicast-Begleiter wird eingeschaltet', {
+      selector: '[role=status] p',
+    });
+    await waitFor(() => expect(title.closest('[tabindex="-1"]')).toHaveFocus());
+    state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
+    await advance(2_000);
+    expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
+    await waitFor(() => expect(toggleOf(card)).toHaveFocus());
+    expect(within(card).getByText('Läuft')).toBeVisible();
+    expect(within(card).getByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    expect(within(card).queryByText(/Updater prüft/)).toBeNull();
+  });
+
+  it('shows the end of an order it never saw run, while the answer to the click hangs', async () => {
+    const { state } = server(
+      { ...off, order: earlier },
+      { 'POST /admin/live/multicast/enable': () => new Promise<Response>(() => undefined) },
+    );
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
+    await advance(5_000);
+    expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
+    expect(within(card).getByRole('button', { name: 'Ausschalten' })).toBeVisible();
+  });
+
+  it('does not go back to an answer that comes after the order ended', async () => {
+    let accept = () => undefined as void;
+    const { state } = server(off, {
+      'POST /admin/live/multicast/enable': () =>
+        new Promise<Response>((resolve) => {
+          accept = () => resolve(json(order('preparing', { startedAt: T2 }), 202));
+        }),
+    });
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
+    await advance(5_000);
+    expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    accept();
+    await advance(500);
+    expect(screen.queryByRole('list', { name: 'Schritte des Umschaltens' })).toBeNull();
+    expect(within(card).getByRole('button', { name: 'Ausschalten' })).toBeVisible();
+  });
+
+  it('gives way to another reason the updater refuses for by now, but not to a busy one', async () => {
+    const { state } = server(off, {
+      'POST /admin/live/multicast/enable': () => {
+        state.multicast = { ...off, switch: refuses };
+        return problem(422, 'env_drift', { detail: 'drift' });
+      },
+    });
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    expect(await within(card).findByText('drift')).toBeVisible();
+    state.multicast = { ...off, switch: busy };
+    await advance(5_000);
+    expect(within(card).getByText('drift')).toBeVisible();
+    state.multicast = {
+      ...off,
+      switch: { state: 'refuses', code: 'container_name_taken', message: 'name taken' },
+    };
+    await advance(5_000);
+    expect(await within(card).findByText('name taken')).toBeVisible();
+    expect(within(card).queryByText('drift')).toBeNull();
+    expect(within(card).queryByText(/^Mit den Angaben in \.env/)).toBeNull();
   });
 
   it('asks on when the first question fails, and claims nothing until then', async () => {
@@ -1010,6 +1099,40 @@ describe('where a source needs the companion', () => {
       ),
     ).toBeVisible();
     expect(screen.queryByText('no network')).toBeNull();
+  });
+
+  it('says in the status line of a closed dialog how it stands after a lost answer', async () => {
+    let lose = () => undefined as void;
+    const { state } = server(off, {
+      'POST /admin/live/multicast/enable': () =>
+        new Promise<Response>((_resolve, reject) => {
+          lose = () => reject(new TypeError('Failed to fetch'));
+        }),
+    });
+    state.sources = [source];
+    state.proposals = [proposal];
+    renderApp('/admin/tv?tab=quellen');
+    const user = setup();
+    await user.click(
+      await screen.findByRole('button', { name: 'Freigabe für Kabel Multicast ansehen' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: 'Begleiter einschalten' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    state.multicast = null;
+    lose();
+    expect(
+      await screen.findByText(/^Keine Antwort auf den Auftrag: .* Die Seite fragt weiter/),
+    ).toBeVisible();
+    state.multicast = off;
+    await advance(5_000);
+    expect(
+      await screen.findByText(
+        'Keine Antwort auf den Auftrag: Slouchcat meldet keinen neuen Auftrag. Versuche es noch einmal.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Die Seite fragt weiter/)).toBeNull();
   });
 
   it('asks from the problem line of a source, and leads to the card without an updater', async () => {

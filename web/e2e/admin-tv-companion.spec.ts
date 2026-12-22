@@ -213,7 +213,7 @@ test('without an updater the card has the steps by hand, also on a phone @keyboa
   await openCard(page);
   await expect(card(page)).toContainText('Antwortet nicht');
   await expect(card(page).getByRole('button', { name: /^(Ein|Aus)schalten$/ })).toHaveCount(0);
-  await expect(card(page)).toContainText('Es läuft kein Multicast-Begleiter.');
+  await expect(card(page)).toContainText('Ohne den Updater richtest du ihn von Hand ein.');
   const line = card(page).getByText('COMPOSE_FILE=compose.yaml:compose.multicast.yaml');
   await expect(line).toBeHidden();
   const steps = card(page).getByRole('button', { name: 'Schritte von Hand' });

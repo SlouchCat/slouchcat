@@ -196,14 +196,25 @@ export const isCalm = (error: unknown): boolean => isApiError(error) && CALM.inc
 export const refusedForGood = (refusal: CompanionRefusal | null): boolean =>
   refusal?.outcome === 'refused' && isApiError(refusal.error, 422) && !isCalm(refusal.error);
 
-/** An order without an answer in one line, for the page's status line. */
-export const unansweredSentence = (t: TFunction, outcome: 'asking' | 'none'): string =>
-  `${t('admin.tv.companion.unanswered.title')}: ${t(`admin.tv.companion.unanswered.${outcome}`)}`;
+/** What the page knows of an order without an answer; «noch einmal» only where a button is. */
+const unansweredText = (t: TFunction, outcome: 'asking' | 'none', canRetry: boolean): string => {
+  const text = t(`admin.tv.companion.unanswered.${outcome}`);
+  return outcome === 'none' && canRetry
+    ? `${text} ${t('admin.tv.companion.unanswered.retry')}`
+    : text;
+};
+
+/** The same in one line, for the page's status line. */
+export const unansweredSentence = (
+  t: TFunction,
+  outcome: 'asking' | 'none',
+  canRetry: boolean,
+): string => `${t('admin.tv.companion.unanswered.title')}: ${unansweredText(t, outcome, canRetry)}`;
 
 /** A refusal in one line, for the page's status line when the place it belongs to is gone. */
 export function refusalSentence(t: TFunction, refusal: CompanionRefusal): string {
   const { direction, error, outcome } = refusal;
-  if (outcome !== 'refused') return unansweredSentence(t, outcome);
+  if (outcome !== 'refused') return unansweredSentence(t, outcome, false);
   const reason = isApiError(error, 422)
     ? companionReason(t, error.code, error.problem?.detail)
     : problemMessage(t, error);
@@ -228,7 +239,7 @@ export function CompanionRefusalNotice({ refusal }: { refusal: CompanionRefusal 
     <div ref={box} tabIndex={-1}>
       {outcome !== 'refused' ? (
         <Notice tone="warning" title={t('admin.tv.companion.unanswered.title')}>
-          {t(`admin.tv.companion.unanswered.${outcome}`)}
+          {unansweredText(t, outcome, Boolean(action))}
         </Notice>
       ) : isCalm(error) ? (
         <Notice>{refusalSentence(t, refusal)}</Notice>

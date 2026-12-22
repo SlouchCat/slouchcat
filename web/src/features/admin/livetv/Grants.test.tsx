@@ -251,7 +251,7 @@ describe('the network grants of live TV', () => {
     expect(screen.getByText('Zweite Gruppe: Multicast-Begleiter fehlt')).toBeVisible();
     expect(
       screen.getByText(
-        'Es läuft kein Multicast-Begleiter. Ohne den Updater richtest du ihn von Hand ein.',
+        'Der Multicast-Begleiter antwortet nicht. Ohne den Updater richtest du ihn von Hand ein. Hast du das schon, nennt docker compose logs multicast den Grund.',
       ),
     ).toBeVisible();
 
