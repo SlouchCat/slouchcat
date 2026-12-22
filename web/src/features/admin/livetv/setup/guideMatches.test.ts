@@ -51,7 +51,10 @@ describe('guideGroups', () => {
     const mappings = [mappingOf({ entryId: 4 }, { ...guide('x9'), name: 'Vier' })];
     const picked = new Map([['3:x9', { ...guide('x9'), name: 'Vier' }]]);
     expect(guideGroups(all, mappings, picked).hand[0]?.target?.name).toBe('Vier');
-    expect(guideGroups(all, mappings, none).hand[0]?.target?.name).toBe('x9');
+    // After a reload the draft knows the name; an older draft without one shows the id.
+    expect(guideGroups(all, mappings, none).hand[0]?.target?.name).toBe('Vier');
+    const old = [{ ref: { entryId: 4 }, epgSourceId: guide('x9').epgSourceId, epgChannelId: 'x9' }];
+    expect(guideGroups(all, old, none).hand[0]?.target?.name).toBe('x9');
   });
 
   it('keeps a mapping by hand from before with the hand', () => {

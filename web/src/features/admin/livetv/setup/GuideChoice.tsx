@@ -44,6 +44,10 @@ interface GuideChoiceProps {
   /** What is chosen so far. */
   guide: LiveSetup['guide'];
   onChosen: (guide: Guide) => void;
+  /** The button of «Ohne Programm», which leads straight on. */
+  noneLabel: string;
+  /** Where it leads is not known yet: the button waits. */
+  isAsking: boolean;
   /** Back to the programme that is chosen already. */
   onCancel?: () => void;
 }
@@ -76,6 +80,8 @@ function GuideForm({
   guide,
   sources,
   onChosen,
+  noneLabel,
+  isAsking,
   onCancel,
 }: GuideChoiceProps & { sources: readonly LiveEpgSource[] }) {
   const { t } = useTranslation();
@@ -147,9 +153,10 @@ function GuideForm({
     setMissing(false);
     if (take.error) take.reset();
   };
+  const waits = take.isPending || (value === 'none' && isAsking);
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (take.isPending) return;
+    if (waits) return;
     if (value === null) setMissing(true);
     else take.mutate(value);
   };
@@ -192,8 +199,8 @@ function GuideForm({
         />
       )}
       <div className={styles.actions}>
-        <AriaButton type="submit" variant="primary" isPending={take.isPending}>
-          {value === 'none' ? t('admin.tv.setupGuide.takeNone') : t('admin.tv.setupGuide.take')}
+        <AriaButton type="submit" variant="primary" isPending={waits}>
+          {value === 'none' ? noneLabel : t('admin.tv.setupGuide.take')}
         </AriaButton>
         {onCancel && (
           <AriaButton variant="ghost" onPress={onCancel}>

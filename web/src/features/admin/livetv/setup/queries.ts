@@ -116,9 +116,18 @@ export const liveSetupQuery = (sourceId: number) =>
     retry: false,
   });
 
-export const saveLiveSetup = async (sourceId: number, body: LiveSetup): Promise<void> => {
+/** `keepalive` lets the request outlive the page (a reload, a closed tab). */
+export const saveLiveSetup = async (
+  sourceId: number,
+  body: LiveSetup,
+  keepalive = false,
+): Promise<void> => {
   await request(
-    api.PUT('/admin/live/sources/{sourceId}/setup', { params: { path: { sourceId } }, body }),
+    api.PUT('/admin/live/sources/{sourceId}/setup', {
+      params: { path: { sourceId } },
+      body,
+      ...(keepalive ? { keepalive } : {}),
+    }),
   );
 };
 

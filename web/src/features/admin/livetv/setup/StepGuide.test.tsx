@@ -102,7 +102,7 @@ const refs = [1, 2, 3, 4, 5].map((entryId) => ({ entryId }));
 
 /** The step with its draft, as the page of the steps holds it. */
 function renderStep(setup: LiveSetup, of: LiveSource = source) {
-  const latest = { setup };
+  const latest = { setup, isDone: false };
   function Holder() {
     const [value, setValue] = useState(setup);
     return (
@@ -114,6 +114,10 @@ function renderStep(setup: LiveSetup, of: LiveSource = source) {
           latest.setup = next;
           setValue(next);
         }}
+        onNone={() => {
+          latest.isDone = true;
+        }}
+        noneLabel="Ohne Programm weiter"
       />
     );
   }
@@ -189,7 +193,7 @@ describe('where the programme comes from', () => {
     expect(latest.setup.guide).toBeUndefined();
   });
 
-  it('goes on without a programme and forgets the mappings', async () => {
+  it('goes straight on without a programme and forgets the mappings', async () => {
     server();
     const latest = renderStep({ ...empty, mappings: [{ ref: { entryId: 1 } }] });
     const events = user();
@@ -197,6 +201,7 @@ describe('where the programme comes from', () => {
     await events.click(screen.getByRole('button', { name: 'Ohne Programm weiter' }));
     await waitFor(() => expect(latest.setup.guide).toEqual({ kind: 'none' }));
     expect(latest.setup.mappings).toEqual([]);
+    expect(latest.isDone).toBe(true);
     expect(await screen.findByRole('button', { name: 'Andere Programmquelle' })).toBeVisible();
   });
 });
@@ -214,7 +219,7 @@ describe('the summary and the suggestions', () => {
     ).toBeVisible();
     await waitFor(() =>
       expect(latest.setup.mappings).toEqual([
-        { ref: { entryId: 2 }, epgSourceId: 3, epgChannelId: 'zwei' },
+        { ref: { entryId: 2 }, epgSourceId: 3, epgChannelId: 'zwei', epgName: 'Zwei CH' },
       ]),
     );
   });
@@ -232,6 +237,7 @@ describe('the summary and the suggestions', () => {
       ref: { entryId: 3 },
       epgSourceId: 3,
       epgChannelId: 'drei',
+      epgName: 'Drei Plus',
     });
     await user().keyboard('{Enter}');
     await waitFor(() =>
@@ -268,6 +274,7 @@ describe('the summary and the suggestions', () => {
       ref: { entryId: 5 },
       epgSourceId: 3,
       epgChannelId: 'f5',
+      epgName: 'Fünf Gold',
     });
   });
 

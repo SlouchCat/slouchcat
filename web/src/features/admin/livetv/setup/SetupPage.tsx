@@ -374,7 +374,7 @@ function Draft({ source, stored, wanted }: DraftProps) {
 
   // One save, however often it is asked for: the network step may try again after its own failure.
   const result = useRef<LiveListsSaved | null>(null);
-  const saveAll = async (finishing = false): Promise<LiveListsSaved> => {
+  const saveAll = async (finishing = false, mappings = guide.mappings): Promise<LiveListsSaved> => {
     if (result.current) return result.current;
     setSaving(true);
     setFailure(null);
@@ -383,7 +383,7 @@ function Draft({ source, stored, wanted }: DraftProps) {
       const answer = await save({
         sourceId: source.id,
         changes: toChanges(edits),
-        mappings: guide.mappings,
+        mappings,
       });
       result.current = answer;
       const created = new Map(answer.created.map(({ key, groupId }) => [`n${key}`, groupId]));
@@ -415,8 +415,8 @@ function Draft({ source, stored, wanted }: DraftProps) {
     }
   };
   /** «Speichern und fertigstellen»: the network step only when something is open there. */
-  const finish = () =>
-    saveAll(true).then(
+  const finish = (mappings?: LiveSetup['mappings']) =>
+    saveAll(true, mappings).then(
       (answer) => go(answer.networkOpen.length > 0 ? 4 : 5),
       () => undefined, // said by `failure`; a no in «Was wegfällt» stays here
     );
@@ -580,6 +580,14 @@ function Draft({ source, stored, wanted }: DraftProps) {
           removed={leaving}
           onChange={({ guide: choice, mappings }) =>
             setGuide({ ...(choice ? { guide: choice } : {}), mappings })
+          }
+          // «Ohne Programm» leaves nothing to do in this step, and stores no mapping.
+          onNone={() => (network === 'needed' ? go(4) : void finish([]))}
+          isAsking={network === 'asking'}
+          noneLabel={
+            network === 'needed' || network === 'asking'
+              ? t('admin.tv.setupGuide.takeNone')
+              : t('admin.tv.setup.saveAll')
           }
         />
       )}

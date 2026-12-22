@@ -195,6 +195,9 @@ func validateListChanges(verr *model.ValidationError, c model.LiveListChanges) *
 
 func listNameField(i int) string { return fmt.Sprintf("changes.lists.%d.name", i) }
 
+// epgNameMax is the length of LiveEntryMapping.epgName in the contract.
+const epgNameMax = 200
+
 // validateMappings checks what needs no stored state; that the programme channel exists is checked by
 // planLists.
 func validateMappings(verr *model.ValidationError, mappings []model.LiveEntryMapping) *model.ValidationError {
@@ -203,7 +206,8 @@ func validateMappings(verr *model.ValidationError, mappings []model.LiveEntryMap
 	}
 	seen := map[model.LiveEntryRef]bool{}
 	for _, m := range mappings {
-		if !m.Ref.Valid() || seen[m.Ref] || m.EpgSourceID < 0 || (m.EpgSourceID == 0) != (m.EpgChannelID == "") {
+		if !m.Ref.Valid() || seen[m.Ref] || m.EpgSourceID < 0 || (m.EpgSourceID == 0) != (m.EpgChannelID == "") ||
+			utf8.RuneCountInString(m.EpgName) > epgNameMax {
 			return verr.Add("mappings", "invalid_value")
 		}
 		seen[m.Ref] = true

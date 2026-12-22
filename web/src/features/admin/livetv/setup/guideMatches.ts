@@ -35,8 +35,19 @@ const isTarget = (mapping: LiveEntryMapping, target: GuideTarget | undefined): b
 const isPin = (mapping: LiveEntryMapping, match: LiveEntryMatch | undefined): boolean =>
   match?.pin === true && isTarget(mapping, match.hit);
 
+/** The contract's length of `epgName`. */
+const NAME_MAX = 200;
+
+/** The name goes along, so the draft still knows it after a reload. */
 export const mappingOf = (ref: LiveEntryRef, target: GuideTarget | null): LiveEntryMapping =>
-  target ? { ref, epgSourceId: target.epgSourceId, epgChannelId: target.epgChannelId } : { ref };
+  target
+    ? {
+        ref,
+        epgSourceId: target.epgSourceId,
+        epgChannelId: target.epgChannelId,
+        epgName: [...target.name].slice(0, NAME_MAX).join(''),
+      }
+    : { ref };
 
 /** `mappings` with others in the place of those of the same channels. */
 export function withMappings(
@@ -100,18 +111,17 @@ function targetOf(
   match: LiveEntryMatch,
   picked: ReadonlyMap<string, GuideTarget>,
 ): GuideTarget | null {
-  const { epgSourceId, epgChannelId } = mapping;
+  const { epgSourceId, epgChannelId, epgName } = mapping;
   if (epgSourceId === undefined || epgChannelId === undefined) return null;
   const known = [...(match.hit ? [match.hit] : []), ...match.candidates].find((entry) =>
     isTarget(mapping, entry),
   );
-  // After a reload only the id is known of a channel that was found by search.
   return (
     known ??
     picked.get(targetKey({ epgSourceId, epgChannelId })) ?? {
       epgSourceId,
       epgChannelId,
-      name: epgChannelId,
+      name: epgName ?? epgChannelId,
     }
   );
 }

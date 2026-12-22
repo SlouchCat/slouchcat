@@ -30929,8 +30929,9 @@ components:
     LiveEntryMapping:
       type: object
       description: |
-        Since contract 1.62.0 (concept 34). Programme data by hand for a channel: both `epg` fields, or
-        neither for «Ohne Programm lassen».
+        Since contract 1.62.0 (concept 34). Programme data by hand for a channel: `epgSourceId` and
+        `epgChannelId`, or neither for «Ohne Programm lassen». `epgName` is the name of the programme
+        channel as it was chosen; a draft keeps it to show it again, saving the lists ignores it.
       required: [ref]
       properties:
         ref:
@@ -30943,6 +30944,9 @@ components:
           type: string
           minLength: 1
           maxLength: 256
+        epgName:
+          type: string
+          maxLength: 200
 
     LiveSetup:
       type: object

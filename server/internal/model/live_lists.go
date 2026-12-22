@@ -201,6 +201,7 @@ type LiveEntryMapping struct {
 	Ref          LiveEntryRef `json:"ref"`
 	EpgSourceID  int64        `json:"epgSourceId,omitempty"`
 	EpgChannelID string       `json:"epgChannelId,omitempty"`
+	EpgName      string       `json:"epgName,omitempty"` // only for the draft: the name it was chosen by
 }
 
 // Steps of a draft (LiveSetup.Step).

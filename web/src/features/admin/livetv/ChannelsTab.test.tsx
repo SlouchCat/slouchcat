@@ -1093,9 +1093,7 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender');
     expect(
-      await screen.findByText(
-        /^Von «Anbieter Nord» sind 24.903 Kanäle im Fernsehen\.$/,
-      ),
+      await screen.findByText(/^Von «Anbieter Nord» sind 24.903 Kanäle im Fernsehen\.$/),
     ).toBeVisible();
     expect(screen.getByRole('link', { name: 'Kanallisten aufräumen' })).toHaveAttribute(
       'href',

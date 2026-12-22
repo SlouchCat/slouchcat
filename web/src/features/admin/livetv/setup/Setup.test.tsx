@@ -313,6 +313,25 @@ describe('the draft of a source', () => {
     expect(screen.getByRole('button', { name: /^Sport 1 Kanal/ })).toBeVisible();
   });
 
+  it('sends a change right before a reload at once, and does not send it twice', async () => {
+    const { user, calls } = open({ 'GET /admin/live/sources/7/setup': () => json(withArena) });
+    await user.click(await screen.findByRole('button', { name: /^Arena 2/ }));
+    const puts = () => of(calls, 'PUT', '/admin/live/sources/7/setup');
+    const before = puts().length;
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    });
+    await waitFor(() => expect(puts()).toHaveLength(before + 1));
+    expect(puts().at(-1)).toMatchObject({
+      keepalive: true,
+      body: { changes: { lists: [{ add: [{ entryId: 1 }, { entryId: 2 }] }] } },
+    });
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    });
+    expect(puts()).toHaveLength(before + 1);
+  });
+
   it('says when the draft could not be stored, and tries again', async () => {
     let fail = true;
     const { user, calls } = open({
@@ -527,6 +546,33 @@ describe('whether the draft needs the network step', () => {
     });
     expect(await screen.findByRole('button', { name: 'Zurück' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^(Weiter|Speichern)/ })).toBeNull();
+  });
+
+  it('leads from «Ohne Programm» straight to the network, or saves when nothing waits there', async () => {
+    const undecided = {
+      'GET /admin/live/sources/7/setup': () => json({ ...draft, guide: undefined }),
+    };
+    const first = open({
+      ...undecided,
+      'GET /admin/live/grants': () => json({ proposals: [multicast], grants: [] }),
+    });
+    await first.user.click(await screen.findByRole('radio', { name: /^Ohne Programm/ }));
+    await first.user.click(await screen.findByRole('button', { name: 'Ohne Programm weiter' }));
+    expect(await screen.findByText('239.77.0.0/24, Port 5000')).toBeVisible();
+    expect(of(first.calls, 'POST', '/admin/live/lists')).toHaveLength(0);
+    first.unmount();
+
+    const { user, calls } = open({
+      ...undecided,
+      'GET /admin/live/grants': () => json({ proposals: [], grants: [] }),
+      'POST /admin/live/lists': () => json(nothingSaved),
+    });
+    await user.click(await screen.findByRole('radio', { name: /^Ohne Programm/ }));
+    await user.click(await screen.findByRole('button', { name: 'Speichern und fertigstellen' }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Deine Kanäle sind bereit' }),
+    ).toBeVisible();
+    expect(of(calls, 'POST', '/admin/live/lists').at(-1)?.body).toMatchObject({ mappings: [] });
   });
 
   it('stays at the network step after a reload', async () => {

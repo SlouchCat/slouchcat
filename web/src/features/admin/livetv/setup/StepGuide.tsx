@@ -63,6 +63,12 @@ interface StepGuideProps {
   /** The channels the draft takes out of television; null while that is worked out. */
   removed?: readonly LiveEntryRef[] | null;
   onChange: (next: LiveSetup) => void;
+  /** «Ohne Programm» was taken: nothing is left to do in this step. */
+  onNone: () => void;
+  /** What the button of «Ohne Programm» says: where it leads. */
+  noneLabel: string;
+  /** Where it leads is not known yet. */
+  isAsking?: boolean;
 }
 
 const NO_MATCHES: LiveEntryMatch[] = [];
@@ -74,7 +80,16 @@ const NONE: readonly LiveEntryRef[] = [];
  * without this step, so «Weiter» of the page stays possible once a source is chosen, also while
  * data load.
  */
-export function StepGuide({ source, setup, refs, removed = NONE, onChange }: StepGuideProps) {
+export function StepGuide({
+  source,
+  setup,
+  refs,
+  removed = NONE,
+  onChange,
+  onNone,
+  noneLabel,
+  isAsking = false,
+}: StepGuideProps) {
   const { t } = useTranslation();
   const titleRef = useRef<HTMLDivElement>(null);
   const [choosing, setChoosing] = useState(false);
@@ -96,6 +111,7 @@ export function StepGuide({ source, setup, refs, removed = NONE, onChange }: Ste
           : withoutPins(setup.mappings, seen.current);
     onChange({ ...setup, guide: next, mappings });
     setChoosing(false);
+    if (next.kind === 'none') onNone();
     void toTitle();
   };
 
@@ -113,6 +129,8 @@ export function StepGuide({ source, setup, refs, removed = NONE, onChange }: Ste
           source={source}
           guide={guide}
           onChosen={onChosen}
+          noneLabel={noneLabel}
+          isAsking={isAsking}
           onCancel={
             guide
               ? () => {
@@ -153,7 +171,7 @@ export function StepGuide({ source, setup, refs, removed = NONE, onChange }: Ste
   );
 }
 
-interface GuideResultProps extends StepGuideProps {
+interface GuideResultProps extends Omit<StepGuideProps, 'onNone' | 'noneLabel' | 'isAsking'> {
   guideSourceId: number;
   onOther: () => void;
   onMatches: (matches: readonly LiveEntryMatch[]) => void;

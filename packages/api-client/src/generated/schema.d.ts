@@ -17161,14 +17161,16 @@ export interface components {
             order?: components["schemas"]["LiveEntryRef"][];
         };
         /**
-         * @description Since contract 1.62.0 (concept 34). Programme data by hand for a channel: both `epg` fields, or
-         *     neither for «Ohne Programm lassen».
+         * @description Since contract 1.62.0 (concept 34). Programme data by hand for a channel: `epgSourceId` and
+         *     `epgChannelId`, or neither for «Ohne Programm lassen». `epgName` is the name of the programme
+         *     channel as it was chosen; a draft keeps it to show it again, saving the lists ignores it.
          */
         LiveEntryMapping: {
             ref: components["schemas"]["LiveEntryRef"];
             /** Format: int64 */
             epgSourceId?: number;
             epgChannelId?: string;
+            epgName?: string;
         };
         /**
          * @description Since contract 1.62.0 (concept 34, section 5.1). The draft of a source that is not saved yet: the

@@ -62,11 +62,10 @@ import {
 import { listErrorText } from './listErrors';
 import { useSettledText } from './useSettledText';
 
-/** Typing waits this long before the list follows. */
 /** The search's limits (contract: 200 characters, 10 words). */
 const Q_MAX_LENGTH = 200;
 const Q_MAX_WORDS = 10;
-/** The Gruppen column needs this width; narrower, the groups stand in the line below the name. */
+/** The column of the channel lists needs this width; narrower, they stand in the line below the name. */
 const GROUPS_COLUMN = '(width >= 1400px)';
 /** The filter column stands beside the list from here (the administration's sidebar takes room). */
 const FILTER_COLUMN = '(width >= 1400px)';

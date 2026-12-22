@@ -4,6 +4,9 @@ import { saveLiveSetup, type LiveSetup } from './queries';
 /** A change waits this long for the next one before the draft is stored. */
 export const DRAFT_SAVE_MS = 800;
 
+/** Browsers refuse a `keepalive` request whose body is larger than 64 KiB; some room for others. */
+const KEEPALIVE_MAX = 60_000;
+
 export interface DraftSave {
   /** The last refusal, until a later save went through. */
   error: unknown;
@@ -61,6 +64,22 @@ export function useDraftSave(sourceId: number, setup: LiveSetup, stored: LiveSet
   }, [flush, setup.step, text]);
   // Leaving the page stores the last change without waiting.
   useEffect(() => () => void flush(), [flush]);
+  // A reload or a closed tab ends the page before an answer: the newest state goes out on its own.
+  useEffect(() => {
+    const onHide = () => {
+      const next = latest.current;
+      if (held.current || next === sent.current) return;
+      const fits = new Blob([next]).size <= KEEPALIVE_MAX;
+      saveLiveSetup(sourceId, JSON.parse(next) as LiveSetup, fits).then(
+        () => {
+          sent.current = next;
+        },
+        () => undefined, // nobody is left to read it; a page that comes back saves with its next change
+      );
+    };
+    window.addEventListener('pagehide', onHide);
+    return () => window.removeEventListener('pagehide', onHide);
+  }, [sourceId]);
 
   return {
     error,

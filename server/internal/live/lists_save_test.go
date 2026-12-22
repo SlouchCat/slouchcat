@@ -495,7 +495,7 @@ func TestSetupDraft(t *testing.T) {
 	ctx := t.Context()
 	draft := model.LiveSetup{Step: 3, Changes: model.LiveListChanges{Lists: []model.LiveListChange{
 		{LiveListKey: newList("a"), Name: ptr("Neu"), Add: append(entryRefs(9999), singleRef)}}},
-		Guide: &model.LiveSetupGuideChoice{Kind: model.LiveSetupGuideSource, SourceID: 2}, Mappings: []model.LiveEntryMapping{{Ref: singleRef}}}
+		Guide: &model.LiveSetupGuideChoice{Kind: model.LiveSetupGuideSource, SourceID: 2}, Mappings: []model.LiveEntryMapping{{Ref: singleRef, EpgSourceID: 2, EpgChannelID: "film.example", EpgName: "Film"}}}
 	if err := e.s.SaveSetup(ctx, 3, draft); !errors.Is(err, model.ErrLiveSetupDone) {
 		t.Fatalf("draft of a saved source: %v", err)
 	}
@@ -508,20 +508,24 @@ func TestSetupDraft(t *testing.T) {
 	}
 	got, err := e.s.Setup(ctx, 3)
 	if err != nil || fmt.Sprintf("%+v %+v %s", got.Changes.Lists[0].Add, *got.Guide, *got.Changes.Lists[0].Name) !=
-		fmt.Sprintf("%+v %+v Neu", draft.Changes.Lists[0].Add, *draft.Guide) || got.Step != 3 || len(got.Mappings) != 1 {
+		fmt.Sprintf("%+v %+v Neu", draft.Changes.Lists[0].Add, *draft.Guide) || got.Step != 3 || !slices.Equal(got.Mappings, draft.Mappings) {
 		t.Fatalf("draft read back: %+v %v", got, err)
 	}
 	if channelRow(t, e, 1100) != "30:0" {
 		t.Fatal("the draft switched the channel on")
 	}
 	for want, change := range map[string]func(*model.LiveSetup){
-		"step/invalid_value":            func(d *model.LiveSetup) { d.Step = 1 },
-		"guide/invalid_value":           func(d *model.LiveSetup) { d.Guide = &model.LiveSetupGuideChoice{Kind: "source", SourceID: 1} },
-		"mappings/invalid_value":        func(d *model.LiveSetup) { d.Mappings = []model.LiveEntryMapping{{}} },
+		"step/invalid_value":     func(d *model.LiveSetup) { d.Step = 1 },
+		"guide/invalid_value":    func(d *model.LiveSetup) { d.Guide = &model.LiveSetupGuideChoice{Kind: "source", SourceID: 1} },
+		"mappings/invalid_value": func(d *model.LiveSetup) { d.Mappings = []model.LiveEntryMapping{{}} },
+		"mappings/invalid_value (name)": func(d *model.LiveSetup) {
+			d.Mappings = []model.LiveEntryMapping{{Ref: singleRef, EpgSourceID: 2, EpgChannelID: "film.example", EpgName: strings.Repeat("ä", 201)}}
+		},
 		"changes.lists.0.name/required": func(d *model.LiveSetup) { d.Changes.Lists = []model.LiveListChange{{LiveListKey: newList("a")}} },
 	} {
 		d := draft
 		change(&d)
+		want, _, _ := strings.Cut(want, " ")
 		if err := e.s.SaveSetup(ctx, 3, d); fieldCode(err) != want {
 			t.Errorf("%v, want %s", err, want)
 		}
