@@ -235,8 +235,8 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 	if err := s.reload(ctx); err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	if in.Enabled != nil && *in.Enabled {
-		s.queueLogos(ctx) // a channel switched on gets a logo not fetched yet now, not with the daily run
+	if (in.Enabled != nil && *in.Enabled) || in.EntryID != nil {
+		s.queueLogos(ctx) // a channel switched on or to another quality gets a logo not fetched yet now, not with the daily run
 	}
 	return s.adminChannelOf(ctx, id)
 }
@@ -262,8 +262,8 @@ func (s *Service) groupsExist(ctx context.Context, q *liveq.Queries, ids []int64
 	return nil
 }
 
-// adminChannelOf returns one channel as the administration sees it, with its groups;
-// model.ErrNotFound when unknown.
+// adminChannelOf returns one channel as the administration sees it, with its groups and
+// the qualities of its source; model.ErrNotFound when unknown.
 func (s *Service) adminChannelOf(ctx context.Context, id int64) (model.LiveAdminChannel, error) {
 	r, err := s.adminChannelByID(ctx, id)
 	if err != nil {
@@ -273,7 +273,11 @@ func (s *Service) adminChannelOf(ctx context.Context, id int64) (model.LiveAdmin
 	if err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	return s.adminChannel(r, groups, hidden), nil
+	out := s.adminChannel(r, groups, hidden)
+	if out.Qualities, err = s.qualitiesOf(ctx, out.EntryID); err != nil {
+		return model.LiveAdminChannel{}, err
+	}
+	return out, nil
 }
 
 // mayKeepWarm reports whether the channels may be kept warm besides those kept so far: per login at

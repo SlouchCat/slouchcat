@@ -147,6 +147,9 @@ func (s *server) CreateLiveSource(ctx context.Context, req gen.CreateLiveSourceR
 			return s.problem(ctx, (&model.ValidationError{}).Add("take", "invalid_value")), nil
 		}
 	}
+	if session, ok := sessionFrom(ctx); ok {
+		in.AccountID = session.Account.ID // decides the grant of allowLocal
+	}
 	src, err := s.opts.Live.CreateSource(ctx, in)
 	if err != nil {
 		return s.problem(ctx, err), nil

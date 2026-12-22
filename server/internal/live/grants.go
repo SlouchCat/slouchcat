@@ -81,6 +81,21 @@ func targetKey(t grants.Target) string {
 	return strings.Join([]string{t.Kind, t.Scheme, t.IP.String(), strconv.Itoa(int(t.Port)), t.Path, src, t.Interface}, "|")
 }
 
+// onInterface is t on the interface name.
+func onInterface(t grants.Target, name string) grants.Target {
+	t.Interface = name
+	return t
+}
+
+// onDefault is t with the companion's default interface iface when it names none: a grant without an
+// interface was given while the companion was off and joins on its default one (concept 34, 4.5).
+func onDefault(t grants.Target, iface string) grants.Target {
+	if t.Interface == "" && t.Kind == model.LiveGrantMulticast {
+		t.Interface = iface
+	}
+	return t
+}
+
 // loadGrants reads the decided grants and returns the grant sets of the sources.
 func loadGrants(ctx context.Context, q *liveq.Queries) ([]grantRow, map[int64]*sourceGrants, error) {
 	rows, err := q.ListLiveGrants(ctx)
@@ -235,7 +250,7 @@ func (s *Service) propose(ctx context.Context, cat *catalog, rows []grantRow, so
 		case g.row.SourceID == sourceID:
 			own = append(own, g.target)
 		case g.row.State == model.LiveGrantGranted && g.target.Kind == model.LiveGrantMulticast:
-			others = append(others, g.target)
+			others = append(others, onDefault(g.target, iface))
 		}
 	}
 	for i, t := range need {
@@ -415,8 +430,9 @@ func (s *Service) RevokeGrant(ctx context.Context, grantID int64) error {
 }
 
 // reloadAdopting reloads the catalog after a source changed and lets the source take over the
-// multicast groups another source has granted on the same interface (section 8.4: receiving a
-// group acts on no device of the home network). The adopted grant names the administrator of the
+// multicast groups another source has granted on the same interface, a grant without an interface
+// being one on the default interface (section 8.4: receiving a group acts on no device of the home
+// network). The adopted grant names the administrator of the
 // original one.
 func (s *Service) reloadAdopting(ctx context.Context, sourceID int64) error {
 	if err := s.reload(ctx); err != nil {
@@ -426,7 +442,8 @@ func (s *Service) reloadAdopting(ctx context.Context, sourceID int64) error {
 	if err != nil {
 		return err
 	}
-	p := s.propose(ctx, s.cat.Load(), rows, sourceID, lookupMemo(s.lookup), s.defaultInterface(ctx))
+	iface := s.defaultInterface(ctx)
+	p := s.propose(ctx, s.cat.Load(), rows, sourceID, lookupMemo(s.lookup), iface)
 	if len(p.adopt) == 0 {
 		return nil
 	}
@@ -435,8 +452,8 @@ func (s *Service) reloadAdopting(ctx context.Context, sourceID int64) error {
 		for _, t := range p.adopt {
 			account := sql.NullInt64{}
 			for _, g := range rows {
-				if g.row.State == model.LiveGrantGranted && targetKey(g.target) == targetKey(t) {
-					account = g.row.AccountID
+				if g.row.State == model.LiveGrantGranted && targetKey(onDefault(g.target, iface)) == targetKey(t) {
+					account, t.Interface = g.row.AccountID, g.row.Interface
 					break
 				}
 			}

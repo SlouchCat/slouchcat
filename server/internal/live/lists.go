@@ -68,7 +68,8 @@ func (s *Service) Probe(ctx context.Context, session model.Session, address stri
 		return model.LiveProbe{}, err
 	}
 	if kind == model.LiveProbeMulticast {
-		return model.LiveProbe{Kind: kind, GrantsNeeded: s.grantCounts(ctx, []grants.Entry{{Address: address}})}, nil
+		one := 1
+		return model.LiveProbe{Kind: kind, MulticastChannels: &one, GrantsNeeded: s.grantCounts(ctx, []grants.Entry{{Address: address}})}, nil
 	}
 	if out, done, err := s.probeXtream(ctx, address); done {
 		return out, err
@@ -78,8 +79,8 @@ func (s *Service) Probe(ctx context.Context, session model.Session, address stri
 		return model.LiveProbe{}, &model.LiveProbeError{Code: model.LiveProbeLocalNotAllowed}
 	case needsGrant:
 		// Nothing is fetched in the home network before a grant (K31-S-02): the probe names what the
-		// address needs, and it becomes a single address with its proposal.
-		return model.LiveProbe{Kind: model.LiveProbeStream,
+		// address needs, and that it was not read (concept 34, 4.1).
+		return model.LiveProbe{Kind: model.LiveProbeStream, LocalRead: true,
 			GrantsNeeded: s.grantCounts(ctx, []grants.Entry{{Address: address, HLS: isHLSAddress(address)}})}, nil
 	}
 	var out model.LiveProbe
@@ -95,10 +96,14 @@ func (s *Service) Probe(ctx context.Context, session model.Session, address stri
 		n := len(l.Entries)
 		out.Channels, out.Groups = &n, groupsOf(l.Entries)
 		entries := make([]grants.Entry, 0, len(l.Entries))
+		multicast := 0
 		for _, e := range l.Entries {
+			if isMulticastAddress(e.URL) {
+				multicast++
+			}
 			entries = append(entries, grants.Entry{Address: e.URL, HLS: isHLSAddress(e.URL)})
 		}
-		out.GrantsNeeded = s.grantCounts(ctx, entries)
+		out.MulticastChannels, out.GrantsNeeded = &multicast, s.grantCounts(ctx, entries)
 		return nil
 	})
 	return out, err
@@ -149,18 +154,15 @@ func groupsOf(entries []m3u.Entry) []string {
 }
 
 // CreateSourceFile answers createLiveSourceFile: a list from an uploaded file (B.19), without an
-// address and without a sync.
+// address and without a sync; in.Setup as in CreateSource.
 func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile) (model.LiveSource, error) {
-	if in.Setup {
-		return s.createFileForSetup(ctx, in)
-	}
 	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	var name string
 	if in.Name != nil {
 		name = *in.Name
 	}
 	name, _, verr := s.validate(ctx, name, "", true, false)
-	if in.TakeMissing {
+	if in.TakeMissing && !in.Setup {
 		verr = mergeValidation(verr, (&model.ValidationError{}).Add("take", "required"))
 	}
 	if verr != nil {
@@ -182,8 +184,10 @@ func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile)
 			return fmt.Errorf("insert source: %w", err)
 		}
 		id = src.ID
-		res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), l, nil, true)
-		return err
+		if res, err = s.syncLocked(ctx, q, id, createMode(in.Choose || in.Setup), l, nil, true); err != nil {
+			return err
+		}
+		return s.startSetup(ctx, q, id, in.Setup)
 	})
 	if err != nil {
 		return model.LiveSource{}, err

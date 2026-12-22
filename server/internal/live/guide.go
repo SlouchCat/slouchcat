@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
@@ -110,17 +111,26 @@ func (s *Service) ensureDerivedGuide(ctx context.Context, q *liveq.Queries, pare
 	return nil
 }
 
-// createGuide stores a programme source of an own address (the probe found XMLTV data).
-func (s *Service) createGuide(ctx context.Context, name, address string, f sourceSettings) (model.LiveSource, error) {
+// createGuide stores a programme source of an own address (the probe found XMLTV data), with the grants
+// of allowed (allowedLocal, given by accountID).
+func (s *Service) createGuide(ctx context.Context, name, address string, f sourceSettings, allowed []grants.Target, accountID int64) (model.LiveSource, error) {
 	enc, err := s.keys.Encrypt(address)
 	if err != nil {
 		return model.LiveSource{}, fmt.Errorf("live: seal address: %w", err)
 	}
-	id, err := liveq.New(s.db.Write).InsertLiveGuideSource(ctx, liveq.InsertLiveGuideSourceParams{Name: name,
-		AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: originOf(address), GuideTimezone: f.GuideTimezone,
-		UserAgent: f.UserAgent, Now: s.now().UnixMilli()})
+	var id int64
+	err = s.tx(ctx, func(q *liveq.Queries) error {
+		var err error
+		id, err = q.InsertLiveGuideSource(ctx, liveq.InsertLiveGuideSourceParams{Name: name,
+			AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: originOf(address), GuideTimezone: f.GuideTimezone,
+			UserAgent: f.UserAgent, Now: s.now().UnixMilli()})
+		if err != nil {
+			return fmt.Errorf("insert guide: %w", err)
+		}
+		return s.storeAllowed(ctx, q, id, allowed, accountID)
+	})
 	if err != nil {
-		return model.LiveSource{}, fmt.Errorf("live: insert guide: %w", err)
+		return model.LiveSource{}, err
 	}
 	if err := s.reload(ctx); err != nil {
 		return model.LiveSource{}, err
@@ -201,6 +211,7 @@ func (s *Service) loadGuides(ctx context.Context, byHand bool, sourceID int64) e
 		if err := s.storeEpgChannels(ctx, r.ID, l.guide); err != nil {
 			return err
 		}
+		s.guideSeen.keep(r, l.guide, now)
 	}
 	if err := s.mapGuides(ctx, loads, now); err != nil {
 		return err

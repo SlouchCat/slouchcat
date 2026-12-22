@@ -329,6 +329,8 @@ type LiveSourceInput struct {
 	// knows, without Address.
 	Setup, AllowLocal bool
 	GuideHint         string
+	// AccountID is the administrator who gives the grant of AllowLocal.
+	AccountID int64
 }
 
 // LiveXtreamInput is the three fields of an Xtream login; Password nil keeps the stored one.
