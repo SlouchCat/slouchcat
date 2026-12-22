@@ -36,7 +36,8 @@ const row = (page: Page, text: string) =>
 async function openInvite(page: Page) {
   await openAccounts(page);
   await page.getByRole('button', { name: 'Konto einladen' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Konto einladen' });
+  // Its title says «Einladung erstellt» once the link is there.
+  const dialog = page.getByRole('dialog', { name: /^(Konto einladen|Einladung erstellt)$/ });
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -381,21 +382,32 @@ test('keyboard: invitation dialog, link and revoke dialog; no focus trap @keyboa
     // public address (this server has none, concept 35 section 6), the folded server code and
     // done, which hands the focus back to the button that opened the dialog; the tab «Einladungen»
     // shows.
-    const link = dialog.getByRole('textbox', { name: 'Einladungslink' });
+    const created = page.getByRole('dialog', { name: 'Einladung erstellt' });
+    const link = created.getByRole('textbox', { name: 'Einladungslink' });
     await expect(link).toBeVisible();
     await expectFocusOn(page, link);
     await page.keyboard.press('Tab');
-    await expectFocusOn(page, dialog.getByRole('button', { name: 'Link kopieren' }));
+    await expectFocusOn(page, created.getByRole('button', { name: 'Link kopieren' }));
     await page.keyboard.press('Tab');
-    await expectFocusOn(page, dialog.getByRole('link', { name: 'Öffentliche Adresse eintragen' }));
+    const settings = created.getByRole('link', { name: 'Öffentliche Adresse eintragen' });
+    await expectFocusOn(page, settings);
+    // It opens beside this page: the link, shown only once, stays.
+    const url = await link.inputValue();
+    const opened = page.waitForEvent('popup');
+    await page.keyboard.press('Enter');
+    const tab = await opened;
+    await expect(tab).toHaveURL(/\/admin\/integrations$/);
+    await tab.close();
+    await expect(link).toHaveValue(url);
+    await expectFocusOn(page, settings);
     await page.keyboard.press('Tab');
-    const serverCode = dialog.getByRole('button', { name: 'Server-Code für die Handy-App' });
+    const serverCode = created.getByRole('button', { name: 'Server-Code für die Handy-App' });
     await expectFocusOn(page, serverCode);
     await expect(serverCode).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Tab');
-    await expectFocusOn(page, dialog.getByRole('button', { name: 'Fertig' }));
+    await expectFocusOn(page, created.getByRole('button', { name: 'Fertig' }));
     await page.keyboard.press('Enter');
-    await expect(dialog).toBeHidden();
+    await expect(created).toBeHidden();
     await expectFocusOn(page, invite);
     const tastatur = row(page, 'Tastatur');
     await expect(tastatur).toContainText('Offen');

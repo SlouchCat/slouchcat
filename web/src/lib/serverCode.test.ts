@@ -13,7 +13,7 @@ const encode = vectors.cases.flatMap(({ name, input, expected }) =>
 
 describe('server code (concept 35, section 3)', () => {
   it('has the encode vectors', () => {
-    expect(encode.length).toBeGreaterThanOrEqual(13);
+    expect(encode.length).toBeGreaterThanOrEqual(14);
   });
 
   it.each(encode)('$name', ({ input, expected }) => {
@@ -56,6 +56,10 @@ describe('server code (concept 35, section 3)', () => {
     expect(shareAddresses(undefined, 'http://localhost:8096')).toEqual({
       everywhere: null,
       local: null,
+    });
+    expect(shareAddresses('http://localhost:8096', 'http://192.168.1.20:8096')).toEqual({
+      everywhere: null,
+      local: 'http://192.168.1.20:8096',
     });
   });
 });

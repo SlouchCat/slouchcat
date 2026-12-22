@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, session, signedIn, type Routes } from '@/test/api';
 import { homePage } from '@/test/fixtures';
+import { stubScreen } from '@/test/screen';
 
 const PUBLIC = 'https://medien.example.org';
 const share = {
@@ -20,14 +21,11 @@ const goOn = () => screen.getByRole('link', { name: 'Weiter zu Slouchcat' });
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1';
 
-/** A narrow touch screen. */
-const onPhone = () =>
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('coarse'),
-    media: query,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  }));
+const IPAD =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15';
+const onPhone = () => stubScreen({ width: 390, height: 844, pointer: 'coarse' });
+const onTablet = () => stubScreen({ width: 820, height: 1180, pointer: 'coarse' });
+const iosNote = () => screen.queryByText(/Auf iPhone und iPad benutzt du Slouchcat im Browser/);
 
 describe('«Zugang erstellt» (concept 35, 5.1)', () => {
   afterEach(() => {
@@ -48,7 +46,9 @@ describe('«Zugang erstellt» (concept 35, 5.1)', () => {
     const steps = within(panel()).getAllByRole('listitem');
     expect(steps).toHaveLength(3);
     expect(steps[1]).toHaveTextContent('diesen Code scannen');
-    expect(within(panel()).getByText(/Auf dem iPhone/)).toBeVisible();
+    expect(iosNote()).toBeVisible();
+    // At a computer it is about some other phone: last, after the code.
+    expect(steps[0]!.compareDocumentPosition(iosNote()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     // The administration's link is not for the invited person.
     expect(within(panel()).queryByRole('link')).toBeNull();
     await user.click(goOn());
@@ -81,30 +81,75 @@ describe('«Zugang erstellt» (concept 35, 5.1)', () => {
       'aria-expanded',
       'false',
     );
-    expect(screen.queryByText(/Auf dem iPhone/)).toBeNull();
+    expect(iosNote()).toBeNull();
   });
 
-  it('on an iPhone it says that the app is for Android', async () => {
-    onPhone();
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE);
+  it.each([
+    ['an iPhone', IPHONE, 5, onPhone],
+    ['an iPad, which calls itself a Mac', IPAD, 5, onTablet],
+  ])(
+    'on %s it says before the steps that the app is for Android',
+    async (_name, agent, points, on) => {
+      on();
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent);
+      vi.stubGlobal(
+        'navigator',
+        new Proxy(navigator, {
+          get: (target, key) =>
+            key === 'maxTouchPoints' ? points : (Reflect.get(target, key) as unknown),
+        }),
+      );
+      mockApi(routes());
+      renderApp('/welcome');
+      const steps = await within(
+        await screen.findByRole('region', { name: /App auf dem Handy/ }),
+      ).findAllByRole('listitem');
+      expect(screen.getAllByText(/Auf iPhone und iPad/)).toHaveLength(1);
+      expect(iosNote()!.compareDocumentPosition(steps[0]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    },
+  );
+
+  it('a phone on its side counts as a phone, a touch tablet scans like a computer', async () => {
+    stubScreen({ width: 844, height: 390, pointer: 'coarse' });
     mockApi(routes());
+    const phone = renderApp('/welcome');
+    expect(await screen.findByRole('button', { name: 'QR-Code trotzdem zeigen' })).toBeVisible();
+    phone.unmount();
+    onTablet();
     renderApp('/welcome');
-    expect(await screen.findByText(/Auf dem iPhone benutzt du Slouchcat im Browser/)).toBeVisible();
+    expect(await screen.findByRole('img', { name: /^QR-Code/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'QR-Code trotzdem zeigen' })).toBeNull();
   });
 
-  it('lets the user go on when the address does not load, and asks again on request', async () => {
-    let fail = true;
+  it('lets the user go on when the address does not load; asking again keeps the focus', async () => {
+    let answer: (response: Response) => void = () => undefined;
     mockApi(
       routes({
-        'GET /server/share': () => (fail ? problem(500, 'internal') : json(share)),
+        'GET /server/share': () => new Promise<Response>((resolve) => (answer = resolve)),
       }),
     );
     renderApp('/welcome');
     const user = userEvent.setup();
+    await screen.findByRole('heading', { level: 1 });
+    const settle = (response: Response) =>
+      act(async () => {
+        answer(response);
+        await Promise.resolve();
+      });
+    await settle(problem(500, 'internal'));
     const retry = await screen.findByRole('button', { name: 'Erneut versuchen' });
     expect(goOn()).toHaveAttribute('href', '/');
-    fail = false;
+    // Fails once more: the button stays through the wait, with the focus.
     await user.click(retry);
+    expect(retry).toBeInTheDocument();
+    expect(retry).toHaveFocus();
+    await settle(problem(500, 'internal'));
+    await waitFor(() => expect(retry).toBeEnabled());
+    expect(retry).toHaveFocus();
+    // Then the answer comes: the button goes, the address takes the focus.
+    await user.click(retry);
+    await settle(json(share));
     expect(await screen.findByRole('img', { name: /^QR-Code/ })).toBeVisible();
+    expect(screen.getByLabelText('Adresse des Servers')).toHaveFocus();
   });
 });

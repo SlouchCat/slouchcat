@@ -9,7 +9,7 @@ const meta = {
     value: 'https://medien.example.org/invite/Beispiel-Token',
     copyLabel: 'Link kopieren',
     copiedMessage: 'Link kopiert.',
-    copyFailedMessage: 'Kopieren nicht möglich. Der Link ist markiert, kopiere ihn mit Strg+C.',
+    copyFailedMessage: 'Kopieren nicht möglich. Der Link ist markiert, kopiere ihn von Hand.',
   },
   decorators: [
     (Story) => (

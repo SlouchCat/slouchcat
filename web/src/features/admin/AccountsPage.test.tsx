@@ -1,7 +1,7 @@
 import type { AdminAccount, Invitation } from '@slouchcat/api-client';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { accountLibraries, profiles } from '@/test/fixtures';
 import { json, mockApi, problem, renderApp, session, signedIn, type Routes } from '@/test/api';
 import { fill } from '@/test/fill';
@@ -773,7 +773,10 @@ describe('admin accounts (A-2, KP-1)', { timeout: 15_000 }, () => {
 // K-6 with ADR 0014: an account comes into being through an invitation and nothing else, so the
 // one button that creates one sits in the page header, and the links it produced in their tab.
 describe('invitations (K-6, KON-1, KON-5)', { timeout: 15_000 }, () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   const invitationTable = () => screen.getByRole('table', { name: 'Bestehende Einladungen' });
 
@@ -873,7 +876,7 @@ describe('invitations (K-6, KON-1, KON-5)', { timeout: 15_000 }, () => {
   });
 
   /** Creates an invitation through the dialog with the public address answered by `share`. */
-  async function invite(share: Routes[string]) {
+  async function invite(share: Routes[string], { fakeTimers = false } = {}) {
     mockApi(
       routes({
         'GET /server/share': share,
@@ -887,6 +890,8 @@ describe('invitations (K-6, KON-1, KON-5)', { timeout: 15_000 }, () => {
     await waitFor(() => expect(button).toBeEnabled());
     await user.click(button);
     const dialog = await screen.findByRole('dialog', { name: 'Konto einladen' });
+    // Only from here on: the deadline of the link starts with the created invitation.
+    if (fakeTimers) vi.useFakeTimers({ shouldAdvanceTime: true });
     await user.click(within(dialog).getByRole('button', { name: 'Einladung erstellen' }));
     return { ...view, user, dialog };
   }
@@ -904,18 +909,31 @@ describe('invitations (K-6, KON-1, KON-5)', { timeout: 15_000 }, () => {
     expect(
       within(dialog).getByRole('img', { name: `QR-Code mit der Adresse ${PUBLIC}` }),
     ).toBeVisible();
-    expect(within(dialog).getByText(/ersetzt den Einladungslink nicht/)).toBeVisible();
+    // The dialog says what happened, and above the code that it is not the link.
+    expect(dialog).toHaveAccessibleName('Einladung erstellt');
+    const notTheLink = within(dialog).getByText(/ersetzt den Einladungslink nicht/);
+    expect(notTheLink).toBeVisible();
+    expect(
+      notTheLink.compareDocumentPosition(within(dialog).getByRole('img', { name: /^QR-Code/ })),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(dialog).getByText(/scannt diesen Code in der Slouchcat-App/)).toBeVisible();
   });
 
   it('without a public address the link takes the own one, with the hint and the way to set it', async () => {
-    const { dialog } = await invite(() => json({ serverKey: SERVER_KEY }));
+    const { dialog, user, router } = await invite(() => json({ serverKey: SERVER_KEY }));
     expect(await within(dialog).findByLabelText('Einladungslink')).toHaveValue(
       `${window.location.origin}/invite/abc`,
     );
     expect(within(dialog).getByText(/über die du gerade verbunden bist/)).toBeVisible();
-    expect(
-      within(dialog).getByRole('link', { name: 'Öffentliche Adresse eintragen' }),
-    ).toHaveAttribute('href', '/admin/integrations');
+    // In a new tab: leaving the page would lose the link.
+    const settings = within(dialog).getByRole('link', { name: 'Öffentliche Adresse eintragen' });
+    expect(settings).toHaveAttribute('href', '/admin/integrations');
+    expect(settings).toHaveAttribute('target', '_blank');
+    await user.click(settings);
+    expect(router.state.location.pathname).toBe('/admin/accounts');
+    expect(within(dialog).getByLabelText('Einladungslink')).toHaveValue(
+      `${window.location.origin}/invite/abc`,
+    );
   });
 
   it('a failed answer gives the own address with a warning; a later answer does not swap the link', async () => {
@@ -943,6 +961,90 @@ describe('invitations (K-6, KON-1, KON-5)', { timeout: 15_000 }, () => {
     const link = await within(dialog).findByLabelText('Einladungslink');
     expect(link).toHaveValue(`${PUBLIC}/invite/abc`);
     expect(link).toHaveFocus();
+  });
+
+  it('an answer that never comes: after five seconds the link takes the own address for good', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const { dialog } = await invite(() => new Promise<Response>((resolve) => (answer = resolve)), {
+      fakeTimers: true,
+    });
+    await within(dialog).findByText('Der Link wird vorbereitet …');
+    expect(dialog).toHaveAccessibleName('Konto einladen');
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(within(dialog).queryByLabelText('Einladungslink')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    const link = within(dialog).getByLabelText('Einladungslink');
+    const own = `${window.location.origin}/invite/abc`;
+    expect(link).toHaveValue(own);
+    expect(link).toHaveFocus();
+    expect(dialog).toHaveAccessibleName('Einladung erstellt');
+    expect(within(dialog).getByText(/liess sich nicht laden/)).toBeVisible();
+    await act(async () => {
+      answer(json({ publicUrl: PUBLIC, serverKey: SERVER_KEY }));
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(link).toHaveValue(own);
+  });
+
+  it('after a failed answer the code says itself that it carries the own address', async () => {
+    // A page at localhost has no address for a code: this one is open in the home network.
+    const { jsdom } = globalThis as unknown as {
+      jsdom: { reconfigure: (settings: { url: string }) => void };
+    };
+    const before = window.location.href;
+    jsdom.reconfigure({ url: 'http://192.168.1.20:8096/' });
+    onTestFinished(() => jsdom.reconfigure({ url: before }));
+    let fail = true;
+    const { dialog, user } = await invite(() => {
+      if (!fail) return json({ serverKey: SERVER_KEY });
+      fail = false;
+      return problem(500, 'internal');
+    });
+    await within(dialog).findByText(/liess sich nicht laden/);
+    await user.click(within(dialog).getByRole('button', { name: 'Server-Code für die Handy-App' }));
+    expect(
+      await within(dialog).findByRole('img', {
+        name: 'QR-Code mit der Adresse http://192.168.1.20:8096',
+      }),
+    ).toBeVisible();
+    expect(within(dialog).getByText(/über die du gerade verbunden bist/)).toBeVisible();
+    // The way to set a public one opens in a new tab here too.
+    expect(
+      within(dialog).getByRole('link', { name: 'Öffentliche Adresse eintragen' }),
+    ).toHaveAttribute('target', '_blank');
+  });
+
+  it('«Server-Code zeigen» never shows an answer from before, nor scanning without a code', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    mockApi(
+      routes({
+        'GET /server/share': () => new Promise<Response>((resolve) => (answer = resolve)),
+      }),
+    );
+    const { queryClient } = renderApp('/admin/accounts');
+    queryClient.setQueryData(['server-share'], {
+      publicUrl: 'https://alt.example.org',
+      serverKey: SERVER_KEY,
+    });
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Server-Code zeigen' });
+    await user.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Server-Code für die Handy-App' });
+    expect(within(dialog).queryByRole('img')).toBeNull();
+    await act(async () => {
+      answer(problem(500, 'internal'));
+      await Promise.resolve();
+    });
+    const retry = await within(dialog).findByRole('button', { name: 'Erneut versuchen' });
+    expect(within(dialog).queryByRole('img')).toBeNull();
+    await user.click(retry);
+    await act(async () => {
+      answer(json({ publicUrl: PUBLIC, serverKey: '' }));
+      await Promise.resolve();
+    });
+    expect(await within(dialog).findByLabelText('Adresse des Servers')).toHaveValue(PUBLIC);
+    expect(within(dialog).getByText(/trägt diese Adresse in der Slouchcat-App ein/)).toBeVisible();
+    expect(within(dialog).queryByText(/scannt diesen Code/)).toBeNull();
   });
 
   it('«Server-Code zeigen» opens the code and gives the focus back', async () => {

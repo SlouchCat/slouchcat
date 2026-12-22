@@ -11,6 +11,11 @@ export const serverShareQuery = queryOptions({
   // `always`: a browser that calls itself offline still reaches a server in the same network, and
   // a paused request would leave the invitation link waiting for good.
   networkMode: 'always',
-  // The code stays as it is while someone scans it.
+  // Asked again wherever a code or a link is about to be shown: the public address may have been
+  // changed since, here or in another tab.
+  staleTime: 0,
+  refetchOnMount: 'always',
+  // Then the code stays as it is while someone scans it.
   refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
 });

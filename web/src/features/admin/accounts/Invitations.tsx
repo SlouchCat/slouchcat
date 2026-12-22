@@ -42,6 +42,7 @@ import {
 } from '../../shared/WishLimitFields';
 import { invitationsQuery, seerrStatusQuery, wishSettingsQuery } from '../queries';
 import { invitationLink, useInvitationAddress, type InvitationAddress } from './invitationLink';
+import { ServerCodeIntro } from './ServerCodeIntro';
 import styles from './Accounts.module.css';
 import { intlLocale } from '@/i18n';
 
@@ -96,7 +97,10 @@ function CreatedLink({
         <Notice
           tone="warning"
           actions={
-            <TextLink href={paths.adminIntegrations}>{t('ui.serverCode.setPublicUrl')}</TextLink>
+            // In a new tab: leaving the page would lose the link, which is shown only here.
+            <TextLink href={paths.adminIntegrations} external>
+              {t('ui.serverCode.setPublicUrl')}
+            </TextLink>
           }
         >
           {t('admin.accounts.invitations.created.ownAddress')}
@@ -106,9 +110,17 @@ function CreatedLink({
         <Notice tone="warning">{t('admin.accounts.invitations.created.addressFailed')}</Notice>
       )}
       <DisclosureGroup title={t('admin.accounts.serverCode.title')}>
-        <ServerShareCode settingsHref={paths.adminIntegrations} ownHint={false}>
+        <div className={styles.form}>
           <p>{t('admin.accounts.serverCode.notTheLink')}</p>
-        </ServerShareCode>
+          <ServerShareCode
+            settingsHref={paths.adminIntegrations}
+            settingsNewTab
+            // With the own address in the link, the notice above has said it already.
+            ownHint={address.source !== 'own'}
+          >
+            {(hasCode) => <ServerCodeIntro hasCode={hasCode} />}
+          </ServerShareCode>
+        </div>
       </DisclosureGroup>
       <div className={styles.dialogActions}>
         <AriaButton variant="ghost" onPress={onDone}>
@@ -270,7 +282,7 @@ export function InviteDialog({
   const { t } = useTranslation();
   const [created, setCreated] = useState<InvitationCreated | null>(null);
   // Asked as the dialog opens, so the answer is usually there before the link is needed.
-  const address = useInvitationAddress();
+  const address = useInvitationAddress(created !== null);
 
   return (
     <FormDialog
@@ -278,7 +290,11 @@ export function InviteDialog({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={t('admin.accounts.invitations.invite')}
+      title={
+        created && address
+          ? t('admin.accounts.invitations.created.title')
+          : t('admin.accounts.invitations.invite')
+      }
       description={t('admin.accounts.invitations.intro')}
     >
       {created ? (

@@ -4,10 +4,9 @@ import { paths } from '@/app/paths';
 import { isHandheld } from '@/lib/handheld';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { ButtonLink, Logo, Page, Panel, Stack, Text } from '@/ui';
+import { isIos } from '../offline/support';
 import { ServerShareCode } from '../shared/ServerShareCode';
 import styles from './WelcomePage.module.css';
-
-const isIphone = () => /iPhone|iPod/.test(navigator.userAgent);
 
 function Steps({ scan }: { scan: boolean }) {
   const { t } = useTranslation();
@@ -30,6 +29,7 @@ export function WelcomePage() {
   useDocumentTitle(t('invite.welcome.title'));
   // Asked once: the page does not swap its order under someone's fingers.
   const [handheld] = useState(isHandheld);
+  const [ios] = useState(() => isIos());
   const heading = useRef<HTMLHeadingElement>(null);
   // The form of the invitation is gone: keyboard and screen reader land on the news.
   useEffect(() => {
@@ -56,11 +56,13 @@ export function WelcomePage() {
           <h2 id="welcome-app" className={styles.sectionTitle}>
             {t('invite.welcome.appTitle')}
           </h2>
+          {/* Said before the steps, which lead nowhere on this device. */}
+          {ios && <p className={styles.note}>{t('invite.welcome.iphone')}</p>}
           <ServerShareCode variant={handheld ? 'address' : 'code'}>
             {(hasCode) => <Steps scan={hasCode && !handheld} />}
           </ServerShareCode>
-          {/* At a computer the phone to set up may be an iPhone; a phone knows what it is. */}
-          {(!handheld || isIphone()) && (
+          {/* At a computer the phone to set up may be an iPhone; another phone needs no word of it. */}
+          {!handheld && !ios && (
             <Text tone="secondary" variant="caption">
               {t('invite.welcome.iphone')}
             </Text>

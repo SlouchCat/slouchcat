@@ -121,15 +121,42 @@ describe('ServerCode (concept 35, 3.2)', () => {
     expect(input.selectionEnd).toBe(PUBLIC.length);
   });
 
-  it('on a phone the address comes first and the code is folded away', async () => {
+  it('a public address that is a loopback one counts as not set', () => {
+    render(<ServerCode publicUrl="http://localhost:8096" ownAddress={HOME} serverKey={KEY} />);
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(code()).toHaveAccessibleName(`QR-Code mit der Adresse ${HOME}`);
+    expect(screen.getByText(/gerade verbunden/)).toBeVisible();
+  });
+
+  it('on a phone the address comes with its choice, only the code is folded away', async () => {
     render(<ServerCode variant="address" publicUrl={PUBLIC} ownAddress={HOME} serverKey={KEY} />);
     const user = userEvent.setup();
     const toggle = screen.getByRole('button', { name: 'QR-Code trotzdem zeigen' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('img')).toBeNull();
-    await user.click(toggle);
-    expect(code()).toBeVisible();
+    const choice = screen.getByRole('radiogroup', { name: 'Wo gilt die Adresse?' });
+    expect(choice.compareDocumentPosition(field())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await user.click(screen.getByRole('radio', { name: 'Nur hier im Netz' }));
     expect(field()).toHaveValue(HOME);
+    expect(screen.getByText(/^Diese Adresse gilt nur in diesem Netz/)).toBeVisible();
+    expect(screen.queryByText(/^Dieser Code gilt/)).toBeNull();
+    await user.click(toggle);
+    expect(code()).toHaveAccessibleName(`QR-Code mit der Adresse ${HOME}`);
+  });
+
+  it('on a phone without a code: the choice stays, a missing key is said, a long address not', () => {
+    const view = render(
+      <ServerCode variant="address" publicUrl={PUBLIC} ownAddress={HOME} serverKey="" />,
+    );
+    expect(screen.getByRole('radiogroup')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'QR-Code trotzdem zeigen' })).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(/keinen gültigen Schlüssel/);
+    const long = `${PUBLIC}/${'a'.repeat(400)}`;
+    view.rerender(
+      <ServerCode variant="address" publicUrl={long} ownAddress={long} serverKey={KEY} />,
+    );
+    expect(field()).toHaveValue(long);
+    expect(screen.queryByText(/zu lang/)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

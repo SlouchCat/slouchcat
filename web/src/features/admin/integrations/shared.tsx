@@ -18,6 +18,7 @@ import {
   StatusRegion,
   type StatusMessage,
 } from '@/ui/aria';
+import { serverShareQuery } from '../../shared/serverShare';
 import { dashboardQuery, settingsQuery, updateSettings, type SeerrStatus } from '../queries';
 import styles from './Integrations.module.css';
 
@@ -58,6 +59,8 @@ export function useSettingsSaved(
   const queryClient = useQueryClient();
   return async (settings: AdminSettings, body: AdminSettingsUpdate) => {
     queryClient.setQueryData(settingsQuery.queryKey, settings);
+    // The server code and the invitation link start with the public address (concept 35).
+    queryClient.removeQueries({ queryKey: serverShareQuery.queryKey });
     onSaved(body, settings);
     // The dashboard shows the integrations' state.
     await queryClient.invalidateQueries({ queryKey: dashboardQuery.queryKey });

@@ -11,10 +11,11 @@ const meta = {
     publicUrl: PUBLIC,
     ownAddress: PUBLIC,
     serverKey: 'mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4',
-    children: (
+    children: (hasCode) => (
       <p>
-        Wer schon einen Zugang hat, scannt diesen Code in der Slouchcat-App. Der Server ist dann
-        eingetragen.
+        {hasCode
+          ? 'Wer schon einen Zugang hat, scannt diesen Code in der Slouchcat-App. Der Server ist dann eingetragen.'
+          : 'Wer schon einen Zugang hat, trägt diese Adresse in der Slouchcat-App ein.'}
       </p>
     ),
   },
@@ -61,9 +62,13 @@ export const TooLong: Story = { args: { publicUrl: `${PUBLIC}/${'pfad/'.repeat(8
 /** Without a valid key there is no code. */
 export const NoKey: Story = { args: { serverKey: '' } };
 
-/** On a phone: the address first, the code folded away. */
+/** On a phone: the address with its choice, only the code folded away. */
 export const AddressFirst: Story = {
-  args: { variant: 'address', ownAddress: HOME },
+  args: {
+    variant: 'address',
+    ownAddress: HOME,
+    children: () => <p>Die Adresse des Servers eintragen.</p>,
+  },
   decorators: [
     (Story) => (
       <div style={{ maxWidth: '20rem' }}>
@@ -71,4 +76,10 @@ export const AddressFirst: Story = {
       </div>
     ),
   ],
+};
+
+/** On a phone, «Nur hier im Netz» picked: what it costs, below the address. */
+export const AddressLocalOnly: Story = {
+  ...AddressFirst,
+  tags: ['press:Tab+ArrowRight'],
 };

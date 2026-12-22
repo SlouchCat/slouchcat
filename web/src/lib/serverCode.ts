@@ -33,7 +33,9 @@ export const isLoopback = (address: string): boolean =>
 
 function isServerKey(key: string): boolean {
   try {
-    return !key.includes('=') && base64UrlToBytes(key).length === KEY_BYTES;
+    // Only the canonical text counts: no padding, no spare bits set in the last character.
+    const bytes = base64UrlToBytes(key);
+    return bytes.length === KEY_BYTES && bytesToBase64Url(bytes) === key;
   } catch {
     return false;
   }
@@ -62,14 +64,13 @@ export function buildServerCode(address: string, serverKey: string): string | nu
 
 /**
  * The addresses a code can carry (concept 35, 3.2), normalised: the server's public one and the
- * one this browser is connected through, which does not count when it is a loopback address.
+ * one this browser is connected through. A loopback address does not count as either: no phone
+ * reaches it.
  */
 export function shareAddresses(
   publicUrl: string | undefined,
   ownAddress: string,
 ): { everywhere: string | null; local: string | null } {
-  return {
-    everywhere: publicUrl ? normaliseAddress(publicUrl) : null,
-    local: isLoopback(ownAddress) ? null : normaliseAddress(ownAddress),
-  };
+  const reachable = (address: string) => (isLoopback(address) ? null : normaliseAddress(address));
+  return { everywhere: publicUrl ? reachable(publicUrl) : null, local: reachable(ownAddress) };
 }

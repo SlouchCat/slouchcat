@@ -59,14 +59,16 @@ interface ServerCodeProps {
    */
   children?: ReactNode | ((hasCode: boolean) => ReactNode);
   /**
-   * `code` (the default): the code beside its text. `address`: the text and the address, the code
-   * folded away below them; for a phone, which cannot scan its own screen.
+   * `code` (the default): the code beside its text. `address`: the text, the address and which
+   * one it is, only the code folded away below them; for a phone, which cannot scan its own screen.
    */
   variant?: 'code' | 'address';
   /** False where the page has just said that this is only the own address. */
   ownHint?: boolean;
   /** Where the public address is entered; only for a reader who may do that. */
   settingsHref?: string;
+  /** Opens that page in a new tab, where leaving this one would lose something. */
+  settingsNewTab?: boolean;
 }
 
 /**
@@ -82,6 +84,7 @@ export function ServerCode({
   variant = 'code',
   ownHint = true,
   settingsHref,
+  settingsNewTab,
 }: ServerCodeProps) {
   const { t } = useTranslation();
   const [localOnly, setLocalOnly] = useState(false);
@@ -91,7 +94,9 @@ export function ServerCode({
   const address = isLocal ? local : (everywhere ?? local);
 
   const settingsLink = settingsHref && (
-    <TextLink href={settingsHref}>{t('ui.serverCode.setPublicUrl')}</TextLink>
+    <TextLink href={settingsHref} external={settingsNewTab}>
+      {t('ui.serverCode.setPublicUrl')}
+    </TextLink>
   );
   if (address === null) {
     return (
@@ -103,24 +108,27 @@ export function ServerCode({
 
   const result = serverCodeOf(address, serverKey);
   const hasCode = 'code' in result;
+  const forTyping = variant === 'address';
   const text = typeof children === 'function' ? children(hasCode) : children;
   const qr = hasCode && (
     <QrCode code={result.code} label={t('ui.serverCode.codeLabel', { address })} />
   );
   const choice = hasChoice && (
-    <>
-      <RadioGroup
-        label={t('ui.serverCode.choice')}
-        hideLabel
-        value={isLocal ? 'local' : 'everywhere'}
-        onChange={(value) => setLocalOnly(value === 'local')}
-        options={[
-          { value: 'everywhere', label: t('ui.serverCode.everywhere') },
-          { value: 'local', label: t('ui.serverCode.localOnly') },
-        ]}
-      />
-      {isLocal && <Notice tone="warning">{t('ui.serverCode.localHint')}</Notice>}
-    </>
+    <RadioGroup
+      label={forTyping ? t('ui.serverCode.addressChoice') : t('ui.serverCode.choice')}
+      hideLabel={!forTyping}
+      value={isLocal ? 'local' : 'everywhere'}
+      onChange={(value) => setLocalOnly(value === 'local')}
+      options={[
+        { value: 'everywhere', label: t('ui.serverCode.everywhere') },
+        { value: 'local', label: t('ui.serverCode.localOnly') },
+      ]}
+    />
+  );
+  const localHint = isLocal && (
+    <Notice tone="warning">
+      {forTyping ? t('ui.serverCode.addressLocalHint') : t('ui.serverCode.localHint')}
+    </Notice>
   );
   const addressField = (
     <CopyField
@@ -137,20 +145,19 @@ export function ServerCode({
     </Notice>
   );
 
-  if (variant === 'address') {
+  if (forTyping) {
     return (
       <div className={styles.text}>
         {text}
+        {choice}
         {addressField}
+        {localHint}
         {own}
-        {qr && (
-          <DisclosureGroup title={t('ui.serverCode.showAnyway')}>
-            <div className={styles.text}>
-              {choice}
-              {qr}
-            </div>
-          </DisclosureGroup>
+        {/* Too long for a code says nothing to someone who types the address anyway. */}
+        {!hasCode && result.problem === 'noKey' && (
+          <Notice tone="danger">{t('ui.serverCode.noKey')}</Notice>
         )}
+        {qr && <DisclosureGroup title={t('ui.serverCode.showAnyway')}>{qr}</DisclosureGroup>}
       </div>
     );
   }
@@ -161,6 +168,7 @@ export function ServerCode({
         <div className={styles.text}>
           {text}
           {choice}
+          {localHint}
           {!hasCode && (
             <Notice tone={result.problem === 'noKey' ? 'danger' : 'warning'}>
               {t(`ui.serverCode.${result.problem}`)}
