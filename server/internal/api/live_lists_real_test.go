@@ -144,6 +144,10 @@ func TestLiveListsSupportOverHTTP(t *testing.T) {
 	}
 	refusedWith(t, h, http.MethodPost, base+"/grants", `{"kind":"multicast","decision":"grant"}`, http.StatusUnprocessableEntity, "validation_failed", "kind")
 
+	// The draft ends, so the channel list of the source can be applied.
+	if _, err := pf.f.DB.Write.Exec(`UPDATE live_sources SET setup = NULL`); err != nil {
+		t.Fatal(err)
+	}
 	take := func(ids string) {
 		t.Helper()
 		call(http.MethodPost, base+"/list/apply", fmt.Sprintf(`{"steps":[{"kind":"mark","entryIds":[%s]}],"listVersion":%s}`, ids,
