@@ -348,10 +348,11 @@ Server den Docker-Socket nie sieht (Punkt 1).
    beim Start aus `multicast.json` liest, gilt als ungeprüft; der Name der Sicherung muss einem der zwei
    Muster aus Punkt 3 entsprechen. Bevor der Updater den Server für einen Schaltauftrag neu erstellt, legt
    er im Projektordner, den der Server nicht einhängt, die Marke `.multicast-restarting` ab (`0600`,
-   Richtung und Beginn) und entfernt sie bei jedem Ende. Nur wenn sie zu `multicast.json` passt, startet
-   eine Wiederaufnahme den Container `slouchcat`, ob er fehlt oder steht; sonst könnte ein übernommener
-   Server eine Wiederaufnahme vortäuschen und so rückgängig machen, dass jemand ihn absichtlich entfernt
-   oder gestoppt hat.
+   Richtung, Beginn und Image des laufenden Servers) und entfernt sie bei jedem Ende. Fehlt der Container,
+   vergleicht er das Image aus `.env` mit dem aus der Marke. Nur wenn Richtung und Beginn zu
+   `multicast.json` passen, startet eine Wiederaufnahme den Container `slouchcat`, ob er fehlt oder steht;
+   sonst könnte ein übernommener Server eine Wiederaufnahme vortäuschen und so rückgängig machen, dass
+   jemand ihn absichtlich entfernt oder gestoppt hat.
 8. **Ausschluss** (Punkt 16): Der Schaltauftrag zählt wie eine Installation. Er wird mit 409 abgelehnt,
    solange eine Installation (`update_running`), eine Sicherung oder Wiederherstellung (`backup_busy`)
    läuft oder ein Neustart ansteht (`restart_pending`). Solange er läuft, antworten Installation,

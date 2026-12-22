@@ -230,14 +230,16 @@ Zurück kommt aus der Sicherung nur der Wert von `COMPOSE_FILE`, nie die ganze D
 untergeschobene oder alte Sicherung bringt so keine alte Fassung zurück, und andere Änderungen an
 `.env` bleiben. Vor einem Neustart des Servers vergleicht der Updater auch hier das Image (3.2,
 `env_drift`); weicht es ab, startet er nichts neu und endet mit `failed`. Fehlt der Container
-`slouchcat`, vergleicht er mit dem Image des Begleiters; ist auch dieser weg, geht das Zurückholen
-des Servers vor.
+`slouchcat`, vergleicht er mit dem Image, das der Server vor dem Auftrag hatte (aus dem laufenden
+Auftrag oder der Marke, siehe unten); ist es nicht bekannt, geht das Zurückholen des Servers vor.
+Das Image des Begleiters zählt nicht, es kann älter sein.
 
 Einen Server, der fehlt oder steht, startet die Wiederaufnahme nur mit der Marke
-`.multicast-restarting`. Der Updater legt sie vor dem Neuerstellen des Servers in den Projektordner,
-den der Server nicht einhängt, und entfernt sie bei jedem Ende; Richtung und Beginn darin müssen zu
-`multicast.json` passen, sonst startet er nichts, endet mit `failed` und nennt den Weg von Hand. Läuft
-der Server, geht die Wiederaufnahme auch ohne Marke weiter, aber ohne ihn neu zu erstellen.
+`.multicast-restarting`. Der Updater legt sie vor dem Neuerstellen des Servers in den
+Projektordner, den der Server nicht einhängt, und entfernt sie bei jedem Ende. Sie nennt Richtung,
+Beginn und das Image des Servers; Richtung und Beginn müssen zu `multicast.json` passen, sonst
+startet er nichts, endet mit `failed` und nennt den Weg von Hand. Läuft der Server, geht die
+Wiederaufnahme auch ohne Marke weiter, aber ohne ihn neu zu erstellen.
 
 Widerspricht die gespeicherte Phase den Labels, ändert der Updater nichts und endet mit `failed`.
 
