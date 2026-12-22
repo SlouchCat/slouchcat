@@ -215,11 +215,13 @@ type Service struct {
 	players      players
 	viewers      map[*watcher]struct{}
 
-	// cmu guards counts, the operating counters by channel (17.3); checks are the channels
-	// «Sender prüfen» waits for a free slot for (plan B.28), in memory only.
-	cmu    sync.Mutex
-	counts map[int64]*chanCounts
-	checks map[int64]bool
+	// cmu guards counts, the operating counters by channel (17.3); checks are the last checks of
+	// «Sender prüfen» by channel (checks.go), in memory only. It is taken under mu, never the other
+	// way round.
+	cmu      sync.Mutex
+	counts   map[int64]*chanCounts
+	checks   map[int64]*channelCheck
+	checkSeq int64
 
 	hmu      sync.Mutex
 	browsers map[playerKey]*browser // the viewers of the browser (HLS), by player
@@ -270,7 +272,7 @@ type sourceRT struct {
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		convs: map[convKey]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault, zapping: zapBoth,
+		convs: map[convKey]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]*channelCheck{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault, zapping: zapBoth,
 		pauses: map[playerKey]*livePause{}, lost: map[playerKey]lostPause{}, fetches: map[playerKey]*appFetch{}, pauseMax: pauseMinutesDef * time.Minute}
 	for _, o := range opts {
 		o(&s.o)

@@ -68,3 +68,14 @@ ORDER BY number, id;
 SELECT e.id, e.name, e.tvg_id, e.kept_own_name, e.kept_epg_source_id, e.kept_epg_channel_id
 FROM live_source_entries AS e
 WHERE e.id IN (sqlc.slice('ids')) AND NOT EXISTS (SELECT 1 FROM live_channels AS c WHERE c.entry_id = e.id);
+
+-- name: ListLiveDrafts :many
+-- The drafts of the sources that are not saved yet.
+SELECT id, CAST(setup AS TEXT) AS setup FROM live_sources WHERE setup IS NOT NULL ORDER BY id;
+
+-- name: ListLiveDraftEntries :many
+-- Entries a draft would bring into television: listed by their source and no channel yet.
+SELECT e.id, e.source_id, e.stream_url_enc
+FROM live_source_entries AS e
+WHERE e.id IN (sqlc.slice('ids')) AND e.missing_since IS NULL
+  AND NOT EXISTS (SELECT 1 FROM live_channels AS c WHERE c.entry_id = e.id);

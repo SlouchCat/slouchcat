@@ -2,7 +2,6 @@ package live
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -13,11 +12,7 @@ import (
 
 // The overview of the administration (concept 31 section 11.6): the state and the slots of every
 // source, who watches what (with «Beenden»), the channels received without a viewer, the open
-// grants and the problems, each cause once. «Sender prüfen» (plan B.28) waits in memory for a free
-// slot, not over a restart.
-
-// checkEvery is how often the checks waiting for a slot try again.
-const checkEvery = 2 * time.Second
+// grants and the problems, each cause once, and the results of «Sender prüfen» (checks.go).
 
 // Status answers getLiveStatus. A problem names its class only, never a text of the other side
 // (K31-S-01; for targets in the home network the class is all there is, 11.6).
@@ -26,12 +21,12 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 	if err != nil {
 		return model.LiveStatus{}, err
 	}
-	grants, err := s.ListGrants(ctx)
+	openGrants, err := s.openGrants(ctx)
 	if err != nil {
 		return model.LiveStatus{}, err
 	}
-	out := model.LiveStatus{Sources: make([]model.LiveStatusSource, 0, len(srcs)), OpenGrants: len(grants.Proposals),
-		Viewers: []model.LiveViewer{}, Warm: []model.LiveWarmChannel{}, Problems: []model.LiveStatusProblem{}}
+	out := model.LiveStatus{Sources: make([]model.LiveStatusSource, 0, len(srcs)), OpenGrants: openGrants,
+		Viewers: []model.LiveViewer{}, Warm: []model.LiveWarmChannel{}, Problems: []model.LiveStatusProblem{}, Checks: s.checkResults()}
 	cat := s.cat.Load()
 	name := func(id int64) string {
 		if c := cat.byID[id]; c != nil {
@@ -229,78 +224,6 @@ func (s *Service) EndViewer(_ context.Context, viewerID int64) error {
 	}
 	s.endPausesWhere(func(o *watcher) bool { return o.player == found.player && o.channelID == found.channelID })
 	return nil
-}
-
-// CheckChannel answers checkLiveChannel: the channel is received once without a viewer (its
-// formats are learned, a final problem is found anew); a running reception is the check. Without
-// a free slot the check waits in memory until one is free (plan B.28).
-func (s *Service) CheckChannel(_ context.Context, channelID int64) (model.LiveChannelCheck, error) {
-	c := s.channelOf(channelID)
-	if c == nil {
-		return model.LiveChannelCheck{}, model.ErrNotFound
-	}
-	_, err := s.startCheck(c)
-	switch {
-	case errors.Is(err, errSlotsBusy), errors.Is(err, errRestartHold):
-		s.cmu.Lock()
-		s.checks[channelID] = true
-		s.cmu.Unlock()
-		return model.LiveChannelCheck{State: "queued"}, nil
-	case err != nil:
-		return model.LiveChannelCheck{}, err
-	}
-	return model.LiveChannelCheck{State: "running"}, nil
-}
-
-// startCheck starts the reception of a check; false without an error when one runs already.
-func (s *Service) startCheck(c *channel) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.stopped {
-		return false, model.ErrNotFound
-	}
-	if s.recs[c.id] != nil {
-		return false, nil
-	}
-	rt := s.receiverLocked(c)
-	rt.problem = problemNone // the administrator asks again: a final problem does not refuse it
-	rc, err := s.startLocked(c, rt, forWarm)
-	if err != nil {
-		if errors.Is(err, errNoReceiver) {
-			return false, model.ErrLiveNoSignal
-		}
-		return false, err
-	}
-	rc.start() // without a viewer it lingers, then ends (7.2)
-	return true, nil
-}
-
-// runChecks tries the waiting checks again; a channel gone meanwhile is dropped.
-func (s *Service) runChecks() {
-	s.cmu.Lock()
-	ids := make([]int64, 0, len(s.checks))
-	for id := range s.checks {
-		ids = append(ids, id)
-	}
-	s.cmu.Unlock()
-	for _, id := range ids {
-		c := s.channelOf(id)
-		if c != nil {
-			if _, err := s.startCheck(c); errors.Is(err, errSlotsBusy) || errors.Is(err, errRestartHold) {
-				continue
-			}
-		}
-		s.cmu.Lock()
-		delete(s.checks, id)
-		s.cmu.Unlock()
-	}
-}
-
-// checkQueued reports whether a check of the channel waits for a slot.
-func (s *Service) checkQueued(channelID int64) bool {
-	s.cmu.Lock()
-	defer s.cmu.Unlock()
-	return s.checks[channelID]
 }
 
 // followingChannels counts the enabled channels that follow the programme data of each programme

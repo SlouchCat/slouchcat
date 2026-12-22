@@ -15205,7 +15205,8 @@ paths:
         `multicast` (the groups with port and interface) or `local` (scheme, address, port and path in
         the home network). Exactly what the proposal names is stored; names are resolved now and the
         addresses shown are granted. Never grantable: loopback, link-local, unspecified addresses and
-        the networks of the server's own interfaces.
+        the networks of the server's own interfaces. What only a draft needs is not decided before
+        `saveLiveLists` (`no_proposal` when there is nothing else; `LiveGrantProposal.draft`).
       tags: [admin]
       x-visibility: admin
       parameters:
@@ -15278,6 +15279,12 @@ paths:
       description: |
         Since contract 1.59.0 (concept 31 package 2, section 8.4). One proposal per source and kind,
         with the summarised range as text and every target; and every decided grant.
+
+        Since contract 1.62.0 (concept 34, section 4.5) the proposals also name what a draft
+        (`LiveSource.setup`) will need: the channels its `changes` put into a list and the channel of a
+        single address, with `LiveGrantProposal.draft`. These are for the display only until
+        `saveLiveLists`; afterwards the same targets come without `draft`, unless another source has the
+        multicast group granted already. The order of `items` may differ.
       tags: [admin]
       x-visibility: admin
       responses:
@@ -15665,6 +15672,10 @@ paths:
         Since contract 1.59.0 (concept 31 package 8, sections 5.6 and 11.6). Receives the channel briefly
         and records what it delivers (formats, a reason it cannot play); it waits in memory for a free
         slot (`queued`), not across a restart.
+
+        Since contract 1.62.0 (concept 34, section 4.5) with the result: poll `getLiveStatus` and find
+        the check by its `id` in `LiveStatus.checks`. While a check of the channel waits or runs, the
+        answer is that check; otherwise a new one replaces the last result.
       tags: [admin]
       x-visibility: admin
       parameters:
@@ -30946,11 +30957,34 @@ components:
 
     LiveChannelCheck:
       type: object
-      required: [state]
+      description: |
+        The last check of a channel (`checkLiveChannel`). Since contract 1.62.0 (concept 34, section 4.5)
+        with its result. Only in memory: unknown after a restart, dropped an hour after the result and when
+        the channel gets another address.
+      required: [id, channelId, state, requestedAt]
       properties:
+        id:
+          type: integer
+          format: int64
+          description: New with every check, also across a restart.
+        channelId:
+          type: integer
+          format: int64
         state:
           type: string
-          enum: [queued, running]
+          enum: [queued, running, ok, no_signal, failed]
+          description: |
+            `queued` (waits for a slot), `running`, `ok` (a picture or sound a device can start with arrived
+            after the check began), `no_signal` (connected, but nothing usable arrived) or `failed`.
+        problem:
+          $ref: "#/components/schemas/LiveSourceProblem"
+        requestedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          description: When the result came; absent while `queued` or `running`.
 
     LiveSourceTake:
       type: string
@@ -33717,6 +33751,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LiveGrantTarget"
+        draft:
+          type: boolean
+          description: |
+            Since contract 1.62.0 (concept 34, section 4.5). `true` when at least one target is needed only by
+            a draft: it cannot be decided before `saveLiveLists`. Absent otherwise.
 
     LiveGrant:
       type: object
@@ -34188,3 +34227,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LiveStatusProblem"
+        checks:
+          type: array
+          description: |
+            Since contract 1.62.0 (concept 34, section 4.5). The last check of every channel that was checked
+            (`checkLiveChannel`), in the order they were asked for.
+          items:
+            $ref: "#/components/schemas/LiveChannelCheck"
