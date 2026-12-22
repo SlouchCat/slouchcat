@@ -88,6 +88,17 @@
     "notifications": {
       "pushNotInBuild": "Diese Ausgabe der App hat keine Push-Meldungen. Neues findest du hier unter „Benachrichtigungen“, per E-Mail oder Telegram.",
       "pushChannelOff": "Push ist für das Konto ausgeschaltet: Dieses Gerät ist angemeldet, bekommt aber nichts, bis das Hauptprofil den Kanal „Push“ unten einschaltet."
+    },
+    "setup": {
+      "scan": {
+        "hint": "Den Code zeigt dir ein Handy mit Slouchcat unter „Mehr“, „Server teilen“.",
+        "error": {
+          "tvCode": "Das ist der Code eines Fernsehers. Richte zuerst dieses Handy ein, danach verbindest du den Fernseher unter „Mehr“."
+        }
+      }
+    },
+    "share": {
+      "step2": "„QR-Code scannen“ antippen und diesen Code scannen."
     }
   },
   "common": {
@@ -1005,6 +1016,9 @@
   "invite": {
     "form": {
       "profileNameHint": "So heißt dein Profil, zum Beispiel dein Vorname."
+    },
+    "welcome": {
+      "stepScan": "„QR-Code scannen“ antippen und diesen Code scannen."
     }
   },
   "limits": {

@@ -1604,15 +1604,17 @@
       "address": "Server address",
       "copy": "Copy",
       "copied": "Address copied.",
-      "copyFailed": "Copying is not possible. The address is selected, copy it with Ctrl+C.",
+      "copyFailed": "Copying is not possible. The address is selected, copy it by hand.",
       "noPassword": "The code holds only the server's address, no password.",
       "localHint": "This code only works on this network. To use Slouchcat elsewhere, the other phone later enters the address for everywhere and signs in again.",
       "ownHint": "This is the address you are connected through right now. Elsewhere it only works if the server can be reached from there.",
       "loopback": "You opened Slouchcat through an address that only works on this computer. For a code the server needs a public address.",
       "setPublicUrl": "Enter the public address",
       "tooLong": "This address is too long for a QR code. Type it in the app.",
-      "noKey": "The server names no valid key. Without it there is no code.",
-      "showAnyway": "Show the QR code anyway"
+      "noKey": "The server names no valid key, so there is no code. Type the address in the app.",
+      "showAnyway": "Show the QR code anyway",
+      "addressChoice": "Where does the address work?",
+      "addressLocalHint": "This address only works on this network. To use Slouchcat elsewhere, you later enter the address for everywhere and sign in again."
     }
   },
   "item": {
@@ -5345,11 +5347,12 @@
           "label": "Invitation link",
           "copy": "Copy link",
           "copied": "Link copied.",
-          "copyFailed": "Copying is not possible. The link is selected, copy it with Ctrl+C.",
+          "copyFailed": "Copying is not possible. The link is selected, copy it by hand.",
           "dismiss": "Done",
           "preparing": "Preparing the link …",
           "ownAddress": "This is the address you are connected through right now. Elsewhere it only works if the server can be reached from there.",
-          "addressFailed": "The public address could not be loaded. Check the link before you send it."
+          "addressFailed": "The public address could not be loaded. Check the link before you send it.",
+          "title": "Invitation created"
         },
         "list": "Existing invitations",
         "empty": "No invitation created yet.",
@@ -5458,7 +5461,8 @@
         "show": "Show server code",
         "title": "Server code for the phone app",
         "intro": "Anyone who already has access scans this code in the Slouchcat app. The server is then entered.",
-        "notTheLink": "The code does not replace the invitation link. The person first opens the link and creates their access."
+        "notTheLink": "The code does not replace the invitation link. The person first opens the link and creates their access.",
+        "introAddress": "Anyone who already has access enters this address in the Slouchcat app."
       }
     },
     "backup": {
@@ -9071,7 +9075,7 @@
       "stepScan": "Tap “Scan QR code” and scan this code.",
       "stepType": "Enter the server address.",
       "stepSignIn": "Sign in with your e-mail address and your password.",
-      "iphone": "The app is for Android. On an iPhone you use Slouchcat in the browser.",
+      "iphone": "The app is for Android. On an iPhone or iPad you use Slouchcat in the browser.",
       "continue": "Continue to Slouchcat"
     }
   },
