@@ -1162,7 +1162,8 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 	ctx, cancel := afterCommit(ctx) // as afterSave: stored is stored, the jobs first
 	defer cancel()
 	s.list.touch()
-	s.removeLogos(ctx, removed) // before the logo job: a new channel may have the id of a removed one
+	// Before the logo job: a new channel may have the id of a removed one.
+	s.removeLogos(ctx, removed)
 	if out.Added > 0 { // «Danach» as after a sync: the programme sources, then the logos
 		s.afterSync(ctx, model.LiveSyncResult{Offered: out.Added})
 		s.queueLogos(ctx)

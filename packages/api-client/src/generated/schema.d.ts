@@ -8532,8 +8532,8 @@ export interface paths {
         /**
          * Map chosen channels to programme data before saving (contract 1.62.0)
          * @description Since contract 1.62.0 (concept 34, section 4.4). Works out what the next load would map, by the same
-         *     rules (section 13.3 of concept 31) and against all channels in television plus `refs`; nothing is
-         *     stored. Of several programme sources that carry a channel, the hit of `guideSourceId` counts; `pin`
+         *     rules (section 13.3 of concept 31) and against all channels in television plus `refs` and without
+         *     `removed`; nothing is stored. Of several programme sources that carry a channel, the hit of `guideSourceId` counts; `pin`
          *     then says that the browser has to send it as a mapping to `saveLiveLists`, since the load would not
          *     find it by itself.
          */
@@ -17755,6 +17755,12 @@ export interface components {
         /** @description Since contract 1.62.0 (concept 34). The body of `matchLiveEntries`. */
         LiveEntryMatchRequest: {
             refs: components["schemas"]["LiveEntryRef"][];
+            /**
+             * @description The channels the same change takes out of television, that is out of their last list. They no
+             *     longer count, so a name or an id they share with a channel of `refs` can be unique. Without it the
+             *     channels in television now count.
+             */
+            removed?: components["schemas"]["LiveEntryRef"][];
             /**
              * Format: int64
              * @description The programme source chosen; its hit counts before those of the others.
@@ -35446,8 +35452,8 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             /**
-             * @description A value is invalid (`validation_failed`): `refs` empty, invalid or more than 5000, `guideSourceId` no
-             *     programme source (`invalid_value`).
+             * @description A value is invalid (`validation_failed`): `refs` empty, invalid or more than 5000, `removed` invalid or
+             *     more than 5000, `guideSourceId` no programme source (`invalid_value`).
              */
             422: {
                 headers: {
