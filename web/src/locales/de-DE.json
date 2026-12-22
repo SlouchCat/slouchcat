@@ -475,6 +475,9 @@
       "invitations": {
         "revoke": {
           "done": "Einladung „{{note}}“ widerrufen."
+        },
+        "created": {
+          "addressFailed": "Die öffentliche Adresse ließ sich nicht laden. Prüfe den Link, bevor du ihn verschickst."
         }
       },
       "role": {
