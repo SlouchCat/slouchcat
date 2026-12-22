@@ -284,9 +284,17 @@ func (u *Updater) companionFile(p Project) (envFile, error) {
 // is missing or an unchanged one of any release: while it is not in the list no install keeps it up
 // to date. Its sha256 must be one the manifest names for it. A file with own changes stays, and so
 // does an existing one when the release cannot be read; plan.note says so. A missing file that
-// cannot be fetched or checked refuses the order.
+// cannot be fetched or checked refuses the order. A development build ("main-b87ac59", also
+// "1.61.0-12-gabc1234") has no release file to compare with: the file there is used as it is.
 func (u *Updater) fetchCompanionFile(ctx context.Context, plan *companionPlan) *refusal {
 	const name = updater.MulticastComposeFile
+	if !updater.ValidRelease(plan.version) {
+		if plan.file.exists {
+			return nil
+		}
+		return refuse(updater.CodeDeployFiles, "%s is missing, and the running version %q is not a release it could be fetched from; put the file next to the compose files",
+			name, truncate(plan.version, 80))
+	}
 	m, err := u.fetchManifest(ctx)
 	if err == nil {
 		sums := slices.Clone(m.DeployKnown[name])

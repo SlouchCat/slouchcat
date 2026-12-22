@@ -293,6 +293,9 @@ func (f *fakeDocker) verbs() []string {
 	return out
 }
 
+// branchVersion is the version of an image scripts/env/dev-deploy.sh builds from a branch.
+const branchVersion = "claude-multicast-einschalten-abc1234"
+
 // harness is one deploy folder with a manifest server and an updater.
 type harness struct {
 	t        *testing.T
@@ -532,6 +535,7 @@ func TestInstallRefusals(t *testing.T) {
 		{"not newer", func(h *harness) { h.manifest = `{"version":"1.15.0","image":"` + testImage + `"}` }, updater.CodeNotNewer},
 		{"older", func(h *harness) { h.manifest = `{"version":"1.14.0","image":"` + testImage + `"}` }, updater.CodeNotNewer},
 		{"dev build", func(h *harness) { h.fake.c.Labels[labelVersion] = "dev" }, updater.CodeNotNewer},
+		{"branch build", func(h *harness) { h.fake.c.Labels[labelVersion] = branchVersion }, updater.CodeNotNewer},
 		{"line break in version", func(h *harness) { h.manifest = `{"version":"1.16.0\nX=1","image":"` + testImage + `"}` }, updater.CodeManifestInvalid},
 		{"pre-release", func(h *harness) { h.manifest = `{"version":"1.16.0-rc.1","image":"` + testImage + `"}` }, updater.CodeManifestInvalid},
 		{"not json", func(h *harness) { h.manifest = `<html>` }, updater.CodeManifestInvalid},

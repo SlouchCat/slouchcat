@@ -605,6 +605,43 @@ func TestCompanionComposeFile(t *testing.T) {
 	}
 }
 
+// A development build has no release file: nothing is asked from the release server, and the compose
+// file there is used as it is. Its image is a local one without a registry digest.
+func TestCompanionDevelopmentBuild(t *testing.T) {
+	for _, version := range []string{branchVersion, "1.61.0-12-gabc1234"} {
+		for _, dir := range []updater.CompanionDirection{updater.CompanionOn, updater.CompanionOff} {
+			t.Run(version+" "+string(dir), func(t *testing.T) {
+				h := mcHarness(t, dir == updater.CompanionOff)
+				h.fake.c.Labels[labelVersion], h.fake.digests = version, nil
+				h.write("compose.multicast.yaml", mcOldCompose) // of an older release: would be replaced
+				h.start()
+				if o := h.switchTo(dir); o.Phase != updater.CompanionDone || o.Message != "" {
+					t.Errorf("order = %+v", o)
+				}
+				if got := h.readFile("compose.multicast.yaml"); got != mcOldCompose {
+					t.Errorf("compose.multicast.yaml = %q", got)
+				}
+				if n := h.hits.Load(); n != 0 {
+					t.Errorf("%d requests to the release server", n)
+				}
+			})
+		}
+		t.Run(version+" without the file", func(t *testing.T) {
+			h := mcHarness(t, false)
+			h.fake.c.Labels[labelVersion] = version
+			h.start()
+			status, o := h.order(updater.CompanionOn)
+			if status != http.StatusUnprocessableEntity || o.Code != updater.CodeDeployFiles ||
+				!strings.Contains(o.Message, "is missing, and the running version \""+version+"\" is not a release") {
+				t.Errorf("order = %d %+v", status, o)
+			}
+			if n := h.hits.Load(); n != 0 || h.readEnv() != mcEnvOff || len(h.steps()) != 0 {
+				t.Errorf("%d requests, .env = %q, compose calls %q", n, h.readEnv(), h.steps())
+			}
+		})
+	}
+}
+
 // An existing folder gets its mode again; what lies in it is left alone.
 func TestCompanionFolderThere(t *testing.T) {
 	h := mcHarness(t, false)
