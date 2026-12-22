@@ -1,7 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, queryOptions, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '@/api/client';
-import type { LiveChannelCheck } from '../queries';
+import { liveTvKeys, type LiveChannelCheck } from '../queries';
 import { checkChannel } from './channelCheck';
 import { listMembersQuery, type LiveListMember, liveListsQuery } from './queries';
 
@@ -33,11 +33,8 @@ export interface SignalChecks {
  * The first multicast channel of each list that can be received, each channel once if possible.
  * One that comes by unicast says nothing about the network released here.
  */
-async function channelsToCheck(
-  lists: readonly { id: number; name: string; count: number; first: LiveListMember[] }[],
-  sourceId: number,
-  membersOf: (groupId: number) => Promise<LiveListMember[]>,
-): Promise<ListCheck[]> {
+async function channelsToCheck(queryClient: QueryClient, sourceId: number): Promise<ListCheck[]> {
+  const { lists } = await queryClient.fetchQuery({ ...liveListsQuery, staleTime: 0 });
   const usable = (member: LiveListMember) =>
     member.sourceId === sourceId && member.multicast && member.enabled && !member.missing;
   const taken = new Set<number>();
@@ -47,7 +44,8 @@ async function channelsToCheck(
     let members = list.first.filter(usable);
     const isPart = list.count > list.first.length;
     if (isPart && !members.some((member) => !taken.has(member.channelId))) {
-      members = (await membersOf(list.id)).filter(usable);
+      const all = await queryClient.fetchQuery({ ...listMembersQuery(list.id), staleTime: 0 });
+      members = all.filter(usable);
     }
     const channel = members.find((member) => !taken.has(member.channelId));
     // A list whose only channels stand for others already needs no check of its own.
@@ -57,6 +55,14 @@ async function channelsToCheck(
   }
   return out;
 }
+
+/** The channels «Empfang prüfen» receives, for who asks later what became of them. */
+export const checkedChannelsQuery = (sourceId: number) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'lists', 'checked', sourceId],
+    queryFn: async ({ client }) =>
+      (await channelsToCheck(client, sourceId)).map(({ channel }) => channel.channelId),
+  });
 
 /** «Empfang prüfen»: one channel per list of the source, one after the other (4.5 point 4). */
 export function useSignalChecks(sourceId: number): SignalChecks {
@@ -82,11 +88,7 @@ export function useSignalChecks(sourceId: number): SignalChecks {
     setChecks([]);
     setError(null);
     const go = async () => {
-      const { lists } = await queryClient.fetchQuery({ ...liveListsQuery, staleTime: 0 });
-      signal.throwIfAborted();
-      const targets = await channelsToCheck(lists, sourceId, (groupId) =>
-        queryClient.fetchQuery({ ...listMembersQuery(groupId), staleTime: 0 }),
-      );
+      const targets = await channelsToCheck(queryClient, sourceId);
       signal.throwIfAborted();
       setChecks(targets);
       const mark = (groupId: number, next: Pick<ListCheck, 'state' | 'problem'>) =>

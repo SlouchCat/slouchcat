@@ -8579,7 +8579,10 @@
         "ready": "Alles ist gespeichert.",
         "handAfter": "Speichere zuerst. Mach danach auf dem Rechner die Schritte unten, dann prüft Slouchcat den Empfang.",
         "handNow": "Alles ist gespeichert. Mach jetzt auf dem Rechner die Schritte unten, dann prüft Slouchcat den Empfang.",
-        "details": "Details"
+        "details": "Details",
+        "checkingTitle": "Empfang wird geprüft",
+        "checkingHelp": "Slouchcat empfängt kurz einen Kanal aus jeder Kanalliste.",
+        "refusedPart": "Ein Teil der Netze ist abgelehnt: Kanäle von dort bleiben aus, bis du die Ablehnung unter Einstellungen aufhebst."
       },
       "setupDone": {
         "empty": "Noch keine Kanalliste mit Kanälen.",
@@ -8590,7 +8593,8 @@
         "overview": "Zur Übersicht",
         "grantNow": "Jetzt freigeben",
         "checkAgain": "Empfang nochmals prüfen",
-        "check": "Empfang prüfen"
+        "check": "Empfang prüfen",
+        "network": "Netzwerk ansehen"
       },
       "setup": {
         "title": "Kanäle hinzufügen",
@@ -8627,7 +8631,8 @@
           "finished": "Fertig",
           "done": "erledigt",
           "notNeeded": "nicht nötig",
-          "noGuide": "ohne Programm"
+          "noGuide": "ohne Programm",
+          "open": "noch offen"
         },
         "lists": {
           "title": "Fülle deine Kanallisten",
@@ -8653,7 +8658,11 @@
           "silentTitle": "Gespeichert, noch kein Empfang",
           "silentLead": "Deine Kanallisten stehen bereit, aber von den geprüften Kanälen kommt noch kein Bild.",
           "saved": "Deine Kanäle sind gespeichert",
-          "uncheckedLead": "Ob sie ankommen, ist noch nicht geprüft."
+          "uncheckedLead": "Ob sie ankommen, ist noch nicht geprüft.",
+          "refusedTitle": "Gespeichert, Netzwerk abgelehnt",
+          "refusedLead": "Die Netzwerk-Freigabe ist abgelehnt. Die Kanäle laufen erst, wenn du die Ablehnung aufhebst.",
+          "partlyTitle": "Fast geschafft",
+          "partlyLead": "Ein Teil der Netzwerk-Freigaben ist abgelehnt. Kanäle aus diesen Netzen bleiben aus."
         },
         "source": {
           "title": "Woher kommen deine Kanäle?",
@@ -8724,7 +8733,9 @@
           "lead": "Von hier kommen deine Kanäle.",
           "other": "Andere Quelle nehmen",
           "otherTitle": "Andere Quelle nehmen?",
-          "otherConfirm": "Verwerfen und neu beginnen"
+          "otherConfirm": "Verwerfen und neu beginnen",
+          "renameFailed": "Der neue Name der Quelle wurde nicht gespeichert",
+          "rename": "Name ändern"
         }
       },
       "lists": {

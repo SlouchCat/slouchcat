@@ -495,7 +495,6 @@ export function ListsEditor({
   );
 }
 
-/** The start without a list: suggestions with logos of channels that fit. */
 /** «Oder mit eigenem Namen», as long as there is something before the «oder». */
 function OwnNameTitle({ sourceId }: { sourceId: number }) {
   const { t } = useTranslation();
@@ -503,6 +502,7 @@ function OwnNameTitle({ sourceId }: { sourceId: number }) {
   return data && data.length > 0 ? <h3>{t('admin.tv.lists.ownName')}</h3> : null;
 }
 
+/** The start without a list: suggestions with logos of channels that fit. */
 function Suggested({
   source,
   info,

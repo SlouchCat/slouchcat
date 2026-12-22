@@ -71,6 +71,7 @@ const search = (all: readonly LiveEntryTile[]) => (call: Call) => {
     return json({ matching: hits.length, entries: [], refs: hits.map((one) => one.ref) });
   }
   return json({
+    total: all.length,
     matching: hits.length,
     entries: hits.slice(body.offset ?? 0),
     ...(body.offset ? {} : { groups: [{ id: 5, title: 'Sport', count: hits.length }] }),
@@ -541,6 +542,64 @@ describe('the draft of a source', () => {
       { name: 'Zu Hause' },
     ]);
     expect(of(calls, 'POST', '/admin/live/sources')).toHaveLength(0);
+  });
+
+  it('says that the new name was not stored when step 1 is left already', async () => {
+    let refuse: (answer: Response) => void = () => undefined;
+    const { user } = open(
+      {
+        'GET /admin/live/sources/7/setup': () => json(withArena),
+        'PATCH /admin/live/sources/7': () =>
+          new Promise<Response>((resolve) => {
+            refuse = resolve;
+          }),
+      },
+      '/admin/tv/quelle/7/einrichten?schritt=1',
+    );
+    const field = await screen.findByRole('textbox', { name: /^Name der Quelle/ });
+    await user.clear(field);
+    await user.type(field, 'Zu Hause');
+    // Leaving the field stores the name; the step is gone before the answer.
+    const steps = screen.getByRole('navigation', { name: 'Schritte' });
+    await user.click(within(steps).getByRole('button', { name: /Kanallisten/ }));
+    await screen.findByRole('button', { name: /^Arena 1/ });
+    refuse(problem(500, 'internal'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Der neue Name der Quelle wurde nicht gespeichert',
+    );
+    await user.click(screen.getByRole('button', { name: 'Name ändern' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Deine Quelle' })).toBeVisible();
+    expect(screen.queryByText('Der neue Name der Quelle wurde nicht gespeichert')).toBeNull();
+  });
+
+  it('says why there are fewer channels than the provider counts', async () => {
+    const { user } = open({
+      'GET /admin/live/sources': () =>
+        json({
+          sources: [source({ offer: { total: 5, offered: 5, newGroups: 0, newEntries: 0 } })],
+        }),
+      'GET /admin/live/sources/7/setup': () => json(withArena),
+    });
+    const merged = /^5 Einträge, 3 Kanäle: gleiche Kanäle in mehreren Qualitäten/;
+    expect(await screen.findByText(merged)).toBeVisible();
+    // Of a search it would be wrong: fewer hits are no merged qualities.
+    await user.type(screen.getByRole('searchbox'), 'Arena');
+    await waitFor(() => expect(screen.queryByText(merged)).toBeNull());
+    await user.click(await screen.findByRole('button', { name: 'Zurück' }));
+    await screen.findByRole('heading', { level: 2, name: 'Deine Quelle' });
+    expect(await screen.findByText(merged)).toBeVisible();
+  });
+
+  it('says nothing of merged qualities when both numbers are the same', async () => {
+    open({
+      'GET /admin/live/sources': () =>
+        json({
+          sources: [source({ offer: { total: 3, offered: 3, newGroups: 0, newEntries: 0 } })],
+        }),
+      'GET /admin/live/sources/7/setup': () => json(withArena),
+    });
+    await screen.findByRole('button', { name: /^Arena 1/ });
+    expect(screen.queryByText(/sind zusammengefasst/)).toBeNull();
   });
 
   it('leads back to step 1 by its mark in the steps as well', async () => {

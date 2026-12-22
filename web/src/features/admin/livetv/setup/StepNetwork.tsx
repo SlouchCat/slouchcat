@@ -166,6 +166,7 @@ function NetworkSteps({
     (grant) => grant.sourceId === sourceId && grant.kind === 'multicast',
   );
   const granted = decided.filter((grant) => grant.state === 'granted');
+  const isRefused = decided.length > granted.length;
   const hasMulticast = proposal !== undefined || granted.length > 0;
   const isOn = multicast?.companion === 'running';
   const needsCompanion = hasMulticast && multicast !== undefined && !isOn;
@@ -367,12 +368,19 @@ function NetworkSteps({
       refusedHere !== null ||
       (view?.failed != null && needsCompanion) ||
       checkState === 'failed' ||
-      (checkState === 'done' && !isGood));
+      // Lists without a channel to check miss nothing; a refused network does.
+      (checkState === 'done' && ((!isGood && checks.checks.length > 0) || isRefused)));
+  // Somebody looks in and everything is granted: it sets nothing up, it only receives.
+  const looksIn = !acted && !isSwitching && (checkState === 'running' || isReady);
 
   return (
     <>
-      {/* A check that starts because somebody looks in sets nothing up: the step keeps its title. */}
-      {isWorking && (acted || busy !== null || isSwitching) ? (
+      {looksIn && checkState !== 'done' && checkState !== 'failed' ? (
+        <StepHead
+          title={t('admin.tv.setupNetwork.checkingTitle')}
+          lead={t('admin.tv.setupNetwork.checkingHelp')}
+        />
+      ) : isWorking ? (
         <StepHead
           title={t('admin.tv.setupNetwork.working')}
           lead={t('admin.tv.setupNetwork.workingHelp')}
@@ -493,9 +501,13 @@ function NetworkSteps({
       />
       {move.error && <Notice tone="danger">{problemMessage(t, move.error)}</Notice>}
 
-      {!hasMulticast && saved && decided.length > 0 && (
+      {saved && isRefused && (
         <Notice tone="warning" live={false}>
-          {t('admin.tv.networkProblems.grant_missing')}
+          {t(
+            hasMulticast
+              ? 'admin.tv.setupNetwork.refusedPart'
+              : 'admin.tv.networkProblems.grant_missing',
+          )}
         </Notice>
       )}
       {local &&

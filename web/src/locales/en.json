@@ -8579,7 +8579,10 @@
         "ready": "Everything is saved.",
         "handAfter": "Save first. Then do the steps below on the computer, and Slouchcat checks the reception.",
         "handNow": "Everything is saved. Now do the steps below on the computer, and Slouchcat checks the reception.",
-        "details": "Details"
+        "details": "Details",
+        "checkingTitle": "Checking the reception",
+        "checkingHelp": "Slouchcat briefly receives one channel from each channel list.",
+        "refusedPart": "Some of the networks are refused: channels from there stay off until you lift the refusal under Settings."
       },
       "setupDone": {
         "empty": "No channel list with channels yet.",
@@ -8590,7 +8593,8 @@
         "overview": "To the overview",
         "grantNow": "Allow now",
         "checkAgain": "Check the reception again",
-        "check": "Check the reception"
+        "check": "Check the reception",
+        "network": "View network"
       },
       "setup": {
         "title": "Add channels",
@@ -8627,7 +8631,8 @@
           "finished": "Done",
           "done": "completed",
           "notNeeded": "not needed",
-          "noGuide": "without programme"
+          "noGuide": "without programme",
+          "open": "still open"
         },
         "lists": {
           "title": "Fill your channel lists",
@@ -8653,7 +8658,11 @@
           "silentTitle": "Saved, no reception yet",
           "silentLead": "Your channel lists are there, but the checked channels show no picture yet.",
           "saved": "Your channels are saved",
-          "uncheckedLead": "Whether they arrive has not been checked yet."
+          "uncheckedLead": "Whether they arrive has not been checked yet.",
+          "refusedTitle": "Saved, network refused",
+          "refusedLead": "The network grant is refused. The channels only play once you lift the refusal.",
+          "partlyTitle": "Almost done",
+          "partlyLead": "Some of the network grants are refused. Channels from these networks stay off."
         },
         "source": {
           "title": "Where do your channels come from?",
@@ -8724,7 +8733,9 @@
           "lead": "This is where your channels come from.",
           "other": "Take another source",
           "otherTitle": "Take another source?",
-          "otherConfirm": "Discard and start over"
+          "otherConfirm": "Discard and start over",
+          "renameFailed": "The new name of the source was not saved",
+          "rename": "Change name"
         }
       },
       "lists": {

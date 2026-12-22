@@ -24,14 +24,27 @@ interface StepDoneProps {
   groupIds: number[];
 }
 
-/** What the title says, and where the way on leads until a picture is sure to come. */
+/**
+ * What the title says, where the way on leads until a picture is sure to come, and what the steps
+ * say of the network when it is not done.
+ */
 const OUTCOMES = {
-  loading: { title: 'saved', lead: 'lead' },
+  loading: { title: 'saved', lead: 'lead', network: 'todo' },
   ready: { title: 'title', lead: 'lead' },
-  open: { title: 'openTitle', lead: 'openLead', action: 'grantNow' },
-  silent: { title: 'silentTitle', lead: 'silentLead', action: 'checkAgain' },
+  open: { title: 'openTitle', lead: 'openLead', action: 'grantNow', network: 'open' },
+  refused: {
+    title: 'refusedTitle',
+    lead: 'refusedLead',
+    action: 'network',
+    network: 'open',
+  },
+  partly: { title: 'partlyTitle', lead: 'partlyLead', action: 'network', network: 'open' },
+  silent: { title: 'silentTitle', lead: 'silentLead', action: 'checkAgain', network: 'open' },
   unchecked: { title: 'saved', lead: 'uncheckedLead', action: 'check' },
-} as const satisfies Record<Reception, { title: string; lead: string; action?: string }>;
+} as const satisfies Record<
+  Reception,
+  { title: string; lead: string; action?: string; network?: 'open' | 'todo' }
+>;
 
 /**
  * Step 5, «Fertig» (concept 34, 4.6): the lists as television has them now, with logos and what
@@ -55,6 +68,7 @@ export function StepDone({ sourceId, groupIds }: StepDoneProps) {
       <StepHead
         title={t(`admin.tv.setup.finished.${outcome.title}`)}
         lead={t(`admin.tv.setup.finished.${outcome.lead}`)}
+        network={'network' in outcome ? outcome.network : undefined}
       />
       {'action' in outcome && (
         <div className={styles.actions}>

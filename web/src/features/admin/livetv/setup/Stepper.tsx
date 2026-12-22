@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { Icon, VisuallyHidden } from '@/ui';
 import styles from './Setup.module.css';
 
-export type StepState = 'now' | 'done' | 'skip' | 'todo';
+/** `open`: passed, but something of it is still missing. */
+export type StepState = 'now' | 'done' | 'skip' | 'todo' | 'open';
 
 export interface StepEntry {
   label: string;

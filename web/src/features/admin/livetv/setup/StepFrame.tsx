@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { AdminPage } from '@/ui/aria';
 import { takeArrival } from './arrival';
 import styles from './Setup.module.css';
-import { Stepper, type StepEntry } from './Stepper';
+import { Stepper, type StepEntry, type StepState } from './Stepper';
 
 export type Step = 1 | 2 | 3 | 4 | 5;
 
@@ -23,10 +23,18 @@ interface Head {
   lead?: string;
 }
 
+interface OwnHead extends Head {
+  /** What the end knows of the step «Netzwerk» when it is not done: no mark that says it is. */
+  network?: Extract<StepState, 'open' | 'todo'>;
+}
+
+/** The place of «Netzwerk» in the steps. */
+const NETWORK = 3;
+
 interface FrameSlots {
   /** Where `StepFoot` puts the foot; null until the frame stands. */
   foot: HTMLElement | null;
-  setHead: (head: Head | null) => void;
+  setHead: (head: OwnHead | null) => void;
 }
 
 /** Null outside a frame: a step shown alone (a test) keeps its title and its foot itself. */
@@ -50,9 +58,21 @@ export function StepFrame({ step, steps, actions, title, lead, children }: StepF
   const titleId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
-  const [own, setHead] = useState<Head | null>(null);
+  const [own, setHead] = useState<OwnHead | null>(null);
   const slots = useMemo(() => ({ foot, setHead }), [foot]);
   const head = own ?? { title, lead };
+  const network = own?.network;
+  const marked = network
+    ? steps.map((entry, index) =>
+        index === NETWORK
+          ? {
+              ...entry,
+              state: network,
+              detail: network === 'open' ? t('admin.tv.setup.steps.open') : undefined,
+            }
+          : entry,
+      )
+    : steps;
   // Another step starts at its title: the button that led here is gone. A page opened from outside
   // begins at its top like every other page.
   const shown = useRef<Step | null>(null);
@@ -68,7 +88,7 @@ export function StepFrame({ step, steps, actions, title, lead, children }: StepF
     <AdminPage title={t('admin.tv.setup.title')} actions={actions} guided>
       <FrameContext value={slots}>
         <div className={styles.setup}>
-          <Stepper steps={steps} />
+          <Stepper steps={marked} />
           <section className={styles.body} aria-labelledby={titleId}>
             <div className={styles.title}>
               <h2 id={titleId} ref={heading} tabIndex={-1}>
@@ -86,13 +106,13 @@ export function StepFrame({ step, steps, actions, title, lead, children }: StepF
 }
 
 /** The title of a step whose state it names («Wird eingerichtet»), in place of the frame's. */
-export function StepHead({ title, lead }: Head) {
+export function StepHead({ title, lead, network }: OwnHead) {
   const setHead = use(FrameContext)?.setHead;
   useLayoutEffect(() => {
     if (!setHead) return undefined;
-    setHead({ title, lead });
+    setHead({ title, lead, network });
     return () => setHead(null);
-  }, [lead, setHead, title]);
+  }, [lead, network, setHead, title]);
   if (setHead) return null;
   return (
     <div className={styles.title}>

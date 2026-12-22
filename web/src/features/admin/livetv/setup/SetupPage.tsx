@@ -3,6 +3,7 @@ import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
+import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { useActiveSession } from '@/app/session';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
@@ -298,6 +299,7 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
   const [saved, setSaved] = useState<{ groupIds: number[]; next?: 4 | 5 } | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  const [renameFailure, setRenameFailure] = useState<unknown>(null);
   const [asking, setAsking] = useState(false);
   /** «Andere Quelle nehmen» discards as well, and starts over at step 1. */
   const [startsOver, setStartsOver] = useState(false);
@@ -532,6 +534,30 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
           {changesErrorText(t, problem)}
         </Notice>
       )}
+      {renameFailure !== null && (
+        <Notice
+          tone="danger"
+          title={t('admin.tv.setup.origin.renameFailed')}
+          actions={
+            step !== 1 &&
+            !saved && (
+              <AriaButton
+                variant="secondary"
+                size="sm"
+                isDisabled={saving}
+                onPress={() => {
+                  setRenameFailure(null);
+                  go(1);
+                }}
+              >
+                {t('admin.tv.setup.origin.rename')}
+              </AriaButton>
+            )
+          }
+        >
+          {problemMessage(t, renameFailure)}
+        </Notice>
+      )}
       {step === 1 && (
         <StepOrigin
           source={source}
@@ -540,6 +566,7 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
             setAsking(true);
           }}
           onNext={() => go(2)}
+          onRenameFailed={setRenameFailure}
         />
       )}
       {step === 2 && (

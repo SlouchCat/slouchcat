@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formErrors } from '@/api/errors';
 import { pagedListQuery } from '@/lib/pagedList';
@@ -15,13 +15,15 @@ interface StepOriginProps {
   /** «Andere Quelle nehmen»: the page asks, discards the draft and starts over. */
   onOther: () => void;
   onNext: () => void;
+  /** The new name was refused after this step was left, where nobody would see it any more. */
+  onRenameFailed: (error: unknown) => void;
 }
 
 /**
  * Step 1 once the source is stored: what it is, with its name to change. Its address may carry a
  * login, so it is not shown; another address is another source, and this one goes first.
  */
-export function StepOrigin({ source, onOther, onNext }: StepOriginProps) {
+export function StepOrigin({ source, onOther, onNext, onRenameFailed }: StepOriginProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const formId = useId();
@@ -30,6 +32,13 @@ export function StepOrigin({ source, onOther, onNext }: StepOriginProps) {
   const [isPending, setIsPending] = useState(false);
   /** The name on its way or stored last: leaving the field and «Weiter» ask only once. */
   const stored = useRef({ name: source.name, done: Promise.resolve(true) });
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const { data: tiles } = useQuery(pagedListQuery(tilesSource(source.id, {}), 0));
   const channels = tiles?.total;
   const entries = source.offer?.total ?? source.channelCount;
@@ -47,7 +56,8 @@ export function StepOrigin({ source, onOther, onNext }: StepOriginProps) {
       },
       (reason: unknown) => {
         stored.current = before;
-        setError(reason);
+        if (mounted.current) setError(reason);
+        else onRenameFailed(reason);
         return false;
       },
     );

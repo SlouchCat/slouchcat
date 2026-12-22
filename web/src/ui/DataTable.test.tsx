@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTable, type DataColumn } from './DataTable';
@@ -489,7 +489,11 @@ describe('a table wider than its frame', () => {
     );
     vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(600);
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(300);
-    render(<DataTable caption="Jobarten" columns={own} rows={rows} rowKey={(row) => row.id} />);
+    const table = (now: DataColumn<Job>[]) => (
+      <DataTable caption="Jobarten" columns={now} rows={rows} rowKey={(row) => row.id} />
+    );
+    const { rerender } = render(table(own));
+    return (now: DataColumn<Job>[]) => rerender(table(now));
   };
 
   it('is a stop of Tab with its name when nothing inside brings the keyboard there', async () => {
@@ -503,5 +507,14 @@ describe('a table wider than its frame', () => {
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'Starten Bibliotheksscan' })).toHaveFocus();
     expect(screen.queryByRole('group')).toBeNull();
+  });
+
+  it('takes the stop away and brings it back as the content changes, at the same size', async () => {
+    const show = wide(columns.slice(0, 2));
+    expect(screen.getByRole('group', { name: 'Jobarten' })).toBeVisible();
+    show(columns);
+    await waitFor(() => expect(screen.queryByRole('group')).toBeNull());
+    show(columns.slice(0, 2));
+    expect(await screen.findByRole('group', { name: 'Jobarten' })).toBeVisible();
   });
 });

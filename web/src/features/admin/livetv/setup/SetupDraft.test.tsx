@@ -335,7 +335,7 @@ describe('saving while the draft is stored', () => {
     await put.answer(json({ revision: 5 }));
     await screen.findByRole('heading', ready, polled);
     act(() => history.back());
-    await screen.findByRole('heading', { level: 2, name: 'Netzwerk freigeben' });
+    await screen.findByRole('heading', { level: 2, name: 'Empfang wird geprüft' });
     await screen.findByText('Arena 1');
     expect(screen.queryByRole('button', { name: /^Speichern/ })).toBeNull();
   });

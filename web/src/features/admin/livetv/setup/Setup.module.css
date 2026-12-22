@@ -272,7 +272,10 @@ button.step:focus-visible {
   .discard {
     display: none;
   }
+}
 
+/* Beside the sidebar a tablet has no more room for the foot than a phone. */
+@media (width <= 900px) {
   .foot {
     padding-block: var(--sc-space-2);
   }
@@ -297,6 +300,13 @@ button.step:focus-visible {
   .footButtons > button:last-child {
     flex: 1 0 auto;
     max-width: 100%;
+  }
+}
+
+/* Three buttons in one line under the words, also with the longest way on. */
+@media (600px < width <= 900px) {
+  .footButtons > button {
+    padding-inline: var(--sc-space-2);
   }
 }
 

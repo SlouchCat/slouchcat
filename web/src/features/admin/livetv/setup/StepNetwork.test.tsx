@@ -410,6 +410,7 @@ describe('the step «Netzwerk» (concept 34, 4.5)', () => {
     const user = setup();
     renderPart(<StepNetwork sourceId={ID} onDone={onDone} />);
     await waitFor(() => expect(order).toEqual(['check 11']));
+    expect(screen.getByRole('heading', { name: 'Empfang wird geprüft' })).toBeVisible();
     await advance(2_000);
     await waitFor(() => expect(order).toEqual(['check 11', 'check 12']));
     await advance(2_000);
@@ -417,6 +418,35 @@ describe('the step «Netzwerk» (concept 34, 4.5)', () => {
     expect(onDone).not.toHaveBeenCalled();
     await user.click(await button('Fertigstellen'));
     expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('misses nothing when an old grant has no channel to check in the lists', async () => {
+    const { onDone, order } = server({
+      setup: false,
+      proposals: [],
+      grants: [grant(1)],
+      lists: [list(1, 'Internet', [{ ...member(11, 'Eins'), multicast: false }])],
+    });
+    renderPart(<StepNetwork sourceId={ID} onDone={onDone} />);
+    expect(
+      await screen.findByRole('heading', { name: 'Dein Netzwerk ist eingerichtet' }),
+    ).toBeVisible();
+    expect(screen.queryByText('Fast geschafft')).toBeNull();
+    expect(screen.queryByRole('button', { name: /prüfen/ })).toBeNull();
+    expect(order).toEqual([]);
+  });
+
+  it('says that a part of the networks is refused, also when the checked channel arrives', async () => {
+    const { onDone } = server({
+      setup: false,
+      proposals: [],
+      grants: [grant(1), { ...grant(2), state: 'refused' }],
+      lists: [list(1, 'Schweiz', [member(11, 'Eins')])],
+    });
+    renderPart(<StepNetwork sourceId={ID} onDone={onDone} />);
+    await advance(2_000);
+    expect(await screen.findByRole('heading', { name: 'Fast geschafft' })).toBeVisible();
+    expect(screen.getByText(/^Ein Teil der Netze ist abgelehnt/)).toBeVisible();
   });
 
   it('saves only with «später freigeben»', async () => {

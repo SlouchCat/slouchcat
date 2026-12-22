@@ -259,14 +259,23 @@ function useScrollStop() {
   useEffect(() => {
     const frame = ref.current;
     if (!frame || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(() => {
-      // A pixel of rounding is no column.
-      const scrolls = frame.scrollWidth > frame.clientWidth + 1;
-      setNeedsStop(scrolls && frame.querySelector(CONTROLS) === null);
-    });
-    observer.observe(frame);
-    if (frame.firstElementChild) observer.observe(frame.firstElementChild);
-    return () => observer.disconnect();
+    const measure = () => {
+      // Controls first: with one inside, rows that come and go cost no layout. A pixel of rounding
+      // is no column.
+      setNeedsStop(
+        frame.querySelector(CONTROLS) === null && frame.scrollWidth > frame.clientWidth + 1,
+      );
+    };
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(frame);
+    if (frame.firstElementChild) sizes.observe(frame.firstElementChild);
+    // Other content may bring or take a control without another size.
+    const content = new MutationObserver(measure);
+    content.observe(frame, { childList: true, subtree: true });
+    return () => {
+      sizes.disconnect();
+      content.disconnect();
+    };
   }, []);
   return { ref, needsStop };
 }
