@@ -1,7 +1,7 @@
 # Konzept: Server teilen – die Handy-App per QR-Code einrichten
 
 - **Status: Fassung 2 (23. Dezember 2026), freigegeben von Marco am 23. Dezember 2026 («Konzept
-  freigeben»).** Noch kein Bauauftrag. Drei Weichen hat Marco am 22. Dezember 2026 über Rückfragen
+  freigeben»).** Bauauftrag am selben Tag («Jetzt bauen»). Drei Weichen hat Marco am 22. Dezember 2026 über Rückfragen
   entschieden (Abschnitt 9), O-1 bis O-3 mit der Freigabe nach Vorschlag (Abschnitt 10). Fassung 1 hat ein Kritiker gegen den Code gelesen (REVISE, kein Blocker, 5 Major,
   5 Minor); Fassung 2 arbeitet die Befunde ein (Abschnitt 12).
 - **Auslöser:** Marco am 22. Dezember 2026: «Ich möchte, wenn ich als Server Betreiber einen User auf

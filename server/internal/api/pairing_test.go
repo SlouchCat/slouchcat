@@ -241,3 +241,50 @@ func TestPushSubscriptionNeedsALivingSession(t *testing.T) {
 		t.Errorf("%d subscriptions stored for an ended session", n)
 	}
 }
+
+// getServerShare (concept 35) names the key of getHealth and the public address only when one is
+// set; every signed-in profile may read it, a TV's token may not, getHealth stays silent about it.
+func TestServerShareOverHTTP(t *testing.T) {
+	t.Parallel()
+	pf := newProfileFixture(t)
+	const path = BasePath + "/server/share"
+	pf.newBearerSession(t, "app", pf.f.P12, auth.AppDevicePhone)
+	pf.newBearerSession(t, "tv", pf.f.P18, auth.AppDeviceTV)
+
+	share := func() gen.ServerShare {
+		t.Helper()
+		rec := sendBearer(t, pf.h, http.MethodGet, path, "app", "", nil)
+		var out gen.ServerShare
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+			t.Fatalf("share: %d %s", rec.Code, rec.Body.String())
+		}
+		if strings.Contains(rec.Body.String(), "publicUrl") != (out.PublicUrl != nil) {
+			t.Errorf("publicUrl is empty instead of absent: %s", rec.Body.String())
+		}
+		return out
+	}
+	rec := sendBearer(t, pf.h, http.MethodGet, BasePath+"/healthz", "", "", nil)
+	var health gen.Health
+	if err := json.Unmarshal(rec.Body.Bytes(), &health); err != nil {
+		t.Fatal(err)
+	}
+	if got := share(); got.PublicUrl != nil || got.ServerKey == "" || got.ServerKey != health.ServerKey {
+		t.Errorf("without a public address: %+v, key of getHealth %q", got, health.ServerKey)
+	}
+	address := "https://media.example.org/"
+	if _, err := pf.admin.UpdateSettings(context.Background(), model.AdminSettingsUpdate{PublicURL: &address}); err != nil {
+		t.Fatal(err)
+	}
+	if got := share(); got.PublicUrl == nil || *got.PublicUrl != "https://media.example.org" {
+		t.Errorf("with a public address: %+v", got)
+	}
+	if rec := sendBearer(t, pf.h, http.MethodGet, BasePath+"/healthz", "", "", nil); strings.Contains(rec.Body.String(), "media.example.org") {
+		t.Errorf("getHealth names the public address: %s", rec.Body.String())
+	}
+	if rec := sendBearer(t, pf.h, http.MethodGet, path, "tv", "", nil); rec.Code != http.StatusForbidden || problemCode(t, rec) != "client_not_allowed" {
+		t.Errorf("a TV's token: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := sendBearer(t, pf.h, http.MethodGet, path, "", "", nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without a session: %d %s", rec.Code, rec.Body.String())
+	}
+}
