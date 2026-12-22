@@ -7719,7 +7719,7 @@ export interface paths {
          * Store the draft of a source that is not saved yet (contract 1.62.0)
          * @description Since contract 1.62.0 (concept 34, section 5.1). Replaces the draft; nothing comes into
          *     television. Entries a sync took away since stay in the draft and are left out by `saveLiveLists`.
-         *     Discarding the draft is `deleteLiveSource`.
+         *     Discarding the draft is `deleteLiveSource` with `onlySetup=true`.
          */
         put: operations["saveLiveSetup"];
         post?: never;
@@ -8121,7 +8121,8 @@ export interface paths {
          *     fetches the logo when the administration shows it, guarded like every logo (no network grant, no
          *     credentials, encoded anew), and keeps it in a cache of its own. An entry without a logo, a
          *     failed fetch (not repeated for an hour) and an unknown entry answer 404; the tile then shows
-         *     the name. The address of the logo never appears.
+         *     the name. The address of the logo never appears. The answer is `Cache-Control: private, no-cache`
+         *     with an `ETag`; a request with `If-None-Match` gets 304 while the logo is the same.
          */
         get: operations["getAdminLiveEntryLogo"];
         put?: never;
@@ -34740,6 +34741,13 @@ export interface operations {
                 content: {
                     "image/webp": string;
                 };
+            };
+            /** @description The logo did not change (`If-None-Match`). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
