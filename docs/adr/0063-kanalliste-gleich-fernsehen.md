@@ -22,7 +22,7 @@ ich Kanäle hinzufügen soll. Es ist mir zu kompliziert.»
 ## Entscheid
 
 1. **Eine Regel für alles, was gespeichert wird:** Was in einer Kanalliste liegt, ist im Fernsehen, was in keiner
-   liegt, ist es nicht. Eine Kanalliste ist eine Zeile in `live_groups`, ein Kanal im Fernsehen eine Zeile in
+   liegt, ist es nicht. Das gilt für jeden Weg, der Listen ändert, auch unter «Alle Kanäle». Eine Kanalliste ist eine Zeile in `live_groups`, ein Kanal im Fernsehen eine Zeile in
    `live_channels`. Zuschauer, Favoriten, Aufnahmen und Apps lesen dieselben Tabellen wie vorher.
 2. **Eine Operation speichert** (`saveLiveLists`), in einer Transaktion: Listen anlegen, umbenennen, ausblenden, ordnen
    und löschen, Kanäle hinein und heraus, Zuordnungen von Hand, Ende des Entwurfs. Mit `dryRun` nennt sie nur, was
@@ -54,8 +54,11 @@ ich Kanäle hinzufügen soll. Es ist mir zu kompliziert.»
 
 - **Bestehende Installationen:** Jede Gruppe ist mit ihren Kanälen eine Kanalliste. Kanäle ohne Gruppe bleiben sichtbar
   in «Alle»; die Verwaltung zeigt sie unter «Ohne Liste» und räumt nichts von selbst auf.
-- **Ausnahme von der Regel:** Die Sammelaktion unter «Alle Kanäle» kann einen Kanal aus einer Kanalliste nehmen, ohne ihn
-  aus dem Fernsehen zu nehmen. Er steht danach unter «Ohne Liste».
+- **Keine Ausnahme von der Regel:** Auch «Aus Kanalliste …» unter «Alle Kanäle» und die Kanallisten im Dialog eines Kanals
+  speichern über `saveLiveLists`, nach demselben Dialog «Was wegfällt». Wer dort die letzte Liste verliert, fällt aus dem
+  Fernsehen; der Kanal einer einzelnen Adresse ist danach ausgeschaltet. `updateLiveChannel` (`groupIds`) und
+  `updateLiveChannels` (`removeGroupId`) lehnen mit 422 `last_list` ab, was einem Kanal die letzte Liste nähme, und ändern
+  dann nichts. Kanäle, die schon vorher in keiner Liste lagen, bleiben unberührt.
 - **Nummern:** Neue Kanäle kommen hinter die letzte vergebene Nummer. Die Nummer der Quelle (`tvg-chno`) zählt nicht mehr.
 - **Vertrag 1.62.0:** Entfernt sind nur Operationen der Verwaltung (`x-visibility: admin`). Keine Operation mit
   `x-clients` ändert sich; die Apps laufen unverändert weiter.

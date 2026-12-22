@@ -381,7 +381,14 @@ Marco hat das Papier auf die Frage «Gibst du das Konzept mit allen fünf Empfeh
 - Ohne Schritt 4 heisst der Knopf bei «Ohne Programm» «Speichern und fertigstellen» und speichert sofort. Mit Schritt 4
   heisst er «Ohne Programm weiter» und führt dorthin.
 - `LiveEntryMapping` trägt im Entwurf den Namen des Programmkanals (`epgName`), damit nach dem Neuladen der Name statt der
-  Kennung dasteht.
+  Kennung dasteht. `pinned` kennzeichnet dort, was die Seite selbst festgehalten hat und niemand gewählt hat: Eine andere
+  Programmquelle verwirft nur diese Zuordnungen, alle von Hand bleiben. Beim Speichern der Listen zählen beide nicht.
+- Der Entwurf trägt eine Revision. Eine Änderung kurz vor dem Schliessen geht beim Verlassen der Seite noch hinaus.
+  Kommt die Seite aus dem Zwischenspeicher des Browsers zurück, liest sie den Stand neu. Hat ihn inzwischen jemand anders
+  geändert, sagt sie es und überschreibt nichts.
+- «Aus Kanalliste …» unter «Alle Kanäle» und die Kanallisten im Dialog eines Kanals folgen der Regel aus Abschnitt 1: Wer
+  dabei die letzte Kanalliste verliert, fällt nach dem Dialog «Was wegfällt» aus dem Fernsehen (eine einzelne Adresse ist
+  danach ausgeschaltet). Kanäle, die schon vorher in keiner Liste lagen, bleiben.
 - Ein ausgeschalteter Kanal ohne Liste geht beim Hineinlegen an; ein Kanal in einer Liste, der von Hand aus ist, bleibt
   aus (Entscheide des Koordinators).
 - Neue Kanäle bekommen immer die Nummer hinter der letzten (3, Punkt 9). Die Nummer der Quelle (`tvg-chno`) zählt nicht
