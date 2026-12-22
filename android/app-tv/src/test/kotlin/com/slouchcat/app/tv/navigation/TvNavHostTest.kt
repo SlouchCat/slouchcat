@@ -20,7 +20,6 @@ import androidx.navigation.toRoute
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.slouchcat.app.tv.TvGraph
-import com.slouchcat.core.session.MemoryRelaySettings
 import com.slouchcat.app.tv.settings.SettingsFeature
 import com.slouchcat.app.tv.shell.Label
 import com.slouchcat.app.tv.shell.RailEntry
@@ -54,10 +53,20 @@ import com.slouchcat.core.browse.testing.HTTPS_SERVER
 import com.slouchcat.core.browse.testing.PRIMARY
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.pairing.Redeemer
+import com.slouchcat.core.session.MemoryRelaySettings
 import com.slouchcat.core.session.ProbeResult
 import com.slouchcat.core.session.SessionState
 import com.slouchcat.core.session.StoredCredentials
 import com.slouchcat.core.strings.R
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 import org.junit.Assert.assertEquals
@@ -175,7 +184,7 @@ class TvNavHostTest {
 
     private fun show(graph: TvGraph) {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        compose.setContent { TvNavHost(graph, onExit = { exited++ }, clock = { now }) }
+        compose.setContent { com.slouchcat.app.tv.testing.WithoutImages { TvNavHost(graph, onExit = { exited++ }, clock = { now }) } }
         compose.waitUntil(5_000) { graph.session.state.value != SessionState.Loading }
         remote.settle()
         remote.settle()
@@ -353,6 +362,41 @@ class TvNavHostTest {
         compose.onNodeWithText(s(R.string.tv_shell_signedOut)).assertExists()
         // A 401 of an earlier epoch changes nothing.
         graph.sessionEvents.report(SessionEvent.SignedOut, -1)
+        remote.settle()
+        remote.assertFocused(s(R.string.tv_setup_phoneTitle))
+    }
+
+    /**
+     * A-4: whoever sees the new epoch first, the epoch opens on the state that came with it. The
+     * sign-out runs on another thread and stops right after the new epoch (an observer on that
+     * thread holds it); frames pass in between, then the state follows.
+     */
+    @Test
+    fun aNewEpochOpensOnTheStateThatCameWithIt() {
+        val graph = graph(signedIn = true)
+        show(graph)
+        remote.assertFocused("Eins")
+        val heldAtTheEpoch = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val watcher = CoroutineScope(Dispatchers.Unconfined).launch {
+            graph.session.epoch.drop(1).first()
+            heldAtTheEpoch.countDown()
+            release.await(5, TimeUnit.SECONDS)
+        }
+        val worker = thread { runBlocking { graph.session.signedOut() } }
+        try {
+            assertTrue("the sign-out reaches the new epoch", heldAtTheEpoch.await(5, TimeUnit.SECONDS))
+            remote.settle()
+            remote.settle()
+        } finally {
+            release.countDown()
+            worker.join(5_000)
+            watcher.cancel()
+        }
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            graph.session.state.value is SessionState.SignedOut
+        }
         remote.settle()
         remote.assertFocused(s(R.string.tv_setup_phoneTitle))
     }

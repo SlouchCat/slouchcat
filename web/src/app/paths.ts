@@ -19,6 +19,12 @@ export const tvGroupSearch = (group: TvGroup): { group?: number; favorites?: 1 }
 export const tvGroupOf = (search: { group?: number; favorites?: 1 }): TvGroup =>
   search.favorites === 1 ? TV_FAVORITES : search.group;
 
+/**
+ * A part of «Aufnahmen» besides «Fertig» (concept 32, 14.4), as `?view=` in the address; «Fertig»
+ * (`view=library` of listLiveRecordings) has none.
+ */
+export type TvRecordingsView = 'running' | 'upcoming' | 'rules';
+
 const tvQuery = (group: TvGroup): string[] =>
   group === undefined ? [] : [group === TV_FAVORITES ? 'favorites=1' : `group=${group}`];
 const tvHref = (path: string, parts: string[]) =>
@@ -83,6 +89,8 @@ export const paths = {
   adminTv: '/admin/tv',
   /** The tab «Quellen» of live TV in the administration. */
   adminTvSources: '/admin/tv?tab=quellen',
+  /** «Aufnahmen» of the TV administration (concept 32, 14.7). */
+  adminTvRecordings: '/admin/tv?tab=aufnahmen',
   /**
    * The channel list of one TV source (concept 31 package 14, 20.3.8); `q` starts it with the
    * channel search across all groups, `isNew` with the filter «Neu».
@@ -107,6 +115,20 @@ export const paths = {
   tvGuide: (group?: TvGroup) => tvHref('/tv', [...tvQuery(group), 'view=guide']),
   /** A channel in full screen; `group` is the ring of up and down (11.5). */
   tvChannel: (channelId: number, group?: TvGroup) => tvHref(`/tv/${channelId}`, tvQuery(group)),
+  /** «Aufnahmen» of the account (concept 32, 14.4); `view` the part shown, «Fertig» without. */
+  tvRecordings: (view?: TvRecordingsView) =>
+    tvHref('/tv/recordings', view === undefined ? [] : [`view=${view}`]),
+  /** The page of one recording (concept 32, 14.4): head, state, notes and its facts. */
+  tvRecording: (recordingId: string) => `/tv/recordings/${encodeURIComponent(recordingId)}`,
+  /**
+   * The playback of a recording in the player (concept 32, 14.5); `at` a start in ms (0: «Von
+   * Beginn ansehen»), else where the profile stopped.
+   */
+  tvRecordingPlay: (recordingId: string, at?: number) =>
+    `/tv/recordings/${encodeURIComponent(recordingId)}/play${at === undefined ? '' : `?at=${at}`}`,
+  /** The episodes of a series of the account (14.4, E-M6), by its `seriesKey` (V-2). */
+  tvRecordingSeries: (seriesKey: string) =>
+    `/tv/recordings/series/${encodeURIComponent(seriesKey)}`,
   /** A library with every title the active profile may see (concept 08). */
   library: (id: number) => `/libraries/${id}`,
   /** An audiobook series of a library with its volumes (concept 19 D4.3). */
@@ -143,6 +165,8 @@ export const paths = {
   adminAnnouncements: '/admin/announcements',
   /** Usage statistics; `days` picks the period (7, 30, 90 or 365, default 30). */
   adminStats: '/admin/stats',
+  /** The tab «Aufnahmen» of the statistics (concept 32, 16). */
+  adminStatsRecordings: '/admin/stats?tab=aufnahmen',
   adminBackup: '/admin/backup',
   /** System › Server (redesign, build plan 4): version, updates, restart, storage, server log. */
   adminServer: '/admin/server',

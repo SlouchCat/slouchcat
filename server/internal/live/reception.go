@@ -150,6 +150,22 @@ type reception struct {
 	// when it did (outside the lock).
 	quiet, pending bool
 	onRecover      func()
+	// The taps of recordings (concept 32 section 5.1, tap.go): taps counts them. A reception with a
+	// tap gives way to nobody, does not linger and, when its source stays disturbed after the ladder,
+	// holds on instead of ending (holdOn): parked while it waits for its next attempt, wake ends
+	// that wait early, and onPark tells the service the problem (outside the lock). mayTry, if not
+	// nil, is asked before the attempt that follows a wait of the hold (outside the lock); heldErr
+	// and heldWait are the error and the wait of the last hold, and heldErr marks a reception that
+	// held on once: its attempts while it runs for its taps alone, the one after a wait of the hold
+	// included, are those of a hold (attemptCtx). watched: a viewer attached at some time (untap).
+	taps     int
+	parked   bool
+	wake     chan struct{}
+	onPark   func(problem)
+	mayTry   func() bool
+	heldErr  error
+	heldWait time.Duration
+	watched  bool
 
 	// groups, if not nil (a multicast reception), counts the joined groups of the service and those
 	// that delivered since their join. joined, joinDelivered and delivered belong to the
@@ -244,6 +260,11 @@ func prepare(sl *slots, key loginKey, p purpose, src receiver, open opener, sc *
 // connection opened: the slot then gives the lock time a new start when it is given back.
 func gated(sl *slots, key loginKey, open opener, opened *atomic.Bool) opener {
 	return func(ctx context.Context) (io.ReadCloser, error) {
+		if ctx.Value(heldAttempt{}) != nil {
+			// The attempt of a reception that holds on for a recording teaches the login no lock
+			// time and gives the queue up to any other setup (concept 32, tap.go).
+			return sl.openHeld(ctx, key, open, opened)
+		}
 		done, err := sl.setup(ctx, key)
 		if err != nil {
 			return nil, err
@@ -282,8 +303,11 @@ func (rc *reception) attach() (*viewer, bool) {
 		return nil, false
 	}
 	rc.viewers++
+	rc.watched = true
 	rc.idleSince = time.Time{}
 	rc.quiet = false // a viewer gets the whole ladder and the normal lines (5.7)
+	// And at once, also of a reception that holds on for a recording (holdOn).
+	rc.resumeLocked()
 	rc.stopRejoinLocked()
 	return &viewer{r: rc.ring, release: rc.detach}, true
 }
@@ -295,7 +319,7 @@ func (rc *reception) attach() (*viewer, bool) {
 func (rc *reception) attachFeed() (*viewer, bool) {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
-	if rc.ending {
+	if rc.ending || rc.parked { // parked (holdOn): it does not receive, as one that ended disturbed
 		return nil, false
 	}
 	rc.viewers++
@@ -393,7 +417,7 @@ func (rc *reception) idleLocked(byServer bool) {
 	if rc.idleSince.IsZero() {
 		rc.idleSince = time.Now()
 	}
-	if rc.kept || rc.holds > 0 {
+	if rc.kept || rc.holds > 0 || rc.taps > 0 { // a recording holds it as well (concept 32, untap)
 		return
 	}
 	if rc.rejoin != nil {
@@ -411,7 +435,7 @@ func (rc *reception) idleLocked(byServer bool) {
 	rc.rejoin = time.AfterFunc(wait, func() {
 		rc.mu.Lock()
 		defer rc.mu.Unlock()
-		if rc.viewers == rc.feeds && rc.holds == 0 && !rc.kept {
+		if rc.viewers == rc.feeds && rc.holds == 0 && !rc.kept && rc.taps == 0 {
 			rc.stopLocked(endIdle)
 		}
 	})
@@ -435,11 +459,12 @@ func (rc *reception) isEnding() bool {
 // before lingering (1) before kept-warm receptions (2), the oldest first (since). ok is false
 // for a reception with a viewer, which never gives way, and for one that is ending. The viewers of
 // conversions (attachFeed) do not count: a reception read only by them lingers (rank 1) unless
-// it is kept or held.
+// it is kept or held. A reception with the tap of a recording never gives way either (concept 32,
+// K32-T-01).
 func (rc *reception) yieldRank() (rank int, since time.Time, ok bool) {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
-	if rc.viewers > rc.feeds || rc.ending {
+	if rc.viewers > rc.feeds || rc.taps > 0 || rc.ending {
 		return 0, time.Time{}, false
 	}
 	switch {
@@ -596,7 +621,7 @@ func (rc *reception) loop() error {
 	connected := false
 	fault := problemNone // the multicast fault of the last attempt (8.5)
 	for {
-		body, err := rc.open(rc.ctx)
+		body, err := rc.open(rc.attemptCtx())
 		if err == nil {
 			rc.opened.Store(true)
 			rc.joinGroup()
@@ -611,7 +636,12 @@ func (rc *reception) loop() error {
 		if limitRefusal(err) {
 			// The login learned its lock time (gated); the next setup waits for it.
 			if refusals++; refusals >= 2 {
-				return fmt.Errorf("%w: %w", errLimitRefused, err)
+				err = fmt.Errorf("%w: %w", errLimitRefused, err)
+				// With the tap of a recording it holds on: one attempt after the highest lock time.
+				if end := rc.holdOn(err, max(tapRetryEvery, lockMax)); end != nil {
+					return end
+				}
+				refusals, failures = 1, 0
 			}
 			continue
 		}
@@ -636,7 +666,16 @@ func (rc *reception) loop() error {
 			}
 		}
 		if final(err) || failures == len(rc.ladder()) {
-			return err
+			// With the tap of a recording it holds on after the ladder: one attempt every
+			// tapRetryEvery, never after a final problem (concept 32, K32-T-06).
+			if final(err) {
+				return err
+			}
+			if end := rc.holdOn(err, tapRetryEvery); end != nil {
+				return end
+			}
+			failures = 0
+			continue
 		}
 		fault = multicastFault(err)
 		rc.setState(stateRecovering, fault)

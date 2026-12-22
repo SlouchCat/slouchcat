@@ -69,6 +69,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slouchcat.core.api.generated.models.Quality
 import com.slouchcat.core.api.generated.models.Track
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.testTag
+import com.slouchcat.core.design.Badge
+import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.SlouchcatButton
 import com.slouchcat.core.design.SlouchcatIcon
@@ -149,14 +153,18 @@ fun PlayerScreen(
     initialSheet: PlayerSheet? = null,
     initialControls: Boolean = true,
     screenReader: Boolean = touchExploration(),
+    recording: RecordingChrome? = null,
 ) {
     val c = SlouchcatTheme.colors
+    // A recording's own problem (its refusal, its ended session) covers the picture like an error.
+    val problem = recording?.problem
+    val blocked = state.error != null || problem != null
     var controls by rememberSaveable { mutableStateOf(initialControls) }
     var sheet by rememberSaveable { mutableStateOf(initialSheet) }
     var wake by remember { mutableIntStateOf(0) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     var tap by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
-    val idle = !screenReader && state.playing && sheet == null && dragging == null && state.error == null && state.countdown == null
+    val idle = !screenReader && state.playing && sheet == null && dragging == null && !blocked && state.countdown == null
     LaunchedEffect(controls, wake, idle) {
         if (controls && idle) {
             delay(CONTROLS_HIDE_MS)
@@ -184,7 +192,7 @@ fun PlayerScreen(
                     // While the controls are hidden the picture is the one control: a screen reader
                     // finds it and brings them back.
                     .semantics {
-                        if (hidden && state.error == null) {
+                        if (hidden && !blocked) {
                             contentDescription = showLabel
                             onClick(label = showLabel) {
                                 controls = true
@@ -226,8 +234,11 @@ fun PlayerScreen(
         if (busy && state.error == null) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(48.dp), color = c.tx, strokeWidth = 3.dp)
         }
-        AnimatedVisibility(visible = (controls || !state.playing) && state.error == null, enter = fadeIn(), exit = fadeOut()) {
-            Controls(state, events, busy, dragging, onDrag = { dragging = it; poke() }, onSheet = { sheet = it; poke() }, thumbnail = thumbnail, poke = poke)
+        AnimatedVisibility(visible = (controls || !state.playing) && !blocked, enter = fadeIn(), exit = fadeOut()) {
+            Controls(state, events, busy, dragging, onDrag = { dragging = it; poke() }, onSheet = { sheet = it; poke() }, thumbnail = thumbnail, poke = poke, recording = recording)
+        }
+        if (recording?.running == true && (controls || !state.playing) && !blocked) {
+            RunningNote(recording, events, Modifier.align(Alignment.BottomStart))
         }
         val bottomGap = if (controls || !state.playing) 124.dp else 28.dp
         Column(
@@ -246,7 +257,7 @@ fun PlayerScreen(
                 SkipButton(stringResource(R.string.player_skipOutro), events::onSkipOutro)
             }
         }
-        state.error?.let { ErrorPicture(it, events) }
+        if (problem != null) ProblemPicture(problem, events) else state.error?.let { ErrorPicture(it, events) }
     }
     sheet?.let { open ->
         PlayerSheetHost(open, state, events, images, onClose = {
@@ -266,10 +277,11 @@ private fun Controls(
     onSheet: (PlayerSheet) -> Unit,
     thumbnail: @Composable (TrickplayTile, Modifier) -> Unit,
     poke: () -> Unit,
+    recording: RecordingChrome?,
 ) {
     PlayerFrame(
         top = { TopRow(state, events, onInfo = { onSheet(PlayerSheet.Info) }) },
-        bottom = { BottomBar(state, events, dragging, onDrag, onSheet, thumbnail) },
+        bottom = { BottomBar(state, events, dragging, onDrag, onSheet, thumbnail, recording) },
         center = if (busy) {
             null
         } else {
@@ -325,21 +337,34 @@ private fun BottomBar(
     onDrag: (Float?) -> Unit,
     onSheet: (PlayerSheet) -> Unit,
     thumbnail: @Composable (TrickplayTile, Modifier) -> Unit,
+    recording: RecordingChrome? = null,
 ) {
     val c = SlouchcatTheme.colors
     val duration = state.durationMs.coerceAtLeast(1)
     val shown = dragging?.let { (it * duration).toLong() } ?: state.positionMs
+    // A recording has no track list: its tools show only with something to choose; a running one plays at 1.0.
+    val tracks = recording == null
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(timecode(shown), style = SlouchcatType.label, color = c.tx2, modifier = Modifier.widthIn(min = 52.dp))
             SeekBar(state, dragging, onDrag, events, thumbnail, Modifier.weight(1f))
-            Text(stringResource(R.string.app_player_remaining, timecode(duration - shown)), style = SlouchcatType.label, color = c.tx2, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 52.dp))
+            // A running recording grows: its length so far instead of a remaining «−0:00» at the edge (H8 of the design review of 7b).
+            val end = if (recording?.running == true) timecode(duration) else stringResource(R.string.app_player_remaining, timecode(duration - shown))
+            Text(end, style = SlouchcatType.label, color = c.tx2, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 52.dp).then(if (recording != null) Modifier.testTag(RecordingPlayerKeys.END_TIME) else Modifier))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Tool(SlouchcatIcon.Audio, stringResource(R.string.player_tracks_audio), on = state.audio.firstOrNull()?.selected == false) { onSheet(PlayerSheet.Audio) }
-            Tool(SlouchcatIcon.Subs, stringResource(R.string.player_tracks_subtitles), on = !state.subtitlesOff) { onSheet(PlayerSheet.Subtitles) }
-            Tool(SlouchcatIcon.Hd, stringResource(R.string.player_settings_quality), on = state.qualities.any { it.current && it.quality != Quality.AUTO }) { onSheet(PlayerSheet.Quality) }
-            Tool(SlouchcatIcon.Speed, if (state.speed == 1f) stringResource(R.string.player_settings_speed) else speedLabel(state.speed), on = state.speed != 1f) { onSheet(PlayerSheet.Speed) }
+            if (tracks || state.audio.isNotEmpty()) {
+                Tool(SlouchcatIcon.Audio, stringResource(R.string.player_tracks_audio), on = state.audio.firstOrNull()?.selected == false) { onSheet(PlayerSheet.Audio) }
+            }
+            if (tracks || state.subtitles.isNotEmpty()) {
+                Tool(SlouchcatIcon.Subs, stringResource(R.string.player_tracks_subtitles), on = !state.subtitlesOff) { onSheet(PlayerSheet.Subtitles) }
+            }
+            if (tracks || state.qualities.isNotEmpty()) {
+                Tool(SlouchcatIcon.Hd, stringResource(R.string.player_settings_quality), on = state.qualities.any { it.current && it.quality != Quality.AUTO }) { onSheet(PlayerSheet.Quality) }
+            }
+            if (recording?.running != true) {
+                Tool(SlouchcatIcon.Speed, if (state.speed == 1f) stringResource(R.string.player_settings_speed) else speedLabel(state.speed), on = state.speed != 1f) { onSheet(PlayerSheet.Speed) }
+            }
             Spacer(Modifier.weight(1f))
             if (state.isEpisode) {
                 Tool(SlouchcatIcon.List, stringResource(R.string.app_player_episodes), on = false) {
@@ -508,7 +533,6 @@ private fun NextCard(countdown: com.slouchcat.core.player.Countdown, images: Ser
 /** The picture of an error: icon, title, text, «Erneut versuchen» where it helps, «Zurück». */
 @Composable
 private fun ErrorPicture(error: PlayerError, events: PlayerEvents) {
-    val c = SlouchcatTheme.colors
     val (title, body) = when (error) {
         PlayerError.NotFound -> stringResource(R.string.app_player_error_notFoundTitle) to stringResource(R.string.app_player_error_notFoundBody)
         PlayerError.WatchLimit -> stringResource(R.string.player_watchLimit_title) to stringResource(R.string.player_watchLimit_bodyUnknown)
@@ -525,6 +549,17 @@ private fun ErrorPicture(error: PlayerError, events: PlayerEvents) {
     val waits = (error is PlayerError.Busy && error.retrying) || (error is PlayerError.Network && error.retrying)
     val retry = error == PlayerError.StreamLimit || error == PlayerError.StoppedElsewhere || error == PlayerError.Failed ||
         (error is PlayerError.Network && !error.retrying) || (error is PlayerError.Busy && !error.retrying)
+    ErrorLayout(title, body, waits, retry, events)
+}
+
+/** The picture of a recording's own problem (B5), laid out like an error. */
+@Composable
+private fun ProblemPicture(problem: PlayerProblem, events: PlayerEvents) =
+    ErrorLayout(problem.title, problem.body, waits = false, retry = problem.retry, events = events, onRetry = problem.onRetry ?: events::onRetry)
+
+@Composable
+private fun ErrorLayout(title: String, body: String, waits: Boolean, retry: Boolean, events: PlayerEvents, onRetry: () -> Unit = events::onRetry) {
+    val c = SlouchcatTheme.colors
     Box(Modifier.fillMaxSize().background(c.scrim).windowInsetsPadding(WindowInsets.safeDrawing)) {
         SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.app_player_close), events::onBack, modifier = Modifier.padding(8.dp))
         Column(
@@ -544,9 +579,47 @@ private fun ErrorPicture(error: PlayerError, events: PlayerEvents) {
             Text(title, style = SlouchcatType.sheetTitle, color = c.tx, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
             Text(body, style = SlouchcatType.lede, color = c.tx2, textAlign = TextAlign.Center)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (retry) SlouchcatButton(stringResource(R.string.app_state_retry), onClick = events::onRetry)
+                if (retry) SlouchcatButton(stringResource(R.string.app_state_retry), onClick = onRetry)
                 SlouchcatButton(stringResource(R.string.common_back), onClick = events::onBack, kind = ButtonKind.Ghost)
             }
+        }
+    }
+}
+
+/**
+ * «Laufende Aufnahme» (concept 32, 11.3; web `growth.note`): the word with the dot, when it ends,
+ * the sentence about seeking and «Zum aufgezeichneten Ende» (to the length recorded so far).
+ */
+@Composable
+private fun RunningNote(recording: RecordingChrome, events: PlayerEvents, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    Column(
+        modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(start = 24.dp, bottom = 124.dp)
+            .widthIn(max = 420.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(c.scrim)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Badge(stringResource(R.string.liveTv_recordings_player_running), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record)
+        val until = recording.recordedUntil
+        when {
+            // «aufgezeichnet bis 20:47 · geplant bis 21:30» (H8 of the design review of 7b).
+            until != null && recording.endsAt != null -> Text(stringResource(R.string.liveTv_recordings_player_recordedUntil, until, recording.endsAt), style = SlouchcatType.caption, color = c.tx, modifier = Modifier.testTag(RecordingPlayerKeys.RECORDED_UNTIL))
+            recording.endsAt != null -> Text(stringResource(R.string.liveTv_recordings_player_endsAt, recording.endsAt), style = SlouchcatType.caption, color = c.tx)
+        }
+        Text(stringResource(R.string.liveTv_recordings_player_runningNote), style = SlouchcatType.caption, color = c.tx2)
+        // Not within 30 s of the end recorded so far (H-3, web `TO_END_GAP_MS`); it shows with the controls only.
+        recording.toEndMs?.let { end ->
+            SlouchcatButton(
+                stringResource(R.string.liveTv_recordings_player_toEnd),
+                onClick = { events.onSeekTo(end) },
+                kind = ButtonKind.Secondary,
+                small = true,
+                modifier = Modifier.heightIn(min = 48.dp).testTag(RecordingPlayerKeys.TO_END),
+            )
         }
     }
 }

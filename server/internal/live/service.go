@@ -139,6 +139,7 @@ type Service struct {
 	// (a socket does not block durably under testing/synctest).
 	testMulticast func(j companion.Join) receiver
 	own           []netip.Prefix
+	silent        atomic.Bool                    // the multicast companion did not answer Multicast last time
 	home          atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
 	homeNets      atomic.Pointer[[]netip.Prefix] // the networks of the home network of the settings (8.6)
 	untrusted     proxySeen                      // requests through a proxy that is not trusted (8.6)
@@ -146,6 +147,14 @@ type Service struct {
 	// nowNext is the table of now and next in memory (13.4); suggest the guide suggestions of the
 	// last programme load by channel (13.3 rule 3).
 	nowNext atomic.Pointer[nowNext]
+	// lastStarts is the start of the latest programme of each mapped channel (UnixMilli), read with
+	// nowNext; the guide takes dataUntil from it (decision E-M24).
+	lastStarts atomic.Pointer[map[int64]int64]
+	// spans are the stretches of each mapped channel with programmes, read with lastStarts; the
+	// guide takes its gaps from them.
+	spans atomic.Pointer[map[int64][]span]
+	// refreshMu lets one refresh of the two tables run at a time (read and store).
+	refreshMu sync.Mutex
 	// list is the channel list of the source read last (sourcelist.go); guideProg how far the
 	// download of each programme source is («Unterwegs»).
 	list      sourceListCache
@@ -167,6 +176,8 @@ type Service struct {
 	// guideFail is the class of the last failed load of each programme source and the first
 	// failed load after the last good one (13.2), guarded by mu; in memory only.
 	guideFail map[int64]guideFailure
+	// guideHook is the hook after every programme load (guidehook.go, concept 32 K32-T-28).
+	guideHook guideHook
 
 	// reloadMu makes each reload one step from the database read to the apply, so an older
 	// snapshot can never replace a newer one.
@@ -191,11 +202,15 @@ type Service struct {
 	// fields groups_open and groups_delivering of a reception's problem lines).
 	groups groupCounts
 
-	vmu     sync.Mutex
-	seq     int64 // order of the fetches (the oldest of a session ends first)
-	probes  probeLimiters
-	players players
-	viewers map[*watcher]struct{}
+	vmu sync.Mutex
+	// extraStreams counts the streams outside live TV a profile and its account run now (the
+	// playback of the recordings, concept 32 K32-S-07); nil = none (OnExtraStreams). Guarded by xmu.
+	xmu          sync.Mutex
+	extraStreams func(profileID, accountID int64) (profile, account int)
+	seq          int64 // order of the fetches (the oldest of a session ends first)
+	probes       probeLimiters
+	players      players
+	viewers      map[*watcher]struct{}
 
 	// cmu guards counts, the operating counters by channel (17.3); checks are the channels
 	// «Sender prüfen» waits for a free slot for (plan B.28), in memory only.
@@ -223,6 +238,22 @@ type Service struct {
 	loopDone   chan struct{}
 	// bg are the stores the data path starts in the background (learned formats); Stop waits.
 	bg sync.WaitGroup
+
+	// loaded is set once Start loaded the catalog: before it a recording does not take a channel
+	// that is missing as gone (concept 32 section 5.4).
+	loaded atomic.Bool
+	// tmu guards what the taps of recordings add (tap.go): who gets the hint «Platz verfügbar»
+	// (slotSubs), when its last cause was and the timer that sends it (hintAt, hintTimer), the timer
+	// of the hint at the end of the hold after a start (holdTimer, only while somebody listens), the
+	// starts of viewers under way per bound login (starting) and the bound logins for whose starts
+	// a recording was refused (startRefused). No other lock is taken while it is held.
+	tmu          sync.Mutex
+	slotSubs     map[chan<- struct{}]struct{}
+	hintAt       time.Time
+	hintTimer    *time.Timer
+	holdTimer    *time.Timer
+	starting     map[loginKey]int
+	startRefused map[loginKey]bool
 }
 
 // sourceRT is the runtime part of a source: the problem its last reception ended with, and when
@@ -252,6 +283,7 @@ func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service 
 	s.own = own
 	s.slots = newSlots()
 	s.slots.learned = s.storeLock
+	s.slots.freed = s.slotHint
 	s.cat.Store(&catalog{byID: map[int64]*channel{}})
 	return s
 }
@@ -270,6 +302,7 @@ func (s *Service) Start(ctx context.Context) error {
 	if err := s.reload(ctx); err != nil {
 		return err
 	}
+	s.loaded.Store(true)
 	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	s.loopCancel, s.loopDone = cancel, make(chan struct{})
 	go s.loop(lctx)
@@ -315,6 +348,9 @@ func (s *Service) stop() {
 		<-rc.done
 	}
 	s.bg.Wait()
+	if !s.guideHook.stop(guideHookWait) {
+		s.log.Warn("live guide hook still running at stop")
+	}
 	s.stopFlush(context.Background())
 }
 

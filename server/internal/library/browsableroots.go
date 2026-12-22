@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	recstore "github.com/slouchcat/slouchcat/server/internal/recording/store"
 	"github.com/slouchcat/slouchcat/server/internal/store/appq"
 )
 
@@ -15,6 +16,17 @@ import (
 // API answers 422 library_path_invalid as for every other bad path; the wizard tells the two
 // apart to name the real reason (admin.CheckSetupPath, problem not_browsable).
 var ErrNotBrowsable = fmt.Errorf("%w: below no browsable root", model.ErrLibraryPathInvalid)
+
+// ErrRecordingFolder is the reason of model.ErrLibraryPathInvalid when a new library folder lies
+// in, equals or lies above the recording folder (concept 32, K32-S-01 check 3): a recording never
+// becomes a title of a library.
+var ErrRecordingFolder = fmt.Errorf("%w: in or above the recording folder", model.ErrLibraryPathInvalid)
+
+// WithRecordingFolder sets the function that names the recording folder (package recording); a new
+// library folder must be neither equal to, inside nor above it.
+func WithRecordingFolder(folder func(context.Context) (string, bool, error)) Option {
+	return func(s *Service) { s.recordingFolder = folder }
+}
 
 // WithBrowseRoots sets the directories a new library folder must lie below
 // (SLOUCHCAT_BROWSE_ROOTS, idea 02, E4). An empty list switches the rule off: an installation
@@ -47,7 +59,26 @@ func (s *Service) ValidateNewRoot(ctx context.Context, path string) error {
 	if err := s.checkBrowsable(ctx, filepath.Clean(path)); err != nil {
 		return err
 	}
+	if err := s.checkRecordingFolder(ctx, filepath.Clean(path)); err != nil {
+		return err
+	}
 	return ValidateDir(path)
+}
+
+// checkRecordingFolder refuses a path that is equal to, inside or above the recording folder,
+// lexically and with symlinks resolved (recstore.Related).
+func (s *Service) checkRecordingFolder(ctx context.Context, path string) error {
+	if s.recordingFolder == nil {
+		return nil
+	}
+	folder, ok, err := s.recordingFolder(ctx)
+	if err != nil {
+		return fmt.Errorf("recording folder: %w", err)
+	}
+	if ok && recstore.Related(path, folder) {
+		return ErrRecordingFolder
+	}
+	return nil
 }
 
 // checkBrowsable runs the two passes of E14 on an absolute, cleaned path. A path that fails both

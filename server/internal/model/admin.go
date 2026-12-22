@@ -37,10 +37,12 @@ var (
 	ErrUpdateRunning         = errors.New("update running")               // 409 update_running (concept 15 P-8)
 	ErrUpdaterUnavailable    = errors.New("updater unavailable")          // 503 updater_unavailable (concept 15 P-8)
 	ErrUpdateRefused         = errors.New("update refused")               // 422 with the updater's code (see UpdateRefusedError)
+	ErrCompanionSwitching    = errors.New("companion switching")          // 409 companion_switching (concept 33)
+	ErrUpdaterOutdated       = errors.New("updater outdated")             // 503 updater_outdated (concept 33)
 )
 
 // UpdateRefusedError is ErrUpdateRefused with the reason the updater companion gave before it
-// changed anything (Code, for example "not_newer"; Message, its English explanation without a
+// changed anything, for an install or an order for the multicast companion (Code, for example "not_newer"; Message, its English explanation without a
 // secret); errors.Is(err, ErrUpdateRefused) holds.
 type UpdateRefusedError struct {
 	Code    string
@@ -745,6 +747,9 @@ type Stats struct {
 	WatchTimeByQuarterHour []int64
 	TimeWindowDays         int
 	TimeZone               string // IANA name
+	// Recordings is the section «Aufnahmen» (concept 32 section 16); nil without the recording
+	// service.
+	Recordings *RecordingStats
 }
 
 // StatsQuarterHours is the length of Stats.WatchTimeByQuarterHour: 7 days of 96 quarter hours.

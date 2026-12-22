@@ -179,3 +179,82 @@ test('an entry about a wish: its context, the title when the profile sees it, el
   await expect(declined.getByText('Dein Wunsch wurde abgelehnt')).toBeVisible();
   await expect(page.locator('#content')).not.toContainText('{{');
 });
+
+// Concept 32 (14.8): an entry about a recording leads to the page of the recording, by keyboard
+// (hint 15 of the final review). The e2e server records nothing, so the inbox and the recording
+// come from page.route; the page and its links are the real ones.
+test.describe('an entry about a recording', () => {
+  // The answers come from page.route; requests through the service worker would pass it by.
+  test.use({ serviceWorkers: 'block' });
+
+  test('leads to the recording by keyboard: arrows, Enter, back @keyboard', async ({ page }) => {
+    const now = new Date();
+    const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000).toISOString();
+    const recording = {
+      id: 'e2e-rec-failed',
+      kind: 'single',
+      state: 'failed',
+      reason: 'source_failed',
+      channelName: 'E2E Eins',
+      start: at(-120),
+      end: at(-60),
+      windowStart: at(-125),
+      windowEnd: at(-55),
+      sizeBytes: 0,
+      missingSeconds: 0,
+      seams: 0,
+      notRunHere: false,
+      canEdit: true,
+      programme: { title: 'E2E Bergfilm', start: at(-120), end: at(-60) },
+    };
+    const entries = [
+      { id: 9911, kind: 'recording_failed', createdAt: at(-50), recordingId: recording.id },
+    ];
+    await page.route(/\/api\/v1\/notifications(\?.*)?$/, (route) =>
+      route.fulfill({
+        json: { notifications: entries, total: 1, unread: 1, offset: 0, limit: 50 },
+      }),
+    );
+    await page.route(/\/api\/v1\/notifications\/\d+\/read$/, (route) =>
+      route.fulfill({ status: 204 }),
+    );
+    await page.route(
+      (url) => url.pathname === `/api/v1/live/recordings/${recording.id}`,
+      (route) => route.fulfill({ json: recording }),
+    );
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/recordings/storage',
+      (route) =>
+        route.fulfill({
+          json: {
+            usedBytes: 0,
+            quotaBytes: 50 * 2 ** 30,
+            availableBytes: 50 * 2 ** 30,
+            level: 'ok',
+            state: 'ok',
+          },
+        }),
+    );
+
+    await page.goto('/notifications');
+    const entry = inbox(page).getByRole('link', { name: /^Ungelesen: Aufnahme fehlgeschlagen/ });
+    await expect(entry).toContainText('E2E Bergfilm · E2E Eins');
+    await expect(entry).toHaveAttribute('href', `/tv/recordings/${recording.id}`);
+
+    // The first arrow lands on the entry; Enter opens the page of the recording.
+    await resetFocus(page);
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, entry);
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/tv/recordings/${recording.id}$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'E2E Bergfilm' })).toBeVisible();
+    await expectNoFocusTrap(page);
+
+    // Back returns to the inbox.
+    await resetFocus(page);
+    await page.keyboard.press('Backspace');
+    await expect(page).toHaveURL(/\/notifications$/);
+    await expect(entry).toBeVisible();
+  });
+});

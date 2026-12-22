@@ -29,7 +29,11 @@ enum class PushChannel(val id: String) {
     ;
 
     companion object {
-        /** By the path the server links to: an episode, a wish, «Meine Geräte», everything else. */
+        /**
+         * By the path the server links to: an episode, a wish, «Meine Geräte», everything else. A
+         * recording that failed or stayed incomplete (`/tv/recordings`, concept 32, 15) is a message
+         * of the server: «Allgemein» (the texts have no channel of its own).
+         */
         fun of(path: String?): PushChannel = when {
             path == null -> General
             path.startsWith("/wishes") || path.startsWith("/titles/") -> Wishes

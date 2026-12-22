@@ -73,6 +73,7 @@ import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.session.SessionState
 import com.slouchcat.core.strings.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -104,7 +105,8 @@ fun TvNavHost(graph: TvGraph, onExit: () -> Unit, clock: () -> Long = SystemCloc
                     SessionEvent.AppTooOld -> tooOld = true
                     // A 401 of a request of an earlier epoch changes nothing.
                     SessionEvent.SignedOut -> if (reported.epoch == graph.session.epoch.value) {
-                        scope.launch {
+                        // On the main thread, also after the writes on IO inside (A-4).
+                        scope.launch(Dispatchers.Main.immediate) {
                             graph.sessionActions.sessionLost()
                             graph.toasts.show(R.string.tv_shell_signedOut)
                         }
@@ -115,7 +117,8 @@ fun TvNavHost(graph: TvGraph, onExit: () -> Unit, clock: () -> Long = SystemCloc
         TvScreenHost {
             key(epoch) {
                 val nav = rememberNavController()
-                val start = remember { startOf(state, graph) }
+                // The state as the session holds it now: the collected one may still be the old one (A-4).
+                val start = remember { startOf(graph.session.state.value, graph) }
                 val selected = rememberSaveable { mutableStateOf<String?>(null) }
                 val libraries by graph.librariesSource.libraries.collectAsStateWithLifecycle()
                 val all = if (profile == null) emptyList() else (libraries as? Loadable.Ready)?.value.orEmpty().let(graph.registry::mediaEntries)

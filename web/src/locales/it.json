@@ -814,7 +814,8 @@
     "wishesLabel_one": "{{name}}, {{count}} desiderio aperto",
     "wishesLabel_many": "{{name}}, {{count}} di desideri aperti",
     "wishesLabel_other": "{{name}}, {{count}} desideri aperti",
-    "liveTv": "TV"
+    "liveTv": "TV",
+    "liveTvRecordings": "Registrazioni"
   },
   "system": {
     "server": {
@@ -1033,7 +1034,39 @@
       "account_expired": "L’accesso presso il fornitore è scaduto.",
       "not_syncable": "Questa sorgente non può essere sincronizzata.",
       "number_taken": "Questo numero è già usato da un altro canale.",
-      "keep_warm_exceeds_slots": "Non si possono tenere pronti così tanti canali: gli slot di ricezione non bastano."
+      "keep_warm_exceeds_slots": "Non si possono tenere pronti così tanti canali: gli slot di ricezione non bastano.",
+      "recording_quota_reached": "La quota di registrazione dell’account è esaurita. Le registrazioni riprenderanno solo quando ci sarà di nuovo spazio.",
+      "recording_storage_unavailable": "La cartella delle registrazioni non è disponibile al momento. Non è possibile registrare.",
+      "recording_active": "La registrazione è ancora in corso. Interrompila prima di eliminarla.",
+      "recording_not_playable": "Impossibile riprodurre questa registrazione.",
+      "programme_changed": "Questo programma non è più presente nei dati della guida.",
+      "recording_not_yours": "Solo il profilo che ha creato la registrazione e il profilo principale possono modificarla.",
+      "programme_too_long": "Una registrazione dura al massimo 12 ore.",
+      "recording_folder_invalid": "Questa cartella non può essere usata come cartella delle registrazioni.",
+      "companion_switching": "Il servizio ausiliario multicast è in fase di attivazione o disattivazione, oppure lo è appena stato. Tra poco sarà di nuovo possibile.",
+      "updater_unavailable": "L’updater non risponde.",
+      "updater_outdated": "L’updater non è aggiornato e non conosce ancora questo comando."
+    },
+    "companion": {
+      "already_on": "Il servizio ausiliario multicast è già attivo.",
+      "already_off": "Il servizio ausiliario multicast è già disattivato.",
+      "busy": "L’updater è ancora occupato. Tra circa un minuto potrai di nuovo attivare o disattivare il servizio qui.",
+      "no_compose_labels": "Slouchcat non è stato avviato con Docker Compose, quindi l’updater non può attivare o disattivare il servizio ausiliario multicast. La guida spiega come configurarlo.",
+      "outside_deploy_dir": "Un file Compose o il file .env di Slouchcat si trova fuori da SLOUCHCAT_DEPLOY_DIR.",
+      "compose_file_not_in_env": "In .env manca la riga COMPOSE_FILE. Senza di essa, il prossimo docker compose up farebbe perdere di nuovo il servizio ausiliario multicast.",
+      "compose_file_unsupported": "La riga COMPOSE_FILE in .env non è un semplice elenco di nomi di file separati da due punti, quindi l’updater non la modifica.",
+      "compose_file_mismatch": "La riga COMPOSE_FILE in .env indica file diversi da quelli con cui Slouchcat è in esecuzione. Inserisci lì esattamente i file in uso. Poi potrai attivare o disattivare il servizio qui.",
+      "env_drift": "Con le indicazioni di .env e dei file Compose, un riavvio avvierebbe un’altra versione di Slouchcat. Inserisci in .env, alla voce SLOUCHCAT_VERSION, la versione in esecuzione. Poi potrai attivare o disattivare il servizio qui.",
+      "container_name_taken": "Un altro container si chiama già slouchcat-multicast. Rimuovilo o rinominalo. Poi potrai attivare o disattivare il servizio qui.",
+      "deploy_files": "Non è stato possibile fornire compose.multicast.yaml o la cartella multicast.",
+      "companion_refused": "L’updater ha rifiutato e ha indicato un motivo che Slouchcat non sa leggere.",
+      "probe_failed": "Docker Compose non accetta i file Compose modificati.",
+      "companion_not_running": "Il servizio ausiliario multicast si è subito fermato di nuovo. Spesso l’interfaccia in SLOUCHCAT_MULTICAST_INTERFACES è sbagliata.",
+      "command_failed": "Un comando Docker non è riuscito.",
+      "unhealthy": "Dopo il riavvio Slouchcat non è tornato in buono stato.",
+      "rollback_failed": "Anche il ritorno allo stato precedente non è riuscito. Sull’host controlla con docker compose ps che cosa è in esecuzione.",
+      "interrupted": "L’updater è stato interrotto a metà del comando.",
+      "other": "L’updater non ha indicato alcun motivo."
     },
     "field": {
       "required": "Obbligatorio.",
@@ -1066,7 +1099,9 @@
       "not_own": "Si può modificare solo per le stazioni personali.",
       "not_matched": "Questo audiolibro non è associato a una fonte.",
       "not_found": "Questa voce non esiste presso la fonte.",
-      "seerr_url_invalid": "Inserisci un indirizzo con http:// o https://, senza utente, password, query o frammento."
+      "seerr_url_invalid": "Inserisci un indirizzo con http:// o https://, senza utente, password, query o frammento.",
+      "planned_limit_reached": "L’account ha già 500 registrazioni programmate. Non ne sono possibili altre.",
+      "rule_limit_reached": "L’account ha già 100 regole per serie. Non ne sono possibili altre."
     }
   },
   "setup": {
@@ -1319,7 +1354,8 @@
       "inLibrary": "Appartiene alla libreria {{name}}",
       "folder": "Cartella",
       "goTo": "Vai a",
-      "notUnderRoot": "Questo percorso non si trova in nessuna cartella sfogliabile, quindi l’elenco resta dov’è. «OK» lo applica comunque: se è valido lo decide il server all’invio del modulo. Le cartelle sfogliabili si impostano con {{name}}."
+      "notUnderRoot": "Questo percorso non si trova in nessuna cartella sfogliabile, quindi l’elenco resta dov’è. «OK» lo applica comunque: se è valido lo decide il server all’invio del modulo. Le cartelle sfogliabili si impostano con {{name}}.",
+      "notUnderSource": "Questo percorso non si trova sotto nessuna cartella condivisa. Scegli una cartella sotto una delle radici di {{name}}."
     },
     "provider": {
       "tmdb": "TMDB",
@@ -1742,7 +1778,9 @@
     "seconds": "{{seconds}} s",
     "or": " o ",
     "listSeparator": ", ",
-    "bookLength": "{{hours}} h {{minutes}} min"
+    "bookLength": "{{hours}} h {{minutes}} min",
+    "sentences": "{{first}} {{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "Lettore video",
@@ -1995,6 +2033,7 @@
       "exitPictureInPicture": "Esci da picture in picture",
       "help": "Scorciatoie da tastiera",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / {{recorded}} registrati · {{planned}} previsti",
       "timeRemaining": "−{{remaining}} · termina alle {{end}}",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -5428,7 +5467,12 @@
         "title": "Rimuovere l’account {{email}}?",
         "body": "L’account, i suoi profili e i suoi progressi vengono eliminati. Sessioni e riproduzioni in corso terminano subito. I download sui dispositivi dell’account spariscono al prossimo contatto con il server. Un dispositivo che non torna più online li conserva.",
         "confirm": "Rimuovi account",
-        "done": "Account {{email}} rimosso."
+        "done": "Account {{email}} rimosso.",
+        "recordings_one": "Verrà eliminata anche {{count}} registrazione dell’account ({{size}}) dalla cartella delle registrazioni. Le registrazioni in corso terminano subito.",
+        "recordings_many": "Verranno eliminate anche {{count}} di registrazioni dell’account ({{size}}) dalla cartella delle registrazioni. Le registrazioni in corso terminano subito.",
+        "recordings_other": "Verranno eliminate anche {{count}} registrazioni dell’account ({{size}}) dalla cartella delle registrazioni. Le registrazioni in corso terminano subito.",
+        "recordingsNone": "L’account non ha registrazioni.",
+        "recordingsUnread": "Vengono eliminate anche le registrazioni dell’account nella cartella delle registrazioni."
       },
       "invitations": {
         "intro": "Un link funziona una sola volta e per sette giorni. Chi lo apre crea il proprio account.",
@@ -5737,6 +5781,94 @@
         "grid": "Settimana e ora",
         "gridChart": "Tempo di visione per giorno della settimana e ora",
         "peak": "Picco: {{day}}, {{hour}}"
+      },
+      "tabs": {
+        "label": "Sezioni delle statistiche",
+        "overview": "Panoramica",
+        "recordings": "Registrazioni"
+      },
+      "recordings": {
+        "storageLink": "Archivio registrazioni",
+        "unset": "Senza cartella delle registrazioni non ci sono registrazioni. La cartella si imposta in Amministrazione › TV › Registrazioni.",
+        "none": "Non ci sono dati sulle registrazioni.",
+        "usage": "Utilizzo nel periodo",
+        "tiles": {
+          "total": "Registrazioni",
+          "totalNote": "Completate, incomplete e non riuscite",
+          "activeAccounts": "Account attivi",
+          "activeAccountsNote": "Registrazione o riproduzione",
+          "recorded": "Tempo registrato",
+          "recordedNote": "Effettivamente registrato",
+          "played": "Tempo di riproduzione",
+          "playedNote": "Riprodotto, tutti i profili",
+          "watchedShare": "Tasso di visione",
+          "watchedShareNote": "Guardate {{watched}} di {{withData}} registrazioni con dati",
+          "completedShare": "Tasso di successo",
+          "completedShareNote": "{{completed}} completate su {{total}}"
+        },
+        "history": "Registrazioni nel tempo",
+        "per": {
+          "day": "{{period}}, per giorno",
+          "week": "{{period}}, per settimana",
+          "month": "{{period}}, per mese"
+        },
+        "chart": {
+          "day": "Registrazioni al giorno, impilate per esito",
+          "week": "Registrazioni alla settimana, impilate per esito",
+          "month": "Registrazioni al mese, impilate per esito"
+        },
+        "unit": {
+          "day": "Giorno",
+          "week": "Settimana",
+          "month": "Mese"
+        },
+        "weekLabel": "Settimana dal {{date}}",
+        "tooltip": "{{label}}: {{completed}} completate, {{incomplete}} incomplete, {{failed}} non riuscite",
+        "tableFold": "Gli stessi dati in tabella",
+        "tableRows_one": "{{count}} riga",
+        "tableRows_many": "{{count}} di righe",
+        "tableRows_other": "{{count}} righe",
+        "outcomes": "Esiti delle registrazioni",
+        "outcome": {
+          "completed": "Completate",
+          "incomplete": "Incomplete",
+          "failed": "Non riuscite",
+          "cancelled": "Annullate (escluse dal tasso)"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "Situazione attuale",
+        "stockHelp": "Indipendente dal periodo",
+        "stored": "Registrazioni salvate",
+        "storedNote": "Con dati, tutti gli account",
+        "bytes": "Spazio occupato",
+        "bytesNote": "{{free}} liberi su {{total}}",
+        "bytesNoteFree": "{{free}} liberi",
+        "bytesNoteUnknown": "Spazio libero sconosciuto",
+        "rules": "Regole per serie",
+        "rulesNote": "Tutti gli account",
+        "running": "Registrazioni in corso",
+        "runningNote": "Ora, tutti gli account",
+        "accounts": "Spazio usato per account",
+        "columns": {
+          "account": "Account",
+          "used": "Usato / quota",
+          "share": "Utilizzo",
+          "channel": "Canale",
+          "recordings": "Registrazioni"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "Utilizzo di {{email}}",
+        "accountsEmpty": "Non ci sono ancora account.",
+        "channels": "Canali più registrati",
+        "channelsMeta": "Fino a dieci, {{period}}",
+        "channelsEmpty": "Nel periodo non è terminata nessuna registrazione con dati.",
+        "note": "La cronologia resta anche quando una registrazione viene eliminata. Il tempo registrato non è tempo di visione.",
+        "noneEnded": "Nel periodo non è terminata nessuna registrazione.",
+        "tableHead": {
+          "completed": "Comple­tate",
+          "incomplete": "Incom­plete",
+          "failed": "Non riuscite"
+        }
       }
     },
     "announcements": {
@@ -6339,6 +6471,16 @@
           "name": "Scarica logo dei canali",
           "description": "Scarica i logo dei canali TV che non ne hanno ancora uno e li tiene nella cache.",
           "trigger": "ogni giorno e dopo ogni sincronizzazione delle sorgenti TV"
+        },
+        "recording_maintain": {
+          "name": "Manutenzione registrazioni",
+          "description": "Elabora l’elenco di eliminazione delle registrazioni, controlla la cartella delle registrazioni, la confronta con il database e rimuove le voci vecchie della cronologia. Non elimina mai una registrazione di propria iniziativa.",
+          "trigger": "ogni giorno e poco dopo l’avvio"
+        },
+        "recording_match": {
+          "name": "Abbina registrazioni",
+          "description": "Cerca presso i servizi di metadati titolo, descrizione, immagini e classificazione per età delle registrazioni e accetta solo corrispondenze univoche. Un abbinamento fatto a mano resta. Non scrive nulla nella libreria.",
+          "trigger": "alla programmazione, al termine di una registrazione senza corrispondenza e ogni giorno fino a sette giorni dopo"
         }
       },
       "tabs": {
@@ -7361,7 +7503,8 @@
         "settings": "Impostazioni",
         "guide": "Dati della guida",
         "overview": "Panoramica",
-        "groups": "Gruppi"
+        "groups": "Gruppi",
+        "recordings": "Registrazioni"
       },
       "kinds": {
         "stream": "Stream",
@@ -7640,8 +7783,6 @@
           "multicast": "L’autorizzazione consente solo di entrare esattamente in questi gruppi, con questa porta e su questa interfaccia. Ricevere un gruppo non agisce su nessun dispositivo della rete domestica.",
           "local": "L’autorizzazione consente solo di richiamare esattamente questi indirizzi con porta e percorso, per i canali di questa sorgente. Gli altri percorsi e le altre porte degli stessi dispositivi restano bloccati."
         },
-        "companionMissingTitle": "Servizio ausiliario mancante",
-        "companionMissing": "Senza il servizio ausiliario multicast non arriva nulla, nemmeno con l’autorizzazione: configura il file aggiuntivo compose.multicast.yaml.",
         "interface": "Interfaccia",
         "interfaceDefault": "{{name}} (route predefinita)",
         "grant": "Autorizza",
@@ -7697,11 +7838,132 @@
         "revoked": "L’autorizzazione {{target}} è stata revocata.",
         "lifted": "Il rifiuto {{target}} è stato rimosso; la destinazione viene proposta di nuovo."
       },
+      "companion": {
+        "title": "Servizio ausiliario multicast",
+        "help": "Solo per i canali che il tuo fornitore distribuisce in multicast nella rete di casa. I loro indirizzi iniziano con udp:// o rtp://. Per tutti gli altri canali il servizio non serve.",
+        "switchHelp": "All’attivazione e alla disattivazione Slouchcat si riavvia brevemente. Le riproduzioni in corso si interrompono.",
+        "interfaces": "Interfacce",
+        "states": {
+          "off": "Disattivato",
+          "silent": "Non risponde",
+          "running": "In esecuzione",
+          "byHand": "In esecuzione (gestito a mano)",
+          "outside": "In esecuzione, non installato da Slouchcat",
+          "stuck": "Attivato, non risponde"
+        },
+        "switching": {
+          "on": "Attivazione in corso",
+          "off": "Disattivazione in corso"
+        },
+        "is": {
+          "unread": "Slouchcat non ha ancora comunicato se il servizio ausiliario multicast è in esecuzione. La pagina continua a chiedere.",
+          "unknown": "Il servizio ausiliario multicast non risponde.",
+          "unclear": "Slouchcat non può attivare o disattivare il servizio ausiliario multicast perché l’updater non comunica se è presente nei file Compose.",
+          "off": "Il servizio ausiliario multicast è disattivato.",
+          "silent": "Il servizio ausiliario multicast non risponde. Senza l’updater va configurato a mano. Se l’hai già fatto, docker compose logs multicast indica il motivo.",
+          "running": "Il servizio ausiliario multicast è in esecuzione.",
+          "byHand": "Il servizio ausiliario multicast è in esecuzione. Slouchcat non può attivarlo o disattivarlo da sé perché manca l’updater.",
+          "outside": "Il servizio ausiliario multicast è in esecuzione, ma non è nei file Compose di Slouchcat. Per questo Slouchcat non può disattivarlo.",
+          "stuck": "Il servizio ausiliario multicast è attivato, ma non risponde. Il suo log indica il motivo; spesso l’interfaccia in SLOUCHCAT_MULTICAST_INTERFACES è sbagliata."
+        },
+        "outdated": "L’updater non è aggiornato e non conosce ancora il servizio ausiliario multicast.",
+        "cannot": {
+          "on": "L’updater non può attivare il servizio ausiliario multicast",
+          "off": "L’updater non può disattivare il servizio ausiliario multicast"
+        },
+        "enable": "Attiva",
+        "disable": "Disattiva",
+        "pending": {
+          "action": "L’updater controlla…",
+          "status": "L’updater controlla… Può richiedere fino a un minuto.",
+          "body": "L’updater sta verificando se è possibile. Può richiedere fino a un minuto."
+        },
+        "confirm": {
+          "onTitle": "Attivare il servizio ausiliario multicast?",
+          "offTitle": "Disattivare il servizio ausiliario multicast?",
+          "body": "Per farlo Slouchcat si riavvia brevemente. Le riproduzioni in corso si interrompono.",
+          "someSources": "Poi le sorgenti con canali multicast non riceveranno più nulla.",
+          "sources_one": "Poi {{count}} sorgente non riceverà più nulla.",
+          "sources_many": "Poi {{count}} di sorgenti non riceveranno più nulla.",
+          "sources_other": "Poi {{count}} sorgenti non riceveranno più nulla."
+        },
+        "ask": {
+          "title": "Questa sorgente richiede il servizio ausiliario multicast",
+          "titleGranted": "I canali autorizzati richiedono il servizio ausiliario multicast",
+          "body": "I suoi canali arrivano in multicast. Il servizio li riceve nella rete del tuo host. Per farlo Slouchcat si riavvia brevemente. Le riproduzioni in corso si interrompono.",
+          "bodyGranted": "Arrivano in multicast. Il servizio li riceve nella rete del tuo host. Per farlo Slouchcat si riavvia brevemente. Le riproduzioni in corso si interrompono.",
+          "grantLater": "Potrai concedere l’autorizzazione in seguito.",
+          "action": "Attiva servizio multicast",
+          "show": "Mostra servizio multicast"
+        },
+        "manual": {
+          "title": "Passaggi manuali",
+          "titleOff": "Disattiva a mano",
+          "intro": "Sull’host, nella cartella con compose.yaml e .env:",
+          "files": "Crea il file aggiuntivo e la cartella",
+          "filesHelp": "1000:1000 corrisponde a PUID e PGID. Se .env ha altri valori, usa quelli.",
+          "env": "Riga COMPOSE_FILE in .env",
+          "envHelp": "La riga deve elencare tutti i file Compose con cui avvii Slouchcat, anche quelli finora indicati con -f, per esempio compose.intel.yaml. Ciò che manca qui sparisce all’avvio. Aggiungi compose.multicast.yaml, prima di compose.updater.yaml se è presente. Senza altri file è così:",
+          "up": "Avvia il servizio",
+          "upHelp": "Con questa riga -f non serve più.",
+          "envOff": "Togli compose.multicast.yaml dalla riga COMPOSE_FILE in .env. Se avvii Slouchcat con -f, quella riga non c’è; in tal caso salta questo passaggio.",
+          "upOff": "Avvia Slouchcat senza il servizio",
+          "upOffHelp": "Se avvii con -f, usa il solito comando con tutti gli altri file e ometti solo -f compose.multicast.yaml.",
+          "remove": "Rimuovi il servizio",
+          "logs": "Log del servizio",
+          "docs": "Guida: TV via multicast"
+        },
+        "progress": {
+          "on": "Attivazione del servizio ausiliario multicast in corso",
+          "off": "Disattivazione del servizio ausiliario multicast in corso",
+          "above": "L’avanzamento è indicato in cima alla pagina.",
+          "stepsLabel": "Passaggi del cambio",
+          "steps": {
+            "prepare": "Preparazione",
+            "companion": "Avvio del servizio",
+            "restart": "Riavvio",
+            "health": "Controllo di stato",
+            "remove": "Rimozione del servizio"
+          },
+          "phase": {
+            "checking": "L’updater verifica se è possibile.",
+            "preparing": "L’updater inserisce la modifica in .env.",
+            "starting": "L’updater avvia il servizio e controlla che sia in esecuzione.",
+            "restarting": "Slouchcat si riavvia; le riproduzioni in corso si interrompono.",
+            "waiting": "L’updater attende che Slouchcat torni in buono stato.",
+            "removing": "L’updater rimuove il servizio."
+          },
+          "silent": {
+            "title": "Slouchcat non risponde da più di {{minutes}} minuti",
+            "body": "Di solito non ci vuole così tanto. Sull’host controlla con docker compose ps e docker compose logs se Slouchcat e l’updater sono in esecuzione."
+          }
+        },
+        "done": {
+          "on": "Il servizio ausiliario multicast è attivato.",
+          "off": "Il servizio ausiliario multicast è disattivato.",
+          "note": "Nota dell’updater"
+        },
+        "failed": {
+          "on": "Attivazione del servizio ausiliario multicast non riuscita",
+          "off": "Disattivazione del servizio ausiliario multicast non riuscita",
+          "more": "Per saperne di più vedi la scheda «Servizio ausiliario multicast» in «Impostazioni».",
+          "rolledBack": "Slouchcat funziona di nuovo come prima."
+        },
+        "refused": {
+          "on": "L’updater non ha attivato il servizio ausiliario multicast",
+          "off": "L’updater non ha disattivato il servizio ausiliario multicast"
+        },
+        "unanswered": {
+          "title": "Nessuna risposta al comando",
+          "asking": "Il comando potrebbe essere comunque in corso. La pagina continua a chiedere finché Slouchcat risponde.",
+          "none": "Slouchcat non segnala alcun nuovo comando.",
+          "retry": "Riprova."
+        }
+      },
       "networkTitle": "{{name}}: {{problem}}",
       "networkProblems": {
         "grant_missing": "Manca l’autorizzazione di rete: i canali interessati restano disattivati finché non la concedi o non rimuovi un rifiuto in Impostazioni.",
         "address_changed": "Un nome autorizzato ora punta a un altro indirizzo: i canali interessati restano disattivati finché non autorizzi il nuovo indirizzo.",
-        "companion_missing": "Il servizio ausiliario multicast non risponde: configura il file aggiuntivo compose.multicast.yaml o riavvia il servizio ausiliario.",
         "no_multicast_data": "Nessun gruppo fornisce dati: controlla l’interfaccia, il proxy IGMP del router e il firewall.",
         "multicast_stopped": "La ricezione termina dopo alcuni minuti: attiva un IGMP querier sullo switch o sul bridge dell’host, oppure disattiva lì l’IGMP snooping.",
         "some_groups_silent": "Alcuni gruppi non forniscono dati: il canale è spento o il suo indirizzo è cambiato; sincronizza la sorgente."
@@ -7832,7 +8094,8 @@
         "reasons": {
           "keep_warm": "«Tieni pronto» attivo",
           "linger": "Mantenimento dopo l’ultimo spettatore",
-          "neighbour": "Vicino di un canale in visione"
+          "neighbour": "Vicino di un canale in visione",
+          "recording": "Registrazione"
         },
         "end": "Termina",
         "endLabel": "Termina la TV di {{profile}} su {{channel}}",
@@ -8873,7 +9136,112 @@
         "position": "Questa posizione non esiste. Scegli una posizione da 1 a {{max, number}}.",
         "q": "Questa ricerca non funziona: al massimo 200 caratteri e 10 parole.",
         "selection": "Questa selezione non funziona. Scegli di nuovo e riprova."
+      },
+      "recordings": {
+        "stats": "Statistiche",
+        "storage": "Archivio registrazioni",
+        "folder": "Cartella delle registrazioni",
+        "folderUnset": "Non impostata",
+        "choose": "Scegli cartella",
+        "chooseOther": "Scegli un’altra cartella",
+        "folderHelp": "Al suo interno ogni account ha una propria sottocartella. Il percorso è solo visualizzato; si sceglie tra le radici condivise.",
+        "states": {
+          "ok": "OK",
+          "unset": "Non impostata",
+          "unavailable": "Non disponibile",
+          "readonly": "Sola lettura",
+          "foreign": "Altra installazione"
+        },
+        "unsetNotice": "Senza cartella delle registrazioni la registrazione è disattivata: l’app web e le app non mostrano nulla delle registrazioni finché non si imposta una cartella.",
+        "unavailableNotice": "La cartella delle registrazioni non è raggiungibile. Le registrazioni programmate attendono; quelle in corso terminano con il motivo «Cartella delle registrazioni». Quelle esistenti restano riproducibili se leggibili.",
+        "recheck": "Ricontrolla",
+        "readonlyTitle": "Cartella di produzione (modalità di test)",
+        "readonlyNotice": "Stessa installazione, altra modalità: qui si legge soltanto, senza scrivere né eliminare. Le registrazioni esistenti si riproducono; non ne iniziano di nuove.",
+        "foreignTitle": "Cartella di un’altra installazione",
+        "foreignNotice": "Il contrassegno in questa cartella non appartiene a questo server. Non iniziano nuove registrazioni; quelle esistenti restano riproducibili se i file sono leggibili. Scegli una cartella vuota riservata a questo server.",
+        "checksLabel": "Controlli",
+        "checks": {
+          "below_root": "Si trova sotto una radice condivisa (link simbolici risolti)",
+          "not_reserved": "Non è la cartella di configurazione, cache o pausa, né una cartella superiore",
+          "not_library": "Non è dentro una libreria, né coincide con essa o la contiene",
+          "directory": "Esiste ed è una vera cartella",
+          "empty_or_marked": "Vuota o con il contrassegno giusto; nessun archivio al di sopra",
+          "writable": "Scrivibile in base a permessi e montaggio"
+        },
+        "checkResult": {
+          "passed": "{{check}}: superato",
+          "failed": "{{check}}: non superato",
+          "skipped": "{{check}}: non controllato"
+        },
+        "warningTitle": "Avviso",
+        "warnings": {
+          "shared_writable": "Il gruppo o altri utenti possono scrivere nella cartella. Su una condivisione NAS è normale; altri programmi potrebbero modificarvi dei file.",
+          "same_filesystem": "La cartella si trova sullo stesso file system della cartella di configurazione o di cache. Registrazioni voluminose possono raggiungere il server; la riserva di 2 GB lo protegge solo fino a quel punto."
+        },
+        "quotaDefault": "Quota predefinita per account (GB)",
+        "quotaDefaultHelp": "50 GB di fabbrica. Le registrazioni in corso possono superare la quota; le nuove iniziano solo se c’è spazio.",
+        "quotaRange": "Un numero intero da 1 a 100.000.",
+        "folderSet": "Cartella delle registrazioni impostata.",
+        "folderInvalid": "Questa cartella non è adatta come cartella delle registrazioni. Non superati: {{checks}}.",
+        "folderSandbox": "In modalità di test non si può usare la cartella di produzione: una copia non vi scrive mai.",
+        "folderActive": "Mentre è in corso una registrazione, la cartella delle registrazioni non si cambia. Attendi che termini.",
+        "physical": "Archivio fisico",
+        "physicalUnset": "Appare quando è impostata una cartella delle registrazioni.",
+        "used": "Occupato dalle registrazioni",
+        "filesystem": "File system",
+        "filesystemValue": "{{total}}, di cui {{free}} liberi",
+        "filesystemFree": "{{free}} liberi",
+        "filesystemUnknown": "Non raggiungibile",
+        "running": "Registrazioni in corso",
+        "unknown": "File sconosciuti",
+        "unknownValue_one": "{{count}} elemento, {{size}}",
+        "unknownValue_many": "{{count}} di elementi, {{size}}",
+        "unknownValue_other": "{{count}} elementi, {{size}}",
+        "unknownNone": "Nessuno",
+        "unknownHelp": "Elementi nella cartella delle registrazioni che il server non conosce. Non ne viene eliminato nessuno.",
+        "folderState": "Stato della cartella",
+        "quotas": "Quote per account",
+        "quotasHelp": "Vuoto significa valore predefinito ({{gb}} GB). «Salva» salva solo le righe modificate; gli errori appaiono nella riga.",
+        "columns": {
+          "account": "Account",
+          "used": "Usato",
+          "quota": "Quota (GB)",
+          "load": "Utiliz­zo",
+          "channel": "Canale",
+          "time": "Ora",
+          "state": "Stato"
+        },
+        "quotaOf": "Quota di {{email}} in GB",
+        "quotaRowRange": "Un numero intero da 1 a 100.000, o vuoto per il valore predefinito.",
+        "loadOf": "Utilizzo di {{email}}",
+        "quotasEmpty": "Non ci sono ancora account.",
+        "saved": "Salvato.",
+        "savedPartly": "Non tutto è stato salvato: gli errori sono nella riga.",
+        "situation": "Situazione attuale",
+        "situationHelp": "Senza titoli. Solo gli account interessati possono interrompere ed eliminare le registrazioni.",
+        "active": "In corso e in attesa",
+        "planned": "Prossime programmate",
+        "problems": "Problemi",
+        "activeEmpty": "Al momento nessuna registrazione è in corso o in attesa.",
+        "plannedEmpty": "Non ci sono registrazioni programmate.",
+        "problemsEmpty": "Nessun problema nelle ultime 24 ore.",
+        "plannedSummary": "Prossima: {{when}} su {{channel}}",
+        "problemsSummary": "{{channel}}, {{when}}: {{state}}",
+        "notRunHere": "Non viene eseguita su questo server",
+        "activeRunning_one": "{{number}} in corso",
+        "activeRunning_many": "{{number}} in corso",
+        "activeRunning_other": "{{number}} in corso",
+        "activeWaiting": "{{number}} in attesa",
+        "savedPartlyFirst": "Non salvato: {{first}}.",
+        "savedPartlyMore_one": "Non salvato: {{first}} e {{count}} altra riga.",
+        "savedPartlyMore_many": "Non salvato: {{first}} e {{count}} di altre righe.",
+        "savedPartlyMore_other": "Non salvato: {{first}} e altre {{count}} righe."
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · supe­rata",
+      "overShare": "{{percent}} · superata"
     }
   },
   "language": {
@@ -9432,7 +9800,18 @@
     "wish_season_available": "È arrivata una stagione del tuo desiderio",
     "wish_approved": "Il tuo desiderio è approvato",
     "wish_declined": "Il tuo desiderio è stato rifiutato",
-    "wish_failed": "Il tuo desiderio non è riuscito"
+    "wish_failed": "Il tuo desiderio non è riuscito",
+    "recording_failed": "Registrazione non riuscita",
+    "recording_incomplete": "Registrazione incompleta",
+    "recordingAlone": "Registrazione TV",
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{line}} · {{reason}}",
+    "recordingMissing_one": "{{line}} · manca {{count, number}} minuto.",
+    "recordingMissing_many": "{{line}} · mancano {{count, number}} di minuti.",
+    "recordingMissing_other": "{{line}} · mancano {{count, number}} minuti.",
+    "recordingReasonMissing_one": "{{line}} · {{reason}} Manca {{count, number}} minuto.",
+    "recordingReasonMissing_many": "{{line}} · {{reason}} Mancano {{count, number}} di minuti.",
+    "recordingReasonMissing_other": "{{line}} · {{reason}} Mancano {{count, number}} minuti."
   },
   "settings": {
     "devices": {
@@ -9555,6 +9934,9 @@
         "wish_available": "Desideri: disponibili",
         "wish_status": "Desideri: approvati, rifiutati, non riusciti",
         "wish_review": "Desideri: approvazione necessaria",
+        "recording_failed": "Registrazioni: non riuscite",
+        "recording_incomplete": "Registrazioni: incomplete",
+        "other": "Altro evento",
         "help": "Per quali eventi viene inviato un messaggio.",
         "helpAdmin": "Per quali eventi viene inviato un messaggio. «Errori» esiste solo per gli amministratori."
       },
@@ -10268,6 +10650,16 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "Tasto Menu o tieni premuto OK: altre azioni",
+      "guideDays": "Scegli giorno e gruppo",
+      "guideHint": "OK: guarda · Tieni premuto OK: giorno e gruppo",
+      "guideHintRecord": "OK: guarda o registra · Tieni premuto OK: giorno e gruppo",
+      "menu": "Menu: {{name}}",
+      "recentEmptyBody": "Le registrazioni si programmano nella guida TV o nel menu di una riga del canale.",
+      "recordingsOff": "Per questo profilo non sono configurate registrazioni TV.",
+      "recordingsFailed": "Impossibile caricare le registrazioni."
+    },
     "shell": {
       "media": "Contenuti",
       "switchProfile": "Cambia profilo",
@@ -10539,9 +10931,12 @@
     "nextChannel": "Canale successivo",
     "guide": "Guida TV",
     "guideClose": "Chiudi la guida TV",
+    "lastWatched": "Visto di recente",
+    "programme": "Programma",
     "guideNow": "Adesso",
     "guideEarlier": "Programma precedente",
     "guideLater": "Programma successivo",
+    "guideDayShown": "Programmi di {{day}}",
     "watchChannel": "Guarda questo canale",
     "slotsBusyWatch": "Tutti gli slot di ricezione sono occupati. Questi canali sono già in corso e si possono guardare:",
     "notPlayableHere": "Non riproducibile qui",
@@ -10566,6 +10961,372 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "Al momento qui non è disponibile nessun canale; alcuni canali sono disponibili solo a casa.",
     "favoriteLabel": "{{name}}: preferito",
-    "favoriteFailed": "Non è stato possibile cambiare la stella di «{{name}}». Riprova."
+    "favoriteFailed": "Non è stato possibile cambiare la stella di «{{name}}». Riprova.",
+    "recordings": {
+      "title": "Registrazioni",
+      "overview": "Tutte le registrazioni del tuo account",
+      "tabs": {
+        "label": "Sezioni delle registrazioni",
+        "library": "Completate",
+        "running": "In corso",
+        "upcoming": "Programmate",
+        "rules": "Regole per serie"
+      },
+      "empty": {
+        "library": {
+          "title": "Ancora nessuna registrazione",
+          "body": "Programma le registrazioni nella guida TV o con il pulsante «Registra» nell’elenco canali."
+        },
+        "running": {
+          "title": "Nessuna registrazione in corso"
+        },
+        "upcoming": {
+          "title": "Nessuna registrazione programmata"
+        },
+        "rules": {
+          "title": "Nessuna regola per serie",
+          "body": "Una regola per serie si crea dalla guida TV con «Registra serie»."
+        }
+      },
+      "emptyFilter": "Nessuna registrazione corrisponde a questa scelta.",
+      "area": {
+        "all": "Tutte le registrazioni",
+        "skip": "Vai alle registrazioni",
+        "showAll": "Tutte",
+        "showAllLabel": "Mostra tutto: {{section}}",
+        "running": "In corso",
+        "runningCount_one": "{{count, number}} attiva",
+        "runningCount_many": "{{count, number}} di attive",
+        "runningCount_other": "{{count, number}} attive",
+        "upcoming": "Programmate",
+        "rules": "Registrazioni di serie",
+        "recent": "Registrate di recente",
+        "recentEmpty": "Ancora nessuna registrazione completata",
+        "failed": "Impossibile caricare «{{section}}».",
+        "summaryRunning_one": "{{count, number}} in corso",
+        "summaryRunning_many": "{{count, number}} in corso",
+        "summaryRunning_other": "{{count, number}} in corso",
+        "summaryUpcoming_one": "{{count, number}} programmata",
+        "summaryUpcoming_many": "{{count, number}} di programmate",
+        "summaryUpcoming_other": "{{count, number}} programmate",
+        "summaryUsed": "{{percent}}% occupato"
+      },
+      "storage": {
+        "title": "Spazio dell’account",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "{{used}} occupati su {{quota}}",
+        "used": "Occupato: {{used}}",
+        "free": "{{free}} liberi",
+        "allProfiles": "Tutti i profili",
+        "near": "Spazio quasi esaurito",
+        "reached": "Quota raggiunta: le nuove registrazioni riprenderanno solo quando ci sarà spazio.",
+        "unavailable": {
+          "title": "Cartella delle registrazioni non disponibile",
+          "body": "Le registrazioni programmate restano e attendono che la cartella torni raggiungibile. Quelle esistenti si possono riprodurre se leggibili."
+        }
+      },
+      "state": {
+        "planned": "Programmata",
+        "waiting": "In attesa",
+        "recording": "Registrazione in corso",
+        "completed": "Completata",
+        "incomplete": "Incompleta",
+        "failed": "Non riuscita",
+        "cancelled": "Annullata"
+      },
+      "kind": {
+        "single": "Registrazione singola",
+        "series": "Registrazione di serie",
+        "instant": "Registrazione immediata"
+      },
+      "waitReason": {
+        "no_slot": "In attesa di uno slot libero presso il fornitore.",
+        "quota": "In attesa di spazio nella quota.",
+        "storage_unavailable": "In attesa della cartella delle registrazioni.",
+        "disk_full": "In attesa di spazio libero sul disco."
+      },
+      "reason": {
+        "stopped_by_user": "Interrotta manualmente.",
+        "sandbox": "Non registrata in modalità di test.",
+        "no_right": "L’account non aveva più il permesso di ricevere il canale.",
+        "channel_gone": "Il canale non esiste più.",
+        "source_refused": "Il fornitore ha rifiutato la ricezione.",
+        "disk_full": "Il disco era pieno.",
+        "write_error": "Non è stato possibile scrivere il file.",
+        "storage_unavailable": "La cartella delle registrazioni non era disponibile.",
+        "quota": "La quota era raggiunta.",
+        "no_slot": "Nessuno slot libero presso il fornitore.",
+        "missed": "All’ora della messa in onda il server non era in esecuzione.",
+        "source_failed": "Il canale non ha fornito immagini.",
+        "gap": "La ricezione si è interrotta.",
+        "late_start": "La registrazione è iniziata in ritardo; manca l’inizio."
+      },
+      "hint": {
+        "fileMissing": "File mancante",
+        "programmeLost": "Programma non più nei dati della guida",
+        "notRunHere": "Non viene eseguita su questo server"
+      },
+      "createdBy": "Creata da {{name}}",
+      "minutesOf": "{{done, number}} di {{total, number}} min · fino alle {{end}}",
+      "lateBy_one": "Iniziata con {{count, number}} min di ritardo. Manca l’inizio.",
+      "lateBy_many": "Iniziata con {{count, number}} di min di ritardo. Manca l’inizio.",
+      "lateBy_other": "Iniziata con {{count, number}} min di ritardo. Manca l’inizio.",
+      "since": "Da",
+      "today": "Oggi",
+      "tomorrow": "Domani",
+      "episodes_one": "{{count, number}} episodio",
+      "episodes_many": "{{count, number}} di episodi",
+      "episodes_other": "{{count, number}} episodi",
+      "rule": {
+        "state": {
+          "active": "Attiva",
+          "resting": "Sospesa",
+          "channelMissing": "Canale mancante",
+          "limitReached": "Limite raggiunto",
+          "notRunHere": "Non viene eseguita su questo server"
+        },
+        "next": "Prossimo episodio {{when}}",
+        "noNext": "Nessun episodio programmato",
+        "recorded_one": "{{count, number}} episodio registrato",
+        "recorded_many": "{{count, number}} di episodi registrati",
+        "recorded_other": "{{count, number}} episodi registrati",
+        "hint": {
+          "active": "Programma automaticamente ogni nuovo episodio.",
+          "resting": "Sospesa in modalità di test, non programma più nulla.",
+          "channelMissing": "Il canale non c’è più o è disattivato. La regola non programma nulla.",
+          "limitReached": "Raggiunto il limite di registrazioni programmate. Non vengono programmati altri episodi.",
+          "notRunHere": "Creata nell’altra modalità. Questo server non la applica mai."
+        }
+      },
+      "row": {
+        "record": "Registra {{name}}",
+        "stop": "Interrompi registrazione: {{name}}",
+        "open": "Apri registrazione: {{name}}",
+        "cancel": "Annulla registrazione: {{name}}"
+      },
+      "dialog": {
+        "title": "Registra programma",
+        "untilEnd": "Da subito fino a 5 min dopo la fine del programma",
+        "noGuide": "Nessun dato della guida",
+        "what": "Cosa registrare?",
+        "once": "Solo questo programma",
+        "onceHelp": "La registrazione parte subito",
+        "series": "Registra serie",
+        "seriesHelp": "Ogni episodio una volta · solo {{channel}}. Questo episodio inizia da ora; una replica successiva dello stesso episodio viene registrata di nuovo.",
+        "duration": "Durata",
+        "minutes_one": "{{count, number}} min",
+        "minutes_many": "{{count, number}} di min",
+        "minutes_other": "{{count, number}} min",
+        "quality": "Qualità originale · quota comune dell’account",
+        "quotaReached": "Al momento non può iniziare nessuna registrazione. Elimina una registrazione per fare spazio.",
+        "submit": "Registra",
+        "submitting": "Richiesta in corso…",
+        "quotaReachedTitle": "Quota raggiunta",
+        "durationHelp": "La registrazione inizia subito e termina dopo la durata scelta.",
+        "planTitle": "Programma registrazione",
+        "onceHelpPlan": "5 min prima e dopo",
+        "seriesHelpPlan": "Ogni episodio una volta · solo {{channel}}",
+        "quotaReachedPlan": "La registrazione inizia solo se c’è spazio.",
+        "plan": "Programma"
+      },
+      "done": {
+        "started": "Registrazione di «{{title}}» in corso.",
+        "hidden": "La registrazione è programmata; questo profilo non può vederla.",
+        "series": "Regola per serie creata; l’episodio in corso viene registrato.",
+        "seriesHalf": "Regola per serie creata, ma l’episodio in corso non viene registrato: {{reason}}",
+        "stopped": "Registrazione interrotta.",
+        "cancelled": "Registrazione annullata.",
+        "planned": "«{{title}}» è programmato.",
+        "rule": "Regola per serie creata: «{{title}}» verrà registrato.",
+        "cancelledRule": "Rimossa dalla programmazione. La regola per serie non riprogramma questo episodio.",
+        "removed": "Rimossa dalla programmazione.",
+        "ruleDeleted": "Regola per serie eliminata.",
+        "deleted": "Registrazione eliminata."
+      },
+      "stop": {
+        "title": "Interrompere la registrazione?",
+        "body": "«{{title}}»: la parte già registrata resta riproducibile come «Annullata».",
+        "confirm": "Interrompi",
+        "cancelTitle": "Annullare la registrazione?",
+        "cancelBody": "«{{title}}» non verrà registrato.",
+        "cancelConfirm": "Annulla registrazione",
+        "confirmFor": "Interrompi: {{title}}"
+      },
+      "mark": {
+        "planned": "Programmata",
+        "running": "In corso",
+        "series": "Serie"
+      },
+      "guide": {
+        "legend": "Simboli delle registrazioni",
+        "hint": "Scegli un programma per guardarlo o registrarlo."
+      },
+      "choice": {
+        "label": "Scelta: {{title}}",
+        "watch": "Guarda",
+        "watchHelp": "{{channel}} in diretta",
+        "record": "Registra",
+        "recordHelp": "Solo questo programma o la serie",
+        "recordNow": "Da subito: solo questo programma o la serie",
+        "recordNoGuide": "Da subito, senza dati della guida: scegli la durata",
+        "open": "Apri registrazione",
+        "stop": "Interrompi registrazione",
+        "stopHelp": "La parte registrata resta",
+        "cancel": "Annulla registrazione",
+        "cancelHelp": "Senza ulteriore conferma",
+        "cancelRuleHelp": "La regola per serie non riprogramma questo episodio",
+        "rule": "Apri regola per serie",
+        "ruleHelp": "Ogni episodio una volta · solo {{channel}}",
+        "alreadyRecorded": "Questo programma è già in registrazione.",
+        "ended": "Questo programma è terminato.",
+        "alreadyPlanned": "Questo programma è già programmato.",
+        "openHelp": "Dettagli della registrazione"
+      },
+      "sandbox": {
+        "recording": "Questa registrazione proviene dall’altra modalità. Questo server non la modifica.",
+        "rule": "Questa regola per serie proviene dall’altra modalità. Questo server non la modifica.",
+        "delete": "In modalità di test non si eliminano registrazioni."
+      },
+      "planned": {
+        "title": "Registrazione programmata",
+        "titleWaiting": "Registrazione in attesa",
+        "channel": "Canale",
+        "day": "Giorno",
+        "time": "Ora",
+        "kind": "Tipo",
+        "createdBy": "Creata da",
+        "seriesNote": "Se annulli questo episodio, la regola per serie non lo riprogramma. La regola resta.",
+        "notYours": "Solo chi l’ha creata e il profilo principale possono modificare la programmazione.",
+        "remove": "Rimuovi dalla programmazione",
+        "menu": "Opzioni: {{name}}"
+      },
+      "kindLong": {
+        "single": "Registrazione singola",
+        "series": "Registrazione di serie",
+        "instant": "Registrazione immediata"
+      },
+      "ruleDelete": {
+        "title": "Eliminare la regola per serie?",
+        "body": "Gli episodi programmati di «{{title}}» vengono rimossi. Le registrazioni in corso ed esistenti restano.",
+        "confirm": "Elimina",
+        "button": "Elimina regola per serie",
+        "buttonFor": "Elimina regola per serie: {{title}}"
+      },
+      "page": {
+        "path": "Percorso",
+        "filters": "Filtri delle registrazioni",
+        "filterLabel": "Mostra",
+        "search": "Cerca registrazioni",
+        "searchHint": "Almeno due caratteri",
+        "media": {
+          "all": "Tutte",
+          "movie": "Film",
+          "show": "Serie TV",
+          "programme": "Programmi"
+        },
+        "everyEpisode": "Ogni episodio una volta · Solo questo canale"
+      },
+      "delete": {
+        "button": "Elimina",
+        "title": "Eliminare la registrazione?",
+        "body": "«{{title}}» viene eliminata per tutto l’account. Si liberano {{size}}. Le statistiche restano.",
+        "episodeNote": "Gli altri episodi della serie restano.",
+        "confirm": "Elimina definitivamente"
+      },
+      "detail": {
+        "notFound": "Questa registrazione non esiste o non esiste più.",
+        "toRecordings": "Alle registrazioni",
+        "allEpisodes": "Tutti gli episodi della serie",
+        "quality": "Qualità originale",
+        "notYours": "Solo chi l’ha creata e il profilo principale possono modificare questa registrazione.",
+        "missingNote_one": "manca {{count, number}} minuto",
+        "missingNote_many": "mancano {{count, number}} di minuti",
+        "missingNote_other": "mancano {{count, number}} minuti",
+        "seamsNote_one": "{{count, number}} interruzione",
+        "seamsNote_many": "{{count, number}} di interruzioni",
+        "seamsNote_other": "{{count, number}} interruzioni",
+        "since": "dalle {{time}}",
+        "info": "Informazioni sulla registrazione",
+        "date": "Registrata il",
+        "size": "Spazio",
+        "margins": "Prima / dopo",
+        "marginsValue": "{{before}} / {{after}} min",
+        "marginsInstant": "Da subito / {{after}} min",
+        "recorded": "Tempo registrato",
+        "broadcast": "Orario di trasmissione",
+        "missing": "Tempo mancante",
+        "missingNone": "nessuno",
+        "seams": "Interruzioni",
+        "media": {
+          "movie": "Film",
+          "show": "Serie TV",
+          "programme": "Programma"
+        },
+        "metadata": {
+          "label": "Metadati",
+          "matched": "Abbinata",
+          "programme": "Dati della guida",
+          "removed": "Abbinamento rimosso"
+        },
+        "recordedNone": "–"
+      },
+      "series": {
+        "episode": "E{{number}} · {{title}}",
+        "season": "Stagione {{number}}",
+        "otherEpisodes": "Altri episodi",
+        "empty": "Nessun episodio di questa serie è registrato per intero.",
+        "notFound": "Questa serie non esiste o non esiste più.",
+        "rule": "Regola per serie · solo {{channel}}",
+        "ruleBy": "Regola per serie di {{name}} · solo {{channel}}",
+        "moved": "Abbinamento salvato. L’episodio non appartiene più a questa serie.",
+        "episodeNumber": "E{{number}}"
+      },
+      "episodeMenu": {
+        "scope": "Vale solo per questo episodio",
+        "deleteHelp": "Gli altri episodi restano"
+      },
+      "match": {
+        "button": "Correggi abbinamento",
+        "title": "Correggi metadati",
+        "recording": "Registrazione",
+        "assigned": "Abbinata",
+        "assignedNone": "Nessun abbinamento (dati della guida)",
+        "assignedRemoved": "Abbinamento rimosso (dati della guida)",
+        "query": "Termine di ricerca",
+        "search": "Cerca",
+        "searching": "Ricerca…",
+        "hits": "Risultati",
+        "none": "Nessun risultato per «{{query}}». Senza abbinamento la registrazione mantiene i dati della guida.",
+        "keep": "Mantieni i dati della guida",
+        "keepRemoves": "Rimuove l’abbinamento esistente",
+        "keepNone": "Nessun abbinamento",
+        "required": "Scegli un risultato o «Mantieni i dati della guida».",
+        "scopeRecording": "La correzione vale solo per questa registrazione.",
+        "scopeEpisode": "La correzione vale solo per questo episodio.",
+        "save": "Salva",
+        "saving": "Salvataggio…",
+        "done": {
+          "matched": "Abbinamento salvato.",
+          "unmatched": "Abbinamento rimosso."
+        },
+        "noMatchNote": "Dati della guida · nessun risultato nei servizi di metadati",
+        "removedNote": "Dati della guida · abbinamento rimosso a mano"
+      },
+      "play": {
+        "play": "Riproduci",
+        "resume": "Riprendi",
+        "fromStart": "Guarda dall’inizio",
+        "fromStartFor": "Guarda dall’inizio: {{title}}",
+        "labelFor": "{{label}}: {{name}}"
+      },
+      "player": {
+        "running": "Registrazione in corso",
+        "runningNote": "Puoi scorrere fino a dove è stato registrato finora. Non viene occupato nessuno slot aggiuntivo presso il fornitore.",
+        "endsAt": "La registrazione termina alle {{time}}",
+        "recordedUntil": "registrato fino a {{recorded}} · programmato fino a {{planned}}",
+        "toEnd": "Alla fine del registrato",
+        "liveMark": "Registrazione"
+      }
+    }
   }
 }

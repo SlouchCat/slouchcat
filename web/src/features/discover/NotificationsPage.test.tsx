@@ -3,7 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { episodes, homePage, seriesIds } from '@/test/fixtures';
-import { json, mockApi, renderApp, signedIn } from '@/test/api';
+import { json, mockApi, problem, renderApp, signedIn } from '@/test/api';
+import { recording } from '@/test/recordings';
 
 const show = {
   id: seriesIds.show,
@@ -120,6 +121,85 @@ describe('notifications', () => {
     expect(within(declined).getByText('Dein Wunsch wurde abgelehnt')).toBeVisible();
     expect(declined).toHaveAttribute('href', '/wishes');
     expect(document.body.textContent).not.toContain('{{');
+  });
+
+  it('entries about a recording: the kind, the title and channel read now, «nicht da» when gone (concept 32, 15)', async () => {
+    const recordings: Notification[] = [
+      {
+        id: 7,
+        kind: 'recording_failed',
+        createdAt: '2026-12-20T18:45:00Z',
+        recordingId: 'r-failed',
+      },
+      {
+        id: 6,
+        kind: 'recording_incomplete',
+        createdAt: '2026-12-19T21:00:00Z',
+        readAt: '2026-12-19T22:00:00Z',
+        recordingId: 'r-gone',
+      },
+    ];
+    mockApi({
+      ...signedIn,
+      'GET /notifications': () => json(inbox(recordings)),
+      'GET /live/recordings/r-failed': () =>
+        json(recording('r-failed', { state: 'failed', channelName: 'Sport 1' })),
+      'GET /live/recordings/r-gone': () => problem(404, 'not_found'),
+    });
+    renderApp('/notifications');
+    const list = await screen.findByRole('list', { name: 'Benachrichtigungen' });
+    const failed = within(list).getByRole('link', { name: /Aufnahme fehlgeschlagen/ });
+    expect(failed).toHaveAttribute('href', '/tv/recordings/r-failed');
+    await waitFor(() => expect(failed).toHaveTextContent(/· Sport 1/));
+    expect(failed).toHaveAccessibleName(/^Ungelesen: Aufnahme fehlgeschlagen, .+ · Sport 1, /);
+    const gone = within(list).getByRole('link', { name: /Aufnahme unvollständig/ });
+    expect(gone).toHaveAttribute('href', '/tv/recordings/r-gone');
+    await waitFor(() =>
+      expect(gone).toHaveTextContent('Diese Aufnahme gibt es nicht oder nicht mehr.'),
+    );
+    expect(document.body.textContent).not.toContain('{{');
+  });
+
+  it('says why a recording failed and what an incomplete one misses (design review W-5)', async () => {
+    const recordings: Notification[] = [
+      { id: 9, kind: 'recording_failed', createdAt: '2026-12-20T18:45:00Z', recordingId: 'r-f' },
+      {
+        id: 8,
+        kind: 'recording_incomplete',
+        createdAt: '2026-12-20T17:00:00Z',
+        recordingId: 'r-i',
+      },
+    ];
+    mockApi({
+      ...signedIn,
+      'GET /notifications': () => json(inbox(recordings)),
+      'GET /live/recordings/r-f': () =>
+        json(
+          recording('r-f', { state: 'failed', channelName: 'Sport 1', reason: 'source_failed' }),
+        ),
+      'GET /live/recordings/r-i': () =>
+        json(
+          recording('r-i', {
+            state: 'incomplete',
+            channelName: 'Föhnwelle',
+            reason: 'gap',
+            missingSeconds: 12 * 60,
+          }),
+        ),
+    });
+    renderApp('/notifications');
+    const list = await screen.findByRole('list', { name: 'Benachrichtigungen' });
+    const failed = within(list).getByRole('link', { name: /Aufnahme fehlgeschlagen/ });
+    await waitFor(() =>
+      expect(failed).toHaveTextContent(/· Sport 1 · Der Sender lieferte kein Bild\./),
+    );
+    const incomplete = within(list).getByRole('link', { name: /Aufnahme unvollständig/ });
+    await waitFor(() =>
+      expect(incomplete).toHaveTextContent(
+        /· Föhnwelle · Der Empfang war unterbrochen\. 12 Minuten fehlen\./,
+      ),
+    );
+    expect(incomplete).toHaveAccessibleName(/Der Empfang war unterbrochen\. 12 Minuten fehlen\./);
   });
 
   it('marks all read and the badge goes away', async () => {

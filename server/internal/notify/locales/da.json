@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} ønsker serien. Den venter på godkendelse i Seerr.",
   "device_linked_subject": "Ny enhed forbundet",
   "device_linked_body": "Den {{time}} blev et {{kind}} forbundet med din konto. Enheden kalder sig »{{name}}« ({{system}}); oplysningerne kommer fra enheden selv. Hvis det ikke var dig, så log enheden ud under »Mine enheder«, og skift din adgangskode.",
-  "device_kind_tv": "tv"
+  "device_kind_tv": "tv",
+  "recording_failed_subject": "Optagelsen mislykkedes",
+  "recording_failed_body": "En optagelse mislykkedes. Se detaljer under TV › Optagelser.",
+  "recording_incomplete_subject": "Ufuldstændig optagelse",
+  "recording_incomplete_body": "En optagelse er ufuldstændig. Se detaljer under TV › Optagelser.",
+  "recording_storage_subject": "Fejl: optagelser",
+  "recording_storage_storage_unavailable": "Optagelsesmappen er ikke tilgængelig. Optagelser venter eller mislykkes, indtil den er klar igen.",
+  "recording_storage_disk_full": "Disken med optagelsesmappen er fuld. Optagelser venter eller ender ufuldstændige.",
+  "recording_storage_write_error": "En optagelse kunne ikke skrives."
 }

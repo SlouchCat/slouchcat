@@ -4,7 +4,7 @@ import { ApiError } from './client';
 import i18n from '@/i18n';
 import { podcastProblemMessage } from '@/features/admin/podcasts/downloads';
 import { wishProblemMessage } from '@/features/wishes/state';
-import { problemMessage, retryAfterSeconds } from './errors';
+import { fieldMessage, formErrors, problemMessage, retryAfterSeconds } from './errors';
 
 const locked = (extra: Partial<Problem> = {}): Problem => ({
   type: 'about:blank',
@@ -45,5 +45,51 @@ describe('problemMessage', () => {
     );
     expect(wishProblemMessage(t, error)).toBe('Im Testbetrieb werden keine Wünsche gestellt.');
     expect(podcastProblemMessage(t, error)).toBe('Im Testbetrieb werden keine Folgen geladen.');
+  });
+});
+
+describe('the problems of TV recordings (concept 32)', () => {
+  const t = i18n.t.bind(i18n);
+  const problem = (status: number, code: string, extra: Partial<Problem> = {}) =>
+    new ApiError(status, { type: 'about:blank', title: code, status, code, ...extra });
+
+  it('says each code of the recording operations in its own sentence', () => {
+    const codes: [number, string, string][] = [
+      [
+        409,
+        'recording_quota_reached',
+        'Das Aufnahmekontingent des Kontos ist erreicht. Aufgenommen wird erst wieder, wenn Platz frei ist.',
+      ],
+      [
+        409,
+        'recording_storage_unavailable',
+        'Der Aufnahmeordner ist gerade nicht verfügbar. Es kann nicht aufgenommen werden.',
+      ],
+      [409, 'recording_active', 'Die Aufnahme läuft noch. Beende sie, bevor du sie löschst.'],
+      [409, 'recording_not_playable', 'Diese Aufnahme lässt sich nicht abspielen.'],
+      [409, 'programme_changed', 'Diese Sendung steht nicht mehr in den Programmdaten.'],
+      [
+        403,
+        'recording_not_yours',
+        'Nur das Profil, das die Aufnahme angelegt hat, und das Hauptprofil dürfen sie ändern.',
+      ],
+      [422, 'programme_too_long', 'Eine Aufnahme dauert höchstens 12 Stunden.'],
+      [409, 'recording_folder_invalid', 'Dieser Ordner eignet sich nicht als Aufnahmeordner.'],
+    ];
+    for (const [status, code, sentence] of codes) {
+      expect(problemMessage(t, problem(status, code))).toBe(sentence);
+    }
+  });
+
+  it('puts the limits of an account at the programme', () => {
+    expect(fieldMessage(t, 'planned_limit_reached')).toBe(
+      'Das Konto hat schon 500 geplante Aufnahmen. Mehr gehen nicht.',
+    );
+    const rules = problem(422, 'validation_failed', {
+      errors: [{ field: 'programmeStart', code: 'rule_limit_reached' }],
+    });
+    expect(formErrors(t, rules).fields).toEqual({
+      programmeStart: 'Das Konto hat schon 100 Serienregeln. Mehr gehen nicht.',
+    });
   });
 });

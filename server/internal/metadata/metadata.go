@@ -202,6 +202,10 @@ type Service struct {
 	externalMu     sync.Mutex
 	externalMisses map[string]time.Time // titles and images outside the library TMDB refused (external_titles.go)
 	externalSearch externalSearchCache  // raw TMDB hits of the search for missing titles (external_search.go)
+	recording      recordingCaches      // the answers for the TV recordings (recording_titles.go)
+	// ratingCountryChanged hears of a new rating country after the titles outside the library
+	// followed it (OnRatingCountryChanged): the recordings compute their ages again.
+	ratingCountryChanged func(ctx context.Context) error
 
 	feeds feedFetcher // podcast feeds (podcast.go)
 

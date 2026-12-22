@@ -36,6 +36,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/offline"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
 	"github.com/slouchcat/slouchcat/server/internal/radio"
+	recsvc "github.com/slouchcat/slouchcat/server/internal/recording"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store/appq"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
@@ -1118,6 +1119,65 @@ var profileRegistry = map[string]profileCall{
 	// channel; with an empty catalog every channel is unknown (404 not_found).
 	"setLivePause": {contract: "POST /live/channels/{channelId}/pause", path: "/live/channels/1/pause", body: `{"state":"paused"}`,
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.60.0 (concept 32 package 3b): the recordings follow the right like the channel
+	// list (K32-S-05). The fixture has no recording: the lists are empty and the storage shows an
+	// unset folder (200) where account and profile have the right, 404 everywhere else; every
+	// recording is unknown, and with an empty catalog so is every channel (404 not_found).
+	// TestRecordingViewers orders, lists and stops recordings.
+	"listLiveRecordings": {contract: "GET /live/recordings", path: "/live/recordings?view=library", want: liveTVStatus},
+	"createLiveRecording": {contract: "POST /live/recordings", path: "/live/recordings",
+		body: `{"channelId":1,"programmeStart":"2030-01-01T20:15:00Z"}`,
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingStorage": {contract: "GET /live/recordings/storage", path: "/live/recordings/storage", want: liveTVStatus},
+	"getLiveRecording": {contract: "GET /live/recordings/{recordingId}", path: "/live/recordings/01KD0000000000000000000009",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"stopLiveRecording": {contract: "POST /live/recordings/{recordingId}/stop", path: "/live/recordings/01KD0000000000000000000009/stop",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.60.0 (concept 32 package 4c): every recording is unknown (404 not_found).
+	// TestRecordingDeleteViewers deletes recordings.
+	"deleteLiveRecording": {contract: "DELETE /live/recordings/{recordingId}", path: "/live/recordings/01KD0000000000000000000009",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.60.0 (concept 32 package 3b part 2): the series rules follow the right like the
+	// recordings. The fixture has no rule: the list is empty (200) where account and profile have the
+	// right, 404 everywhere else; with an empty catalog every channel is unknown and every rule too
+	// (404 not_found). TestRecordingRuleViewers creates, lists and deletes rules.
+	"listLiveRecordingRules": {contract: "GET /live/recordings/rules", path: "/live/recordings/rules", want: liveTVStatus},
+	"createLiveRecordingRule": {contract: "POST /live/recordings/rules", path: "/live/recordings/rules",
+		body: `{"channelId":1,"programmeStart":"2030-01-01T20:15:00Z"}`,
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"deleteLiveRecordingRule": {contract: "DELETE /live/recordings/rules/{ruleId}", path: "/live/recordings/rules/01KR0000000000000000000009",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.60.0 (concept 32 package 5a): every recording is unknown (404 not_found).
+	// TestRecordingMatchViewers searches, sets and removes matches and fetches the images.
+	"searchLiveRecordingMatch": {contract: "POST /live/recordings/{recordingId}/match/search",
+		path: "/live/recordings/01KD0000000000000000000009/match/search", body: `{"query":"Der Film"}`,
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"setLiveRecordingMatch": {contract: "PUT /live/recordings/{recordingId}/match", path: "/live/recordings/01KD0000000000000000000009/match",
+		body: `{"media":"movie","tmdbId":550}`, want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"clearLiveRecordingMatch": {contract: "DELETE /live/recordings/{recordingId}/match", path: "/live/recordings/01KD0000000000000000000009/match",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingImage": {contract: "GET /live/recordings/{recordingId}/images/{kind}/{size}",
+		path: "/live/recordings/01KD0000000000000000000009/images/poster/w400",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.60.0 (concept 32 package 5b): every recording and every playback is unknown (404
+	// not_found). TestRecordingPlaybackViewers starts playbacks over HTTP; the service tests of
+	// package recording play them.
+	"startLiveRecordingPlayback": {contract: "POST /live/recordings/{recordingId}/play", path: "/live/recordings/01KD0000000000000000000009/play",
+		body: `{}`, want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"reportLiveRecordingProgress": {contract: "POST /live/recordings/sessions/{sessionId}/progress",
+		path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef/progress", body: `{"seq":1,"positionMs":0,"playedMs":0,"state":"playing"}`,
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"endLiveRecordingPlayback": {contract: "DELETE /live/recordings/sessions/{sessionId}", path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingPlaylist": {contract: "GET /live/recordings/sessions/{sessionId}/index.m3u8",
+		path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef/index.m3u8",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingSegment": {contract: "GET /live/recordings/sessions/{sessionId}/seg/{n}",
+		path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef/seg/0",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingInit": {contract: "GET /live/recordings/sessions/{sessionId}/init/{section}",
+		path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef/init/0",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 }
 
 // liveTVStatus is the answer of listLiveChannels for p: 200 with both halves of the right as the
@@ -1440,15 +1500,20 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(pf.live.Stop)
+	// The TV recordings (concept 32) without a configured root, reading the channels of the TV
+	// service as in main.
+	recordings := recsvc.New(f.DB, log)
+	recordings.UseLive(pf.live)
 	pf.opts = Options{
 		Version: "test", Started: time.Now(), Logger: log, Web: web,
 		Auth: pa, Profiles: a, Access: a, Pairing: a, Admin: adm,
-		Catalog:  discover.New(f.DB, f.CacheDir, log, discover.WithRadio(pf.radio)), // «Meine Sender» (concept 16)
-		Playback: pf.pb,
-		Offline:  pf.off,
-		Notify:   pf.notifySvc,
-		Radio:    pf.radio,
-		Live:     pf.live,
+		Catalog:   discover.New(f.DB, f.CacheDir, log, discover.WithRadio(pf.radio)), // «Meine Sender» (concept 16)
+		Playback:  pf.pb,
+		Offline:   pf.off,
+		Notify:    pf.notifySvc,
+		Radio:     pf.radio,
+		Live:      pf.live,
+		Recording: recordings,
 
 		Integrations: pf.integrations,
 		Wishes:       pf.wishes,

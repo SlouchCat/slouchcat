@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useActiveSession } from '@/app/session';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
@@ -13,9 +13,13 @@ import {
   useStatusMessage,
 } from '@/ui/aria';
 import { ChannelsTab } from './livetv/ChannelsTab';
+import type { CompanionPlace } from './livetv/companionContext';
+import { CompanionProgress } from './livetv/CompanionProgress';
+import { CompanionProvider } from './livetv/CompanionProvider';
 import { GroupsTab } from './livetv/GroupsTab';
 import { GuideTab } from './livetv/GuideTab';
 import { OverviewTab } from './livetv/OverviewTab';
+import { RecordingsTab } from './livetv/RecordingsTab';
 import { SettingsTab } from './livetv/SettingsTab';
 import { SourceDialog } from './livetv/SourceDialog';
 import { SourcesTab } from './livetv/SourcesTab';
@@ -29,6 +33,7 @@ const TABS = [
   'gruppen',
   'programmdaten',
   'einstellungen',
+  'aufnahmen',
 ] as const;
 
 /**
@@ -37,10 +42,12 @@ const TABS = [
  * (the sources with their reception slots and state, «Bearbeiten», «Entfernen»), «Sender» (every
  * channel of every source), «Gruppen» (the channel groups, their order and names, package 10),
  * «Programmdaten» (the mappings, their suggestions and the programme
- * sources, package 6) and «Einstellungen». The tab is `?tab=` (S-14). «Quelle hinzufügen» is
+ * sources, package 6), «Einstellungen» and «Aufnahmen» (concept 32, 14.7: the recording folder,
+ * the quotas and what the recordings do now). The tab is `?tab=` (S-14). «Quelle hinzufügen» is
  * the page's main action from every tab; the new source stands in «Quellen». Its dialog ends in
  * «Ersten Sender abspielen» (K31-F-53: four actions to the picture) or, with «Auswählen …», in the
- * channel list of the source.
+ * channel list of the source. An order that switches the multicast companion (concept 33) shows its
+ * steps above the tabs from every tab, since it restarts the server.
  */
 export function LiveTvPage() {
   const { t } = useTranslation();
@@ -75,7 +82,18 @@ function LiveTvContent() {
   }
   // «Quelle hinzufügen»: the dialog of a new source; editing opens from a row of «Quellen».
   const [dialog, setDialog] = useState<LiveSource | 'new' | null>(null);
-  return (
+  // Where the companion's order leads back to, until that tab has taken the focus there.
+  const [arrival, setArrival] = useState<CompanionPlace | null>(null);
+  const arrive = useCallback(
+    (place: CompanionPlace) => {
+      setArrival(place);
+      selectTab(place.sourceId === undefined ? 'einstellungen' : 'quellen');
+    },
+    [selectTab],
+  );
+  const arrived = useCallback(() => setArrival(null), []);
+  const progressRef = useRef<HTMLDivElement>(null);
+  const page = (
     <AdminPage
       title={t('admin.tv.title')}
       help={t('admin.tv.intro')}
@@ -86,6 +104,7 @@ function LiveTvContent() {
         </AriaButton>
       }
     >
+      <CompanionProgress ref={progressRef} />
       <StatusRegion message={message} />
       <Tabs
         label={t('admin.tv.tabs.label')}
@@ -106,7 +125,15 @@ function LiveTvContent() {
           {
             id: 'quellen',
             label: t('admin.tv.tabs.sources'),
-            content: <SourcesTab titleRef={titleRef} onEdit={setDialog} onMessage={setMessage} />,
+            content: (
+              <SourcesTab
+                titleRef={titleRef}
+                onEdit={setDialog}
+                onMessage={setMessage}
+                arriveAt={arrival?.sourceId}
+                onArrived={arrived}
+              />
+            ),
           },
           {
             id: 'sender',
@@ -128,7 +155,18 @@ function LiveTvContent() {
           {
             id: 'einstellungen',
             label: t('admin.tv.tabs.settings'),
-            content: <SettingsTab titleRef={titleRef} />,
+            content: (
+              <SettingsTab
+                titleRef={titleRef}
+                showCompanion={arrival !== null && arrival.sourceId === undefined}
+                onArrived={arrived}
+              />
+            ),
+          },
+          {
+            id: 'aufnahmen',
+            label: t('admin.tv.tabs.recordings'),
+            content: <RecordingsTab titleRef={titleRef} onMessage={setMessage} />,
           },
         ]}
       />
@@ -149,5 +187,10 @@ function LiveTvContent() {
         />
       )}
     </AdminPage>
+  );
+  return (
+    <CompanionProvider onMessage={setMessage} onReturn={arrive} progressRef={progressRef}>
+      {page}
+    </CompanionProvider>
   );
 }

@@ -87,11 +87,11 @@ data class LiveNowNext(
     }
 }
 
-/** The time grid of the guide: columns of half an hour, at most [MAX_HOURS] ahead (11.5). */
+/** The time grid of the guide: columns of half an hour. How far it reaches says [LiveGuideAxis]. */
 object LiveGuideTimes {
     val SLOT: Duration = Duration.ofMinutes(30)
 
-    /** The guide shows at most this far ahead (11.5, B.26). */
+    /** The guide reaches this far ahead when the server does not name how far its data reach (`dataUntil`). */
     const val MAX_HOURS = 24
 
     /**
@@ -112,18 +112,11 @@ object LiveGuideTimes {
      */
     fun slots(from: Instant, until: Instant): List<Instant> = generateSequence(from) { it.plus(SLOT) }.takeWhile { it < until }.toList()
 
-    /**
-     * The start of the [visible] columns of a window [from]..[end] that shows the time [cursor]:
-     * unchanged while the cursor is in view ([current]); else the column of the cursor second from
-     * the left (so what came before stays in sight), never before [from] nor beyond [end].
-     */
-    fun viewport(current: Instant, cursor: Instant, from: Instant, end: Instant, visible: Int): Instant {
-        val shown = SLOT.multipliedBy(visible.toLong())
-        val last = maxOf(from, end.minus(shown))
-        if (cursor >= current && cursor < current.plus(shown) && current >= from && current <= last) return current
-        val column = from.plus(SLOT.multipliedBy(Duration.between(from, cursor).toMillis().coerceAtLeast(0) / SLOT.toMillis()))
-        val start = if (cursor < current) column else column.minus(SLOT)
-        return start.coerceIn(from, last)
+    /** [start]..[end] cut at the full hours counted from [from]: the pieces of a placeholder ([LiveGuideCellKind.Loading]). */
+    fun hours(start: Instant, end: Instant, from: Instant): List<Pair<Instant, Instant>> {
+        val hour = Duration.ofHours(1)
+        val first = from.plus(hour.multipliedBy(Math.floorDiv(Duration.between(from, start).toMillis(), hour.toMillis())))
+        return generateSequence(first) { it.plus(hour) }.takeWhile { it < end }.map { maxOf(it, start) to minOf(it.plus(hour), end) }.toList()
     }
 
     /** Minutes from [from] to [at] (negative before it): the place on the time axis. */
@@ -133,33 +126,43 @@ object LiveGuideTimes {
     fun time(at: Instant, zone: ZoneId, locale: Locale): String =
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at.atZone(zone))
 
-    /** The day of [at] in [zone] when it is not the day of [today] («12.12.26»), else `null`. */
-    fun otherDay(at: Instant, today: Instant, zone: ZoneId, locale: Locale): String? {
-        val day = at.atZone(zone).toLocalDate()
-        if (day == today.atZone(zone).toLocalDate()) return null
-        return DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale).format(day)
-    }
-
     private const val MILLIS_PER_MINUTE = 60_000f
 }
 
-/** A cell of a row of the guide: a programme or a gap («Keine Angabe»; nothing is made up, 13.2). */
-data class LiveGuideCell(val start: Instant, val end: Instant, val programme: LiveProgramme?) {
+/** A cell of a row of the guide: a programme, or what stands in its place ([kind]). */
+data class LiveGuideCell(
+    val start: Instant,
+    val end: Instant,
+    val programme: LiveProgramme?,
+    val kind: LiveGuideCellKind = if (programme != null) LiveGuideCellKind.Programme else LiveGuideCellKind.Gap,
+) {
     fun holds(at: Instant): Boolean = start <= at && at < end
+
+    /**
+     * Whether «Aufnehmen» has something to order here at [now] (C-1 of the review of the guide): a
+     * programme that has not ended, or an empty cell that holds [now]. An order without a programme
+     * records from now on, whatever time the cell stands at, so an empty cell elsewhere has none.
+     */
+    fun recordable(now: Instant): Boolean = when {
+        programme != null -> end > now
+        kind == LiveGuideCellKind.Loading -> false
+        else -> holds(now)
+    }
 }
 
-/** A row of the guide: the cells of a channel without gaps from the start of the window to its end. */
+/** A row of the guide: the cells of a channel from the start of the axis to its end ([liveGuideCells]). */
 data class LiveGuideRow(val channel: LiveChannel, val cells: List<LiveGuideCell>) {
     /** The channel has no programme in the window: «Keine Programmdaten». */
     val noData: Boolean get() = cells.none { it.programme != null }
 
-    /** The index of the cell that holds [at] (the first or the last one outside the window). */
-    fun cellAt(at: Instant): Int = cells.indexOfFirst { it.holds(at) }.takeIf { it >= 0 } ?: if (cells.isNotEmpty() && at >= cells.last().end) cells.lastIndex else 0
+    /** The index of the cell that holds [at], else of the last one before it (the first one before all). */
+    fun cellAt(at: Instant): Int = cells.indexOfLast { it.start <= at }.coerceAtLeast(0)
 }
 
 /**
- * The programmes loaded so far for the window [from] until [until]. The guide loads in pieces
- * ([plus]); a programme that overlaps two pieces comes twice and is kept once (by its start).
+ * The programmes for the window [from] until [until], one stretch without holes, given piece by piece
+ * ([plus]). The guides of the phone and the TV load by [LiveGuideLoader]; only the tests of the phone's
+ * grid still make their rows with this. A programme that overlaps two pieces comes twice and is kept once (by its start).
  */
 data class LiveGuideData(val from: Instant, val until: Instant, val programmes: Map<Long, List<LiveProgramme>> = emptyMap()) {
     /** No channel has a programme in the window: «Keine Programmdaten». */
@@ -175,22 +178,7 @@ data class LiveGuideData(val from: Instant, val until: Instant, val programmes: 
         return copy(until = maxOf(this.until, until), programmes = merged)
     }
 
-    /** The rows of [channels] in their order, each from [from] to [until] without gaps. */
-    fun rows(channels: List<LiveChannel>): List<LiveGuideRow> = channels.map { LiveGuideRow(it, cells(programmes[it.id].orEmpty())) }
-
-    private fun cells(list: List<LiveProgramme>): List<LiveGuideCell> {
-        val out = mutableListOf<LiveGuideCell>()
-        var at = from
-        for (p in list) {
-            val start = maxOf(p.start.toInstant(), from)
-            val end = minOf(p.end.toInstant(), until)
-            // Outside the window, or overlapping the one before: the server cut overlaps already (13.2).
-            if (end <= start || end <= at) continue
-            if (start > at) out += LiveGuideCell(at, start, null)
-            out += LiveGuideCell(maxOf(start, at), end, p)
-            at = end
-        }
-        if (at < until) out += LiveGuideCell(at, until, null)
-        return out
-    }
+    /** The rows of [channels] in their order, each from [from] to [until]. */
+    fun rows(channels: List<LiveChannel>): List<LiveGuideRow> =
+        LiveGuideRows(channels, if (from < until) listOf(LiveGuidePart(from, until, loaded = true)) else emptyList()) { programmes[it].orEmpty() }
 }

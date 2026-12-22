@@ -24,6 +24,7 @@ import {
   type SourceListSearch,
 } from '@/features/admin/livetv/address';
 import { validateWatchedParams } from '@/features/discover/watchedParams';
+import { validateRecordingsParams } from '@/features/livetv/recordingsParams';
 import {
   validateTitlesParams,
   validateWishSearchParams,
@@ -637,14 +638,15 @@ const backupRoute = createRoute({
 
 /**
  * `days`: the period of the statistics (A-8); anything but 7, 30, 90 or 365 reads as none. The
- * undefined member overrides the raw value, which the router would otherwise pass on.
+ * undefined member overrides the raw value, which the router would otherwise pass on. `tab`: the
+ * tab «Aufnahmen» (concept 32, 16), checked as on the other administration pages.
  */
 const statsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/stats',
-  validateSearch: (search: Record<string, unknown>): { days?: StatsDays } => {
+  validateSearch: (search: Record<string, unknown>): { days?: StatsDays; tab?: string } => {
     const days = Number(search.days);
-    return { days: isStatsDays(days) ? days : undefined };
+    return { days: isStatsDays(days) ? days : undefined, tab: adminSearch(search).tab };
   },
   component: lazyRouteComponent(() => import('@/features/admin/StatsPage'), 'StatsPage'),
 });
@@ -882,6 +884,33 @@ const tvRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/livetv/LiveTvPage'), 'LiveTvPage'),
 });
 
+// concept 32, 14.4: «Aufnahmen», the account's recordings in four parts. A static path under
+// «Fernsehen»: it wins over the channel's `/tv/$channelId` (router.test.ts).
+const tvRecordingsRoute = createRoute({
+  getParentRoute: () => chromeRoute,
+  path: '/tv/recordings',
+  // view (running, upcoming, rules), and for «Fertig» media and q; anything else is dropped.
+  validateSearch: validateRecordingsParams,
+  component: lazyRouteComponent(() => import('@/features/livetv/RecordingsPage'), 'RecordingsPage'),
+});
+
+// concept 32, 14.4: one recording and the episodes of a series; static under `/tv/recordings`, so
+// both win over the channel's `/tv/$channelId` (router.test.ts).
+const tvRecordingRoute = createRoute({
+  getParentRoute: () => chromeRoute,
+  path: '/tv/recordings/$recordingId',
+  component: lazyRouteComponent(() => import('@/features/livetv/RecordingPage'), 'RecordingPage'),
+});
+
+const tvRecordingSeriesRoute = createRoute({
+  getParentRoute: () => chromeRoute,
+  path: '/tv/recordings/series/$seriesKey',
+  component: lazyRouteComponent(
+    () => import('@/features/livetv/RecordingSeriesPage'),
+    'RecordingSeriesPage',
+  ),
+});
+
 const picksPageRoute = createRoute({
   getParentRoute: () => chromeRoute,
   path: '/picks',
@@ -910,6 +939,22 @@ const playRoute = createRoute({
     };
   },
   component: lazyRouteComponent(() => import('@/features/player/PlayerPage'), 'PlayerPage'),
+});
+
+// concept 32, 14.5: the playback of a recording in the library's player, full screen without the
+// app header like /play. A static path under «Fernsehen»: it wins over the channel's
+// `/tv/$channelId` (router.test.ts). `at` starts at a position in ms (0: «Von Beginn ansehen»).
+const tvRecordingPlayRoute = createRoute({
+  getParentRoute: () => activeRoute,
+  path: '/tv/recordings/$recordingId/play',
+  validateSearch: (search: Record<string, unknown>): { at?: number } => {
+    const at = Number(search.at);
+    return search.at !== undefined && Number.isInteger(at) && at >= 0 ? { at } : {};
+  },
+  component: lazyRouteComponent(
+    () => import('@/features/livetv/RecordingPlayerPage'),
+    'RecordingPlayerPage',
+  ),
 });
 
 // concept 31: a TV channel full screen without the app header; the channel list over the picture
@@ -996,6 +1041,10 @@ export const routeTree = rootRoute.addChildren([
         radioRoute,
         // concept 31
         tvRoute,
+        // concept 32
+        tvRecordingsRoute,
+        tvRecordingRoute,
+        tvRecordingSeriesRoute,
         // concept 25
         titleRoute,
         wishesViewerRoute,
@@ -1005,6 +1054,7 @@ export const routeTree = rootRoute.addChildren([
         discoverSearchRoute,
       ]),
       playRoute,
+      tvRecordingPlayRoute,
       tvChannelRoute,
       setupStepRoute,
     ]),

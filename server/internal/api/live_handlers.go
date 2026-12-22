@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -43,13 +44,38 @@ func (s *server) ListLiveChannels(ctx context.Context, _ gen.ListLiveChannelsReq
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
+	// «Wird aufgenommen» (concept 32 section 9.3): the recording service says which programmes of
+	// the account the profile may see marked; package live knows nothing of recordings.
+	marks := s.recordingMarks(ctx, session)
+	var from, until time.Time // the programmes shown, for the marks of the series rules
+	for _, c := range list.Channels {
+		for _, p := range []*model.LiveProgrammeBrief{c.Now, c.Next} {
+			if p != nil {
+				if from.IsZero() || p.Start.Before(from) {
+					from = p.Start
+				}
+				if p.End.After(until) {
+					until = p.End
+				}
+			}
+		}
+	}
+	rules := s.ruleMarks(ctx, session, from, until)
+	brief := func(channel int64, p *model.LiveProgrammeBrief) *gen.LiveProgrammeBrief {
+		out := toLiveProgrammeBrief(p)
+		if out != nil {
+			key := recordingMarkKey{channel, p.Start.UnixMilli()}
+			out.Recording, out.SeriesRule = marks[key], rules[key]
+		}
+		return out
+	}
 	// The service decides which groups a device sees (rule 12); the handler only maps them.
 	out := gen.ListLiveChannels200JSONResponse{Channels: make([]gen.LiveChannel, 0, len(list.Channels)),
 		Groups: make([]gen.LiveGroup, 0, len(list.Groups))}
 	for _, c := range list.Channels {
 		out.Channels = append(out.Channels, gen.LiveChannel{Id: c.ID, Name: c.Name, Number: c.Number, GroupIds: append([]int64{}, c.GroupIDs...),
 			Scarce: c.Scarce, Unplayable: optUnplayable(c.Unplayable), LogoVersion: optString(c.LogoVersion),
-			Now: toLiveProgrammeBrief(c.Now), Next: toLiveProgrammeBrief(c.Next), Favorite: c.Favorite})
+			Now: brief(c.ID, c.Now), Next: brief(c.ID, c.Next), Favorite: c.Favorite})
 	}
 	for _, g := range list.Groups {
 		out.Groups = append(out.Groups, gen.LiveGroup{Id: g.ID, Name: g.Name, ChannelIds: append([]int64{}, g.ChannelIDs...)})
@@ -217,6 +243,12 @@ func (e serviceProblem) VisitDecideLiveGrantsResponse(w http.ResponseWriter) err
 func (e serviceProblem) VisitListLiveGrantsResponse(w http.ResponseWriter) error   { return e.visit(w) }
 func (e serviceProblem) VisitRevokeLiveGrantResponse(w http.ResponseWriter) error  { return e.visit(w) }
 func (e serviceProblem) VisitGetLiveMulticastResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e serviceProblem) VisitEnableLiveMulticastCompanionResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitDisableLiveMulticastCompanionResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
 func (e serviceProblem) VisitUpdateLiveChannelsResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
@@ -387,16 +419,43 @@ func (s *server) GetLiveGuide(ctx context.Context, req gen.GetLiveGuideRequestOb
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
 	window := model.LiveGuideWindow{From: deref(req.Params.From), Hours: deref(req.Params.Hours)}
-	list, err := s.opts.Live.Guide(ctx, requestFrom(ctx), session, window)
+	guide, err := s.opts.Live.GuideAnswer(ctx, requestFrom(ctx), session, window)
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
+	list := guide.Channels
+	marks := s.recordingMarks(ctx, session) // «wird aufgenommen», filtered by the recording service
+	var from, until time.Time               // the programmes shown, for the marks of the series rules
+	for _, c := range list {
+		for _, p := range c.Programmes {
+			if from.IsZero() || p.Start.Before(from) {
+				from = p.Start
+			}
+			if p.End.After(until) {
+				until = p.End
+			}
+		}
+	}
+	rules := s.ruleMarks(ctx, session, from, until) // «Serie wird aufgenommen»
 	out := gen.LiveGuide{Channels: make([]gen.LiveGuideChannel, 0, len(list))}
+	if !guide.DataUntil.IsZero() {
+		until := guide.DataUntil.UTC()
+		out.DataUntil = &until
+	}
+	if len(guide.Gaps) > 0 {
+		gaps := make([]gen.LiveGuideGap, 0, len(guide.Gaps))
+		for _, g := range guide.Gaps {
+			gaps = append(gaps, gen.LiveGuideGap{Start: g.Start.UTC(), End: g.End.UTC()})
+		}
+		out.Gaps = &gaps
+	}
 	for _, c := range list {
 		programmes := make([]gen.LiveProgramme, 0, len(c.Programmes))
 		for _, p := range c.Programmes {
+			key := recordingMarkKey{c.ChannelID, p.Start.UnixMilli()}
 			programmes = append(programmes, gen.LiveProgramme{Start: p.Start.UTC(), End: p.End.UTC(), Title: p.Title,
-				Subtitle: optString(p.Subtitle), Description: optString(p.Description)})
+				Subtitle: optString(p.Subtitle), Description: optString(p.Description),
+				Recording: marks[key], SeriesRule: rules[key]})
 		}
 		out.Channels = append(out.Channels, gen.LiveGuideChannel{Id: c.ChannelID, Programmes: programmes})
 	}
@@ -618,7 +677,18 @@ func (s *server) GetLiveMulticast(ctx context.Context, _ gen.GetLiveMulticastReq
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	out := gen.LiveMulticast{Companion: gen.LiveMulticastCompanionMissing, Interfaces: make([]gen.LiveMulticastInterface, 0, len(m.Interfaces))}
+	c := s.opts.Admin.MulticastControl(ctx)
+	out := gen.LiveMulticast{
+		Companion: gen.LiveMulticastCompanionMissing, Interfaces: make([]gen.LiveMulticastInterface, 0, len(m.Interfaces)),
+		Configured: gen.LiveMulticastConfigured(c.Configured),
+		Switch: gen.LiveMulticastSwitch{
+			State: gen.LiveMulticastSwitchState(c.Switch), Code: optString(c.Code), Message: optString(c.Message),
+		},
+	}
+	if c.Order != nil {
+		o := toLiveMulticastOrder(*c.Order)
+		out.Order = &o
+	}
 	if m.Running {
 		out.Companion = gen.LiveMulticastCompanionRunning
 	}
@@ -626,6 +696,31 @@ func (s *server) GetLiveMulticast(ctx context.Context, _ gen.GetLiveMulticastReq
 		out.Interfaces = append(out.Interfaces, gen.LiveMulticastInterface{Name: i.Name, IsDefault: i.IsDefault})
 	}
 	return gen.GetLiveMulticast200JSONResponse(out), nil
+}
+
+// EnableLiveMulticastCompanion and DisableLiveMulticastCompanion ask the updater companion to switch
+// the multicast companion (concept 33): 202 with the order, 409, 422 with the updater's code, 503.
+func (s *server) EnableLiveMulticastCompanion(ctx context.Context, _ gen.EnableLiveMulticastCompanionRequestObject) (gen.EnableLiveMulticastCompanionResponseObject, error) {
+	o, err := s.opts.Admin.SwitchMulticast(ctx, true)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.EnableLiveMulticastCompanion202JSONResponse(toLiveMulticastOrder(o)), nil
+}
+
+func (s *server) DisableLiveMulticastCompanion(ctx context.Context, _ gen.DisableLiveMulticastCompanionRequestObject) (gen.DisableLiveMulticastCompanionResponseObject, error) {
+	o, err := s.opts.Admin.SwitchMulticast(ctx, false)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.DisableLiveMulticastCompanion202JSONResponse(toLiveMulticastOrder(o)), nil
+}
+
+func toLiveMulticastOrder(o model.LiveMulticastOrder) gen.LiveMulticastOrder {
+	return gen.LiveMulticastOrder{
+		Direction: gen.LiveMulticastOrderDirection(o.Direction), Phase: gen.LiveMulticastOrderPhase(o.Phase),
+		StartedAt: utc(o.StartedAt), FinishedAt: utc(o.FinishedAt), Code: optString(o.Code), Message: optString(o.Message),
+	}
 }
 
 func (s *server) UpdateLiveChannels(ctx context.Context, req gen.UpdateLiveChannelsRequestObject) (gen.UpdateLiveChannelsResponseObject, error) {

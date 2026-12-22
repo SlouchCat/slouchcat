@@ -43,7 +43,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -103,6 +107,11 @@ import com.slouchcat.core.design.SlouchcatSheet
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
+import com.slouchcat.core.design.SlouchcatDimens
+import com.slouchcat.app.mobile.recordings.RecordingsSummary
+import com.slouchcat.app.mobile.recordings.recordingsArea
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveNowNext
@@ -120,7 +129,7 @@ interface LiveTvEvents {
     /** «Nochmals». */
     fun onRetry()
 
-    /** Out of «Fernsehen» (the request ends with the page). */
+    /** «Zurück»: from the picture back to the list alone (concept 32, E-M2), from the list out of «Fernsehen» (the request ends with the page). */
     fun onBack()
 
     /** A line of the list or a channel to watch along. */
@@ -156,8 +165,17 @@ object LiveTvKeys {
     const val PICTURE = "livetv-picture"
     const val OVERLAY = "livetv-overlay"
     const val PANEL = "livetv-panel"
+    const val AREA_COLUMN = "livetv-area-column"
     const val PAUSE_STATE = "livetv-pause-state"
     const val NAME = "livetv-name"
+    const val BAR = "livetv-bar"
+    const val BAR_TV = "livetv-bar-tv"
+    const val BAR_GUIDE = "livetv-bar-guide"
+    const val BAR_RECORDINGS = "livetv-bar-recordings"
+
+    /** «Aufnehmen» in the frame of the picture and «● Aufnahme» beside «LIVE» (concept 32, 14.5). */
+    const val RECORD = "livetv-record"
+    const val RECORDING_MARK = "livetv-recording-mark"
 }
 
 /**
@@ -192,10 +210,25 @@ fun LiveTvScreen(
     guide: LiveTvGuideUi,
     guideEvents: LiveTvGuideEvents,
     screenReader: Boolean = touchExploration(),
+    recordings: LiveTvRecordings? = null,
+    guideBar: ((LiveTvTarget) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     if (ui.list !is ChannelList.Ready) {
         StatePage(ui.list, events)
+        return
+    }
+    // The one place that hides recordings while the profile has none (L-2, H-h of the review of 7b).
+    val shownRecordings = recordings?.takeIf { it.available }
+    val groups = remember(ui.list, ui.group) { ui.groups }
+    if (!ui.watching) {
+        // The guide as the target «Programm» ([guideBar]) stands alone with its own bar.
+        if (guideBar != null && guide.state != GuideState.Closed) {
+            LiveTvGuide(guide, logo, guideEvents, shownRecordings, bar = guideBar, groups = groups, group = ui.group)
+            return
+        }
+        ListPage(ui, events, clock, logo, shownRecordings)
+        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, guideEvents, shownRecordings, groups = groups, group = ui.group)
         return
     }
     var listOpen by rememberSaveable { mutableStateOf(false) }
@@ -213,19 +246,24 @@ fun LiveTvScreen(
         val full = maxWidth > maxHeight
         val width = maxWidth
         if (full) {
-            Picture(ui, events, surface, clock, logo, full = true, listOpen, screenReader, onList = { listOpen = true }, onAudio = { audioOpen = true }, Modifier.fillMaxSize())
-            if (listOpen) ListPanel(ui, events, clock, logo, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)))
+            Picture(ui, events, surface, clock, logo, full = true, listOpen, screenReader, onList = { listOpen = true }, onAudio = { audioOpen = true }, Modifier.fillMaxSize(), recordings = shownRecordings)
+            if (listOpen) ListPanel(ui, events, clock, logo, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)), marks = shownRecordings != null)
         } else {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                // At least 16:9; a message at a large font makes it taller instead of cutting it.
-                Picture(ui, events, surface, clock, logo, full = false, listOpen = false, screenReader, onList = {}, onAudio = { audioOpen = true }, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO)
-                LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f))
+            // E-M14: the picture over the list, the bar of «Fernsehen» stays.
+            LiveTvBarFrame(LiveTvTarget.Channels, shownRecordings?.onAll != null, onSelect = { target -> barSelect(target, events, shownRecordings) }) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                    // At least 16:9; a message at a large font makes it taller instead of cutting it.
+                    Picture(ui, events, surface, clock, logo, full = false, listOpen = false, screenReader, onList = {}, onAudio = { audioOpen = true }, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO, recordings = shownRecordings)
+                    RecordingList(ui, events, clock, logo, shownRecordings, Modifier.weight(1f))
+                }
             }
         }
         BackHandler(enabled = full && listOpen) { listOpen = false }
+        // Back on the picture closes it; the list stays (E-M2). A second Back leaves «Fernsehen».
+        BackHandler(enabled = !(full && listOpen)) { events.onBack() }
         LaunchedEffect(full, listOpen) { events.onListShown(!full || listOpen) }
         // Over everything; its Back leads to where it was opened (the picture or the panel).
-        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, inGuide)
+        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, inGuide, shownRecordings, groups = groups, group = ui.group)
     }
     if (audioOpen) AudioSheet(ui.audio, events, onClose = { audioOpen = false })
 }
@@ -266,6 +304,87 @@ private fun audioNames(tracks: List<LiveAudioTrack>): List<String> {
     val names = tracks.mapIndexed { n, track -> languageName(track.language) ?: track.label?.takeIf { it.isNotBlank() } ?: numbered[n] }
     val separator = stringResource(R.string.format_separator)
     return names.mapIndexed { n, name -> if (name != numbered[n] && names.count { it == name } > 1) name + separator + numbered[n] else name }
+}
+
+/**
+ * «Fernsehen» without a picture (concept 32, E-M2): the title with «Programmführer», the channel
+ * list with the channel watched last marked, nothing plays until a line is tapped; with recordings
+ * the short line above the list and the area below it (E-M13). The bar of «Fernsehen» in the place
+ * of the app's bar (E-M12: a side column from 700 dp). Back leaves.
+ */
+@Composable
+private fun ListPage(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordings: LiveTvRecordings?) {
+    val c = SlouchcatTheme.colors
+    LiveTvBarFrame(LiveTvTarget.Channels, recordings?.onAll != null, onSelect = { target -> barSelect(target, events, recordings) }, Modifier.background(c.bg)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            TopBar(stringResource(R.string.liveTv_title), navigation = BarNavigation.Back, navigationLabel = stringResource(R.string.common_back), onNavigation = events::onBack) {
+                SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), events::onGuide)
+            }
+            RecordingList(ui, events, clock, logo, recordings, Modifier.weight(1f))
+        }
+    }
+    // The list is on the screen: now and next follow the programme boundaries (11.1).
+    LaunchedEffect(Unit) { events.onListShown(true) }
+}
+
+/**
+ * The channel list, with recordings the short line, the button «Aufnehmen» of each line and the
+ * area below; from 700 dp of its own width (beside the side column of the bar, not the window) the
+ * area beside the list in a column of its own and no short line (W5 and K-1 of the design reviews
+ * of 7b, E-M12 variant a).
+ */
+@Composable
+private fun RecordingList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordings: LiveTvRecordings?, modifier: Modifier) {
+    if (recordings == null) {
+        LiveTvChannelList(ui, events, clock, logo, modifier)
+        return
+    }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        RecordingColumns(ui, events, clock, logo, recordings, twoColumns = areaBesideList(maxWidth))
+    }
+}
+
+/** Whether the area stands beside the channel list: from 700 dp of content width (K-1 of the design review of 7b). */
+internal fun areaBesideList(contentWidth: Dp): Boolean = contentWidth >= SlouchcatDimens.WIDE
+
+@Composable
+private fun RecordingColumns(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordings: LiveTvRecordings, twoColumns: Boolean) {
+    val modifier = Modifier.fillMaxSize()
+    if (twoColumns) {
+        Row(modifier) {
+            LiveTvChannelList(
+                ui,
+                events,
+                clock,
+                logo,
+                Modifier.weight(1f).fillMaxHeight(),
+                rowAction = { channel -> RecordButton(channel, canOpen = recordings.onAll != null, recordings.onRecord) },
+            )
+            LazyColumn(Modifier.weight(1f).fillMaxHeight().testTag(LiveTvKeys.AREA_COLUMN), contentPadding = PaddingValues(bottom = 24.dp)) {
+                recordingsArea(recordings.state, recordings.images, recordings.events, recordings.onAll, recordings.onSheet, recordings.onRetry)
+            }
+        }
+        return
+    }
+    LiveTvChannelList(
+        ui,
+        events,
+        clock,
+        logo,
+        modifier,
+        summary = { toArea -> RecordingsSummary(recordings.state, onShow = toArea) },
+        area = { recordingsArea(recordings.state, recordings.images, recordings.events, recordings.onAll, recordings.onSheet, recordings.onRetry) },
+        rowAction = { channel -> RecordButton(channel, canOpen = recordings.onAll != null, recordings.onRecord) },
+    )
+}
+
+/** A target of the bar of «Fernsehen»: «Programm» opens the guide, «Aufnahmen» the page of the recordings. */
+private fun barSelect(target: LiveTvTarget, events: LiveTvEvents, recordings: LiveTvRecordings?) {
+    when (target) {
+        LiveTvTarget.Channels -> Unit
+        LiveTvTarget.Programme -> events.onGuide()
+        LiveTvTarget.Recordings -> recordings?.onAll?.invoke(RecordingsTab.Library) ?: Unit
+    }
 }
 
 /** The page while the list loads or when there is nothing to watch: the bar with «Zurück» and what happened. */
@@ -329,6 +448,7 @@ private fun Picture(
     onAudio: () -> Unit,
     modifier: Modifier,
     minHeight: Dp = 0.dp,
+    recordings: LiveTvRecordings? = null,
 ) {
     val c = SlouchcatTheme.colors
     val notice = message(ui)
@@ -392,14 +512,14 @@ private fun Picture(
         } else if (full) {
             // The video player's fade.
             AnimatedVisibility(visible = shown, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-                LiveFrame(ui, events, clock, logo, full = true, loading, onList, onAudio, minHeight, shown)
+                LiveFrame(ui, events, clock, logo, full = true, loading, onList, onAudio, minHeight, shown, recordings = recordings)
             }
         } else {
             // Hochkant the frame sets the height of the picture area (at least 16:9), so its rows never
             // cover the buttons of the middle. It stays laid out while hidden and only fades (the video
             // player's fade spec): showing and hiding it never moves the picture or the list below.
             val alpha by animateFloatAsState(if (shown) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "")
-            LiveFrame(ui, events, clock, logo, full = false, loading, onList, onAudio, minHeight, shown, Modifier.alpha(alpha))
+            LiveFrame(ui, events, clock, logo, full = false, loading, onList, onAudio, minHeight, shown, Modifier.alpha(alpha), recordings)
         }
     }
 }
@@ -427,13 +547,19 @@ private fun LiveFrame(
     minHeight: Dp,
     shown: Boolean,
     modifier: Modifier = Modifier,
+    recordings: LiveTvRecordings? = null,
 ) {
     val info = ui.channel?.let { LiveNowNext.of(it, clock.now) }
+    val channel = ui.channel
     val tag = modifier.then(if (shown) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {})
     if (full) {
         PlayerFrame(
-            top = { LiveTopRow(ui, events, logo, info, chipBelow = false) },
-            bottom = { LiveBottom(ui, events, info, clock, full = true, loading, onList, onAudio) },
+            top = { LiveTopRow(ui, events, logo, info, chipBelow = false, marks = recordings != null) },
+            bottom = {
+                LiveBottom(ui, events, info, clock, full = true, loading, onList, onAudio) {
+                    if (recordings != null && channel != null) RecordAction(channel, recordings, tool = true)
+                }
+            },
             modifier = tag,
         ) { Centre(ui, events, loading) }
     } else {
@@ -441,9 +567,10 @@ private fun LiveFrame(
             tag.fillMaxWidth().heightIn(min = minHeight).background(playerShade()),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            LiveTopRow(ui, events, logo, info, chipBelow = true) {
+            LiveTopRow(ui, events, logo, info, chipBelow = true, marks = recordings != null) {
                 if (ui.audio.size > 1) SlouchcatIconButton(SlouchcatIcon.Audio, stringResource(R.string.liveTv_audioTrack), onAudio)
                 SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), events::onGuide)
+                if (recordings != null && channel != null) RecordAction(channel, recordings, tool = false)
             }
             Row(
                 Modifier.align(Alignment.CenterHorizontally).padding(vertical = CENTER_PAD),
@@ -464,15 +591,27 @@ private fun LiveFrame(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -> Any?, info: LiveNowNext?, chipBelow: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
+private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -> Any?, info: LiveNowNext?, chipBelow: Boolean, marks: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     val c = SlouchcatTheme.colors
     val channel = ui.channel
     val live = ui.live
-    // 11.5: «LIVE» or the lag.
-    val chip: (@Composable () -> Unit)? = when {
+    // 11.5: «LIVE» or the lag; beside it «● Aufnahme» while the account records the programme now (B5).
+    val word: (@Composable () -> Unit)? = when {
         info != null && live.behind -> { { Badge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs))) } }
         live.playing -> { { Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent) } }
         else -> null
+    }
+    // «● Aufnahme» only while the profile has recordings (H-15 of the review of 7b).
+    val recording = marks && channel?.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording
+    val chip: (@Composable () -> Unit)? = if (!recording) {
+        word
+    } else {
+        {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                word?.invoke()
+                RecordingLiveMark(channel)
+            }
+        }
     }
     PlayerTopRow(stringResource(R.string.common_back), events::onBack, actions = actions) {
         // The logo stands before the two lines and spans both (owner, 16 December 2026); without one the lines start there.
@@ -537,7 +676,7 @@ private fun Centre(ui: LiveTvUi, events: LiveTvEvents, loading: Boolean) {
  * the course of the programme between its start and its end, «Danach», quer the tools.
  */
 @Composable
-private fun LiveBottom(ui: LiveTvUi, events: LiveTvEvents, info: LiveNowNext?, clock: LiveTvClock, full: Boolean, loading: Boolean, onList: () -> Unit, onAudio: () -> Unit) {
+private fun LiveBottom(ui: LiveTvUi, events: LiveTvEvents, info: LiveNowNext?, clock: LiveTvClock, full: Boolean, loading: Boolean, onList: () -> Unit, onAudio: () -> Unit, more: @Composable () -> Unit = {}) {
     val c = SlouchcatTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     val separator = stringResource(R.string.format_separator)
@@ -569,6 +708,7 @@ private fun LiveBottom(ui: LiveTvUi, events: LiveTvEvents, info: LiveNowNext?, c
                 if (ui.audio.size > 1) Tool(SlouchcatIcon.Audio, stringResource(R.string.liveTv_audioTrack), on = false, onClick = onAudio)
                 Tool(SlouchcatIcon.List, stringResource(R.string.liveTv_channelList), on = false, onClick = onList)
                 Tool(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), on = false, onClick = events::onGuide)
+                more()
             }
         }
     }
@@ -675,7 +815,7 @@ private fun MessageFrame(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel)
 
 /** The channel list quer: a panel over the picture, closed by «Schliessen», Back or a chosen channel. */
 @Composable
-private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onClose: () -> Unit, modifier: Modifier) {
+private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onClose: () -> Unit, modifier: Modifier, marks: Boolean = false) {
     val c = SlouchcatTheme.colors
     val title = stringResource(R.string.liveTv_channelList)
     Column(
@@ -691,7 +831,7 @@ private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
             SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), onClick = events::onGuide)
             SlouchcatIconButton(SlouchcatIcon.Close, stringResource(R.string.common_close), onClick = onClose)
         })
-        LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f), onChosen = onClose)
+        LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f), onChosen = onClose, marks = marks)
     }
 }
 

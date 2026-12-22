@@ -218,6 +218,9 @@ func TestMapError(t *testing.T) {
 		// Concept 15 P-8: the updater companion (ADR 0024); a refusal carries the updater's code.
 		model.ErrUpdateRunning:      {409, "update_running"},
 		model.ErrUpdaterUnavailable: {503, "updater_unavailable"},
+		// Concept 33: the orders for the multicast companion.
+		model.ErrCompanionSwitching: {409, "companion_switching"},
+		model.ErrUpdaterOutdated:    {503, "updater_outdated"},
 		&model.UpdateRefusedError{Code: "no_compose_labels", Message: "the server container was not started by Compose"}: {422, "no_compose_labels"},
 	}
 	for err, want := range cases {

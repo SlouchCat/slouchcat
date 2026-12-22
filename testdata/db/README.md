@@ -520,3 +520,47 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   Sender und eine Gruppe «Alt» mit `source_title`, aber ohne Sender (wird eine eigene Gruppe). Die drei neuen
   Sender tragen die verschlüsselte Adresse eines Senders derselben Quelle, weil der Wegwerfschlüssel nicht mehr
   da ist; die Migration entschlüsselt nichts.
+- `aufnahmen-2.sql`: Stand nach Paket 2 von Konzept 32 «Aufnahmen» (Migration 00109), für die späteren Pakete
+  der Aufnahmen (Tabellen `recordings` und folgende). Erzeugt am 19. Dezember 2026 aus `fernsehen-13.sql`:
+  Stand eingespielt, mit `store.Open` bis 00109 migriert, dann per SQL nur erfundene Daten: der Ordnerschlüssel
+  `0123456789ABCDEFGHJKMNPQRS` am Konto des Eigentümers, ein eigenes Kontingent von 120 GB am Gastkonto und die
+  Einstellungen `recording.root` (Wurzel `/recordings`, Pfad `tv`), `recording.store` (erfundene Kennung) und
+  `recording.quota_default_gb` (80) (Stichtag 19. Dezember 2026, 12:00 UTC). Dann `store.Dump`.
+  `TestFrozenStatesMigrate` prüft mit `frozenAufnahmen2CoversTheStage`, dass Schlüssel, Kontingente,
+  Einstellungen und die Sender des Stands davor nach den späteren Migrationen vorhanden sind.
+- `aufnahmen-3a.sql`: Stand nach Paket 3a von Konzept 32 «Aufnahmen» (Migration 00110), für die späteren Pakete
+  der Aufnahmen (Folgenangaben der Programmdaten). Erzeugt am 19. Dezember 2026 aus `aufnahmen-2.sql`: Stand
+  eingespielt, mit `store.Open` bis 00109 migriert, dann per SQL eine erfundene Sendung «Nachrichten am Mittag»
+  der abgeleiteten Programmquelle; mit `store.Open` bis 00110 migriert, dann per SQL zwei erfundene Sendungen mit
+  Folgenangaben: «Die Reporter» mit Staffel 2, Folge 5, Folgen- und Serienkennung, zwei Kategorien und Jahr,
+  «Fussball live» nur mit Serienkennung und einer Kategorie (Stichtag 19. Dezember 2026, 12:00 UTC). Dann
+  `store.Dump`. `TestFrozenStatesMigrate` prüft mit `frozenAufnahmen3aCoversTheStage`, dass die Sendung von
+  vor 00110 alle Werte behält und keine Folgenangaben hat und dass die beiden anderen mit ihren Angaben nach
+  den späteren Migrationen vorhanden sind.
+- `aufnahmen-3b1.sql`: Stand nach Paket 3b, Teil 1 von Konzept 32 «Aufnahmen» (Migration 00111), für die
+  späteren Pakete der Aufnahmen (Serienregeln, Schreiber, Löschen, Metadaten). Erzeugt am 19. Dezember 2026 aus
+  `aufnahmen-3a.sql`: Stand eingespielt, mit `store.Open` bis 00111 migriert, dann per SQL vier erfundene
+  Aufnahmen: eine geplante Einzelaufnahme des Eigentümers mit der Kopie ihrer Sendung «Die Reporter» (Staffel,
+  Folge, Kennungen, Kategorien, Jahr); eine abgeschlossene «Der Abendfilm» mit Speicherkennung, relativem Pfad,
+  Bytes, Dauer, einer Naht, 4 s fehlender Sendezeit, «ganze Sendung» und Altersfreigabe 12; eine wartende
+  Sofortaufnahme des Gastkontos ohne Sendung auf einem Sender «Nur im Heimnetz» (Wartegrund `no_slot`); eine
+  fehlgeschlagene «Spätfilm» mit der Herkunft Testbetrieb, deren Profil und Sender nicht mehr bestehen (Grund
+  `missed`) (Stichtag 19. Dezember 2026, 12:00 UTC). Dann `store.Dump`. `TestFrozenStatesMigrate` prüft mit
+  `frozenAufnahmen3b1CoversTheStage`, dass alle vier nach den späteren Migrationen unverändert vorhanden sind
+  und dass die Sicht `visible_recordings` dem Profil des Eigentümers drei, dem Kinderprofil und dem Gast keine
+  zeigt. Am selben Tag auf demselben Weg neu erzeugt, nachdem 00111 (noch nicht veröffentlicht) die beiden
+  Eindeutigkeiten um die Herkunft `sandbox_origin` erweitert hat; sonst unterscheidet sich nur der Zeitstempel
+  von 00111 in `goose_db_version`. Die Prüfung verlangt auch, dass beide Eindeutigkeiten je Herkunft gelten.
+- `aufnahmen-3b2.sql`: Stand nach Paket 3b, Teil 2 von Konzept 32 «Aufnahmen» (Migration 00112, Serienregeln),
+  für die späteren Pakete der Aufnahmen. Erzeugt am 19. Dezember 2026 aus `aufnahmen-3b1.sql`: Stand eingespielt,
+  mit `store.Open` bis 00112 migriert, dann per SQL zwei erfundene Serienregeln und zwei Aufnahmen: die Regel des
+  Eigentümers auf «Nachrichten» für «Die Reporter» mit Serienkennung, Programmkanal und Gruppenschlüssel; eine
+  Regel des Testbetriebs im Gastkonto, deren Profil und Sender nicht mehr bestehen, mit dem Hinweis «Grenze
+  erreicht» und dem gemerkten «Nur im Heimnetz»; zur Regel des Eigentümers eine geplante Folge mit dem Hinweis
+  «Sendung nicht mehr gefunden» und die Markierung «abgesagt» einer weiteren Folge. Dann `store.Dump`. Nach dem
+  Review neu eingefroren (Migration 00112 an Ort geändert, bevor sie irgendwo lief: Regelkennungen mit
+  `AUTOINCREMENT`, Spalte `home_only` der Regel). `TestFrozenStatesMigrate` prüft mit
+  `frozenAufnahmen3b2CoversTheStage`, dass alles nach den späteren Migrationen unverändert vorhanden ist, dass
+  die Sicht `visible_recording_rules` dem Profil des Eigentümers seine Regel und dem Kinderprofil und dem Gast
+  keine zeigt, dass die Markierung in keiner Liste erscheint und dass die Regeln `home_only` und
+  `AUTOINCREMENT` tragen.

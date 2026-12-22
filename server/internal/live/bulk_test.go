@@ -304,6 +304,11 @@ func TestBulkNumberPlan(t *testing.T) {
 // a source that is no programme source or unknown is 422 on epg.
 func TestBulkEpg(t *testing.T) {
 	e := listFixture(t)
+	// With the job queue as in the server: the confirmation queues the load of the programmes.
+	// Without one the load would run at once in the background, fail on the made-up source 2 and
+	// mark the mapping confirmed here stale and the source loaded, racing with the checks below.
+	q := jobs.NewQueue(e.db.Write, time.Now)
+	e.s.o.queue = q
 	ctx := t.Context()
 	none, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{1001, 9999}, Epg: &model.LiveChannelsEpg{Mode: model.LiveEpgBulkNone}})
 	if err != nil || none.Updated != 1 {
@@ -324,6 +329,9 @@ func TestBulkEpg(t *testing.T) {
 	}
 	if got := sqlText(t, e, `SELECT epg_mode || ':' || epg_source_id || ':' || epg_channel_id FROM live_channels WHERE id = 1002`); got != "manual:2:sport2.example" {
 		t.Fatalf("confirmed mapping: %s", got)
+	}
+	if active, err := q.ListActive(ctx, JobEpgLoad); err != nil || len(active) != 1 {
+		t.Fatalf("loads queued by the confirmation: %d %v", len(active), err)
 	}
 
 	queued, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{1004}, Epg: &model.LiveChannelsEpg{Mode: model.LiveEpgBulkSearchSource, SourceID: 2}, DryRun: true})

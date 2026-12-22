@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -60,6 +61,9 @@ import com.slouchcat.core.api.generated.models.Notification
 import com.slouchcat.core.api.generated.models.ProfileAnnouncement
 import com.slouchcat.core.browse.notifications.NotificationsUiState
 import com.slouchcat.core.browse.notifications.NotificationsViewModel
+import com.slouchcat.core.browse.notifications.RecordingLookup
+import com.slouchcat.core.browse.recordings.RecordingContext
+import com.slouchcat.core.browse.recordings.recordingContext
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatTokens
@@ -71,8 +75,11 @@ import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.aboutWish
 import com.slouchcat.core.strings.R
 
-/** Where an entry leads ([NotificationTarget]) and «Start» for the empty page. */
-class NotificationsLinks(val open: (NotificationTarget) -> Unit, val home: (() -> Unit)?)
+/**
+ * Where an entry leads ([NotificationTarget]) and «Start» for the empty page. [recordings]: the page
+ * «Aufnahmen» for an entry about a recording that names none (concept 32, 15); `null` without it.
+ */
+class NotificationsLinks(val open: (NotificationTarget) -> Unit, val home: (() -> Unit)?, val recordings: (() -> Unit)? = null)
 
 /** Focus keys of «Benachrichtigungen». */
 object NotificationsKeys {
@@ -82,6 +89,9 @@ object NotificationsKeys {
     const val HOME = "home"
     const val RETRY = "retry"
     const val MORE = "more"
+
+    /** Test tag of the sign of an entry about a recording (its own picture: no poster). */
+    fun recordingSign(id: Long) = "nt-recording-$id"
 }
 
 private val W = SlouchcatTokens.Tv.Size.Wishes
@@ -152,8 +162,13 @@ fun NotificationsScreen(state: NotificationsUiState, images: ServerImages, links
                         entry,
                         state.isUnread(entry),
                         images,
+                        entry.recordingId?.let { state.recordings[it] },
                         focus,
-                        onOpen = { links.open(vm.onOpen(entry)) },
+                        onOpen = {
+                            val target = vm.onOpen(entry)
+                            // An entry about a recording without one: the page «Aufnahmen».
+                            if (target == NotificationTarget.None && recordingWord(entry.kind) != null) links.recordings?.invoke() else links.open(target)
+                        },
                         modifier = Modifier.onFocusChanged { if (it.hasFocus && items.value.indexOf(entry) >= items.value.size - NEAR_END) vm.onMore() },
                     )
                 }
@@ -219,11 +234,13 @@ private fun Announcement(announcement: ProfileAnnouncement, focus: FocusMemory, 
 
 /** `.md-nrow`: the picture, what happened (with the dot while unread), the title, when. */
 @Composable
-private fun Entry(entry: Notification, unread: Boolean, images: ServerImages, focus: FocusMemory, onOpen: () -> Unit, modifier: Modifier) {
+private fun Entry(entry: Notification, unread: Boolean, images: ServerImages, recording: RecordingLookup?, focus: FocusMemory, onOpen: () -> Unit, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     var focused by remember { mutableStateOf(false) }
-    val title = entryTitle(entry)
-    val context = entryContext(entry)
+    val kind = recordingWord(entry.kind)
+    // About a recording (web `entryContext`): the kind above, «Titel · Sender», why and what is missing below.
+    val title = if (kind != null) recordingWords(recording) else entryTitle(entry)
+    val context = if (kind != null) stringResource(kind) else entryContext(entry)
     // A clock a little behind the server's never reads «in 0 minutes»: the future counts as now.
     val now = System.currentTimeMillis()
     val time = DateUtils.getRelativeTimeSpanString(minOf(entry.createdAt.toInstant().toEpochMilli(), now), now, DateUtils.MINUTE_IN_MILLIS).toString()
@@ -247,8 +264,14 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages, fo
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
     ) {
         Row(Modifier.padding(start = W.NotePad, top = W.NotePad, bottom = W.NotePad, end = W.NotePadEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(W.NoteGap)) {
-            Box(Modifier.width(W.NotePoster).aspectRatio(POSTER).clip(RoundedCornerShape(TvDimens.radiusCard)).background(c.s2)) {
-                picture?.let { MediaItem.from(it, images).poster.forWidth(W.NotePoster) }?.let { TvImage(it, Modifier.fillMaxSize()) }
+            Box(Modifier.width(W.NotePoster).aspectRatio(POSTER).clip(RoundedCornerShape(TvDimens.radiusCard)).background(c.s2), contentAlignment = Alignment.Center) {
+                if (kind != null) {
+                    // A recording has no poster here: the sign of what became of it, not the colour alone.
+                    val failed = entry.kind == Notification.Kind.RECORDING_FAILED
+                    TvIcon(if (failed) SlouchcatIcon.Alert else SlouchcatIcon.Clock, TvDimens.Browse.Icon, tint = if (failed) c.warn else c.tx2, modifier = Modifier.testTag(NotificationsKeys.recordingSign(entry.id)))
+                } else {
+                    picture?.let { MediaItem.from(it, images).poster.forWidth(W.NotePoster) }?.let { TvImage(it, Modifier.fillMaxSize()) }
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.xs / 2)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.s)) {
@@ -294,6 +317,35 @@ private fun entryContext(entry: Notification): String {
     }
     val parent = entry.parent?.title ?: entry.item?.seriesTitle
     return if (parent != null) stringResource(R.string.notifications_newEpisode, parent) else stringResource(R.string.notifications_newEpisodeAlone)
+}
+
+/**
+ * The recording of an entry as the server answers it now (web `entryContext`, the phone's
+ * `recordingContext`): «Titel · Sender», why it ended so and the minutes missing; 404 «nicht mehr da»;
+ * before the answer the fixed words. What it says comes from `core.browse` ([recordingContext]), the words from here.
+ */
+@Composable
+private fun recordingWords(lookup: RecordingLookup?): String = when (val context = recordingContext(lookup)) {
+    RecordingContext.Alone -> stringResource(R.string.notifications_recordingAlone)
+    RecordingContext.Gone -> stringResource(R.string.liveTv_recordings_detail_notFound)
+    is RecordingContext.Known -> {
+        val line = stringResource(R.string.notifications_recordingContext, context.title, context.channel)
+        val reason = context.reason?.let { stringResource(it) }
+        val missing = context.missingMinutes
+        when {
+            missing > 0 && reason != null -> pluralCount(R.plurals.notifications_recordingReasonMissing, missing, line, reason)
+            missing > 0 -> pluralCount(R.plurals.notifications_recordingMissing, missing, line)
+            reason != null -> stringResource(R.string.notifications_recordingReason, line, reason)
+            else -> line
+        }
+    }
+}
+
+/** «Aufnahme fehlgeschlagen» or «Aufnahme unvollständig» for an entry about a TV recording, else `null`. */
+private fun recordingWord(kind: Notification.Kind): Int? = when (kind) {
+    Notification.Kind.RECORDING_FAILED -> R.string.notifications_recording_failed
+    Notification.Kind.RECORDING_INCOMPLETE -> R.string.notifications_recording_incomplete
+    else -> null
 }
 
 /** How many entries before the end of the loaded ones the next page is asked for. */

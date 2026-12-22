@@ -256,14 +256,19 @@ private fun Telegram(setting: ChannelSetting, linking: Boolean, events: ChannelS
 }
 
 @Composable
-private fun eventName(event: EventType): String = stringResource(
-    when (event) {
-        EventType.NEW_CONTENT -> R.string.settings_notifications_events_new_content
-        EventType.WISH_AVAILABLE -> R.string.settings_notifications_events_wish_available
-        EventType.WISH_STATUS -> R.string.settings_notifications_events_wish_status
-        EventType.ANNOUNCEMENTS -> R.string.settings_notifications_events_announcements
-        EventType.INVITATIONS -> R.string.settings_notifications_events_invitations
-        EventType.ERRORS -> R.string.settings_notifications_events_errors
-        else -> R.string.settings_notifications_events_wish_review
-    },
-)
+private fun eventName(event: EventType): String = stringResource(eventNameRes(event))
+
+/** The name of an event kind; a kind a newer server sends has a neutral name. */
+internal fun eventNameRes(event: EventType): Int = when (event) {
+    EventType.NEW_CONTENT -> R.string.settings_notifications_events_new_content
+    EventType.WISH_AVAILABLE -> R.string.settings_notifications_events_wish_available
+    EventType.WISH_STATUS -> R.string.settings_notifications_events_wish_status
+    EventType.ANNOUNCEMENTS -> R.string.settings_notifications_events_announcements
+    EventType.INVITATIONS -> R.string.settings_notifications_events_invitations
+    EventType.ERRORS -> R.string.settings_notifications_events_errors
+    EventType.RECORDING_FAILED -> R.string.settings_notifications_events_recording_failed
+    EventType.RECORDING_INCOMPLETE -> R.string.settings_notifications_events_recording_incomplete
+    EventType.WISH_REVIEW -> R.string.settings_notifications_events_wish_review
+    // A kind a newer server sends: a neutral name, never the name of another one (H-13 of the review of 7b).
+    else -> R.string.settings_notifications_events_other
+}

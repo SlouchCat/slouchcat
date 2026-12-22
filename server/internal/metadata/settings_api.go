@@ -88,6 +88,12 @@ func (s *Service) UpdateMetadataSettings(ctx context.Context, m model.MetadataSe
 		if err := s.recomputeExternalAges(ctx, m.RatingCountry); err != nil {
 			return model.MetadataSettings{}, err
 		}
+		// So do the recordings (concept 32 section 9.3: the new visibility holds at once).
+		if s.ratingCountryChanged != nil {
+			if err := s.ratingCountryChanged(ctx); err != nil {
+				return model.MetadataSettings{}, err
+			}
+		}
 		_, err = s.QueueRatingsReread(ctx)
 	} else {
 		_, err = s.QueueRatingsRereadPending(ctx)

@@ -1,0 +1,14 @@
+/* The search of a manual assignment (N-12): fields above, the buttons at the end of the row. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-5);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+  justify-content: flex-end;
+}

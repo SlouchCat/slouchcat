@@ -5,17 +5,20 @@
 # Needs SLOUCHCAT_DEPLOY_DIR in .env: the absolute host path of this folder.
 #
 # The updater gets the Docker socket, which is root on the host. That is why it is a container of
-# its own: no port, no users, no media, ./config and ./cache masked; it accepts one request
-# (install the newest release), picks the version itself from the release manifest and recreates
-# only the service slouchcat with exactly the compose files and env files the running container
-# was started with.
+# its own: no port, no users, no media, ./config and ./cache masked. It accepts three fixed requests
+# without a parameter: install the newest release, multicast companion on, multicast companion off.
+# For an install it picks the version itself from the release manifest and recreates the service
+# slouchcat with exactly the compose files and env files the running container was started with,
+# then the multicast companion if compose.multicast.yaml is one of them. The other two requests add
+# compose.multicast.yaml to that list and to COMPOSE_FILE in .env, or take it out again (ADR 0024,
+# addendum of 2026-12-22).
 # Since 1.18.0 it follows the server version on its own: it sets SLOUCHCAT_UPDATER_VERSION in .env
 # and recreates itself (ADR 0024, addendum of 2026-11-08, point 2). An updater older than 1.18.0 has
 # to be raised once by hand. The compose files travel with each release (point 3): on an update the
 # updater replaces the official ones and keeps a copy as <file>.bak-vor-<version>.
 services:
   updater:
-    image: ghcr.io/slouchcat/slouchcat-updater:${SLOUCHCAT_UPDATER_VERSION:-1.59.1}
+    image: ghcr.io/slouchcat/slouchcat-updater:${SLOUCHCAT_UPDATER_VERSION:-1.61.0}
     build:
       context: ..
       dockerfile: deploy/Dockerfile.updater

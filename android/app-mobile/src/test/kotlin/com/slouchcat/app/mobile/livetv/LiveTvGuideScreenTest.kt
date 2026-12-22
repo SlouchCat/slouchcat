@@ -36,7 +36,10 @@ import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveGuideData
+import com.slouchcat.core.player.LiveGuideAxis
 import com.slouchcat.core.player.LiveGuideTimes
+import com.slouchcat.core.player.LiveGuideView
+import com.slouchcat.core.player.LiveGuideWindows
 import com.slouchcat.core.player.LiveLogoRatios
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.CompletableDeferred
@@ -85,21 +88,28 @@ class LiveTvGuideScreenTest {
             LiveProgramme(at("2026-12-11T19:30:00Z"), at("2026-12-11T20:00:00Z"), "Tagesschau", description = "Nachrichten des Tages"),
             LiveProgramme(at("2026-12-11T20:00:00Z"), at("2026-12-11T21:30:00Z"), "Krimi", subtitle = "Folge 3"),
         ),
-        5L to listOf(LiveProgramme(at("2026-12-11T19:30:00Z"), at("2026-12-11T20:30:00Z"), "heute-show")),
+        5L to listOf(
+            LiveProgramme(at("2026-12-11T19:30:00Z"), at("2026-12-11T20:30:00Z"), "heute-show"),
+            LiveProgramme(at("2026-12-11T21:00:00Z"), at("2026-12-11T22:00:00Z"), "heute-journal"),
+        ),
     ) + (10L..18L).associateWith { listOf(LiveProgramme(at("2026-12-11T19:30:00Z"), at("2026-12-11T21:00:00Z"), "Film $it")) }
 
     private fun ready(row: Int = 0, time: Instant = now): LiveTvGuideUi {
         val from = LiveGuideTimes.slotStart(now, zone)
         val until = from.plus(Duration.ofHours(6))
         val data = LiveGuideData(from, from).plus(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) }), until)
-        return LiveTvGuideUi(GuideState.Ready(data.rows(channels)), from, from.plus(Duration.ofHours(24)), data.until, now, zone, row, time)
+        val axis = LiveGuideAxis(from, data.until, data.until.minusMillis(1))
+        val rows = data.rows(channels)
+        val view = LiveGuideView(axis, now, zone, row = row, time = time)
+        val (earlier, later) = listOf(-1, 1).map { view.canStep(rows, it, LiveGuideWindows(from), emptySet()) }
+        return LiveTvGuideUi(GuideState.Ready(rows), axis, now, zone, row, time, earlier = earlier, later = later)
     }
 
     private fun show(ui: LiveTvGuideUi) = compose.setContent {
         SlouchcatTheme {
             LiveTvGuide(ui, logo = { null }, events = object : LiveTvGuideEvents by events {
-                override fun onSeen(at: Instant) {
-                    seen += at
+                override fun onSeen(from: Instant, until: Instant, place: Long, moving: Boolean) {
+                    seen += until
                 }
             })
         }
@@ -175,7 +185,8 @@ class LiveTvGuideScreenTest {
         compose.onNodeWithTag(LiveTvGuideKeys.cell(3, 1)).assertExists()
         assertTrue(compose.onAllNodes(hasContentDescription(krimi)).fetchSemanticsNodes().isNotEmpty())
         compose.onNode(hasTestTag(LiveTvGuideKeys.cell(5, 1)) and hasContentDescription(s(R.string.liveTv_noInfo), substring = true)).assertExists()
-        // A channel without data says so in its row.
+        // Behind the last programme (item 2 of the third addendum) and in a row without any: no data.
+        compose.onNode(hasTestTag(LiveTvGuideKeys.cell(5, 3)) and hasContentDescription(s(R.string.liveTv_noGuide), substring = true)).assertExists()
         compose.onNode(hasTestTag(LiveTvGuideKeys.cell(9, 0)) and hasContentDescription(s(R.string.liveTv_noGuide), substring = true)).assertExists()
     }
 
@@ -221,18 +232,6 @@ class LiveTvGuideScreenTest {
 
     @Test @Config(qualifiers = PHONE, fontScale = 2f)
     fun noAnswerOffersRetry() = message(GuideState.Failed, R.string.errors_code_unknown, retry = true)
-
-    @Test @Config(qualifiers = PHONE)
-    fun whileItLoadsTheBarLeadsBackAndTheHintComesAfterASecond() {
-        compose.mainClock.autoAdvance = false
-        show(ready().copy(state = GuideState.Loading))
-        compose.mainClock.advanceTimeByFrame()
-        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_guide))).fetchSemanticsNodes().size == 1)
-        compose.mainClock.advanceTimeBy(1_100)
-        assertEquals(2, compose.onAllNodes(hasText(s(R.string.liveTv_guide))).fetchSemanticsNodes().size)
-        compose.onNodeWithContentDescription(s(R.string.liveTv_guideClose)).performClick()
-        assertEquals(listOf("close"), events.calls)
-    }
 }
 
 /** A logo that does not load leaves nothing on the screen, never a broken image; no logo draws nothing. */

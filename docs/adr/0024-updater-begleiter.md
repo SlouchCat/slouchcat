@@ -50,7 +50,8 @@ im Netz, obwohl Caddy davor sein soll, und die GPU fehlte.
    `compose.yaml` genügt nicht, denn auch der Dienst `slouchcat` braucht dann einen Mount und eine
    Umgebungsvariable, und ein Profil kann einem anderen Dienst nichts bedingt hinzufügen. Ab Werk
    ist der Begleiter nicht dabei.
-4. **Ein geteilter Ordner `deploy/updater/`.** Darin liegen `token`, `state.json` und
+4. **Ein geteilter Ordner `deploy/updater/`** (erweitert durch den Nachtrag vom 22. Dezember 2026, Punkt 5).
+   Darin liegen `token`, `state.json` und
    `server.json`. Der Server hängt ihn **lesend und schreibend** unter `/run/slouchcat-updater`
    ein, weil er `server.json` schreibt (Konzept 9.3 sagte «lesend»; das ist hiermit berichtigt).
    Jede Datei hat genau einen Schreiber und wird atomar ersetzt (Temporärdatei im selben Ordner,
@@ -70,7 +71,8 @@ im Netz, obwohl Caddy davor sein soll, und die GPU fehlte.
    Env-Datei und ihre Sicherung `.env.bak-vor-<X>` liest der Updater nur als gewöhnliche Datei
    (ohne einem Link am letzten Element zu folgen, ohne an einer FIFO zu blockieren); ein Link als
    Env-Datei wird vorher aufgelöst und geprüft.
-6. **Genau die Compose-Zusammenstellung des laufenden Containers.** Der Updater liest am Container
+6. **Genau die Compose-Zusammenstellung des laufenden Containers** (erweitert durch den Nachtrag vom 22. Dezember 2026, Punkt 4).
+   Der Updater liest am Container
    `slouchcat` die Labels `com.docker.compose.project`, `com.docker.compose.project.config_files`,
    `com.docker.compose.project.working_dir` und `com.docker.compose.project.environment_file` und
    ruft Compose mit genau diesen Werten auf:
@@ -99,7 +101,8 @@ im Netz, obwohl Caddy davor sein soll, und die GPU fehlte.
    `Authorization: Bearer <token>`. Der Updater legt `deploy/updater/token` beim ersten Start an
    (256 Bit Zufall, Rechte `0600`, Eigentümer `PUID:PGID`, damit der Server es lesen kann). Das
    Token erscheint nie im Log (Regel 10); der Server führt es nur im Kopf der Anfrage.
-8. **Zustand ohne Updater lesbar.** `GET /admin/update/status` liest `state.json` direkt aus dem
+8. **Zustand ohne Updater lesbar** (erweitert durch den Nachtrag vom 22. Dezember 2026, Punkt 6).
+   `GET /admin/update/status` liest `state.json` direkt aus dem
    eingehängten Ordner; so zeigt die Karte das Ergebnis auch dann, wenn der Updater gerade nicht
    läuft. Nur `POST /admin/update/install` ruft den Updater auf. Das einmalige Ereignis «Fehler»
    nach einem gescheiterten oder zurückgenommenen Update merkt sich der Server in einer eigenen
@@ -115,7 +118,8 @@ im Netz, obwohl Caddy davor sein soll, und die GPU fehlte.
     (`ghcr.io/slouchcat/slouchcat@sha256:…`), geschrieben von `.github/workflows/release.yml`.
     Fehlt es, lehnt der Updater ab (`no_digest`); weicht der gezogene Digest ab, bricht er vor
     dem Neustart ab (`digest_mismatch`).
-11. **`.env` nur an einer Zeile.** Der Updater ändert nur den Wert von `SLOUCHCAT_VERSION=` (fügt
+11. **`.env` nur an einer Zeile** (erweitert durch den Nachtrag vom 22. Dezember 2026, Punkt 3).
+    Der Updater ändert nur den Wert von `SLOUCHCAT_VERSION=` (fügt
     die Zeile an, wenn sie fehlt) und lässt den Rest Byte für Byte stehen, auch Anführungszeichen
     und einen Kommentar ` # …` hinter dem Wert. Ist die Env-Datei ein Symlink, ersetzt er dessen Ziel
     in dessen Ordner. Vorher sichert er die Datei als
@@ -140,7 +144,8 @@ im Netz, obwohl Caddy davor sein soll, und die GPU fehlte.
 13. **Der Updater aktualisiert sich nicht selbst.** Sein Tag steht als
     `SLOUCHCAT_UPDATER_VERSION` in `.env`; ihn hebt man von Hand, wenn die Release-Notizen es
     verlangen.
-14. **Gemeinsames Protokoll.** Adressen, Dateinamen, Phasen, Fehlercodes, die Formen von
+14. **Gemeinsames Protokoll** (erweitert durch den Nachtrag vom 22. Dezember 2026, Punkt 7).
+    Adressen, Dateinamen, Phasen, Fehlercodes, die Formen von
     `state.json` und `server.json`, das atomare Lesen und Schreiben und die Versionsregel stehen im
     Paket `server/internal/updater`. Es startet keinen Prozess und kennt Docker nicht; Server und
     Updater importieren es beide.
@@ -159,7 +164,8 @@ im Netz, obwohl Caddy davor sein soll, und die GPU fehlte.
     `.env.bak-vor-<X>` zurück, wenn sie noch `X` nennt, `up` der alten Fassung (ohne Wirkung, wenn
     sie schon läuft), dann `rolled_back`, sobald die alte Fassung gesund läuft, sonst `failed`
     (`rollback_failed`).
-16. **Gegenseitiger Ausschluss im Server** (Regel 12). `POST /admin/update/install` antwortet 409
+16. **Gegenseitiger Ausschluss im Server** (Regel 12; erweitert durch den Nachtrag vom 22. Dezember 2026, Punkt 8).
+    `POST /admin/update/install` antwortet 409
     `backup_busy` oder `restart_pending`, solange eine Sicherung, eine Wiederherstellung oder ein
     Neustart ansteht. Umgekehrt antworten «Neu starten», die Wiederherstellungen und das Anlegen
     einer Sicherung 409 `update_running`, solange eine Installation läuft (nicht veraltet, Punkt 17).
@@ -192,7 +198,8 @@ im Netz, obwohl Caddy davor sein soll, und die GPU fehlte.
   freiwillig.
 - Wer `compose.updater.yaml` einsetzt, gibt einem Container Root auf dem Gastgeber. Das Risiko
   bleibt auf ein Programm ohne offenen Port und ohne Benutzer begrenzt, das nur einen Auftrag
-  annimmt und die Version selbst bestimmt.
+  annimmt und die Version selbst bestimmt (seit dem Nachtrag vom 22. Dezember 2026 drei feste
+  Aufträge, alle ohne Parameter).
 - Phasen in `state.json`: `idle`, `checking`, `backing_up`, `pulling`, `verifying`, `restarting`,
   `waiting`, dann `done`, `rolled_back` oder `failed`. Gründe: `busy`, `not_newer`,
   `manifest_unreachable`, `manifest_invalid`, `no_digest`, `no_compose_labels`,
@@ -271,7 +278,8 @@ wie später der Server der Familie.
    das andere.
 3. **Der Kanal überlebt jedes Update:** `deploy/compose.yaml` und `deploy/compose.updater.yaml`
    reichen ihn mit leerer Vorgabe durch, und der Updater ändert in `.env` weiter nur die
-   Versionszeilen (Punkt 11 des Entscheids).
+   Versionszeilen (Punkt 11 des Entscheids; seit dem Nachtrag vom 22. Dezember 2026, Punkt 3, dazu
+   den Wert von `COMPOSE_FILE`).
 4. **Sichtbarkeit** (Vertrag 1.45.0, additiv): `UpdateState.channel` (`stable`, `candidate`). Die
    Karte der Verwaltung nennt den Kanal, wenn er nicht «stabil» ist.
 5. **Punkt 6 des Nachtrags vom 8. November 2026 («Nur echte Releases») wird mit Stufe 3 von
@@ -289,6 +297,82 @@ wie später der Server der Familie.
    Vorlage der `.env` an, diese als `env.example`, weil GitHub Anhänge mit führendem Punkt
    umbenennt. Der Updater fasst beide nicht an: Er ersetzt nur Dateien, die im Manifest unter
    `deploy` stehen, und das sind weiter nur die Compose-Dateien.
+
+## Nachtrag 22. Dezember 2026: Multicast-Begleiter ein- und ausschalten (Konzept 33)
+
+Anlass: Konzept 33 (`docs/planning/33-multicast-begleiter-einschalten.md`, Frage 42), von Marco am
+21. Dezember 2026 freigegeben, Bauauftrag am 22. Dezember 2026. Der Multicast-Begleiter von Fernsehen
+(`compose.multicast.yaml`, ADR 0059) lässt sich in der Verwaltung ein- und ausschalten. Zugriff auf Docker
+hat nur der Updater, darum schaltet er. Der Nachtrag gilt mit dem Merge des Zweigs
+`claude/multicast-einschalten`. Er ändert die folgenden Stellen; alles Übrige gilt weiter, auch dass der
+Server den Docker-Socket nie sieht (Punkt 1).
+
+1. **Drei feste Aufträge statt einem** (Folgen; Kopf von `compose.updater.yaml`): installieren, Begleiter
+   ein, Begleiter aus. Keiner trägt einen Parameter: Der Server nennt weder Datei noch Image, noch
+   Schnittstelle, noch Version. Die Schnittstellen bleiben in `.env`
+   (`SLOUCHCAT_MULTICAST_INTERFACES`).
+2. **«Eingeschaltet»** heisst: `compose.multicast.yaml` steht in der Liste der Compose-Dateien, die der
+   laufende Container `slouchcat` in seinen Labels trägt. Der Updater liest sie immer dort, nie an seinem
+   eigenen Container, der nach einem Selbst-Update die Liste von damals trägt.
+3. **`.env` auch am Wert von `COMPOSE_FILE`** (Punkt 11; Nachtrag vom 28. November 2026, Punkt 3). Nur die
+   zwei Schaltaufträge ändern ihn, und nur um genau einen Namen: `compose.multicast.yaml` kommt direkt
+   vor `compose.updater.yaml` dazu oder fällt weg. Zeile und Labels müssen vorher dieselbe Liste nennen,
+   sonst lehnt der Updater ab (`compose_file_not_in_env`, `compose_file_unsupported`,
+   `compose_file_mismatch`). Die Sicherungen heissen `.env.bak-vor-multicast-an` und
+   `.env.bak-vor-multicast-aus` (bei belegtem Namen `-2`, `-3`, …). Von diesen zwei Mustern bleiben nach
+   jedem Ende eines Auftrags höchstens je die drei jüngsten; steht `.env` nach einem gescheiterten oder
+   zurückgenommenen Auftrag wieder auf der alten Liste, löscht er auch dessen eigene Sicherung. Das ist die
+   einzige Ausnahme von «Er löscht nie eine Sicherung»; die Sicherungen des Updates und solche von Hand
+   fasst er weiter nie an.
+4. **Auch der Dienst `multicast`** (Punkte 6 und 13), nicht mehr nur `slouchcat`. Der Updater startet ihn mit
+   `up -d --no-deps --no-build --pull never multicast` und entfernt ihn über seinen Containernamen
+   (`docker rm -f slouchcat-multicast`), nie über `docker compose stop` oder `rm` und nie mit
+   `--remove-orphans`. Beim Einschalten steht zuerst der Begleiter, dann erstellt der Updater den Server
+   neu; scheitert der Begleiter, lief der Server die ganze Zeit weiter. Wird der Server danach nicht
+   gesund, stellt der Updater die alte Liste wieder her. **Beim Update** erstellt er einen eingeschalteten
+   Begleiter nach dem gesunden Start des Servers neu; scheitert das, bleibt das Update gültig, und die
+   Meldung nennt es.
+5. **Ein zweiter Ordner, in den der Server schreibt** (Punkt 4): `deploy/multicast/` mit dem Socket des
+   Begleiters. Er zählt für den Updater wie `deploy/updater/` als «ausserhalb»: Weder eine Compose- noch
+   eine Env-Datei darf darin liegen. Der Updater legt den Ordner an und setzt Eigentümer (`PUID:PGID`) und
+   Modus (`0700`) über einen offenen Deskriptor; in den Ordner hinein fasst er nichts an.
+6. **Neue Aufrufe des Updaters** (Punkt 8): neben `POST /admin/update/install` lösen auch die zwei
+   Schaltaufträge einen Aufruf aus (`POST /multicast/on`, `POST /multicast/off`), und der Zustand fragt
+   `GET /multicast` ab. Alle drei verlangen das Token. Den letzten Auftrag liest der Server neben
+   `state.json` direkt aus `multicast.json`, damit er auch ohne Updater antwortet. Ein Updater vor Konzept
+   33 antwortet auf die drei Pfade 404; er gilt als veraltet.
+7. **Protokoll** (Punkt 14): Datei, Pfade, Phasen und Codes des Schaltauftrags stehen auch in
+   `server/internal/updater` (`multicast.go`). Der Zustand liegt in einer eigenen Datei `multicast.json`
+   im geteilten Ordner, geschrieben nur vom Updater und atomar wie `state.json`. `state.json` kennt weiter
+   nur Installationen: Ein Schaltauftrag lässt sie unberührt und löst kein Ereignis aus. Was der Updater
+   beim Start aus `multicast.json` liest, gilt als ungeprüft; der Name der Sicherung muss einem der zwei
+   Muster aus Punkt 3 entsprechen. Bevor der Updater den Server für einen Schaltauftrag neu erstellt, legt
+   er im Projektordner, den der Server nicht einhängt, die Marke `.multicast-restarting` ab (`0600`,
+   Richtung, Beginn und Image des laufenden Servers) und entfernt sie bei jedem Ende. Fehlt der Container,
+   vergleicht er das Image aus `.env` mit dem aus der Marke. Nur wenn Richtung und Beginn zu
+   `multicast.json` passen, startet eine Wiederaufnahme den Container `slouchcat`, ob er fehlt oder steht;
+   sonst könnte ein übernommener Server eine Wiederaufnahme vortäuschen und so rückgängig machen, dass
+   jemand ihn absichtlich entfernt oder gestoppt hat.
+8. **Ausschluss** (Punkt 16): Der Schaltauftrag zählt wie eine Installation. Er wird mit 409 abgelehnt,
+   solange eine Installation (`update_running`), eine Sicherung oder Wiederherstellung (`backup_busy`)
+   läuft oder ein Neustart ansteht (`restart_pending`). Solange er läuft, antworten Installation,
+   Neustart, Sicherung und Wiederherstellung 409 `companion_switching`. Im Updater läuft ein Auftrag aufs
+   Mal, das Selbst-Update eingeschlossen; nach einem Schaltauftrag ist der nächste 60 Sekunden gesperrt,
+   eine Installation nicht.
+
+Was ein übernommener Server damit neu könnte: den offiziellen Begleiter starten oder stoppen, dabei sich
+selbst neu starten lassen, höchstens einmal je Minute, und über den Begleiter Multicast-Gruppen im Heimnetz
+empfangen, in den Grenzen von dessen eigenen Prüfungen (ADR 0059). Ein anderes Image, eine andere Datei oder
+eine andere Fassung kann er nicht starten: Die Zusatzdatei kommt aus dem Release mit geprüfter Prüfsumme
+oder liegt schon im Projektordner, den der Server nicht einhängt, und passt das Image aus `.env` nicht zum
+laufenden, lehnt der Updater ab (`env_drift`).
+
+Auf dev (Konzept 29) läuft seit dem 22. Dezember 2026 ein Updater aus demselben Zweig-Commit, ohne Kanal und
+nur für diese zwei Schaltaufträge: Ein Release installiert er dort nie, weil sich die Version eines
+Zweig-Images nicht als Version lesen lässt (`updater.Newer`).
+
+`docs/dev/UMGEBUNGEN.md` (Auffrischen), Konzept 31 (Abschnitte 8.5 und 20.2) und `CLAUDE.md` Regel 3 sind
+nachgezogen.
 
 ## Verworfen
 

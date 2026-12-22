@@ -1,7 +1,9 @@
 package live
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -305,4 +307,79 @@ func TestFeedCaughtUpFallsOutAtTheSpan(t *testing.T) {
 			t.Fatalf("the lagging input: %v, want errOverrun at the span", err)
 		}
 	})
+}
+
+// TestRingKeepsTwoBlocksAtALowRate: at 16 packets a second a block spans 32 s, more than ringSpan;
+// the ring still keeps a full block behind its newest packet, never more than three blocks, and a
+// read pointer tapLag behind the newest packet never falls out of it.
+func TestRingKeepsTwoBlocksAtALowRate(t *testing.T) {
+	r := newRing()
+	pkt := testPacket()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	const per = time.Second / 16
+	for i := range 16 * 180 { // 3 minutes
+		r.appendLocked(pkt, time.Duration(i)*per)
+		if i%16 == 0 {
+			r.markRAPLocked(0, ts.RAPIDR, false)
+		}
+		if r.head > blockPackets && r.head-r.tail < blockPackets {
+			t.Fatalf("after packet %d the ring holds %d packets, want a full block", i, r.head-r.tail)
+		}
+		if len(r.blocks) > 3 {
+			t.Fatalf("after packet %d the ring holds %d blocks", i, len(r.blocks))
+		}
+		if r.head >= tapLag && r.head-tapLag < r.tail {
+			t.Fatalf("after packet %d a pointer tapLag behind the newest packet left the ring", i)
+		}
+	}
+}
+
+// TestRingFeedStartAtALowRate (5.5): where the ring keeps two blocks of more than ringSpan, a
+// conversion's input still starts at most ringSpan behind the newest packet.
+func TestRingFeedStartAtALowRate(t *testing.T) {
+	r := newRing()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	appendFor(r, 0, 16*180, 16, time.Second/16) // 3 minutes, an access point every second
+	if r.now-r.raps[0].at <= ringSpan {
+		t.Fatalf("the oldest access point is %v behind: the case is not shown", r.now-r.raps[0].at)
+	}
+	sp, ok := r.feedStartLocked()
+	if !ok {
+		t.Fatal("no start point")
+	}
+	i := slices.IndexFunc(r.raps, func(a rapEntry) bool { return a.num == sp })
+	if i < 0 || r.now-r.raps[i].at > ringSpan {
+		t.Fatalf("the input starts at access point %d, %v behind the newest packet", i, r.now-r.raps[max(i, 0)].at)
+	}
+}
+
+// TestViewerLowRateBehindKeepsItsPlace: a viewer 100 packets behind the newest one keeps its place
+// at 16 packets a second; the span does not drop the block it reads.
+func TestViewerLowRateBehindKeepsItsPlace(t *testing.T) {
+	r := newRing()
+	pkt := testPacket()
+	const per = time.Second / 16
+	r.mu.Lock()
+	r.appendLocked(pkt, 0)
+	r.markRAPLocked(0, ts.RAPIDR, false)
+	v := &viewer{r: r, gen: r.gen, pos: r.tail, started: true, tables: true}
+	r.mu.Unlock()
+	buf := make([]byte, copyChunk)
+	for i := 1; i < 16*180; i++ { // 3 minutes
+		r.mu.Lock()
+		r.appendLocked(pkt, time.Duration(i)*per)
+		if i%16 == 0 {
+			r.markRAPLocked(0, ts.RAPIDR, false) // an access point every second
+		}
+		head := r.head
+		r.mu.Unlock()
+		if head-v.pos < 100 {
+			continue
+		}
+		if _, _, err := v.read(context.Background(), buf); err != nil {
+			t.Fatalf("after packet %d the viewer 100 packets behind got %v", i, err)
+		}
+	}
 }

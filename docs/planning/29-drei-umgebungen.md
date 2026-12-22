@@ -188,7 +188,7 @@ Am Release hängen heute nur `manifest.json`, `deploy/compose*.yaml` und der ffm
 | Image | Zweig-Image, auf dem Container gebaut (wie bisher auf CT 190) | nur Release-Images von ghcr.io | nur Release-Images von ghcr.io |
 | Wechsel der Version | Skript `dev-deploy` (Abschnitt 11) | Update-Funktion, sonst nur das Auffrischen (Abschnitt 10) | Update-Funktion |
 | Update-Kanal | keiner | `candidate` | `stable` (Vorgabe) |
-| Updater-Begleiter | nein | ja | ja |
+| Updater-Begleiter | nein (seit dem 22. Dezember 2026 ja, nur für den Schalter des Multicast-Begleiters; Nachtrag in Abschnitt 11) | ja | ja |
 | Testbetrieb | an | an | aus |
 | Name im Kopf der Oberfläche | «Dev» | «Test» | keiner |
 | Daten | Kopie von produktiv, vor jedem neuen Zweig frisch | Kopie von produktiv, vor jedem Kandidaten frisch | echt |
@@ -684,11 +684,18 @@ Zweig (`.omc/ct190-*.sh`) fallen weg.
   es ein anderer Zweig ist. Mehrere Sessions nebeneinander überschreiben sich so nicht still.
 - **Daten sind Wegwerfware.** Migrationen laufen nur vorwärts, und zwei Zweige können dieselbe
   Migrationsnummer verschieden füllen. Darum frischt das Skript dev **immer** auf, ausser es läuft
-  derselbe Zweig weiter und der Aufruf nennt `--keep-data`.
+  derselbe Zweig weiter und der Aufruf nennt `--keep-data`. Seit dem 22. Dezember 2026 geht das mit
+  `--replace` auch für einen anderen Zweig, dessen Stand auf dem laufenden Commit aufsetzt
+  (Entscheidungsprotokoll).
 - **Kein Updater, kein Kanal.** Die Update-Prüfung hat auf dev keine Bedeutung. Der Bau stempelt
   Zweig-Images so, dass die Verwaltung sie als Entwicklungsstand führt und kein «Installieren»
   anbietet; ein Stand nach `git describe` gälte heute als Release (`internal/admin/update.go`,
   `isRelease`).
+  **Nachtrag vom 22. Dezember 2026** (Marco: «Ja, Updater auf dev»; Konzept 33): Dev hat jetzt einen
+  Updater-Begleiter aus demselben Zweig, nur um den Multicast-Begleiter zu schalten. Einen Kanal hat dev
+  weiter nicht. Ein Release kann der Begleiter dort nicht installieren, weil sich die Version eines
+  Zweig-Images nicht als Version lesen lässt (`updater.Newer`). `refresh.sh` lässt ihn weiter weg,
+  `dev-deploy.sh` ergänzt ihn danach (`docs/dev/UMGEBUNGEN.md`, «Einspielen auf dev»).
 - Der Stack auf dem Entwicklungsrechner (Port 8096) bleibt für die schnellste Schleife. Dev ist
   für das, was er nicht kann: echte Daten, NAS, Grafikeinheit, und Marco am Handy.
 

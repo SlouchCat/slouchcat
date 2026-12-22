@@ -83,6 +83,7 @@ type Manager struct {
 	log            *slog.Logger
 	admitWait      time.Duration
 	incompleteWait time.Duration
+	runSegments    int             // segments one run of a recording covers at most (maxRunSegments)
 	ctx            context.Context // parent of every ffmpeg; canceled by Close
 	cancel         context.CancelFunc
 	afterRegister  func() // test hook between registering a session and starting its ffmpeg
@@ -159,7 +160,7 @@ func NewManager(o ManagerOptions) (*Manager, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &Manager{
 		runner: o.Runner, caps: caps, dir: dir, budget: budget, idle: idle, removeAfter: removeAfter,
-		maxAhead: maxAhead, log: log, admitWait: admitWait, incompleteWait: incompleteWait, ctx: ctx, cancel: cancel,
+		maxAhead: maxAhead, log: log, admitWait: admitWait, incompleteWait: incompleteWait, runSegments: maxRunSegments, ctx: ctx, cancel: cancel,
 		sessions: map[string]*Session{}, freed: make(chan struct{}),
 		stop: make(chan struct{}), stopped: make(chan struct{}),
 	}
@@ -174,6 +175,30 @@ func NewManager(o ManagerOptions) (*Manager, error) {
 // first waiting Start preempts them, newest first, as far as that makes room, and is admitted
 // once they are released.
 func (m *Manager) Start(ctx context.Context, id string, src Source, plan Plan, startSegment int) (*Session, error) {
+	if plan.Pieces != nil {
+		return nil, errors.New("a recording's plan runs only through StartRecording")
+	}
+	return m.start(ctx, id, src, plan, startSegment, nil, false)
+}
+
+// StartRecording admits and starts the form Wandlung of a recording (concept 32 section 11.6) like
+// Start, with the same budget and hardware: plan comes from NewRecordingPlan, probe is the
+// recording's, feed hands its bytes, ended says the recording has ended. Its runs start through
+// startRecordingFFmpeg, never through the library's start. getenv (nil: os.Getenv) is read only for
+// the fixed list a hardware encoder needs.
+func (m *Manager) StartRecording(ctx context.Context, id string, probe Probe, plan Plan, feed Feeder, ended bool,
+	startSegment int, getenv func(string) string) (*Session, error) {
+	if feed == nil || len(plan.Pieces) != len(plan.Segments) {
+		return nil, errors.New("a recording's session needs its feed and a plan from NewRecordingPlan")
+	}
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	rec := &recordingInput{feed: feed, getenv: getenv, sections: map[int]sectionAnchor{}, cuts: map[int]cutPoint{}}
+	return m.start(ctx, id, Source{Probe: probe}, plan, startSegment, rec, ended)
+}
+
+func (m *Manager) start(ctx context.Context, id string, src Source, plan Plan, startSegment int, rec *recordingInput, ended bool) (*Session, error) {
 	if !validID.MatchString(id) {
 		return nil, fmt.Errorf("invalid transcode session id %q", id)
 	}
@@ -232,9 +257,9 @@ func (m *Manager) Start(ctx context.Context, id string, src Source, plan Plan, s
 	}
 	s := &Session{
 		m: m, id: id, dir: filepath.Join(m.dir, id), src: src, plan: plan, log: m.log,
-		changed: make(chan struct{}), done: make([]bool, len(plan.Segments)), missing: map[int]bool{},
+		changed: make(chan struct{}), done: make([]bool, len(plan.Segments)), missing: map[int]bool{}, inits: map[int]bool{},
 		live: map[*run]struct{}{}, failures: map[int]failure{}, lastUse: time.Now(), active: true,
-		front: startSegment,
+		front: startSegment, rec: rec, ended: ended,
 	}
 	m.used += m.cost(plan)
 	m.sessions[id] = s
@@ -372,7 +397,7 @@ func (m *Manager) CPUStarting() bool {
 	m.mu.Lock()
 	sessions := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
-		if m.cpuPlan(s.plan) {
+		if m.cpuPlan(s.plan.Target) {
 			sessions = append(sessions, s)
 		}
 	}
@@ -396,7 +421,7 @@ func (m *Manager) CPUHeavy() bool {
 	}
 	sessions := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
-		if m.cpuPlan(s.plan) {
+		if m.cpuPlan(s.plan.Target) {
 			sessions = append(sessions, s)
 		}
 	}
@@ -409,13 +434,14 @@ func (m *Manager) CPUHeavy() bool {
 	return false
 }
 
-// cpuPlan reports whether a plan encodes on the CPU of this manager: a video transcode on the
-// software backend or with tonemapping the GPU does not do.
-func (m *Manager) cpuPlan(p Plan) bool {
-	if p.Target.VideoCopy {
+// cpuPlan reports whether a plan with target t encodes on the CPU of this manager: a video
+// transcode on the software backend or with tonemapping the GPU does not do. It takes the target
+// alone: the segments of a recording's plan grow under the session's lock.
+func (m *Manager) cpuPlan(t Target) bool {
+	if t.VideoCopy {
 		return false
 	}
-	return m.caps.Backend == BackendSoftware || (p.Target.Tonemap && !m.caps.HWTonemap)
+	return m.caps.Backend == BackendSoftware || (t.Tonemap && !m.caps.HWTonemap)
 }
 
 // cost is the admission cost of a plan on this manager's backend: the plan's cost (plan 3.5),

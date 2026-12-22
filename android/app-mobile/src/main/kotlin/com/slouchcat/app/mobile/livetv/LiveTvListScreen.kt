@@ -1,5 +1,6 @@
 package com.slouchcat.app.mobile.livetv
 
+import com.slouchcat.core.browse.recordings.rowMark
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -21,6 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +39,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import kotlinx.coroutines.launch
+import com.slouchcat.core.design.Badge
+import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.SlouchcatChip
 import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.core.design.SlouchcatIcon
@@ -46,6 +57,7 @@ import com.slouchcat.core.strings.R
 object LiveTvListKeys {
     const val LIST = "livetv-list"
     const val GROUPS = "livetv-groups"
+    const val LAST_WATCHED = "livetv-last-watched"
 
     fun row(channelId: Long) = "livetv-row-$channelId"
 
@@ -56,6 +68,13 @@ object LiveTvListKeys {
     }
 
     fun star(channelId: Long) = "livetv-star-$channelId"
+
+    /** The lazy list of the channels (and, with recordings, the area below them). */
+    const val ROWS = "livetv-rows"
+
+    fun record(channelId: Long) = "livetv-record-$channelId"
+
+    fun recording(channelId: Long) = "livetv-recording-$channelId"
 }
 
 /**
@@ -69,11 +88,25 @@ object LiveTvListKeys {
  * in the panel over it ([LiveTvScreen]).
  */
 @Composable
-fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, modifier: Modifier = Modifier, onChosen: () -> Unit = {}) {
+fun LiveTvChannelList(
+    ui: LiveTvUi,
+    events: LiveTvEvents,
+    clock: LiveTvClock,
+    logo: (LiveChannel) -> Any?,
+    modifier: Modifier = Modifier,
+    onChosen: () -> Unit = {},
+    summary: (@Composable (toArea: () -> Unit) -> Unit)? = null,
+    area: (LazyListScope.() -> Unit)? = null,
+    rowAction: (@Composable (LiveChannel) -> Unit)? = null,
+    marks: Boolean = rowAction != null,
+) {
     val ready = ui.list as? ChannelList.Ready ?: return
     val shown = ui.shown
     val rows = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     Column(modifier.testTag(LiveTvListKeys.LIST)) {
+        // E-M13: the short line above the list leads to the area below it.
+        summary?.invoke { scope.launch { rows.animateScrollToItem(shown.size) } }
         val groups = ui.groups
         // «Alle» alone is no choice.
         if (groups.size > 1) {
@@ -84,11 +117,7 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
             ) {
                 items(groups, key = { LiveTvListKeys.group(it) }) { group ->
                     SlouchcatChip(
-                        when (group) {
-                            LiveTvGroup.Favorites -> stringResource(R.string.liveTv_favorites)
-                            LiveTvGroup.All -> stringResource(R.string.liveTv_all)
-                            is LiveTvGroup.Named -> group.name
-                        },
+                        groupName(group),
                         selected = group == ui.group,
                         onClick = { events.onGroup(group) },
                         modifier = Modifier.heightIn(min = SlouchcatDimens.touch).testTag(LiveTvListKeys.group(group)),
@@ -98,24 +127,31 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
         }
         if (shown.isEmpty()) {
             Text(
-                stringResource(if (ui.group == LiveTvGroup.Favorites) R.string.liveTv_noFavorites else R.string.liveTv_emptyGroup),
+                emptyGroupText(ui.group),
                 style = SlouchcatType.body,
                 color = SlouchcatTheme.colors.tx2,
                 modifier = Modifier.padding(horizontal = gutter(), vertical = 16.dp),
             )
         }
-        LazyColumn(state = rows, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.testTag(LiveTvListKeys.ROWS), state = rows, contentPadding = PaddingValues(bottom = 24.dp)) {
             items(shown, key = { it.id }) { channel ->
-                ChannelRow(channel, current = channel.id == ui.channel?.id, clock, logo, onStar = { events.onFavorite(channel.id) }) {
+                ChannelRow(channel, current = channel.id == ui.shownChannel?.id, lastWatched = channel.id == ui.remembered, clock, logo, onStar = { events.onFavorite(channel.id) }, action = rowAction, marks = marks) {
                     events.onPlay(channel.id)
                     onChosen()
                 }
             }
+            area?.invoke(this)
         }
     }
-    // The list opens at the channel shown; a group of its own opens at its first channel.
-    LaunchedEffect(ui.group) {
-        val index = shown.indexOfFirst { it.id == ui.channel?.id }
+    // The list opens at the channel shown, else at the one watched last (E-M2), once; a group of its own
+    // opens at its first channel. A change of channel does not move the list (H-1 of the review).
+    var scrolledFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val groupKey = LiveTvListKeys.group(ui.group)
+    LaunchedEffect(groupKey, ui.remembered != null || ui.shownChannel != null) {
+        val target = ui.shownChannel?.id ?: ui.remembered ?: return@LaunchedEffect
+        if (scrolledFor == groupKey) return@LaunchedEffect
+        scrolledFor = groupKey
+        val index = shown.indexOfFirst { it.id == target }
         if (index > 0) rows.scrollToItem(index)
     }
 }
@@ -126,7 +162,7 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
  * own (K31-F-52: no long press needed); the channel shown framed in the accent.
  */
 @Composable
-private fun ChannelRow(channel: LiveChannel, current: Boolean, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onStar: () -> Unit, onClick: () -> Unit) {
+private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Boolean, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onStar: () -> Unit, action: (@Composable (LiveChannel) -> Unit)?, marks: Boolean, onClick: () -> Unit) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -153,6 +189,17 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, clock: LiveTvCloc
         LiveLogo(logo(channel), LOGO_SIZE)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Marked with a word, never by colour alone (E-M2: marked, not started).
+            if (lastWatched && !current) Badge(stringResource(R.string.liveTv_lastWatched), tone = LAST_WATCHED_TONE, icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.LAST_WATCHED))
+            // Concept 32, 14.2: the account records this channel now or waits to, said with a word and a sign (web `RecordingNote`).
+            // The marks of recordings only where the profile has recordings (H10 of the design review of 7b, with H-15).
+            when (rowMark(channel.now)?.state?.takeIf { marks }) {
+                LiveRecordingMark.State.LiveRecordingMarkStateRecording ->
+                    Badge(stringResource(R.string.liveTv_recordings_state_recording), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record, modifier = Modifier.testTag(LiveTvListKeys.recording(channel.id)))
+                LiveRecordingMark.State.LiveRecordingMarkStateWaiting ->
+                    Badge(stringResource(R.string.liveTv_recordings_state_waiting), icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.recording(channel.id)))
+                else -> Unit
+            }
             if (channel.unplayable != null) Text(stringResource(R.string.liveTv_notPlayableHere), style = SlouchcatType.caption, color = c.tx3)
             NowAndNext(LiveNowNext.of(channel, clock.now), clock, noGuide = false)
         }
@@ -163,7 +210,25 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, clock: LiveTvCloc
             tint = if (channel.favorite) c.accent else c.tx3,
             modifier = Modifier.testTag(LiveTvListKeys.star(channel.id)),
         )
+        // E-M4: the star first, then «Aufnehmen».
+        action?.invoke(channel)
     }
 }
 
 private val LOGO_SIZE = 40.dp
+
+/** «Zuletzt gesehen» is neutral with its clock, not in the accent of «Aufnahme läuft» (H1 of the design review of 7b). */
+internal val LAST_WATCHED_TONE = BadgeTone.Neutral
+
+/** The name of a group on its chip, in the list and in the guide. */
+@Composable
+internal fun groupName(group: LiveTvGroup): String = when (group) {
+    LiveTvGroup.Favorites -> stringResource(R.string.liveTv_favorites)
+    LiveTvGroup.All -> stringResource(R.string.liveTv_all)
+    is LiveTvGroup.Named -> group.name
+}
+
+/** What stands in place of the channels of a [group] without any. */
+@Composable
+internal fun emptyGroupText(group: LiveTvGroup): String =
+    stringResource(if (group == LiveTvGroup.Favorites) R.string.liveTv_noFavorites else R.string.liveTv_emptyGroup)

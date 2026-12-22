@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} 許願想看這部影集。它正在 Seerr 中等待核准。",
   "device_linked_subject": "新裝置已連線",
   "device_linked_body": "{{time}}，有一台{{kind}}連線到你的帳戶。這部裝置自稱「{{name}}」（{{system}}）；這些資訊來自裝置本身。如果這不是你本人的操作，請在「我的裝置」中登出這部裝置，並變更密碼。",
-  "device_kind_tv": "電視"
+  "device_kind_tv": "電視",
+  "recording_failed_subject": "錄影失敗",
+  "recording_failed_body": "有一筆錄影失敗。詳情請見「電視 › 錄影」。",
+  "recording_incomplete_subject": "錄影不完整",
+  "recording_incomplete_body": "有一筆錄影不完整。詳情請見「電視 › 錄影」。",
+  "recording_storage_subject": "錯誤：錄影",
+  "recording_storage_storage_unavailable": "錄影資料夾無法使用。恢復就緒之前，錄影會等待或失敗。",
+  "recording_storage_disk_full": "錄影資料夾所在的磁碟已滿。錄影會等待，或以不完整狀態結束。",
+  "recording_storage_write_error": "寫入錄影時發生錯誤。"
 }

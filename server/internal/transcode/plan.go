@@ -104,6 +104,17 @@ type Plan struct {
 	// VideoBitrate is the encoder's peak video bit rate in bit/s (maxrate): the rate of the rung,
 	// capped by Target.MaxBitrate; 0 when the video is copied.
 	VideoBitrate int
+	// Pieces are the bytes of the segments of a recording (NewRecordingPlan), one per segment; nil
+	// for a file.
+	Pieces []RecordingPiece
+}
+
+// RecordingPiece is where segment k of a recording's plan lies in its file (concept 32 section
+// 11.6): from Offset, where the tables before its entry point begin, up to End, where the next
+// segment begins (or the data ends), in the section after Section seams.
+type RecordingPiece struct {
+	Offset, End int64
+	Section     int
 }
 
 // Admission costs of plan 3.5 (start values, calibrated in docs/perf/M1b.md).

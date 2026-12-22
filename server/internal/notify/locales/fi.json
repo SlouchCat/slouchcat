@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} toivoo sarjaa. Se odottaa hyväksyntää Seerrissä.",
   "device_linked_subject": "Uusi laite yhdistetty",
   "device_linked_body": "{{time}} tiliisi yhdistettiin {{kind}}. Laite kutsuu itseään nimellä ”{{name}}” ({{system}}); tiedot ovat peräisin laitteelta itseltään. Jos et tehnyt tätä itse, kirjaa laite ulos kohdassa ”Omat laitteet” ja vaihda salasanasi.",
-  "device_kind_tv": "televisio"
+  "device_kind_tv": "televisio",
+  "recording_failed_subject": "Tallennus epäonnistui",
+  "recording_failed_body": "Tallennus epäonnistui. Lisätietoja kohdassa TV › Tallenteet.",
+  "recording_incomplete_subject": "Tallenne jäi vajaaksi",
+  "recording_incomplete_body": "Tallenne on vajaa. Lisätietoja kohdassa TV › Tallenteet.",
+  "recording_storage_subject": "Virhe: tallenteet",
+  "recording_storage_storage_unavailable": "Tallennekansio ei ole käytettävissä. Tallennukset odottavat tai epäonnistuvat, kunnes kansio on taas valmis.",
+  "recording_storage_disk_full": "Tallennekansion levy on täynnä. Tallennukset odottavat tai jäävät vajaiksi.",
+  "recording_storage_write_error": "Tallenteen kirjoittaminen epäonnistui."
 }

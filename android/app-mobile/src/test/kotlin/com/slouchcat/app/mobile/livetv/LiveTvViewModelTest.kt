@@ -97,8 +97,10 @@ class LiveTvViewModelTest {
     @Test
     fun theRequestNamesTheDecodersOfThePhone() = runTest(dispatcher) {
         answer.complete(list(channel(5, "ZDF", 2), channel(3, "Das Erste", 1)))
-        vm()
-        // B.13: the smallest number first, though it came second.
+        // E-M2 (concept 32): nothing starts on opening; the tap on a line starts the channel.
+        vm().play(3)
+        runCurrent()
+        // The ring by number, though the smallest came second.
         assertEquals("https://server.test/api/v1/live/channels/3/stream?prev=5&next=5&codecs=h264%2Caac", player.opens.single())
     }
 
@@ -111,6 +113,10 @@ class LiveTvViewModelTest {
         assertTrue(player.opens.isEmpty())
         vm.onForeground()
         runCurrent()
+        // E-M2 (concept 32): the return to the list alone opens no request either.
+        assertTrue(player.opens.isEmpty())
+        vm.play(3)
+        runCurrent()
         assertEquals(1, player.opens.size)
         vm.onForeground()
         runCurrent()
@@ -121,6 +127,9 @@ class LiveTvViewModelTest {
     fun theBackgroundEndsTheRequestAndGivesTheDecodersBack() = runTest(dispatcher) {
         answer.complete(list())
         val vm = vm()
+        // E-M2 (concept 32): nothing starts on opening; the tap on a line starts the channel.
+        vm.play(3)
+        runCurrent()
         player.picture()
         runCurrent()
         assertEquals(listOf(3L), remembered.written)
@@ -138,6 +147,9 @@ class LiveTvViewModelTest {
     fun aFinalRefusalIsNotAskedAgainOnTheReturn() = runTest(dispatcher) {
         answer.complete(list())
         val vm = vm()
+        // E-M2 (concept 32): nothing starts on opening; the tap on a line starts the channel.
+        vm.play(3)
+        runCurrent()
         player.fail(415, "live_not_playable")
         runCurrent()
         assertEquals(LiveTvError.NotPlayable, vm.ui.value.live.error)
@@ -152,6 +164,9 @@ class LiveTvViewModelTest {
     fun busySlotsNameTheRunningChannelsAndAMessageWithRetryStartsAgainOnTheReturn() = runTest(dispatcher) {
         answer.complete(list(*news))
         val vm = vm()
+        // E-M2 (concept 32): nothing starts on opening; the tap on a line starts the channel.
+        vm.play(3)
+        runCurrent()
         player.fail(409, "live_slots_busy", channels = listOf(7))
         runCurrent()
         assertEquals(listOf(7L), vm.ui.value.running.map { it.id })
@@ -176,6 +191,9 @@ class LiveTvViewModelTest {
     fun aChannelTheServerMarksUnplayableIsNeverAskedFor() = runTest(dispatcher) {
         answer.complete(list(channel(3, "Das Erste", 1), channel(5, "Pay TV", 2, unplayable = LiveUnplayable.DRM)))
         val vm = vm()
+        // E-M2 (concept 32): nothing starts on opening; the tap on a line starts the channel.
+        vm.play(3)
+        runCurrent()
         vm.step(1)
         runCurrent()
         assertEquals(5L, vm.ui.value.live.channelId)
@@ -187,6 +205,9 @@ class LiveTvViewModelTest {
     fun pauseResumeAndLiveReachThePlayer() = runTest(dispatcher) {
         answer.complete(list())
         val vm = vm()
+        // E-M2 (concept 32): nothing starts on opening; the tap on a line starts the channel.
+        vm.play(3)
+        runCurrent()
         player.picture()
         runCurrent()
         vm.togglePause()
@@ -211,6 +232,9 @@ class LiveTvViewModelTest {
     fun theBackgroundEndsThePauseAndTheReturnPlaysLive() = runTest(dispatcher) {
         answer.complete(list())
         val vm = vm()
+        // E-M2 (concept 32): nothing starts on opening; the tap on a line starts the channel.
+        vm.play(3)
+        runCurrent()
         player.picture()
         runCurrent()
         vm.togglePause()
@@ -230,10 +254,15 @@ class LiveTvViewModelTest {
     }
 
     @Test
-    fun aRememberedChannelStartsAndTheChosenGroupIsTheRing() = runTest(dispatcher) {
+    fun aRememberedChannelIsMarkedAndTheChosenGroupIsTheRing() = runTest(dispatcher) {
         remembered.id = 9
         answer.complete(list(*news))
         val vm = vm()
+        // E-M2 (concept 32): the channel watched last is marked, not started; a tap starts it.
+        assertEquals(9L, vm.ui.value.remembered)
+        assertTrue(player.opens.isEmpty())
+        vm.play(9)
+        runCurrent()
         assertEquals(9L, vm.ui.value.live.channelId)
         vm.chooseGroup(chip(NEWS))
         vm.step(1)
@@ -307,6 +336,9 @@ class LiveTvViewModelTest {
             wallClock = { base.plusMillis(testScheduler.currentTime) },
             favorites = stars,
         )
+        runCurrent()
+        // E-M2 (concept 32): nothing starts on opening; the tap on a line starts the channel.
+        vm.play(3)
         runCurrent()
         vm.onBackground()
         advanceTimeBy(5 * 60_000L)

@@ -240,22 +240,10 @@ func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.Log
 func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.LogoutResponseObject, error) {
 	session, ok := sessionFrom(ctx)
 	if ok {
-		// Playback first: it revokes the stream tokens and stops their HLS output; auth then
-		// revokes the browser session (and, in the same transaction, any playback left).
-		if s.opts.Playback != nil {
-			if err := s.opts.Playback.EndSession(ctx, session.ID); err != nil {
-				return s.problem(ctx, err), nil
-			}
-		}
-		// The listen sessions of the radio end with it (concept 16, 3.7).
-		if s.opts.Radio != nil {
-			if err := s.opts.Radio.EndSession(ctx, session.ID, model.StoppedByLogout); err != nil {
-				return s.problem(ctx, err), nil
-			}
-		}
-		// So do the TV streams (concept 31 section 14).
-		if s.opts.Live != nil {
-			s.opts.Live.EndSession(ctx, session.ID)
+		// Playback first (SessionEnds): it revokes the stream tokens and stops their HLS output;
+		// auth then revokes the browser session (and, in the same transaction, any playback left).
+		if err := s.ends().Login(ctx, session.ID, model.StoppedByLogout); err != nil {
+			return s.problem(ctx, err), nil
 		}
 		if err := s.opts.Auth.Logout(ctx, session.ID); err != nil {
 			return s.problem(ctx, err), nil

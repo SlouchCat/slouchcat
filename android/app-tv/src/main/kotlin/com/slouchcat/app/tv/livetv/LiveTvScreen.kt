@@ -1,39 +1,22 @@
 package com.slouchcat.app.tv.livetv
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.unit.dp
-import com.slouchcat.app.tv.player.P
-import com.slouchcat.app.tv.player.PlayerClock
-import com.slouchcat.app.tv.player.PlayerOverlayFrame
-import com.slouchcat.app.tv.player.PlayerStateRow
-import com.slouchcat.app.tv.player.PlayerTimes
-import com.slouchcat.app.tv.player.PlayerTrack
-import com.slouchcat.core.player.LiveGuideTimes
-import java.time.Instant
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -46,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -55,14 +40,27 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.slouchcat.app.tv.player.P
+import com.slouchcat.app.tv.player.PlayerClock
+import com.slouchcat.app.tv.player.PlayerOverlayFrame
+import com.slouchcat.app.tv.player.PlayerStateRow
+import com.slouchcat.app.tv.player.PlayerTimes
+import com.slouchcat.app.tv.player.PlayerTrack
 import com.slouchcat.app.tv.player.languageName
 import com.slouchcat.app.tv.player.timecode
 import com.slouchcat.app.tv.ui.BadgeTone
@@ -76,9 +74,11 @@ import com.slouchcat.app.tv.ui.TvMenuItem
 import com.slouchcat.app.tv.ui.TvSideMenu
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveAudioTrack
+import com.slouchcat.core.player.LiveGuideTimes
 import com.slouchcat.core.player.LiveNowNext
 import com.slouchcat.core.player.LivePauseEnd
 import com.slouchcat.core.player.LivePauseRefusal
@@ -86,6 +86,7 @@ import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.LiveTvState
 import com.slouchcat.core.strings.R
+import java.time.Instant
 import kotlinx.coroutines.delay
 
 /** What the live TV screen asks of its page. */
@@ -138,12 +139,30 @@ object LiveTvKeys {
     const val OVERLAY = "livetv-overlay"
     const val DIGITS = "livetv-digits"
 
+    /** «● Aufnahme» beside «LIVE» while the programme now is recorded (concept 32, 14.5). */
+    const val RECORDING_MARK = "livetv-recording-mark"
+
     /** «Senderliste» of a message. */
     const val MESSAGE_LIST = "livetv-message-list"
 
     /** A line of the menu of the sound tracks. */
     fun audio(index: Int) = "livetv-audio-$index"
 }
+
+/**
+ * What the live picture offers with recordings (concept 32, 14.5, E-M20; mockup
+ * `#tv/weiche-live-aufnehmen~a`): [action] of the button in the head of the channel list for a
+ * channel (record the programme now, end or call off one the profile may change, open another
+ * profile's; `null` where it could do nothing) and its words with the channel [label]; [onRecordKey]: the
+ * record key in the picture. `null` while the profile has no recordings (E-M9).
+ */
+class PictureRecordings(
+    val action: (LiveChannel) -> (() -> Unit)?,
+    val label: @Composable (LiveChannel) -> String,
+    val onRecordKey: (LiveChannel) -> Unit,
+    /** A menu or a question of the recordings is on screen: the list steps aside as for «Tonspur». */
+    val overlayOpen: Boolean = false,
+)
 
 /**
  * «Fernsehen» in full screen (concept 31, 11.5; packages 1, 3 and 6). The picture with the overlay
@@ -169,27 +188,19 @@ fun LiveTvScreen(
     surface: @Composable () -> Unit,
     clock: LiveTvClock,
     logo: (LiveChannel) -> Any?,
-    guide: LiveTvGuideUi,
-    guideEvents: LiveTvGuideEvents,
+    /** The guide is open; [guide] draws it and says when a channel is watched from it. */
+    guideShown: Boolean,
+    guide: @Composable (onWatched: () -> Unit) -> Unit,
+    recordings: PictureRecordings? = null,
 ) {
     val c = SlouchcatTheme.colors
     val ready = ui.list is ChannelList.Ready
     val message = message(ui)
     var listOpen by remember { mutableStateOf(false) }
     var audioOpen by remember { mutableStateOf(false) }
-    val guideOpen = ready && guide.state != GuideState.Closed
+    val guideOpen = ready && guideShown
     val zapping = ready && !listOpen && !guideOpen && !audioOpen && message?.zaps != false
     val okPress = remember { OkPress() }
-    // OK in the guide watches the channel in full screen, also when the guide came from the list.
-    val inGuide = remember(guideEvents) {
-        object : LiveTvGuideEvents by guideEvents {
-            override fun onWatch(channelId: Long) {
-                okPress.acted = true
-                listOpen = false
-                guideEvents.onWatch(channelId)
-            }
-        }
-    }
     LaunchedEffect(listOpen) { events.onListShown(listOpen) }
     Box(
         Modifier.fillMaxSize().background(c.bg).onPreviewKeyEvent(okPress::take).onKeyEvent { event ->
@@ -200,8 +211,9 @@ fun LiveTvScreen(
                 return@onKeyEvent zapping
             }
             // Guide from a message as from the picture (11.5); the picture, the list and the guide take it themselves.
+            // Held it acts once: the press that closed the guide does not open it again.
             if (event.type == KeyEventType.KeyDown && event.key == Key.Guide && ready && !guideOpen) {
-                events.onGuide(ui.channel?.id)
+                if (event.nativeKeyEvent.repeatCount == 0) events.onGuide(ui.channel?.id)
                 return@onKeyEvent true
             }
             zapping && zapKey(event, events)
@@ -211,16 +223,20 @@ fun LiveTvScreen(
         val channel = ui.channel
         if (ready && channel != null && message == null) {
             surface()
-            Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen, onList = { listOpen = true }, onAudio = { audioOpen = true }, onOk = { okPress.acted = true }, events = events)
+            // A menu of the recordings (the record key) lies over the picture like the list: once it
+            // closes, the picture takes the focus back (W-4 of the design review of 7c).
+            Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen || recordings?.overlayOpen == true, onList = { listOpen = true }, onAudio = { audioOpen = true }, onOk = { okPress.acted = true }, events = events, recordings = recordings)
         }
         if (message != null && !guideOpen) Message(message, ui, events, listOpen = listOpen, onList = if (ready) ({ listOpen = true }) else null)
         // Below the top row of the overlay (its clock stands top right): it covers nothing.
         ui.zap.digits?.let { Digits(it, Modifier.align(Alignment.CenterEnd)) }
         // The list stays open under the guide: Back in the guide leads to it again.
-        if (ready && listOpen && !guideOpen && !audioOpen) {
-            ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onAudio = { audioOpen = true }, onClose = { listOpen = false })
+        // The list steps aside for a menu of the recordings as for «Tonspur»: Back in the menu leads to it again.
+        if (ready && listOpen && !guideOpen && !audioOpen && recordings?.overlayOpen != true) {
+            ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onAudio = { audioOpen = true }, onClose = { listOpen = false }, recordings = recordings)
         }
-        if (guideOpen) LiveTvGuide(guide, logo, inGuide)
+        // «Schauen» in the guide shows the channel in full screen, also when the guide came from the list.
+        if (guideOpen) guide { listOpen = false }
         // The list stays open under the menu as under the guide: Back in the menu leads to it again.
         if (audioOpen && ready && message == null) AudioMenu(ui.audio, events, onClose = { audioOpen = false })
     }
@@ -241,7 +257,7 @@ private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
 
 /**
  * The rest of an OK press whose KeyDown already acted (the picture opened the list or ended a
- * direct entry, the guide watched a channel). A tv-material `Surface` clicks on the release of OK
+ * direct entry; the guide acts on the release itself). A tv-material `Surface` clicks on the release of OK
  * and long-clicks on a repeat; the row or button that gets the focus meanwhile (the current line
  * of the list, «Zurück» of a message) would take the same press. Its repeats and its release are
  * taken here, as `swallowRelease` does on the page of sound. A new press starts afresh.
@@ -273,7 +289,18 @@ private fun stepDelta(key: Key): Int = when (key) {
 
 /** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. [onOk]: OK acted on its KeyDown. */
 @Composable
-private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, listOpen: Boolean, onList: () -> Unit, onAudio: () -> Unit, onOk: () -> Unit, events: LiveTvEvents) {
+private fun Picture(
+    ui: LiveTvUi,
+    channel: LiveChannel,
+    clock: LiveTvClock,
+    logo: (LiveChannel) -> Any?,
+    listOpen: Boolean,
+    onList: () -> Unit,
+    onAudio: () -> Unit,
+    onOk: () -> Unit,
+    events: LiveTvEvents,
+    recordings: PictureRecordings?,
+) {
     val live = ui.live
     val playing = live.playing
     var overlay by remember { mutableStateOf(false) }
@@ -326,13 +353,20 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                         true
                     }
                     Key.Guide -> {
-                        events.onGuide(channel.id)
+                        if (event.nativeKeyEvent.repeatCount == 0) events.onGuide(channel.id)
                         true
                     }
                     // The audio key of a remote: the menu of the sound tracks (21.6).
                     Key.MediaAudioTrack -> {
                         if (ui.audio.size > 1) onAudio()
                         true
+                    }
+                    // The record key: «Aufnehmen» for the programme now, or why not (concept 32, 14.5).
+                    Key.MediaRecord -> if (recordings != null) {
+                        recordings.onRecordKey(channel)
+                        true
+                    } else {
+                        false
                     }
                     else -> false
                 }
@@ -353,7 +387,7 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
         val visible = overlay && !listOpen
         val shown by animateFloatAsState(if (visible) 1f else 0f, label = "")
         if (visible || shown > 0f) {
-            Overlay(ui, channel, clock, logo, Modifier.alpha(shown).then(if (visible) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {}))
+            Overlay(ui, channel, clock, logo, recordings != null, Modifier.alpha(shown).then(if (visible) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {}))
         }
     }
     // The rail that had the focus is gone with the full screen, and the list may have had it: the picture takes it, once laid out.
@@ -414,7 +448,7 @@ private fun audioNames(tracks: List<LiveAudioTrack>): List<String> {
  * in it takes the focus: the picture keeps it, and the keys stay those of 11.5.
  */
 @Composable
-private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, modifier: Modifier) {
+private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordable: Boolean, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val live = ui.live
     val info = LiveNowNext.of(channel, clock.now)
@@ -435,6 +469,12 @@ private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                             TvBadge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
                         } else if (live.playing) {
                             TvBadge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
+                        }
+                        // «● Aufnahme» while the programme now is recorded (14.5): the word with the dot of the accent, not the colour
+                        // alone; the dot is its sign, no second one (H-4 of the design review of 7c).
+                        // Only for a profile with recordings (E-M9, H-1 of the review of C4 to C6).
+                        if (recordable && channel.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) {
+                            TvBadge(stringResource(R.string.liveTv_recordings_player_liveMark), tone = BadgeTone.Accent, modifier = Modifier.testTag(LiveTvKeys.RECORDING_MARK))
                         }
                     }
                     info.now?.let { now ->
@@ -552,11 +592,11 @@ private fun Digits(digits: String, modifier: Modifier) {
  * «Sender wird geladen» after the same second as a picture that does not come.
  */
 @Composable
-private fun ListLoading() {
+internal fun ListLoading(modifier: Modifier = Modifier) {
     var hint by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val title = stringResource(R.string.liveTv_title)
-    Box(Modifier.fillMaxSize().focusRequester(focus).focusable().semantics { contentDescription = title }) {
+    Box(modifier.fillMaxSize().focusRequester(focus).focusable().semantics { contentDescription = title }) {
         if (hint) TvBusy(stringResource(R.string.liveTv_loading), Modifier.align(Alignment.Center))
     }
     LaunchedEffect(Unit) {
@@ -576,7 +616,7 @@ private fun ListLoading() {
  * on to another channel; not where the message holds for every channel (a limit, the test mode)
  * and not where Up and Down move between the rows of buttons.
  */
-private data class Notice(
+internal data class Notice(
     @StringRes val title: Int,
     @StringRes val body: Int?,
     val retry: Boolean,
@@ -584,7 +624,7 @@ private data class Notice(
     val zaps: Boolean = !watchAlong,
 )
 
-private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
+internal fun message(ui: LiveTvUi): Notice? = when (ui.list) {
     ChannelList.Loading -> null
     ChannelList.NoChannel -> Notice(R.string.liveTv_noChannelHere, null, retry = false)
     ChannelList.NotAllowed -> Notice(R.string.liveTv_notAllowed, null, retry = false)
@@ -612,7 +652,7 @@ private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
 
 /** [onList]: «Senderliste», `null` while there is no list; [listOpen]: it lies over the message, which takes the focus back when it closes. */
 @Composable
-private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents, listOpen: Boolean, onList: (() -> Unit)?) {
+internal fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents, listOpen: Boolean, onList: (() -> Unit)?) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val separator = stringResource(R.string.format_separator)

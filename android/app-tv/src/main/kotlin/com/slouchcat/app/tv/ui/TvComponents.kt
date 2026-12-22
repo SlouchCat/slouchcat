@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +38,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.material3.Icon
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
@@ -84,6 +84,8 @@ fun TvButton(
     small: Boolean = false,
     enabled: Boolean = true,
     trailing: String? = null,
+    /** An action that ends or removes something (concept 32 14.6): at rest its text takes the danger colour; in focus it turns light like every button. */
+    danger: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
     val shape = CircleShape
@@ -92,10 +94,11 @@ fun TvButton(
         TvButtonKind.Primary -> c.accent
         TvButtonKind.Ghost -> Color.Transparent
     }
-    val restText = when (kind) {
-        TvButtonKind.Primary -> c.onAccent
-        TvButtonKind.Ghost -> c.tx2
-        TvButtonKind.Standard -> c.tx
+    val restText = when {
+        danger && kind != TvButtonKind.Primary -> c.danger
+        kind == TvButtonKind.Primary -> c.onAccent
+        kind == TvButtonKind.Ghost -> c.tx2
+        else -> c.tx
     }
     val frame = if (kind == TvButtonKind.Ghost) c.frame else Color.Transparent
     Surface(
@@ -129,7 +132,9 @@ fun TvButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) TvIcon(icon, TvDimens.Button.Icon)
-            Text(text, style = if (small) TvType.buttonSmall else TvType.button, maxLines = 1)
+            // A text longer than the button ends with «…» (K-1 of the design review of 7c); its whole
+            // text stays the button's name.
+            Text(text, style = if (small) TvType.buttonSmall else TvType.button, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (trailing != null) Text(trailing, style = if (small) TvType.buttonSmall else TvType.button, maxLines = 1)
         }
     }
@@ -141,6 +146,8 @@ fun TvButton(
  * (a channel logo), [below] under the second line (now and next of a channel), [trailing] before
  * the check mark or chevron (the star of a channel); they learn whether the row has the focus.
  * [onLongClick]: OK held (the system's first repeat of the key), and the long click of a screen reader.
+ * [danger]: an action that ends or removes something (concept 32 14.6: after «öffnen», in the danger
+ * colour); at rest its title and icon take the danger colour, in focus it turns light like every row.
  */
 @Composable
 fun TvMenuItem(
@@ -157,8 +164,12 @@ fun TvMenuItem(
     below: (@Composable (focused: Boolean) -> Unit)? = null,
     trailing: (@Composable (focused: Boolean) -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    danger: Boolean = false,
+    /** The lines of [subtitle] before it ends in «…»; a choice whose subtitle says what it does in full takes them all (E-M11). */
+    subtitleLines: Int = SUBTITLE_LINES,
 ) {
     val c = SlouchcatTheme.colors
+    val rest = if (danger) c.danger else c.tx
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
     Surface(
         onClick = onClick,
@@ -173,13 +184,13 @@ fun TvMenuItem(
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
-            contentColor = c.tx,
+            contentColor = rest,
             focusedContainerColor = c.tx,
             focusedContentColor = c.bg,
             pressedContainerColor = c.tx,
             pressedContentColor = c.bg,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = c.tx,
+            disabledContentColor = rest,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
     ) {
@@ -196,11 +207,11 @@ fun TvMenuItem(
                 Box(
                     Modifier.size(TvDimens.Menu.IconBox).clip(RoundedCornerShape(TvDimens.radiusIconBox)).background(if (focused) c.bg else c.s3),
                     contentAlignment = Alignment.Center,
-                ) { TvIcon(icon, TvDimens.Menu.Icon, tint = c.tx) }
+                ) { TvIcon(icon, TvDimens.Menu.Icon, tint = rest) }
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = TvType.largeStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) Text(subtitle, style = TvType.small, color = if (focused) c.bg else c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) Text(subtitle, style = TvType.small, color = if (focused) c.bg else c.tx3, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)
                 below?.invoke(focused)
             }
             trailing?.invoke(focused)
@@ -296,10 +307,14 @@ fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTon
     }
 }
 
-/** The tone of a [TvBadge] (`.badge`, `.badge.acc`, `.badge.ok`, `.badge.warn`). */
-enum class BadgeTone { Plain, Accent, Ok, Warn }
+/** The tone of a [TvBadge] (`.badge`, `.badge.acc`, `.badge.ok`, `.badge.warn`, `.badge.bad`: «Fehlgeschlagen»). */
+enum class BadgeTone { Plain, Accent, Ok, Warn, Bad }
 
-/** `.badge`: a small framed label, optionally with an icon or the accent dot. */
+/**
+ * `.badge`: a small framed label, optionally with an icon or the accent dot. A short word keeps the
+ * height of one line; a long one in a narrow place breaks at a space into a second line instead of
+ * being cut (as the `Badge` of the phone app; W-2 of the design review of 7c).
+ */
 @Composable
 fun TvBadge(
     text: String,
@@ -315,12 +330,13 @@ fun TvBadge(
         tone == BadgeTone.Plain -> c.frame
         tone == BadgeTone.Accent -> c.accent
         tone == BadgeTone.Ok -> c.ok
+        tone == BadgeTone.Bad -> c.danger
         else -> c.warn
     }
     val shape = RoundedCornerShape(TvDimens.radiusBadge)
     Row(
         modifier
-            .height(TvDimens.Badge.Height)
+            .heightIn(min = TvDimens.Badge.Height)
             .border(BorderStroke(TvDimens.borderThin, frame), shape)
             .padding(horizontal = TvDimens.Badge.Pad),
         horizontalArrangement = Arrangement.spacedBy(TvDimens.xs),
@@ -328,7 +344,7 @@ fun TvBadge(
     ) {
         if (tone == BadgeTone.Accent) Box(Modifier.size(TvDimens.Badge.Dot).clip(CircleShape).background(c.accent))
         if (icon != null) TvIcon(icon, TvDimens.Badge.Icon, tint = frame)
-        Text(text, style = TvType.badge, color = if (onLight) c.bg else if (tone == BadgeTone.Plain) c.tx2 else c.tx, maxLines = 1)
+        Text(text, style = TvType.badge, color = if (onLight) c.bg else if (tone == BadgeTone.Plain) c.tx2 else c.tx, maxLines = BADGE_LINES)
     }
 }
 
@@ -392,3 +408,9 @@ fun TvBusy(label: String, modifier: Modifier = Modifier) {
         Text(label, style = TvType.body, color = c.tx2)
     }
 }
+
+/** A badge breaks into at most this many lines. */
+private const val BADGE_LINES = 2
+
+/** The lines of the subtitle of a [TvMenuItem] by default. */
+private const val SUBTITLE_LINES = 2

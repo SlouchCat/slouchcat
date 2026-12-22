@@ -542,6 +542,12 @@ var adminRegistry = map[string]adminCall{
 		ownerStatus: http.StatusNotFound},
 	// Package 2 (step K1-11): the companion's state; without one it is «missing», still 200.
 	"getLiveMulticast": {contract: "GET /admin/live/multicast", path: "/admin/live/multicast", ownerStatus: http.StatusOK},
+	// Concept 33 (contract 1.61.0): the fixture has no updater companion;
+	// TestMulticastCompanionOverHTTP talks to a fake one.
+	"enableLiveMulticastCompanion": {contract: "POST /admin/live/multicast/enable", path: "/admin/live/multicast/enable",
+		ownerStatus: http.StatusServiceUnavailable},
+	"disableLiveMulticastCompanion": {contract: "POST /admin/live/multicast/disable", path: "/admin/live/multicast/disable",
+		ownerStatus: http.StatusServiceUnavailable},
 	// Package 3 (step K1-7): the fixture has no channel; an unknown id in a bulk change is left
 	// out, an unknown channel answers 404; the settings change on a fixture of their own.
 	"searchLiveAdminChannels": {contract: "POST /admin/live/channels/search", path: "/admin/live/channels/search",
@@ -596,6 +602,19 @@ var adminRegistry = map[string]adminCall{
 	"getLiveSettings": {contract: "GET /admin/live/settings", path: "/admin/live/settings", ownerStatus: http.StatusOK},
 	"updateLiveSettings": {contract: "PATCH /admin/live/settings", path: "/admin/live/settings",
 		body: `{"lingerSeconds":30}`, ownerStatus: http.StatusOK, fresh: true},
+	// Concept 32 package 2: the fixture has no configured root, so the folder stays unset; an unknown
+	// account has no quota (404). TestRecordingAdministration sets a folder.
+	"getLiveRecordingSettings": {contract: "GET /admin/live/recordings/settings", path: "/admin/live/recordings/settings",
+		ownerStatus: http.StatusOK},
+	"updateLiveRecordingSettings": {contract: "PUT /admin/live/recordings/settings", path: "/admin/live/recordings/settings",
+		body: `{"quotaDefaultGb":60}`, ownerStatus: http.StatusOK, fresh: true},
+	"listLiveRecordingAccounts": {contract: "GET /admin/live/recordings/accounts", path: "/admin/live/recordings/accounts",
+		ownerStatus: http.StatusOK},
+	"setLiveRecordingQuota": {contract: "PUT /admin/live/recordings/accounts/{accountId}/quota",
+		path: "/admin/live/recordings/accounts/9999/quota", body: `{"quotaGb":10}`, ownerStatus: http.StatusNotFound},
+	// Concept 32 package 3b: what the recordings do now, without titles; the fixture has none.
+	"getLiveRecordingActivity": {contract: "GET /admin/live/recordings/activity", path: "/admin/live/recordings/activity",
+		ownerStatus: http.StatusOK},
 	"listLiveEpg":    {contract: "GET /admin/live/epg", path: "/admin/live/epg", ownerStatus: http.StatusOK},
 	"refreshLiveEpg": {contract: "POST /admin/live/epg/refresh", path: "/admin/live/epg/refresh", ownerStatus: http.StatusAccepted},
 	"refreshLiveEpgSource": {contract: "POST /admin/live/epg/sources/{sourceId}/refresh", path: "/admin/live/epg/sources/9999/refresh",

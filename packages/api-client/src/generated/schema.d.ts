@@ -4252,8 +4252,8 @@ export interface paths {
          * @description Needs at least one library (422 `library_required`). Marks the wizard finished, so
          *     `SessionInfo.setupPending` is false from now on, and restarts the server when the stored
          *     transcode choice differs from what it runs (`AdminSettings.transcodeHwRestart`), through the
-         *     same restart as `restartServer`. While a backup, a restore, an update or another restart keeps
-         *     it from restarting, the answer says `busy` and the restart is left to the administration.
+         *     same restart as `restartServer`. While a backup, a restore, an update, an order for
+         *     the multicast companion or another restart keeps it from restarting, the answer says `busy` and the restart is left to the administration.
          *     Finishing twice changes nothing.
          */
         post: operations["finishSetup"];
@@ -4481,7 +4481,9 @@ export interface paths {
          *     hardware share, and the devices by type. Watch time is the played time of the progress events
          *     whose server time lies in the period (offline events count with their play time, the device
          *     clock corrected to the server's). The watch time per quarter hour of the week covers whole
-         *     weeks, at most the last 84 days (`timeWindowDays`), in the server's time zone.
+         *     weeks, at most the last 84 days (`timeWindowDays`), in the server's time zone. Since contract
+         *     1.60.0 the section `recordings` counts the TV recordings: their stock now and their history in
+         *     the period (concept 32 section 16).
          */
         get: operations["getStats"];
         put?: never;
@@ -6845,11 +6847,485 @@ export interface paths {
          *     for `hours` hours, ordered like the channel list; each programme once, by start. Times are UTC,
          *     the device shows them in its time zone. A description is cut to 1000 characters. Without the
          *     right of the account and of the profile the answer is 404 `not_found`.
+         *
+         *     Changed in contract 1.60.0 (decision E-M24 of 21 December 2026, concept 32 section 14.10):
+         *     `from` reaches 7 days (168 hours) ahead instead of 48 hours, and the answer names how far the
+         *     programme data reaches (`dataUntil`), so a client offers the days up to there.
+         *
+         *     Since contract 1.61.0 the answer names where the programme data has holes (`gaps`), so a client
+         *     leaves out the days without any programme.
          */
         get: operations["getLiveGuide"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recordings of the account the profile may see, by view (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 9 and 13.1). One page of a view:
+         *     `upcoming` (planned and waiting, by the start of the window), `running`, or `library` (every
+         *     recording that has ended, the newest broadcast first), with the number of recordings the view
+         *     holds for the profile. Only recordings of the account of the session that the profile may see
+         *     are listed and counted: within the lower of its age limit and the limit of its account (a
+         *     recording without a known rating counts as 18) and, on a device away from home, without the
+         *     recordings of a source «Nur im Heimnetz». Without the TV right of the account and of the
+         *     profile the answer is 404 `not_found`.
+         *
+         *     Since package 3b part 2 (K32-T-55) the view `library` groups a series: a recording with a
+         *     `seriesKey` stands for its series when it is the newest of the series the profile sees, with
+         *     the number of its recordings the profile sees (`episodes`); `total` counts the entries. With
+         *     `series` (only with `view=library`) the answer lists the recordings of that group instead, by
+         *     season and episode (unknown ones last), then by broadcast; a key the profile sees nothing of
+         *     is an empty list.
+         *
+         *     Since package 6 (V-3, V-4 of concept 32 section 13.4) the view `library` takes a search text
+         *     (`q`) and a kind (`media`), alone or together; both are refused with another view and with
+         *     `series`. They find and count only what the list shows without them, by the same rules:
+         *     the account of the session, the age rule, away from home without the recordings of a source
+         *     «Nur im Heimnetz». A series is found when one of the recordings of it the profile sees is
+         *     found; it stands, as without the parameters, with its newest recording the profile sees, and
+         *     its kind is the kind of the metadata the entry shows (`metadata.media`): its own match, or
+         *     without one the newest recording of the series with a match that the profile sees. `total`
+         *     counts the entries after the filters; the pages and the cursor are those of the view. Without
+         *     the parameters the answer is unchanged.
+         */
+        get: operations["listLiveRecordings"];
+        put?: never;
+        /**
+         * Order a single recording of a programme or an instant recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, section 7.5). Two orders.
+         *
+         *     A **single recording** names the channel and the start of a future programme of the guide
+         *     (`programmeStart`). The server finds the programme itself through the programme data of the
+         *     channel and keeps its own copy; the recording runs from five minutes before the programme to
+         *     five minutes after it.
+         *
+         *     An **instant recording** (`instant: true`) begins at once. With a programme running on the
+         *     channel it takes that programme and ends five minutes after it, and `minutes` is refused;
+         *     without a usable programme `minutes` is required (30, 60, 90, 120 or 180). With `programmeStart`
+         *     as well, the instant recording is for that programme only: the server records only while the
+         *     programme that began at `programmeStart` runs on the channel now, and answers 409
+         *     `programme_changed` otherwise (the one before it runs still, none runs, it is over or unknown).
+         *     The folder, the disk and the quota are checked at once; a missing slot at the provider is no error: the recording
+         *     is created and waits (`waiting`, 201).
+         *
+         *     Per account there is one recording of a programme that is planned, waits or runs, and without
+         *     a programme one instant recording per channel: a second order, also by another profile of the
+         *     account, creates nothing and answers 200 with the recording that exists. A profile that may
+         *     not see the recording (its age limit) gets 202 without content, whether the order was new or
+         *     not. The order is checked in this order: the TV right and the channel (404), the inputs (422),
+         *     then state and limits (409, 422).
+         */
+        post: operations["createLiveRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the account uses of its recording quota (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 8 and 13.1). The bytes the recordings of
+         *     the account use in the recording folder, its quota, what is left, the level and the state of
+         *     the folder. It is a sum over the account that names no recording, so it counts also what the
+         *     profile may not see. Without the TV right the answer is 404 `not_found`.
+         */
+        get: operations["getLiveRecordingStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One recording of the account (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 9 and 13.1). The recording with its
+         *     state, its reason, the channel, the times and whether the profile may cancel or stop it
+         *     (`canEdit`). Everything the profile may not see answers 404 `not_found`.
+         */
+        get: operations["getLiveRecording"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a recording and its files (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 4c, sections 6.6 and 9.2). The recording leaves every
+         *     view and the quota at once; its files follow in the background, only from a recording folder
+         *     that carries the marker of this server and this mode. A file the server does not know stays.
+         *     Only the profile that ordered the recording and the primary profile of the account may do
+         *     this; the check comes after every check of the visibility. A planned, waiting or running
+         *     recording is cancelled or ended first (`stopLiveRecording`). Nothing is ever deleted by
+         *     itself.
+         */
+        delete: operations["deleteLiveRecording"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a planned or waiting recording or end a running one (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 7.1 and 9.2). A planned or waiting
+         *     recording is cancelled and is gone afterwards. A running recording ends; what it becomes
+         *     follows from what was recorded: `completed` when no more than ten seconds of the broadcast are
+         *     missing, `cancelled` with data otherwise, and gone when nothing was recorded. A recording
+         *     that has ended already is left as it is (204). Only the profile that ordered the recording and
+         *     the primary profile of the account may do this; the check comes after every check of the
+         *     visibility.
+         */
+        post: operations["stopLiveRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}/match/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search a film or a series for the correction of a recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.5). Searches the metadata services
+         *     (TMDB) for films, series or both by title, optionally of a year (one either side), for the
+         *     correction of this one recording. A profile with an age limit gets only hits whose minimum age
+         *     is known and within its limit (as the search of the titles outside the library). Nothing is
+         *     changed. Only the profile that ordered the recording and the primary profile of the account may
+         *     do this; the check comes after every check of the visibility. At most 30 searches a minute
+         *     per account.
+         */
+        post: operations["searchLiveRecordingMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign a film or a series to a recording by hand (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.5). This one recording gets the film or
+         *     the series, for a series optionally season and episode; the metadata, the images and the age
+         *     rating follow at once, for every profile. No later automatic match changes it. A profile with an
+         *     age limit cannot assign a title above its limit or without a known minimum age: it gets the
+         *     same answer as for a title TMDB does not know (422 `tmdbId`). Only the profile that ordered the
+         *     recording and the primary profile of the account may do this; the check comes after every check
+         *     of the visibility.
+         */
+        put: operations["setLiveRecordingMatch"];
+        post?: never;
+        /**
+         * Remove the metadata of a recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.5). The recording shows its programme
+         *     data again; its age rating is unknown, so profiles with an age limit no longer see it. No later
+         *     automatic match assigns it again. Only the profile that ordered the recording and the primary
+         *     profile of the account may do this; the check comes after every check of the visibility.
+         */
+        delete: operations["clearLiveRecordingMatch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}/images/{kind}/{size}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image of a recording (binary, contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.4). Implemented as an `http.Handler`
+         *     (CLAUDE.md rule 6). The poster, the backdrop or the still of the episode that the match of the
+         *     recording found (`LiveRecordingMetadata.images`), checked like `getLiveRecording` (404 for
+         *     everything the profile may not see). The image is fetched from TMDB and scaled on its first
+         *     request and kept in the cache once, whatever recording names it (never sent from TMDB to the
+         *     browser). A request another site started with the cookie of the session answers 404. Sizes:
+         *     posters `w200`, `w400`, `w800`; backdrops and stills `w780`, `w1280`, `w1920`. WebP when
+         *     `Accept` lists `image/webp`, else JPEG, `Vary: Accept`. The answer has an `ETag` and
+         *     `Cache-Control: private, max-age=86400`.
+         */
+        get: operations["getLiveRecordingImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin the playback of a recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b, section 11). Checked like `getLiveRecording` (404
+         *     for everything the profile may not see). The server decides the form from the probe of the
+         *     recording, `capabilities` and the limits of the profile: `original` for a device that plays
+         *     MPEG-TS (`containers` lists `ts`) and HLS and the codecs of the recording: an HLS playlist of
+         *     pieces of the recording's file between entry points (`playlistUrl`), without conversion. Every
+         *     other device (a browser, a device without HLS or without a codec of the recording, the limits
+         *     of the profile, an interlaced picture in the browser) gets `conversion` (since package 5c): the
+         *     library's transcoder converts the recording into HLS with fMP4 segments, with the transcode
+         *     budget of the library. A running
+         *     recording plays once its first segment of about four seconds is recorded; `growing` is set
+         *     while it runs, and `availableMs` is the recorded time the playlist covers now.
+         *     `positionMs` is where the profile stopped (the client seeks there; the playlist starts at 0).
+         *     The playback is a stream of the profile and of the account, counted with the library and live
+         *     TV, and its played time counts toward the daily watch time; it plays only while the player
+         *     reports its progress (`reportLiveRecordingProgress`, every 10 s). The session id is valid
+         *     only with the login and the profile that began it; it ends after 2 minutes without a request,
+         *     at a logout, a profile switch, when the recording goes or the profile may no longer see it.
+         */
+        post: operations["startLiveRecordingPlayback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report the progress of a recording's playback (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b, section 11.5). Every 10 s while the player plays,
+         *     and at a pause and the end: the position, the time actually played since the previous report
+         *     and a sequence number per report of this playback, counting up from 1. A report whose number
+         *     is not above the last one counts nothing (a repeat or a late one). The server bounds the played
+         *     time to the time that passed since the previous report (plus 10 %); it counts toward the daily
+         *     watch time of the profile. The server keeps the position per profile and recording
+         *     (`LiveRecording.progress`). Without a report for more than 60 s the playback gets no segment
+         *     until one comes. At the daily limit the playbacks of the profile end.
+         */
+        post: operations["reportLiveRecordingProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End the playback of a recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b). The playback ends; its stream no longer counts.
+         */
+        delete: operations["endLiveRecordingPlayback"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}/index.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HLS playlist of a recording's playback (binary, contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b, sections 11.2 and 11.3). Implemented as an
+         *     `http.Handler` (CLAUDE.md rule 6). The form `original`: `EXT-X-PLAYLIST-TYPE:EVENT`,
+         *     `EXT-X-START:TIME-OFFSET=0`, `EXT-X-TARGETDURATION:10`, one MPEG-TS segment of about four
+         *     seconds per piece of the recording between two entry points, numbered from 0 for good, an
+         *     `EXT-X-DISCONTINUITY` before the first segment after a seam (the time stamps jump there). While
+         *     the recording runs the playlist grows; it ends with `EXT-X-ENDLIST` once the recording ended.
+         *     The form `conversion` (since package 5c): the same segment boundaries, as fMP4 of the
+         *     transcoder (`EXT-X-VERSION:7`, `EXT-X-INDEPENDENT-SEGMENTS`), a head per section between two
+         *     seams (`EXT-X-MAP` naming `getLiveRecordingInit`), an `EXT-X-DISCONTINUITY` and a new head after
+         *     every seam. Segment URIs are relative. Every request checks the session, the TV right, the place and the
+         *     visibility of the recording again; a request another site started with the cookie of the
+         *     session answers 404. `Cache-Control: no-store`.
+         */
+        get: operations["getLiveRecordingPlaylist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}/seg/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Segment of a recording's playback (binary, contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b, section 11.2). Implemented as an `http.Handler`
+         *     (CLAUDE.md rule 6). The form `original`: exactly the bytes of the recording's file that the index
+         *     names for segment `n` of the playlist, as MPEG-TS. The form `conversion` (since package 5c): the
+         *     fMP4 segment of the transcoder (`video/mp4`, ranges allowed), which the transcoder makes from
+         *     those bytes on demand. A segment the index does not close yet does not exist (404).
+         *     Checked like the playlist. Without a progress report for more than 60 s the playback gets no
+         *     segment (409 `progress_required`) until one comes. `Cache-Control: no-store`.
+         */
+        get: operations["getLiveRecordingSegment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}/init/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Head of a section of a recording's conversion (binary, contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5c, sections 11.2 and 11.6). Implemented as an
+         *     `http.Handler` (CLAUDE.md rule 6). The fMP4 initialisation segment (`ftyp` and `moov`) of
+         *     section `section` of the form `conversion`: the part of the recording between two seams,
+         *     numbered from 0; the playlist names it in `EXT-X-MAP`. A playback of the form `original` and a
+         *     section the playlist does not name yet answer 404. Checked like the segments, with the duty to
+         *     report (409 `progress_required`). `Cache-Control: no-store`.
+         */
+        get: operations["getLiveRecordingInit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The series rules of the account the profile may see (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b part 2, sections 7.6, 9.3 and 13.1). The series
+         *     rules of the account of the session, oldest first, with their hints and the next recording.
+         *     A profile whose age limit (the lower of profile and account) is below 18 sees a rule only when
+         *     it may see at least one recording of it; `next` and `recordings` count only recordings the
+         *     profile may see. On a device away from home the rules of a channel «Nur im Heimnetz» are not
+         *     listed. Without the TV right the answer is 404 `not_found`.
+         */
+        get: operations["listLiveRecordingRules"];
+        put?: never;
+        /**
+         * Record a series from one of its programmes (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b part 2, section 7.6). The rule names the channel
+         *     and the start of a programme of the guide that has not ended; the server finds the programme
+         *     and its series itself and plans the programmes of the series on this channel that start within
+         *     the next 48 hours, each episode once, without the episodes the account has completed with the
+         *     whole programme; it plans on with every load of the programme data. The guide reaches further
+         *     ahead (`getLiveGuide`, 7 days), the rule does not. A rule has nothing to set and cannot be
+         *     changed (O-12).
+         *
+         *     Per account there is one rule of a series on a channel: a second order, also by another
+         *     profile of the account, creates nothing and answers 200 with the rule that exists. A profile
+         *     that may not see the rule (section 9.3) gets 202 without content, whether the rule was new or
+         *     not. The order is checked in this order: the TV right and the channel (404), the folder and
+         *     the programme (409), the limit of 100 rules (422).
+         */
+        post: operations["createLiveRecordingRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a series rule (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b part 2, sections 7.6 and 9.2). The rule goes;
+         *     its planned and waiting recordings are cancelled, running recordings and those with data stay.
+         *     Only the profile that created the rule and the primary profile of the account may do this;
+         *     the check comes after every check of the visibility.
+         */
+        delete: operations["deleteLiveRecordingRule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7251,11 +7727,62 @@ export interface paths {
         /**
          * The state of the multicast companion (contract 1.59.0)
          * @description Since contract 1.59.0 (concept 31 package 2, sections 8.2 and 8.5). Whether the companion answers
-         *     on its socket, and the interfaces it allows.
+         *     on its socket, and the interfaces it allows. Since contract 1.61.0 (concept 33) also whether it
+         *     is part of the Compose project (`configured`), whether the updater companion can switch it
+         *     (`switch`) and the last order (`order`). What the updater says is normally at most ten seconds old, but
+         *     never from before the last order began or ended; the answer waits for it a few seconds at most.
          */
         get: operations["getLiveMulticast"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/multicast/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch the multicast companion on through the updater companion (contract 1.61.0)
+         * @description Since contract 1.61.0 (concept 33, ADR 0024). Asks the updater companion to add the multicast
+         *     companion to the Compose project; the server names no file, image or interface. The updater
+         *     checks first, starts the multicast companion and only then restarts the server, which goes away
+         *     for a moment: streams are cut off. Follow the order with `getLiveMulticast` (`order`). A failed
+         *     order raises no event.
+         */
+        post: operations["enableLiveMulticastCompanion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/multicast/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch the multicast companion off through the updater companion (contract 1.61.0)
+         * @description Since contract 1.61.0 (concept 33, ADR 0024). Asks the updater companion to take the multicast
+         *     companion out of the Compose project. The updater checks first, restarts the server without it,
+         *     which goes away for a moment (streams are cut off), and then removes the multicast companion.
+         *     Sources with multicast grants receive nothing afterwards; the grants stay. Follow the order with `getLiveMulticast` (`order`). A failed
+         *     order raises no event.
+         */
+        post: operations["disableLiveMulticastCompanion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7628,6 +8155,111 @@ export interface paths {
         patch: operations["updateLiveSettings"];
         trace?: never;
     };
+    "/admin/live/recordings/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recording folder and the default quota (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 2, sections 6.1 and 8.1). The recording folder with its
+         *     state (K32-T-12), the result of every check of K32-S-01 and the warnings, the space of its file
+         *     system, what the recordings use and the default quota of the accounts. The server runs the checks on every call; none
+         *     of them writes.
+         */
+        get: operations["getLiveRecordingSettings"];
+        /**
+         * Set the recording folder and the default quota (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 2, sections 6.1, 6.7 and 8.1). Absent fields keep their
+         *     value. The folder is a root of `listBrowseRoots` from `SLOUCHCAT_BROWSE_ROOTS` (never a library
+         *     root, never an absolute path from the client) and a path relative to it. The server takes it
+         *     only when every check of K32-S-01 passes: an empty folder gets a new marker
+         *     (`.slouchcat-recordings`) with a new store id and the running mode, a folder with the marker
+         *     of the store set now is taken as it is, any other folder is refused. While recordings were
+         *     written into the store, an empty folder is refused as well and gets no marker (section 6.7):
+         *     the operator moves the content himself, and the server takes the folder that carries the
+         *     marker of the store. While a recording of the running mode runs, the folder does not change
+         *     at all (`recording_active`). Nothing is moved, and an existing marker is never changed,
+         *     replaced or removed.
+         */
+        put: operations["updateLiveRecordingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/recordings/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The quota of every account (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 2, section 8.1). Every account with the quota that
+         *     applies to it, whether that is an own value or the default, what its recordings use and how
+         *     many it has.
+         */
+        get: operations["listLiveRecordingAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/recordings/accounts/{accountId}/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the own quota of an account or return it to the default (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 2, section 8.1). `quotaGb` sets an own value in whole
+         *     GB; `null` returns the account to the default. Only the administration changes a quota; no
+         *     account changes its own.
+         */
+        put: operations["setLiveRecordingQuota"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/recordings/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the recordings do now, without titles (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 9.2 and 13.2). The recordings that run
+         *     or wait, the next 50 planned recordings and those that failed or stayed incomplete in the last
+         *     24 hours (at most 50), each with channel, time, state and account. The administration never
+         *     gets a title, an episode or a description of a recording, and it ends and deletes nothing here
+         *     (O-13); its levers are the right and the quota.
+         */
+        get: operations["getLiveRecordingActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/live/epg": {
         parameters: {
             query?: never;
@@ -7894,6 +8526,11 @@ export interface components {
              * @enum {string}
              */
             reason?: "off" | "full" | "unusable" | "limit";
+            /**
+             * @description Since contract 1.60.0 (concept 32 package 2). The failed checks of K32-S-01, for
+             *     `recording_folder_invalid`. Absent for other problems.
+             */
+            recordingChecks?: components["schemas"]["LiveRecordingFolderCheckName"][];
         };
         FieldError: {
             /** @description JSON pointer-like field name, for example `email` or `library.path`. */
@@ -8044,8 +8681,8 @@ export interface components {
         SetupFinished: {
             /**
              * @description `none`: no restart needed. `scheduled`: the server restarts now (as `restartServer`; poll
-             *     `getHealth` from `restartAt` on). `busy`: a backup, restore, update or restart keeps it from
-             *     restarting; the new transcode choice applies after the next restart.
+             *     `getHealth` from `restartAt` on). `busy`: a backup, restore, update, order
+             *     for the multicast companion or restart keeps it from restarting; the new transcode choice applies after the next restart.
              * @enum {string}
              */
             restart: "none" | "scheduled" | "busy";
@@ -11942,12 +12579,15 @@ export interface components {
          *     `wish_available` names the film or series in `item`, `wish_season_available` the season;
          *     `wish_approved`, `wish_declined` and `wish_failed` have `item` only while the library has the
          *     title and the profile sees it; every wish entry carries `wish`.
+         *     Since contract 1.60.0 (concept 32 package 4c, section 15): `recording_failed` and
+         *     `recording_incomplete` carry `recordingId` and no title; the entry is there only while the
+         *     profile may see the recording.
          */
         Notification: {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "new_episode" | "wish_available" | "wish_season_available" | "wish_approved" | "wish_declined" | "wish_failed";
+            kind: "new_episode" | "wish_available" | "wish_season_available" | "wish_approved" | "wish_declined" | "wish_failed" | "recording_failed" | "recording_incomplete";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -11957,6 +12597,8 @@ export interface components {
             wish?: components["schemas"]["NotificationWish"];
             /** @description The series or podcast on the watchlist, when still visible. */
             parent?: components["schemas"]["ItemRef"];
+            /** @description The recording of a `recording_failed` or `recording_incomplete` entry (`getLiveRecording`). */
+            recordingId?: string;
         };
         NotificationPage: {
             notifications: components["schemas"]["Notification"][];
@@ -14448,9 +15090,12 @@ export interface components {
          *     played (per profile, on by default), `wish_status` Seerr approved or declined a wish or it
          *     failed (per profile, off by default), `wish_review` a wish waits for an approval in Seerr
          *     (administrators only, like `errors`; `event_not_allowed` for others).
+         *     Since contract 1.60.0 (concept 32 package 4c, section 15): `recording_failed` a recording of
+         *     the account failed, `recording_incomplete` one ended incomplete (per account, off by default;
+         *     the message names no title).
          * @enum {string}
          */
-        EventType: "new_content" | "errors" | "invitations" | "announcements" | "wish_available" | "wish_status" | "wish_review";
+        EventType: "new_content" | "errors" | "invitations" | "announcements" | "wish_available" | "wish_status" | "wish_review" | "recording_failed" | "recording_incomplete";
         ChannelSettings: {
             /** @description email, push and telegram, in this order. */
             channels: components["schemas"]["ChannelSetting"][];
@@ -14588,6 +15233,143 @@ export interface components {
             timeWindowDays: number;
             /** @description IANA name of the server's time zone (for example `Europe/Zurich`) the quarter hours refer to. */
             timeZone: string;
+            recordings?: components["schemas"]["StatsRecordings"];
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 8, section 16). The TV recordings: the stock now,
+         *     independent of `days`, and the history of the period. Only the recordings count here; their
+         *     playback is in no other section. No title of a recording and no profile; accounts by id and
+         *     e-mail address as in `listLiveRecordingAccounts`.
+         */
+        StatsRecordings: {
+            stock: components["schemas"]["StatsRecordingsStock"];
+            period: components["schemas"]["StatsRecordingsPeriod"];
+        };
+        /** @description The stock now; it does not depend on `days`. */
+        StatsRecordingsStock: {
+            /**
+             * @description Recordings with data in the recording folder set now: completed, incomplete, cancelled with
+             *     data and running ones; not failed ones, not those whose file is missing, not deleted ones.
+             */
+            recordings: number;
+            /**
+             * Format: int64
+             * @description The sum of the file sizes of these recordings.
+             */
+            bytes: number;
+            /** @description Since package 6 (V-5 of concept 32 section 13.4). Those of these recordings that run now. */
+            running?: number;
+            /**
+             * Format: int64
+             * @description Free bytes of the file system of the recording folder; absent when unknown.
+             */
+            freeBytes?: number;
+            /**
+             * Format: int64
+             * @description Size of the file system of the recording folder; absent when unknown.
+             */
+            totalBytes?: number;
+            /** @description Every account with what it uses of its quota, by e-mail address. */
+            accounts: components["schemas"]["StatsRecordingsAccount"][];
+            /** @description The number of series rules. */
+            seriesRules: number;
+        };
+        StatsRecordingsAccount: {
+            /** Format: int64 */
+            accountId: number;
+            email: string;
+            /**
+             * Format: int64
+             * @description What the recordings of the account use in the recording folder set now (as
+             *     `LiveRecordingAccount.usedBytes`). It counts as the quota does (failed recordings with data
+             *     too), so its sum over the accounts can exceed `bytes` of the stock.
+             */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description The quota that applies to the account, in bytes (1 GB = 2^30 bytes).
+             */
+            quotaBytes: number;
+            /**
+             * Format: double
+             * @description usedBytes / quotaBytes; above 1 when the account uses more than its quota.
+             */
+            share: number;
+        };
+        /**
+         * @description The history of the period: the recordings that ended in it, from their rows of the history,
+         *     which stay when a recording is deleted and go with its account. A running recording counts
+         *     only after its end. `playedMs` and the accounts that played count the played time of the
+         *     quarter hours that begin in the period.
+         */
+        StatsRecordingsPeriod: {
+            /**
+             * @description One entry per calendar day of the period in the server's time zone (`timeZone`), oldest
+             *     first, from the day the period begins to today: the recordings by the day of their end.
+             */
+            days: components["schemas"]["StatsRecordingsDay"][];
+            /** @description Accounts with a recording that ended in the period or with played time of a recording in it. */
+            activeAccounts: number;
+            /**
+             * Format: int64
+             * @description The recorded duration (of the file, with lead and lag, without gaps) of the recordings that ended in the period.
+             */
+            recordedMs: number;
+            /**
+             * Format: int64
+             * @description The played time of recordings in the period, over every profile.
+             */
+            playedMs: number;
+            /** @description The recordings with data that ended in the period (completed, incomplete, cancelled with data). */
+            withData: number;
+            /**
+             * @description Of those, the watched ones: over every profile together at least two minutes played, or half
+             *     the duration if that is less, counted up to today (a deleted recording with its value at the
+             *     deletion).
+             */
+            watched: number;
+            /**
+             * Format: double
+             * @description watched / withData; 0 without any.
+             */
+            watchedShare: number;
+            completed: number;
+            incomplete: number;
+            failed: number;
+            /** @description Cancelled with data; not part of the shares. */
+            cancelled: number;
+            /**
+             * Format: double
+             * @description completed / (completed + incomplete + failed); 0 without any.
+             */
+            completedShare: number;
+            /**
+             * Format: double
+             * @description incomplete / (completed + incomplete + failed); 0 without any.
+             */
+            incompleteShare: number;
+            /**
+             * Format: double
+             * @description failed / (completed + incomplete + failed); 0 without any.
+             */
+            failedShare: number;
+            /**
+             * @description The channels with the most recordings with data that ended in the period, most first, a tie
+             *     by name. A channel counts under its newest name; a deleted one under the name it had.
+             */
+            channels: components["schemas"]["StatsRecordingsChannel"][];
+        };
+        StatsRecordingsDay: {
+            /** Format: date */
+            date: string;
+            completed: number;
+            incomplete: number;
+            failed: number;
+            cancelled: number;
+        };
+        StatsRecordingsChannel: {
+            name: string;
+            recordings: number;
         };
         StatTitle: {
             itemId: components["schemas"]["ItemID"];
@@ -15506,6 +16288,16 @@ export interface components {
             start: string;
             /** Format: date-time */
             end: string;
+            /**
+             * @description Since contract 1.60.0: the account records this programme. Only in `listLiveChannels` and
+             *     only for a recording the profile may see; absent otherwise.
+             */
+            recording?: components["schemas"]["LiveRecordingMark"];
+            /**
+             * @description Since contract 1.60.0 (package 3b part 2): the programme belongs to a series rule of the
+             *     account on its channel. Only in `listLiveChannels` and only for a rule the profile may see.
+             */
+            seriesRule?: components["schemas"]["LiveRecordingRuleMark"];
         };
         /** @description Since contract 1.59.0. A channel by id and name, such as one that runs without a new reception slot. */
         LiveChannelRef: {
@@ -15516,6 +16308,30 @@ export interface components {
         /** @description Since contract 1.59.0 (concept 31 package 6). The programmes per channel in the window asked for. */
         LiveGuide: {
             channels: components["schemas"]["LiveGuideChannel"][];
+            /**
+             * Format: date-time
+             * @description Since contract 1.60.0 (decision E-M24): the start (UTC) of the latest programme of the
+             *     channels of `listLiveChannels` for this session and place, at most now plus 7 days. It
+             *     does not depend on `from` and `hours`, so every window of the guide names the same
+             *     value. Absent when none of these channels has a programme that starts after now; a
+             *     client then keeps its own reach of 24 hours. Only the channels the profile sees count,
+             *     and since contract 1.61.0 no entry of 6 hours or more (see `gaps`).
+             */
+            dataUntil?: string;
+            /**
+             * @description Since contract 1.61.0: the stretches of an hour or more between now and `dataUntil` in
+             *     which none of these channels has a programme, by start; an entry of 6 hours or more (a
+             *     «Sendepause» over days) counts as none. Like `dataUntil` the same in
+             *     every window. A client leaves out the days that lie in one of them. Absent without one.
+             */
+            gaps?: components["schemas"]["LiveGuideGap"][];
+        };
+        /** @description Since contract 1.61.0. A stretch of the guide without a programme on any channel (UTC). */
+        LiveGuideGap: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
         };
         LiveGuideChannel: {
             /**
@@ -15534,6 +16350,16 @@ export interface components {
             subtitle?: string;
             /** @description Cut to 1000 characters. */
             description?: string;
+            /**
+             * @description Since contract 1.60.0: the account records this programme (it is planned, waits or runs).
+             *     Only for a recording the profile may see; absent otherwise.
+             */
+            recording?: components["schemas"]["LiveRecordingMark"];
+            /**
+             * @description Since contract 1.60.0 (package 3b part 2): the programme belongs to a series rule of the
+             *     account on its channel («Serie wird aufgenommen»). Only for a rule the profile may see.
+             */
+            seriesRule?: components["schemas"]["LiveRecordingRuleMark"];
         };
         /**
          * @description Runtime state of a source (contract 1.58.0): `idle` (no reception), `receiving`, `recovering`
@@ -16603,6 +17429,608 @@ export interface components {
             /** @description Pauses that hold a store now. */
             active: number;
         };
+        /** @description Since contract 1.60.0 (concept 32 package 2, sections 6.1 and 8.1). */
+        LiveRecordingSettings: {
+            folder?: components["schemas"]["LiveRecordingFolder"];
+            state: components["schemas"]["LiveRecordingFolderState"];
+            /**
+             * @description The six checks of K32-S-01 in their order, each with its result; empty while no folder is
+             *     set.
+             */
+            checks: components["schemas"]["LiveRecordingFolderCheck"][];
+            /** @description Findings that do not stop the folder (K32-S-01, last paragraph). */
+            warnings: components["schemas"]["LiveRecordingFolderWarning"][];
+            /**
+             * Format: int64
+             * @description Free bytes of the file system of the folder for the server; absent when unknown.
+             */
+            freeBytes?: number;
+            /**
+             * Format: int64
+             * @description Size of the file system of the folder; absent when unknown.
+             */
+            totalBytes?: number;
+            /** @description The quota of every account without an own value, in whole GB (default 50). */
+            quotaDefaultGb: number;
+            /**
+             * Format: int64
+             * @description What the recordings of all accounts use in the store set now.
+             */
+            usedBytes: number;
+            /**
+             * @description Since package 4c (section 6.6): entries in the recording folder the database does not know,
+             *     from the last comparison; a folder counts once. Nothing of them is ever deleted. 0 before
+             *     the first comparison.
+             */
+            unknownFiles?: number;
+            /**
+             * Format: int64
+             * @description Since package 4c, the size of the unknown entries in bytes.
+             */
+            unknownBytes?: number;
+        };
+        /**
+         * @description Since contract 1.60.0. The recording folder as it is stored: a root of `SLOUCHCAT_BROWSE_ROOTS`
+         *     and a path relative to it. Absent while no folder is set (`unset`).
+         */
+        LiveRecordingFolder: {
+            /** @description The id of the root in `listBrowseRoots`; absent when the root is no longer configured. */
+            rootId?: string;
+            /** @description Absolute path of the root. */
+            rootPath: string;
+            /** @description The folder relative to the root; empty for the root itself. */
+            rel: string;
+            /** @description Absolute path of the folder, as it is shown to the administrator. */
+            path: string;
+        };
+        /**
+         * @description Since contract 1.60.0 (K32-T-12). `unset` no folder is set (recording is off); `ok` the folder
+         *     passes every check and carries the marker of this store and mode; `unavailable` the folder or
+         *     its marker is missing or it cannot be written; `foreign` the marker belongs to another store;
+         *     `readonly` sandbox mode with a folder of production: it is read, never written.
+         * @enum {string}
+         */
+        LiveRecordingFolderState: "unset" | "ok" | "unavailable" | "foreign" | "readonly";
+        /** @description Since contract 1.60.0. One check of K32-S-01 with its result. */
+        LiveRecordingFolderCheck: {
+            check: components["schemas"]["LiveRecordingFolderCheckName"];
+            /**
+             * @description `skipped`: not run, because an earlier check left nothing to look at.
+             * @enum {string}
+             */
+            result: "passed" | "failed" | "skipped";
+        };
+        /**
+         * @description Since contract 1.60.0. The checks of K32-S-01 in their order: `below_root` below a configured
+         *     root, also with its symlinks resolved; `not_reserved` not `/` and neither equal to, inside nor
+         *     above the config folder, the cache or the pause folder; `not_library` neither equal to, inside
+         *     nor above a library root, and no library root inside it; `directory` exists and is a real
+         *     directory; `empty_or_marked` empty, or it carries the marker of the store set now and of the
+         *     running mode; `writable` the server may write in it by rights and mount (checked without
+         *     writing).
+         * @enum {string}
+         */
+        LiveRecordingFolderCheckName: "below_root" | "not_reserved" | "not_library" | "directory" | "empty_or_marked" | "writable";
+        /**
+         * @description Since contract 1.60.0. `shared_writable` the group or others may write in the folder (usual on
+         *     a share of a NAS); `same_filesystem` the folder lies on the file system of the config folder or
+         *     the cache, so full recordings can reach the server (the reserve of 2 GiB protects it only that
+         *     far).
+         * @enum {string}
+         */
+        LiveRecordingFolderWarning: "shared_writable" | "same_filesystem";
+        /** @description Since contract 1.60.0. Absent fields keep their value. */
+        LiveRecordingSettingsUpdate: {
+            folder?: components["schemas"]["LiveRecordingFolderRequest"];
+            quotaDefaultGb?: number;
+        };
+        /** @description Since contract 1.60.0. A folder below a configured root, never an absolute path. */
+        LiveRecordingFolderRequest: {
+            /** @description Id of a configured root from `listBrowseRoots` (`source` `configured`). */
+            rootId: string;
+            /**
+             * @description The folder relative to the root, slash-separated; empty or absent for the root itself.
+             *     Absolute paths, `..` segments and NUL bytes are refused (`validation_failed`).
+             */
+            rel?: string;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 packages 2 and 3b, section 8.1). The quota of one account and
+         *     what it uses.
+         */
+        LiveRecordingAccount: {
+            /** Format: int64 */
+            accountId: number;
+            email: string;
+            /** @description The quota that applies, in whole GB. */
+            quotaGb: number;
+            /** @description True for an own value of the account, false when the default applies. */
+            quotaCustom: boolean;
+            /**
+             * Format: int64
+             * @description What the recordings of the account use in the store set now, running ones included.
+             */
+            usedBytes: number;
+            /** @description Its recordings that run or have ended with data. */
+            recordings: number;
+            /** @description Its series rules (package 3b part 2); a number, no title. */
+            rules: number;
+        };
+        /** @description Since contract 1.60.0. */
+        LiveRecordingQuotaRequest: {
+            /** @description An own quota in whole GB; `null` returns the account to the default. */
+            quotaGb: number | null;
+        };
+        /**
+         * @description Since contract 1.60.0. `upcoming` planned and waiting recordings, `running`, `library` every
+         *     recording that has ended.
+         * @enum {string}
+         */
+        LiveRecordingView: "upcoming" | "running" | "library";
+        /**
+         * @description Since package 6 of concept 32 (V-3). The kind of a recording in the filter of the view
+         *     `library`: matched as a film (`movie`) or a series (`show`), or without a match (`programme`).
+         * @enum {string}
+         */
+        LiveRecordingListMedia: "movie" | "show" | "programme";
+        /**
+         * @description Since contract 1.60.0. How the recording was ordered: `single` a programme of the guide,
+         *     `instant` at once, `series` by a series rule.
+         * @enum {string}
+         */
+        LiveRecordingKind: "single" | "instant" | "series";
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 7.1). `planned` its window has not begun; `waiting`
+         *     its window is open but it cannot begin yet (`waitReason`); `recording` it runs; `completed` no
+         *     more than ten seconds of the broadcast are missing; `incomplete` more is missing; `failed`
+         *     nothing was recorded; `cancelled` a profile ended it early and it holds data.
+         * @enum {string}
+         */
+        LiveRecordingState: "planned" | "waiting" | "recording" | "completed" | "incomplete" | "failed" | "cancelled";
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 7.1). Why a recording is `incomplete`, `failed` or
+         *     `cancelled`; one reason, the first that applies in this order. What ended it: `stopped_by_user`,
+         *     `sandbox` (ordered in the other mode), `no_right` (the account lost the TV right),
+         *     `channel_gone`, `source_refused`, `disk_full`, `write_error`, `storage_unavailable`, `quota`
+         *     and `no_slot` (it waited for that until its window ended). Then `missed` (the server did not
+         *     run) and `source_failed` (no picture came). Then what is missing of a recording that ran to
+         *     its end: `gap` and `late_start`.
+         * @enum {string}
+         */
+        LiveRecordingReason: "stopped_by_user" | "sandbox" | "no_right" | "channel_gone" | "source_refused" | "disk_full" | "write_error" | "storage_unavailable" | "quota" | "no_slot" | "missed" | "source_failed" | "gap" | "late_start";
+        /**
+         * @description Since contract 1.60.0 (concept 32 sections 5.3 and 7.3). What a `waiting` recording waits for:
+         *     `no_slot` a slot at the provider, `quota` room in the quota of the account,
+         *     `storage_unavailable` the recording folder, `disk_full` free space above the reserve. It tries
+         *     again until its window ends.
+         * @enum {string}
+         */
+        LiveRecordingWaitReason: "no_slot" | "quota" | "storage_unavailable" | "disk_full";
+        /** @description Since contract 1.60.0 (K32-T-27). The recording's own copy of its programme. */
+        LiveRecordingProgramme: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            title: string;
+            subtitle?: string;
+            description?: string;
+            season?: number;
+            episode?: number;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 3b). One recording as the profile sees it. Times are
+         *     UTC.
+         */
+        LiveRecording: {
+            id: string;
+            kind: components["schemas"]["LiveRecordingKind"];
+            state: components["schemas"]["LiveRecordingState"];
+            reason?: components["schemas"]["LiveRecordingReason"];
+            waitReason?: components["schemas"]["LiveRecordingWaitReason"];
+            /**
+             * Format: int64
+             * @description Absent when the channel no longer exists.
+             */
+            channelId?: number;
+            /** @description The name of the channel when the recording was ordered. */
+            channelName: string;
+            channelNumber?: number;
+            programme?: components["schemas"]["LiveRecordingProgramme"];
+            /**
+             * Format: date-time
+             * @description Start of the broadcast the recording is measured against: the start of the programme, for
+             *     an instant recording the moment of the order.
+             */
+            start: string;
+            /**
+             * Format: date-time
+             * @description End of the broadcast.
+             */
+            end: string;
+            /**
+             * Format: date-time
+             * @description When the recording begins (five minutes before the programme).
+             */
+            windowStart: string;
+            /**
+             * Format: date-time
+             * @description When the recording ends (five minutes after the programme).
+             */
+            windowEnd: string;
+            /**
+             * Format: date-time
+             * @description When it began; absent until then.
+             */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description When it ended; absent until then.
+             */
+            endedAt?: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** @description Broadcast time that is missing, in seconds. */
+            missingSeconds: number;
+            /** @description How often the recording was interrupted and continued. */
+            seams: number;
+            /**
+             * @description True for a recording that was ordered in the other mode (production or sandbox, section
+             *     17.2): this server never begins or resumes it.
+             */
+            notRunHere: boolean;
+            /**
+             * @description The profile may cancel or stop the recording (`stopLiveRecording`) and, since package 4c,
+             *     delete it (`deleteLiveRecording`).
+             */
+            canEdit: boolean;
+            /**
+             * @description Since package 6 (V-1 of concept 32 section 13.4): the name of the profile of the account that
+             *     ordered the recording. Absent when that profile no longer exists.
+             */
+            createdByProfile?: string;
+            /**
+             * @description Since package 4c (section 6.6): the recording folder no longer holds the file of the
+             *     recording (deleted by hand, folder not mounted). It cannot be played and does not count
+             *     towards the quota; the recording can be deleted. The flag goes when the file is back.
+             */
+            fileMissing?: boolean;
+            /**
+             * @description Since package 3b part 2 (section 7.4): the programme data no longer show the programme for
+             *     sure («Sendung in den Programmdaten nicht mehr gefunden»); the recording keeps its times.
+             *     Absent when false.
+             */
+            programmeLost?: boolean;
+            /**
+             * @description Since package 3b part 2 (K32-T-55): the group of a recording of a series, from the programme
+             *     data; pass it as `series` of `listLiveRecordings`. Absent for a recording that stands alone.
+             *     Signed by the server for the account (HMAC): it names no title, differs between accounts and
+             *     stays the same across restarts.
+             */
+            seriesKey?: string;
+            /**
+             * @description Only in the view `library` without `series`, on an entry that stands for its series: how
+             *     many recordings of the series the profile sees.
+             */
+            episodes?: number;
+            metadata?: components["schemas"]["LiveRecordingMetadata"];
+            /**
+             * @description Since contract 1.60.0 (concept 32 package 5b, K32-T-49): where the profile stopped in the
+             *     recording, with the marks of the library: `completed` for «Weiterschauen» (a later report
+             *     below 90 % reopens it), `watchedAt` for the check mark «gesehen», which stays. Absent before
+             *     the profile's first progress report. `playbackRate` and `watchTime` are never set here.
+             */
+            progress?: components["schemas"]["Progress"];
+        };
+        /** @description Since contract 1.60.0 (concept 32 package 5b). What the device plays. */
+        LiveRecordingPlayRequest: {
+            capabilities?: components["schemas"]["PlaybackCapabilities"];
+        };
+        /** @description Since contract 1.60.0 (concept 32 package 5b, section 11). A playback that began. */
+        LiveRecordingPlayback: {
+            /**
+             * @description `original`: MPEG-TS pieces of the recording's file. `conversion` (since package 5c): fMP4
+             *     segments of the library's transcoder, a head per section (`getLiveRecordingInit`).
+             * @enum {string}
+             */
+            form: "original" | "conversion";
+            sessionId: string;
+            /** @description The path of the playlist (`getLiveRecordingPlaylist`), below the API base. */
+            playlistUrl: string;
+            /**
+             * Format: int64
+             * @description Where the profile stopped; 0 without a report.
+             */
+            positionMs: number;
+            /**
+             * Format: int64
+             * @description The recorded time the playlist covers now.
+             */
+            availableMs: number;
+            /** @description The recording still runs; the playlist grows and gets its end when it ends. */
+            growing: boolean;
+        };
+        /** @description Since contract 1.60.0 (concept 32 package 5b, section 11.5). One progress report. */
+        LiveRecordingProgressReport: {
+            /**
+             * Format: int64
+             * @description Counts up from 1 per report of this playback.
+             */
+            seq: number;
+            /** Format: int64 */
+            positionMs: number;
+            /**
+             * Format: int64
+             * @description The time actually played since the previous report (pause and seeking do not count).
+             */
+            playedMs: number;
+            /** @enum {string} */
+            state: "playing" | "paused" | "ended";
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.3). What the match with the metadata
+         *     services found, or the correction by hand set, in the metadata language of the profile.
+         *     Absent while the recording has no match; with `match` `manual_none` only `match` is present (the
+         *     match was removed by hand, the programme data are the display). The programme data
+         *     (`programme`) stay next to it. The images come through `getLiveRecordingImage`.
+         */
+        LiveRecordingMetadata: {
+            /**
+             * @description `auto`: the unique match of the job; `manual`: set by hand; `manual_none`: removed by hand.
+             *     No automatic match changes `manual` or `manual_none`.
+             * @enum {string}
+             */
+            match: "auto" | "manual" | "manual_none";
+            /** @enum {string} */
+            media?: "movie" | "show";
+            /** Format: int64 */
+            tmdbId?: number;
+            /** Format: int64 */
+            tvdbId?: number;
+            imdbId?: string;
+            title?: string;
+            originalTitle?: string;
+            overview?: string;
+            year?: number;
+            genres?: string[];
+            /** @description The first members of the cast, by name. */
+            cast?: string[];
+            /** @description The minimum age in the rating country of the server; absent when unknown (counts as 18). */
+            minAge?: number;
+            season?: number;
+            episode?: number;
+            episodeTitle?: string;
+            episodeOverview?: string;
+            /** @description The images the recording has (`getLiveRecordingImage`). */
+            images?: components["schemas"]["LiveRecordingImageKind"][];
+        };
+        /** @enum {string} */
+        LiveRecordingImageKind: "poster" | "backdrop" | "still";
+        /** @description Since contract 1.60.0 (concept 32 package 5a). The search of `searchLiveRecordingMatch`. */
+        LiveRecordingMatchSearch: {
+            /** @description The title, two to 100 characters. */
+            query: string;
+            /** @description Only hits of this year or one either side. */
+            year?: number;
+            /**
+             * @description Only films or only series; absent both.
+             * @enum {string}
+             */
+            media?: "movie" | "show";
+        };
+        /** @description Since contract 1.60.0. One hit of `searchLiveRecordingMatch`. */
+        LiveRecordingMatchHit: {
+            /** @enum {string} */
+            media: "movie" | "show";
+            /** Format: int64 */
+            tmdbId: number;
+            title: string;
+            originalTitle?: string;
+            year?: number;
+            /** @description The minimum age; present for a profile with an age limit (every hit is within it). */
+            minAge?: number;
+        };
+        /** @description Since contract 1.60.0. The answer of `searchLiveRecordingMatch`. */
+        LiveRecordingMatchHitList: {
+            items: components["schemas"]["LiveRecordingMatchHit"][];
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 5a). The choice of `setLiveRecordingMatch`: a film or
+         *     a series, for a series optionally season and episode (both or neither).
+         */
+        LiveRecordingMatchSet: {
+            /** @enum {string} */
+            media: "movie" | "show";
+            /** Format: int64 */
+            tmdbId: number;
+            season?: number;
+            episode?: number;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 7.5). A single recording (`programmeStart`), an
+         *     instant recording (`instant`), or an instant recording of the programme that began at
+         *     `programmeStart` (both).
+         */
+        LiveRecordingCreate: {
+            /** Format: int64 */
+            channelId: number;
+            /**
+             * Format: date-time
+             * @description The start of a programme of the channel, as the guide shows it, compared to the millisecond
+             *     in any zone. Without `instant` a future programme to plan; with `instant` the programme that
+             *     runs now, recorded only while it runs.
+             */
+            programmeStart?: string;
+            /** @description Record from now. */
+            instant?: boolean;
+            /**
+             * @description The length of an instant recording without `programmeStart` on a channel without a running
+             *     programme.
+             * @enum {integer}
+             */
+            minutes?: 30 | 60 | 90 | 120 | 180;
+        };
+        /** @description Since contract 1.60.0. One page of `listLiveRecordings`. */
+        LiveRecordingList: {
+            items: components["schemas"]["LiveRecording"][];
+            /** @description Present when the view holds more; pass it as `cursor`. */
+            nextCursor?: string;
+            /** @description How many recordings the view holds for the profile. */
+            total: number;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 8). `near` from 90 % of the quota, `reached` from the
+         *     quota on: no further recording begins then; a running one is never ended for the quota.
+         * @enum {string}
+         */
+        LiveRecordingLevel: "ok" | "near" | "reached";
+        /** @description Since contract 1.60.0 (concept 32 section 8). The storage of one account. */
+        LiveRecordingStorage: {
+            /**
+             * Format: int64
+             * @description What the recordings of the account use, running ones included.
+             */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description The quota of the account (1 GB counts as 2^30 bytes).
+             */
+            quotaBytes: number;
+            /**
+             * Format: int64
+             * @description What is left of the quota; 0 when it is reached or exceeded.
+             */
+            availableBytes: number;
+            level: components["schemas"]["LiveRecordingLevel"];
+            state: components["schemas"]["LiveRecordingFolderState"];
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 9.3). The mark of a programme that the account
+         *     records: the recording and its state. Only for a recording the profile may see.
+         */
+        LiveRecordingMark: {
+            /** @description The recording (`getLiveRecording`). */
+            id: string;
+            /** @enum {string} */
+            state: "planned" | "waiting" | "recording";
+            /**
+             * @description Since package 6 (V-6 of concept 32 section 13.4): the profile may cancel or stop the
+             *     recording, as `LiveRecording.canEdit`.
+             */
+            canEdit?: boolean;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 3b part 2, section 7.6). One series rule as the
+         *     profile sees it. Times are UTC.
+         */
+        LiveRecordingRule: {
+            id: string;
+            /**
+             * Format: int64
+             * @description Absent when the channel no longer exists.
+             */
+            channelId?: number;
+            /** @description The name of the channel when the rule was created. */
+            channelName: string;
+            /** @description The title of the series as the programme data named it. */
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The profile may delete the rule (`deleteLiveRecordingRule`). */
+            canEdit: boolean;
+            /**
+             * @description Since package 6 (V-1 of concept 32 section 13.4): the name of the profile of the account that
+             *     created the rule. Absent when that profile no longer exists.
+             */
+            createdByProfile?: string;
+            /**
+             * @description Since package 6 (V-2): the group of the recordings of the rule, the same key as
+             *     `LiveRecording.seriesKey`; pass it as `series` of `listLiveRecordings`.
+             */
+            seriesKey?: string;
+            /** @description Created in the other mode (section 17.2): this server never applies it. */
+            notRunHere: boolean;
+            /** @description «Sender fehlt»: the channel is gone or switched off; the rule plans nothing. */
+            channelMissing: boolean;
+            /** @description The last application stopped at the limit of 500 planned recordings of the account. */
+            limitReached: boolean;
+            /** @description A rule of sandbox mode older than 48 hours: it plans nothing any more (section 17.2). */
+            resting: boolean;
+            next?: components["schemas"]["LiveRecordingRuleNext"];
+            /** @description Its recordings with data the profile may see. */
+            recordings: number;
+        };
+        /** @description Since contract 1.60.0. The next recording of a rule that is planned, waits or runs. */
+        LiveRecordingRuleNext: {
+            /** @description The recording (`getLiveRecording`). */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Start of its broadcast.
+             */
+            start: string;
+            /** @enum {string} */
+            state: "planned" | "waiting" | "recording";
+        };
+        /** @description Since contract 1.60.0. The answer of `listLiveRecordingRules`. */
+        LiveRecordingRuleList: {
+            items: components["schemas"]["LiveRecordingRule"][];
+        };
+        /** @description Since contract 1.60.0 (concept 32 section 7.6). A programme of the guide whose series is to be recorded. */
+        LiveRecordingRuleCreate: {
+            /** Format: int64 */
+            channelId: number;
+            /**
+             * Format: date-time
+             * @description The start of a programme of the channel that has not ended, as the guide shows it.
+             */
+            programmeStart: string;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 9.3). The mark of a programme that belongs to the
+         *     series of a rule the profile sees. It does not say that the programme is planned: a rule plans
+         *     48 hours ahead and each episode once; a planned programme has the mark `recording`.
+         */
+        LiveRecordingRuleMark: {
+            /** @description The rule (`deleteLiveRecordingRule`). */
+            id: string;
+            /**
+             * @description Since package 6 (V-6 of concept 32 section 13.4): the profile may delete the rule, as
+             *     `LiveRecordingRule.canEdit`.
+             */
+            canEdit?: boolean;
+        };
+        /** @description Since contract 1.60.0 (concept 32 section 13.2). What the recordings do now; no titles. */
+        LiveRecordingActivity: {
+            /** @description Recordings that run or wait, by the start of their window. */
+            active: components["schemas"]["LiveRecordingActivityEntry"][];
+            /** @description The next planned recordings, at most 50. */
+            planned: components["schemas"]["LiveRecordingActivityEntry"][];
+            /** @description Recordings that failed or stayed incomplete in the last 24 hours, the newest first, at most 50. */
+            problems: components["schemas"]["LiveRecordingActivityEntry"][];
+        };
+        /**
+         * @description Since contract 1.60.0. One recording as the administration sees it: channel, time, state and
+         *     account, never a title (O-13).
+         */
+        LiveRecordingActivityEntry: {
+            channelName: string;
+            channelNumber?: number;
+            /** Format: int64 */
+            accountId: number;
+            email: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            state: components["schemas"]["LiveRecordingState"];
+            reason?: components["schemas"]["LiveRecordingReason"];
+            waitReason?: components["schemas"]["LiveRecordingWaitReason"];
+            /** @description Ordered in the other mode; this server never begins or resumes it (section 17.2). */
+            notRunHere: boolean;
+            /** Format: date-time */
+            endedAt?: string;
+        };
         /** @description Since contract 1.59.0 (concept 31 package 11). */
         LivePauseRequest: {
             /**
@@ -16702,11 +18130,81 @@ export interface components {
             /** @description The interface of a multicast grant; absent = the one of the proposal. */
             interface?: string;
         };
-        /** @description Since contract 1.59.0 (concept 31 package 2). */
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 2); `configured`, `switch` and `order` since contract
+         *     1.61.0 (concept 33).
+         */
         LiveMulticast: {
             /** @enum {string} */
             companion: "running" | "missing";
             interfaces: components["schemas"]["LiveMulticastInterface"][];
+            /**
+             * @description Whether the multicast companion is part of the Compose project of the running server;
+             *     `unknown` when `switch.state` is `outdated` or `missing`, and with `refuses` when the updater
+             *     found no Compose project (`no_compose_labels`) or has not answered yet (`busy` without a
+             *     `message`).
+             * @enum {string}
+             */
+            configured: "yes" | "no" | "unknown";
+            switch: components["schemas"]["LiveMulticastSwitch"];
+            /** @description The last order, running or ended; absent when there was none. */
+            order?: components["schemas"]["LiveMulticastOrder"];
+        };
+        /**
+         * @description Since contract 1.61.0 (concept 33). Whether the updater companion can switch the multicast
+         *     companion now, off when `configured` is `yes`, else on.
+         */
+        LiveMulticastSwitch: {
+            /**
+             * @description `ready` it would take the order; `refuses` it would refuse it (`code`, `message`); `outdated`
+             *     it answers but is from an older release that does not know the orders; `missing` none is
+             *     configured, it does not answer, or it refused the server's token.
+             * @enum {string}
+             */
+            state: "ready" | "refuses" | "outdated" | "missing";
+            /**
+             * @description Only with `refuses`: `busy` (an update or an order runs, an order ended less than a minute
+             *     ago, or the updater is reachable but has not answered yet: ask again), `no_compose_labels`, `outside_deploy_dir`, `compose_file_not_in_env` (no env file has a
+             *     `COMPOSE_FILE` line), `compose_file_unsupported` (the line is not a plain list of names),
+             *     `compose_file_mismatch` (the line and the running project name different files), `env_drift`
+             *     (recreating the server would change its image), `container_name_taken`, `deploy_files` (the
+             *     Compose file is missing and could not be fetched or checked), `companion_refused` (a reason
+             *     that does not read). A newer updater may add codes.
+             */
+            code?: string;
+            /** @description Only with `refuses`; the updater's explanation (English, plain text, no secret). */
+            message?: string;
+        };
+        /**
+         * @description Since contract 1.61.0 (concept 33). The last order that switched the multicast companion, as the
+         *     updater companion writes it to `multicast.json` in the shared folder; read from there, so it
+         *     answers while the updater is down and right after the restart. The phases run `checking`,
+         *     `preparing`, `starting` (only on), `restarting`, `waiting`, `removing` (only off) and end in
+         *     `done`, `rolled_back` (failed after the restart; the old state runs again) or `failed`. A running
+         *     phase older than about 50 minutes while the updater does not answer was interrupted: it counts as
+         *     `failed` without `code`, with a `message`. A refusal (422) is not recorded here.
+         */
+        LiveMulticastOrder: {
+            /** @enum {string} */
+            direction: "on" | "off";
+            /** @enum {string} */
+            phase: "checking" | "preparing" | "starting" | "restarting" | "waiting" | "removing" | "done" | "rolled_back" | "failed";
+            /** Format: date-time */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description Set once the phase is `done`, `rolled_back` or `failed` (absent for an interrupted order).
+             */
+            finishedAt?: string;
+            /**
+             * @description Machine reason of a failed or rolled back order: `probe_failed`, `companion_not_running` (the
+             *     multicast companion did not stay up), `command_failed`, `unhealthy`, `rollback_failed`,
+             *     `interrupted`, `deploy_files`, or one of `LiveMulticastSwitch.code`. A newer updater may add
+             *     codes.
+             */
+            code?: string;
+            /** @description The updater's explanation (English, plain text, no secret). */
+            message?: string;
         };
         LiveMulticastInterface: {
             name: string;
@@ -16743,7 +18241,7 @@ export interface components {
             lastFetch?: components["schemas"]["LiveSyncState"];
             /** @description The channels in the programme data. */
             channels: number;
-            /** @description The programmes stored (3 hours back to 48 hours ahead). */
+            /** @description The programmes stored (3 hours back to 7 days ahead; before contract 1.60.0 48 hours ahead). */
             programmes: number;
             /**
              * @description Since contract 1.59.0 (concept 31 section 13.2). A load that covers this source waits
@@ -16846,8 +18344,13 @@ export interface components {
             /** Format: int64 */
             channelId: number;
             channelName: string;
-            /** @enum {string} */
-            reason: "keep_warm" | "linger" | "neighbour";
+            /**
+             * @description Why the channel is received without a viewer. `recording` since contract 1.60.0 (concept 32
+             *     package 4a, section 5.1): a recording holds the reception; it is no viewer and is not
+             *     listed among `viewers`.
+             * @enum {string}
+             */
+            reason: "keep_warm" | "linger" | "neighbour" | "recording";
         };
         LiveStatusProblem: {
             /**
@@ -16900,6 +18403,73 @@ export interface components {
          *     site (`not_found`, section 5.8).
          */
         LiveChannelNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description No TV right of the account or the profile, a recording of another account, a recording the
+         *     profile may not see (its age limit, or a source «Nur im Heimnetz» on a device away from home),
+         *     or no such recording (`not_found`, concept 32 section 9.6).
+         */
+        LiveRecordingNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description No such playback, one of another login or profile, one that ended (idle for 2 minutes, a
+         *     logout, a profile switch, the recording deleted), or its recording the profile may no longer
+         *     see (`not_found`, concept 32 section 11).
+         */
+        LiveRecordingSessionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.61.0. Something else runs: an install of an update or the updater's own update
+         *     (`update_running`), a backup or a restore (`backup_busy`), a scheduled restart or restore
+         *     (`restart_pending`), another order for the multicast companion or one that ended less than a
+         *     minute ago (`companion_switching`). While an order runs, `installUpdate`, `restartServer`, the
+         *     restores and `createBackup` answer `companion_switching`.
+         */
+        LiveMulticastBusy: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.61.0. The updater refused before it changed anything. `code` is its reason, one
+         *     of those of `LiveMulticastSwitch.code` or `already_on`, `already_off` (the wanted state is
+         *     already in place); `detail` carries its message.
+         */
+        LiveMulticastRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.61.0. No updater companion is configured, it does not answer, or it refused the
+         *     server's token (`updater_unavailable`); or it is from an older release and does not know the
+         *     orders (`updater_outdated`).
+         */
+        LiveMulticastNoUpdater: {
             headers: {
                 [name: string]: unknown;
             };
@@ -17225,6 +18795,12 @@ export interface components {
         PushSubscriptionID: number;
         /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
         LiveChannelID: number;
+        /** @description Series rule id (`LiveRecordingRule.id`, contract 1.60.0). */
+        LiveRecordingRuleID: string;
+        /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+        LiveRecordingID: string;
+        /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+        LiveRecordingSessionID: string;
         /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
         LiveGroupID: number;
         /** @description Source id (`LiveSource.id`, contract 1.58.0). */
@@ -24803,7 +26379,8 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             /**
              * @description Since contract 1.16.0: an install of an update is running (`update_running`); the updater
-             *     companion restarts the server under the backup.
+             *     companion restarts the server under the backup. Since contract 1.61.0 also while it switches
+             *     the multicast companion on or off (`companion_switching`).
              */
             409: {
                 headers: {
@@ -24921,7 +26498,8 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             /**
              * @description A restart or another restore is already scheduled (`restart_pending`). Since contract
-             *     1.16.0 also while an install of an update is running (`update_running`).
+             *     1.16.0 also while an install of an update is running (`update_running`), since contract 1.61.0
+             *     while the multicast companion is switched on or off (`companion_switching`).
              */
             409: {
                 headers: {
@@ -24984,7 +26562,8 @@ export interface operations {
             };
             /**
              * @description A restart or another restore is already scheduled (`restart_pending`). Since contract
-             *     1.16.0 also while an install of an update is running (`update_running`).
+             *     1.16.0 also while an install of an update is running (`update_running`), since contract 1.61.0
+             *     while the multicast companion is switched on or off (`companion_switching`).
              */
             409: {
                 headers: {
@@ -25031,7 +26610,8 @@ export interface operations {
             /**
              * @description `backup_busy` while a backup or a restore is running (the restart would cut it off),
              *     `restart_pending` while a restart or a restore is already scheduled. Since contract 1.16.0
-             *     `update_running` while an install of an update is running.
+             *     `update_running` while an install of an update is running, since contract 1.61.0
+             *     `companion_switching` while the multicast companion is switched on or off.
              */
             409: {
                 headers: {
@@ -25221,6 +26801,8 @@ export interface operations {
              * @description An install is already running (`update_running`); a backup or a restore is running
              *     (`backup_busy`); a restart or a restore is scheduled (`restart_pending`). While the
              *     install runs, `restartServer`, the restores and `createBackup` answer `update_running`.
+             *     Since contract 1.61.0 `companion_switching` while the updater companion switches the
+             *     multicast companion on or off.
              */
             409: {
                 headers: {
@@ -30301,7 +31883,11 @@ export interface operations {
     getLiveGuide: {
         parameters: {
             query?: {
-                /** @description Start of the window; default now. At most 3 hours back and 48 hours ahead. */
+                /**
+                 * @description Start of the window; default now. At most 168 hours (7 days) ahead (before contract
+                 *     1.60.0: 48 hours); beyond that the answer is 422. A start further back is no error: the
+                 *     answer holds the programmes still stored, those that ended up to about 3 hours ago.
+                 */
                 from?: string;
                 /** @description Length of the window in hours. */
                 hours?: number;
@@ -30323,8 +31909,986 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveChannelNotFound"];
-            /** @description A value is invalid (`validation_failed`): `from` outside the window, `hours` outside 1..24. */
+            /**
+             * @description A value is invalid (`validation_failed`): `from` more than 168 hours ahead
+             *     (field `from`, code `invalid_value`), `hours` outside 1..24.
+             */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    listLiveRecordings: {
+        parameters: {
+            query: {
+                view: components["schemas"]["LiveRecordingView"];
+                /**
+                 * @description Since package 6 (V-4): a search text, only with `view=library`. Every word (without case,
+                 *     with the forms of the characters unified) must be in the title or the episode title of the
+                 *     programme data or, with a match, in a title of the match in any language, its original
+                 *     title or the title of its episode. The text is matched as it stands: `%` and `_` are no
+                 *     wildcards. 2 to 100 characters after trimming white space.
+                 */
+                q?: string;
+                /**
+                 * @description Since package 6 (V-3): the kind, only with `view=library`. `movie` and `show` are recordings
+                 *     matched as a film or a series, `programme` every recording without a match. A series counts
+                 *     by the metadata its entry shows: the match of the entry, or without one the match of the
+                 *     newest recording of the series the profile sees with one; an entry whose match was removed
+                 *     by hand counts as `programme`. Answer and filter never disagree.
+                 */
+                media?: components["schemas"]["LiveRecordingListMedia"];
+                /**
+                 * @description The group of a series (`LiveRecording.seriesKey`); only with `view=library`. A key of another
+                 *     account is answered like an unknown one: an empty list.
+                 */
+                series?: string;
+                /**
+                 * @description `nextCursor` of the page before; it belongs to its view. It carries only the place in the
+                 *     view, not `q` or `media`: use it with the same filters as the page that returned it.
+                 */
+                cursor?: string;
+                /** @description Entries per page; a larger value counts as 100. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description An unknown `view`, a `cursor` that is none of this view or series, or `series` with another
+             *     view than `library` (field `series`, `not_allowed`) (`validation_failed`). Since package 6:
+             *     `q` or `media` with another view than `library` or with `series` (field `q` or `media`,
+             *     `not_allowed`), `q` shorter than 2 (`too_short`) or longer than 100 characters
+             *     (`too_long`), an unknown `media` (`invalid_value`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    createLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingCreate"];
+            };
+        };
+        responses: {
+            /** @description The account has this recording already; nothing was created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecording"];
+                };
+            };
+            /** @description The new recording, also when it waits for a slot. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecording"];
+                };
+            };
+            /** @description The order stands, but the profile may not see the recording (section 9.3). No content. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /**
+             * @description No TV right of the account or the profile, an unknown or switched-off channel, or a channel
+             *     of a source «Nur im Heimnetz» on a device away from home (`not_found`).
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `programme_changed`: no future programme of the channel starts at `programmeStart`, or, for
+             *     an instant recording with `programmeStart`, no programme that began at `programmeStart` runs
+             *     now on the channel (the programme data changed; load the guide again).
+             *     `recording_storage_unavailable`: no recording folder is set, or, for an instant recording,
+             *     the folder is not `ok` or the disk is below its reserve. `recording_quota_reached`: an
+             *     instant recording while the account has reached its quota. `sandbox`: an instant recording
+             *     into a folder that belongs to the other mode (section 17.2). Nothing was created.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `programme_too_long`: the recording would be longer than 12 hours. `validation_failed`:
+             *     neither `programmeStart` nor `instant` (field `programmeStart`), `minutes` with
+             *     `programmeStart` or while a programme runs (`not_allowed`), missing without one (`required`) or off the list
+             *     (`invalid_value`), or the account has 500 planned recordings (field `programmeStart`,
+             *     `planned_limit_reached`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecordingStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage of the account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingStorage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recording. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecording"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    deleteLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted; the files follow in the background. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording is planned, waits or runs (`recording_active`): cancel or stop it first; or
+             *     it was ordered in the other mode (`sandbox`, section 17.2): this server never deletes it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    stopLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled or ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording was ordered in the other mode (`sandbox`, section 17.2): this server never
+             *     begins or changes it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    searchLiveRecordingMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingMatchSearch"];
+            };
+        };
+        responses: {
+            /** @description The hits, at most 20. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingMatchHitList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description A field that is none (`validation_failed`: `query` too short or too long, `media`, `year`),
+             *     or the metadata service could not answer (`provider_not_configured`, `tmdb_key_invalid`,
+             *     `tmdb_unreachable`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /** @description More than 30 searches a minute of the account (`too_many_attempts`); `Retry-After` names the pause in seconds. */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setLiveRecordingMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingMatchSet"];
+            };
+        };
+        responses: {
+            /** @description Assigned. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording was ordered in the other mode (`sandbox`, section 17.2): this server never
+             *     changes it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description A field that is none (`validation_failed`: `media`, `tmdbId` also for an unknown title or one
+             *     above the age limit, `season` for a film, `episode` without its season or unknown), or the
+             *     metadata service could not answer (`provider_not_configured`, `tmdb_key_invalid`,
+             *     `tmdb_unreachable`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    clearLiveRecordingMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording was ordered in the other mode (`sandbox`, section 17.2): this server never
+             *     changes it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecordingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+                kind: components["schemas"]["LiveRecordingImageKind"];
+                size: "w200" | "w400" | "w800" | "w780" | "w1280" | "w1920";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description The image did not change (`If-None-Match`). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description Unknown, not visible, no such image, or a size the kind has not (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /** @description TMDB did not deliver the image for now (`tmdb_unreachable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    startLiveRecordingPlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingPlayRequest"];
+            };
+        };
+        responses: {
+            /** @description The playback began. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingPlayback"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording has no playable data yet, or its file cannot be read here
+             *     (`recording_not_playable`); the profile already runs as many streams as its limit allows
+             *     (`stream_limit_reached`, extensions `maxStreams`, `activeStreams`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A field off its range (`validation_failed`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /**
+             * @description The form `conversion` found no transcode budget within 10 s (`transcode_busy`, since package
+             *     5c); the playback did not begin and counts as no stream. The client may retry later.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reportLiveRecordingProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingProgressReport"];
+            };
+        };
+        responses: {
+            /** @description Taken. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`); the playback ended. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            /** @description A field off its range (`validation_failed`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    endLiveRecordingPlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecordingPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The playlist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            /** @description The file of the recording cannot be read here (`recording_not_playable`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecordingSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+                /** @description Segment number. */
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Media segment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp2t": string;
+                    "video/mp4": string;
+                };
+            };
+            /** @description Part of an fMP4 segment of the form `conversion` (a range request). */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            /**
+             * @description No progress report for more than 60 s (`progress_required`); the file of the recording cannot
+             *     be read here, or the conversion failed (`recording_not_playable`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /**
+             * @description The form `conversion`: a newer request restarted the transcoder while this one waited
+             *     (`segment_restarted`); the client retries.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLiveRecordingInit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+                /** @description Section number, from 0. */
+                section: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Initialisation segment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                };
+            };
+            /** @description Part of the initialisation segment (a range request). */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            /**
+             * @description No progress report for more than 60 s (`progress_required`); the file of the recording cannot
+             *     be read here, or the conversion failed (`recording_not_playable`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /**
+             * @description A newer request restarted the transcoder while this one waited (`segment_restarted`); the
+             *     client retries.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLiveRecordingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingRuleList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    createLiveRecordingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description The account has a rule of this series on this channel already; nothing was created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingRule"];
+                };
+            };
+            /** @description The new rule; what it planned is listed in `listLiveRecordings`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingRule"];
+                };
+            };
+            /** @description The rule stands, but the profile may not see it (section 9.3). No content. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /**
+             * @description No TV right of the account or the profile, an unknown or switched-off channel, or a channel
+             *     of a source «Nur im Heimnetz» on a device away from home (`not_found`).
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `programme_changed`: no programme of the channel that has not ended starts at
+             *     `programmeStart`. `recording_storage_unavailable`: no recording folder is set. Nothing was
+             *     created.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `validation_failed`: the account has 100 series rules (field `programmeStart`,
+             *     `rule_limit_reached`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    deleteLiveRecordingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Series rule id (`LiveRecordingRule.id`, contract 1.60.0). */
+                ruleId: components["parameters"]["LiveRecordingRuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither created the rule nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No TV right of the account or the profile, a rule of another account, a rule the profile
+             *     may not see, or no such rule (`not_found`, concept 32 section 9.6).
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The rule was created in the other mode (`sandbox`, section 17.2): this server never
+             *     applies or changes it.
+             */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30991,6 +33555,64 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
         };
     };
+    enableLiveMulticastCompanion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The order started; as the updater reported it when it took the order (`checking` without
+             *     `startedAt` when its answer did not read). The updater answers only after its checks, which
+             *     can take up to a minute.
+             */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveMulticastOrder"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            409: components["responses"]["LiveMulticastBusy"];
+            422: components["responses"]["LiveMulticastRefused"];
+            503: components["responses"]["LiveMulticastNoUpdater"];
+        };
+    };
+    disableLiveMulticastCompanion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The order started; as the updater reported it when it took the order (`checking` without
+             *     `startedAt` when its answer did not read). The updater answers only after its checks, which
+             *     can take up to a minute.
+             */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveMulticastOrder"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            409: components["responses"]["LiveMulticastBusy"];
+            422: components["responses"]["LiveMulticastRefused"];
+            503: components["responses"]["LiveMulticastNoUpdater"];
+        };
+    };
     updateLiveChannels: {
         parameters: {
             query?: never;
@@ -31574,6 +34196,173 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getLiveRecordingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings of the recordings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    updateLiveRecordingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The settings of the recordings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /**
+             * @description The folder fails a check of K32-S-01 (`recording_folder_invalid`); `recordingChecks` names
+             *     the failed checks (`empty_or_marked` also for an empty folder while recordings exist in the
+             *     store). In sandbox mode a folder with the marker of production answers
+             *     `sandbox`: a copy never writes there (section 17.2). While a recording of the running
+             *     mode runs, any other folder answers `recording_active`, also one with the marker of the
+             *     store (section 6.7). Nothing was stored.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description A value is invalid (`validation_failed`): `quotaDefaultGb` outside 1 to 100 000, a
+             *     `folder.rootId` that names no configured root, or a `folder.rel` that is absolute or holds
+             *     a `..` segment or a NUL byte.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLiveRecordingAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts, by e-mail address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingAccount"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    setLiveRecordingQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingQuotaRequest"];
+            };
+        };
+        responses: {
+            /** @description The account with its quota after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingAccount"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description No such account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `quotaGb` outside 1 to 100 000 (`validation_failed`, field `quotaGb`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLiveRecordingActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The activity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingActivity"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
         };
     };
     listLiveEpg: {

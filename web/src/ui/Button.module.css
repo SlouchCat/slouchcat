@@ -32,9 +32,12 @@
 /*
  * Disabled (concept 24, Z-5): recognisable by its shape, not by paleness. A dashed outline, no
  * fill, the label in the muted text colour (at least 7:1). The overlay variant keeps its dark
- * ground over the picture (its rule below outranks this one).
+ * ground over the picture (its rule below outranks this one). A waiting button (`isWaiting`,
+ * `data-waiting`) looks the same: it keeps its focus while its action is on its way (the focus
+ * returns to it from a dialog) and ignores a press meanwhile.
  */
-.button:disabled {
+.button:disabled,
+.button[data-waiting] {
   border-style: dashed;
   border-color: var(--sc-color-border-control);
   background-color: transparent;
@@ -44,7 +47,7 @@
 
 /* Native states, so plain buttons and links (browsing pages) and react-aria buttons (forms) look the
    same; data-pressed is react-aria's press state, which also covers touch. */
-.button:active:not(:disabled),
+.button:active:not(:disabled, [data-waiting]),
 .button[data-pressed] {
   transform: scale(0.97);
 }
@@ -118,17 +121,17 @@
 }
 
 @media (hover: hover) {
-  .primary:hover:not(:disabled) {
+  .primary:hover:not(:disabled, [data-waiting]) {
     background-color: var(--sc-accent);
     color: var(--sc-on-accent);
   }
 
-  .secondary:hover:not(:disabled) {
+  .secondary:hover:not(:disabled, [data-waiting]) {
     border-color: var(--sc-color-text-secondary);
     background-color: var(--sc-button-secondary-lift);
   }
 
-  .ghost:hover:not(:disabled) {
+  .ghost:hover:not(:disabled, [data-waiting]) {
     background-color: var(--sc-color-surface-2);
     color: var(--sc-color-text-primary);
   }
@@ -151,7 +154,7 @@
 }
 
 @media (hover: hover) {
-  .dangerQuiet:hover:not(:disabled) {
+  .dangerQuiet:hover:not(:disabled, [data-waiting]) {
     background-color: var(--sc-color-surface-2);
   }
 }
@@ -182,7 +185,7 @@
 }
 
 @media (hover: hover) {
-  .secondary.overlay:hover:not(:disabled) {
+  .secondary.overlay:hover:not(:disabled, [data-waiting]) {
     background-color: var(--sc-color-surface-3);
     transform: scale(var(--sc-tool-hover-scale));
   }
@@ -208,7 +211,7 @@
 }
 
 @media (hover: hover) {
-  .secondary.overlay[aria-pressed='true']:hover:not(:disabled) {
+  .secondary.overlay[aria-pressed='true']:hover:not(:disabled, [data-waiting]) {
     background-color: var(--sc-accent);
   }
 }

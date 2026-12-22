@@ -1,4 +1,4 @@
-package com.slouchcat.app.mobile.downloads
+package com.slouchcat.app.mobile.common
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
@@ -29,3 +29,10 @@ fun formatBytes(bytes: Long, locale: Locale): String {
 /** [formatBytes] in the language of the app. */
 @Composable
 fun fileSize(bytes: Long): String = formatBytes(bytes, LocalConfiguration.current.locales[0])
+
+/** A whole number in the format of the app's language (a share in per cent, a count): «1’000» or «1,000» like the web's `Intl.NumberFormat`. */
+fun formatWhole(value: Long, locale: Locale): String = NumberFormat.getIntegerInstance(Locale.forLanguageTag(locale.language)).format(value)
+
+/** [formatWhole] in the language of the app. */
+@Composable
+fun wholeNumber(value: Long): String = formatWhole(value, LocalConfiguration.current.locales[0])

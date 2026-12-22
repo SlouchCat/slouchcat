@@ -1,6 +1,7 @@
 package live
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -38,10 +39,18 @@ const (
 	// upcomingSpan is «in the next 24 hours» of mapping rule 1 (13.3).
 	upcomingSpan = 24 * time.Hour
 	// guideDefaultHours and guideMaxHours bound the window of getLiveGuide (B.26), guideDescMax
-	// the description in its answer.
+	// the description in its answer. guideMaxAhead bounds its start (from): 7 days ahead
+	// (decision E-M24 of 21 December 2026), the window of the stored programmes; it also caps
+	// dataUntil. There is no bound back: a client keeps from at the time its guide was opened.
 	guideDefaultHours = 4
 	guideMaxHours     = 24
 	guideDescMax      = 1000
+	guideMaxAhead     = epg.WindowAhead
+	// guideLeastGap is the shortest stretch without a programme the guide names (gaps).
+	guideLeastGap = time.Hour
+	// guideFiller: an entry this long («Sendepause» over days, a night of teleshopping) fills no
+	// gap and does not extend the reach (dataUntil).
+	guideFiller = 6 * time.Hour
 	// guideFetchTimeout bounds one download of programme data.
 	guideFetchTimeout = 10 * time.Minute
 )
@@ -127,6 +136,8 @@ type guideLoad struct {
 	guide *epg.Guide
 	etag  string
 	lm    string
+	// stored: the load replaced programmes of this source (the hook after the load, guidehook.go).
+	stored bool
 }
 
 // LoadGuides loads every programme source, one run at a time (13.2): a download with ETag and Last-Modified (304 is
@@ -142,6 +153,11 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 // loadGuides is LoadGuides; with sourceID not 0 only that programme source is fetched, and the
 // mapping takes the others as stored. A source that is gone meanwhile loads nothing.
 func (s *Service) loadGuides(ctx context.Context, byHand bool, sourceID int64) error {
+	var loads []*guideLoad
+	// The hook after the programme data (concept 32 K32-T-28, A-17): after every run, also one that
+	// fails or breaks off, with the sources whose programmes it replaced. Deferred before the lock, so
+	// it is told after the lock is released; it does not wait for the hook.
+	defer func() { s.guideHook.fire(s.log, storedSources(loads)) }()
 	s.guideMu.Lock()
 	defer s.guideMu.Unlock()
 	rows, err := liveq.New(s.db.Read).ListLiveGuideSources(ctx)
@@ -156,7 +172,6 @@ func (s *Service) loadGuides(ctx context.Context, byHand bool, sourceID int64) e
 	}
 	now := s.now()
 	var failed []string
-	var loads []*guideLoad
 	defer func() {
 		for _, l := range loads {
 			_ = l.file.Close()
@@ -493,9 +508,15 @@ func (s *Service) storeProgrammes(ctx context.Context, l *guideLoad) error {
 				if p.Title == "" {
 					continue
 				}
+				cats, err := episodeCategories(p.Categories)
+				if err != nil {
+					return err
+				}
 				if err := q.InsertLiveProgramme(ctx, liveq.InsertLiveProgrammeParams{SourceID: l.row.ID, EpgChannelID: c.ID,
 					StartMs: p.Start.UnixMilli(), StopMs: p.Stop.UnixMilli(), Title: p.Title, Subtitle: nullString(p.Subtitle),
-					Description: nullString(p.Description)}); err != nil {
+					Description: nullString(p.Description), Season: nullCount(p.Season), Episode: nullCount(p.Episode),
+					EpisodeID: nullString(p.EpisodeID), SeriesID: nullString(p.SeriesID), Categories: cats,
+					Year: nullCount(p.Year)}); err != nil {
 					return fmt.Errorf("insert programme: %w", err)
 				}
 			}
@@ -504,6 +525,7 @@ func (s *Service) storeProgrammes(ctx context.Context, l *guideLoad) error {
 		if err != nil {
 			return err
 		}
+		l.stored = true
 	}
 	raw, err := json.Marshal(ids)
 	if err != nil {
@@ -513,6 +535,7 @@ func (s *Service) storeProgrammes(ctx context.Context, l *guideLoad) error {
 		Ids: string(raw)}); err != nil {
 		return fmt.Errorf("live: remove programmes: %w", err)
 	}
+	l.stored = true
 	return nil
 }
 
@@ -522,8 +545,10 @@ func mapped(mode string) bool {
 }
 
 // refreshNowNext reads the table in memory again: the programmes of the next nowNextSpan of every
-// mapped channel (13.4).
+// mapped channel (13.4), one refresh at a time, so an older reading never replaces a newer one.
 func (s *Service) refreshNowNext(ctx context.Context) {
+	s.refreshMu.Lock()
+	defer s.refreshMu.Unlock()
 	now := s.now()
 	rows, err := liveq.New(s.db.Read).ListLiveChannelProgrammes(ctx, liveq.ListLiveChannelProgrammesParams{From: now.UnixMilli(),
 		Until: now.Add(nowNextSpan).UnixMilli()})
@@ -539,6 +564,79 @@ func (s *Service) refreshNowNext(ctx context.Context) {
 		}
 	}
 	s.nowNext.Store(&t)
+	last, err := liveq.New(s.db.Read).ListLiveChannelLastStarts(ctx, guideFiller.Milliseconds())
+	if err != nil {
+		s.log.WarnContext(ctx, "live reach of the programme data not read", "err", err)
+		return
+	}
+	starts := make(map[int64]int64, len(last))
+	for _, r := range last {
+		if r.LastStartMs != 0 {
+			starts[r.ChannelID] = r.LastStartMs
+		}
+	}
+	s.lastStarts.Store(&starts)
+	stretches, err := liveq.New(s.db.Read).ListLiveChannelSpans(ctx, liveq.ListLiveChannelSpansParams{
+		GapMs: guideLeastGap.Milliseconds(), FillerMs: guideFiller.Milliseconds()})
+	if err != nil {
+		s.log.WarnContext(ctx, "live gaps of the programme data not read", "err", err)
+		return
+	}
+	spans := map[int64][]span{}
+	for _, r := range stretches {
+		spans[r.ChannelID] = append(spans[r.ChannelID], span{r.StartMs, r.StopMs})
+	}
+	s.spans.Store(&spans)
+}
+
+// span is a stretch of time in Unix milliseconds.
+type span struct{ start, stop int64 }
+
+// gaps are the stretches of at least guideLeastGap between now and until (dataUntil) in which none
+// of the channels has a programme, by start. It reads the table in memory.
+func (s *Service) gaps(list []model.LiveChannel, now, until time.Time) []model.LiveGuideGap {
+	spans := s.spans.Load()
+	if spans == nil || until.IsZero() {
+		return nil
+	}
+	var all []span
+	for _, c := range list {
+		all = append(all, (*spans)[c.ID]...)
+	}
+	slices.SortFunc(all, func(a, b span) int { return cmp.Compare(a.start, b.start) })
+	var out []model.LiveGuideGap
+	at, end := now.UnixMilli(), until.UnixMilli()
+	add := func(to int64) {
+		if to-at >= guideLeastGap.Milliseconds() {
+			out = append(out, model.LiveGuideGap{Start: time.UnixMilli(at).UTC(), End: time.UnixMilli(to).UTC()})
+		}
+	}
+	for _, p := range all {
+		if p.start >= end {
+			break
+		}
+		add(p.start)
+		at = max(at, p.stop)
+	}
+	add(end)
+	return out
+}
+
+// dataUntil is the start of the latest programme of the channels, at most now plus guideMaxAhead;
+// zero without one that starts after now. It reads the table in memory.
+func (s *Service) dataUntil(list []model.LiveChannel, now time.Time) time.Time {
+	starts := s.lastStarts.Load()
+	if starts == nil {
+		return time.Time{}
+	}
+	var latest int64
+	for _, c := range list {
+		latest = max(latest, (*starts)[c.ID])
+	}
+	if latest <= now.UnixMilli() {
+		return time.Time{}
+	}
+	return time.UnixMilli(min(latest, now.Add(guideMaxAhead).UnixMilli())).UTC()
 }
 
 // withNowNext fills Now and Next of the channels from the table in memory at now.
@@ -570,13 +668,22 @@ func brief(p model.LiveProgramme) *model.LiveProgrammeBrief {
 	return &model.LiveProgrammeBrief{Title: p.Title, Start: p.Start, End: p.End}
 }
 
-// Guide answers getLiveGuide: the programmes of the channels the profile sees in the window (from,
-// default now; hours 1 to 24, default 4; B.26), descriptions cut to 1000 characters. The channels
-// are those of ListChannels from the place of r.
+// Guide is the programmes of the channels the profile sees in the window (from, default now, at
+// most 7 days ahead; hours 1 to 24, default 4; B.26), descriptions cut to 1000 characters. The
+// channels are those of ListChannels from the place of r.
 func (s *Service) Guide(ctx context.Context, r *http.Request, session model.Session, w model.LiveGuideWindow) ([]model.LiveGuideChannel, error) {
+	g, err := s.GuideAnswer(ctx, r, session, w)
+	return g.Channels, err
+}
+
+// GuideAnswer is Guide with how far the programme data reaches: DataUntil is the start of the
+// latest programme of those channels, at most now plus guideMaxAhead, the same in every window;
+// zero without a programme that starts after now. It comes from the table in memory (lastStarts),
+// so a request reads no more of the database than Guide. Gaps come from memory too (spans).
+func (s *Service) GuideAnswer(ctx context.Context, r *http.Request, session model.Session, w model.LiveGuideWindow) (model.LiveGuide, error) {
 	shown, err := s.ListChannels(ctx, r, session)
 	if err != nil {
-		return nil, err
+		return model.LiveGuide{}, err
 	}
 	list := shown.Channels
 	hours := w.Hours
@@ -584,16 +691,20 @@ func (s *Service) Guide(ctx context.Context, r *http.Request, session model.Sess
 		hours = guideDefaultHours
 	}
 	if hours < 1 || hours > guideMaxHours {
-		return nil, (&model.ValidationError{}).Add("hours", "invalid_value")
+		return model.LiveGuide{}, (&model.ValidationError{}).Add("hours", "invalid_value")
 	}
+	now := s.now()
 	from := w.From
 	if from.IsZero() {
-		from = s.now()
+		from = now
+	}
+	if from.After(now.Add(guideMaxAhead)) {
+		return model.LiveGuide{}, (&model.ValidationError{}).Add("from", "invalid_value")
 	}
 	rows, err := liveq.New(s.db.Read).ListLiveChannelProgrammes(ctx, liveq.ListLiveChannelProgrammesParams{From: from.UnixMilli(),
 		Until: from.Add(time.Duration(hours) * time.Hour).UnixMilli()})
 	if err != nil {
-		return nil, fmt.Errorf("live: guide: %w", err)
+		return model.LiveGuide{}, fmt.Errorf("live: guide: %w", err)
 	}
 	by := map[int64][]model.LiveProgramme{}
 	for _, r := range rows {
@@ -605,5 +716,6 @@ func (s *Service) Guide(ctx context.Context, r *http.Request, session model.Sess
 	for _, c := range list {
 		out = append(out, model.LiveGuideChannel{ChannelID: c.ID, Programmes: append([]model.LiveProgramme{}, by[c.ID]...)})
 	}
-	return out, nil
+	until := s.dataUntil(list, now)
+	return model.LiveGuide{Channels: out, DataUntil: until, Gaps: s.gaps(list, now, until)}, nil
 }

@@ -54,6 +54,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/offline"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
 	"github.com/slouchcat/slouchcat/server/internal/radio"
+	"github.com/slouchcat/slouchcat/server/internal/recording"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/seerr"
 	"github.com/slouchcat/slouchcat/server/internal/store"
@@ -70,6 +71,7 @@ var _ api.RadioService = (*radio.Service)(nil)
 
 // The live TV service implements the API's live TV (concept 31; package live must not import api).
 var _ api.LiveService = (*live.Service)(nil)
+var _ api.RecordingService = (*recording.Service)(nil)
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
@@ -424,7 +426,27 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if mgr != nil {
 		load = mgr
 	}
+	// The browsable roots are classified once, here, not per request (idea 02, E5).
+	browseRoots := browse.ClassifyRoots(cfg.BrowseRoots, log)
+	// The storage of the TV recordings (concept 32 package 2): the recording folder lies below a
+	// configured root, away from config, cache and pause folder and from every library; a folder
+	// of production is never written in sandbox mode (section 17.2).
+	recordingOpts := []recording.Option{recording.WithSandbox(cfg.Sandbox), recording.WithBrowseRoots(browseRoots),
+		recording.WithServerFolders(cfg.ConfigDir, cfg.CacheDir, cfg.LivePauseDir),
+		recording.WithSeriesSecret(keyring.Derive("recording-series")),
+		// The messages of section 15: failed and incomplete recordings, storage problems.
+		recording.WithNotifier(notifySvc),
+		// The probe of a recording for its playback (package 5b), over the pipe.
+		recording.WithProber(runner.ProbeRecording)}
+	if mgr != nil {
+		// The form Wandlung of a recording (package 5c) runs on the library's transcoder, with its
+		// budget and hardware.
+		recordingOpts = append(recordingOpts, recording.WithConverter(recording.ManagerConverter(mgr)))
+	}
+	recordingSvc := recording.New(db, log, recordingOpts...)
+	recordingSvc.LogState(ctx)
 	libSvc = library.New(db, queue, runner, log, library.WithTrickplayLoad(load), library.WithSandbox(cfg.Sandbox),
+		library.WithRecordingFolder(recordingSvc.Folder),
 		library.WithImageCheck(metaSvc.QueueIncompleteImages),
 		library.WithMetadataCheck(metaSvc.QueuePendingMetadata),
 		library.WithNewEpisodes(notifySvc.NewEpisodes), library.WithScanAborted(notifySvc.ScanAborted),
@@ -437,13 +459,12 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	adminSvc := admin.New(db, authSvc, libSvc, keyring, metaSvc, os.Getenv, log)
 	// The zone of the watch-time grid, resolved once by name (concept 12).
 	zone, zoneName := admin.ResolveZone(os.Getenv)
-	adminSvc.WithLocation(zone)
+	adminSvc.WithLocation(zone).WithRecordings(recordingSvc)
 	log.Info("time zone of the statistics", "zone", zoneName)
 	adminSvc.WithTrickplay(libSvc).WithPodcastStorage(libSvc).WithImageRemoval(metaSvc.RemoveItemImages)
 	adminSvc.WithAniList(cfg.AniList).WithQueue(queue).WithLibraryMaintenance(libSvc).WithTitleDeletion(libSvc).WithMetadata(metaSvc).WithStreams(playbackSvc).WithPodcasts(metaSvc).WithBooks(metaSvc).
 		WithTrakt(metaSvc).WithBackups(cfg.ConfigDir, version).WithRestart(requestRestart).
-		// The browsable roots are classified once, here, not per request (idea 02, E5).
-		WithBrowse(cfg.BrowseRoots, browse.ClassifyRoots(cfg.BrowseRoots, log),
+		WithBrowse(cfg.BrowseRoots, browseRoots,
 			browse.New(log, browse.WithConfinedTo(browse.ResolveRoots(cfg.BrowseRoots, log))))
 	wireAdmin(adminSvc, cfg, queue, errRing, libSvc, caps, hw, zoneName, started)
 	keys.admin = adminSvc
@@ -459,6 +480,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// A deleted account hands over or closes its wishes, and a Seerr user Slouchcat opened loses its
 	// rights (K-2, AK-128); a deleted profile's wishes go to the primary profile.
 	authSvc.WithAccountDeleting(wishSvc.AccountDeleting).WithProfileDeleting(wishSvc.ProfileDeleting)
+	// The recordings and series rules of a deleted profile go to the primary profile; those of a
+	// deleted account go with it (concept 32 section 9.4). A chain beside the hooks of the wishes.
+	authSvc.WithAccountDeleting(recordingSvc.AccountDeleting).WithProfileDeleting(recordingSvc.ProfileDeleting)
 	// The password goes to Seerr in the three moments the server sees it (architecture 18.3), in the
 	// background and only in memory.
 	authSvc.WithPasswordSeen(wishSvc.PasswordSeen).WithRequestRightChanged(wishSvc.RequestRightChanged)
@@ -522,7 +546,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			}
 			return langs[0]
 		}))
-	playbackSvc.OnProfileEnd(radioSvc.EndProfile)
+	// The library's end of a profile (its daily limit, its deletion) ends its listen sessions and
+	// its playbacks of recordings too.
+	playbackSvc.OnProfileEnd(api.SessionEnds{Radio: radioSvc, Recording: recordingSvc}.ProfileEnded)
 	// Live TV (concept 31): MPEG-TS sources passed through, received only while someone watches.
 	// Its streams count toward the stream limits of playback and its time toward the daily watch
 	// time. Start only loads the catalog and runs the bookkeeping: without a viewer no reception,
@@ -578,6 +604,17 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			}
 			return p, nil
 		}))
+	// The recordings read the channels, their programmes and the place of a request from the TV
+	// service (concept 32 package 3b). The planner starts after the TV service has loaded its
+	// channels, below.
+	recordingSvc.UseLive(liveSvc)
+	// The match of the recordings with the metadata services (concept 32 package 5a): metadata
+	// answers, the recordings decide and store; a new rating country computes their ages again.
+	recordingSvc.UseTitles(metaSvc, queue)
+	metaSvc.OnRatingCountryChanged(recordingSvc.RatingCountryChanged)
+	// After every programme load the recordings follow the programme data and the series rules plan
+	// (concept 32 sections 7.4 and 7.6); the hook only reads the programmes.
+	liveSvc.OnGuidesLoaded(recordingSvc.GuidesLoaded)
 	libSvc.RegisterTypes(registry)
 	metaSvc.RegisterTypes(registry)
 	adminSvc.RegisterTypes(registry)
@@ -586,6 +623,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	radioSvc.RegisterTypes(registry)
 	wishSvc.RegisterTypes(registry)
 	liveSvc.RegisterTypes(registry)
+	recordingSvc.RegisterTypes(registry) // the daily upkeep (package 4c) and the match recording.match (package 5a)
 	if err := scheduler.Start(ctx); err != nil {
 		return fmt.Errorf("start job scheduler: %w", err)
 	}
@@ -593,20 +631,34 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if err := radioSvc.Start(ctx); err != nil {
 		return fmt.Errorf("start radio: %w", err)
 	}
-	playbackSvc.OnExtraStreams(liveSvc.ActiveStreams)
+	// The streams count in three directions (concept 32 K32-S-07): the library counts live TV and
+	// the playbacks of recordings under its start lock, live TV counts the playbacks of recordings,
+	// and a recording's playback is admitted by the library (UsePlayback).
+	playbackSvc.OnExtraStreams(func(profileID, accountID int64) (int, int) {
+		lp, la := liveSvc.ActiveStreams(profileID, accountID)
+		rp, ra := recordingSvc.ActiveStreams(profileID, accountID)
+		return lp + rp, la + ra
+	})
+	liveSvc.OnExtraStreams(recordingSvc.ActiveStreams)
+	recordingSvc.UsePlayback(playbackSvc)
+	// A recording whose age rating changed ends the playbacks of profiles that may no longer see it
+	// (section 9.3).
+	recordingSvc.OnAgeRatingChanged(recordingSvc.RecheckPlayback)
 	// A session revoked outside the handlers that end streams (password change, demotion, a new
-	// app sign-in on the device, a forgotten device) ends its TV fetches at once (concept 31, 14).
-	endLive := func(ctx context.Context, ids []int64) {
-		for _, id := range ids {
-			liveSvc.EndSession(ctx, id)
-		}
-	}
-	authSvc.WithSessionsRevoked(endLive)
-	adminSvc.WithSessionsRevoked(endLive)
+	// app sign-in on the device, a forgotten device) ends its TV fetches and its playbacks of
+	// recordings at once (concept 31, 14; concept 32, 11.1). The dispatcher of the handlers
+	// (api.SessionEnds, concept 32 section 11.1) ends them.
+	endRevoked := api.SessionEnds{Live: liveSvc, Recording: recordingSvc}.Revoked
+	authSvc.WithSessionsRevoked(endRevoked)
+	adminSvc.WithSessionsRevoked(endRevoked)
 	if err := liveSvc.Start(ctx); err != nil {
 		return fmt.Errorf("start live tv: %w", err)
 	}
 	defer liveSvc.Stop()
+	// The planner with the writer on the taps of the TV service (concept 32 section 7.3). It stops
+	// before the TV service: the deferred calls run in reverse order.
+	recordingSvc.StartRecording(recording.LiveTaps(liveSvc))
+	defer recordingSvc.Stop()
 	poolCounts := poolWorkers(cfg.Workers)
 	adminSvc.WithJobControl(registry, scheduler, poolCounts)
 
@@ -717,6 +769,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			Wishes:   wishSvc,
 
 			Integrations: integrationSvc,
+			Recording:    recordingSvc,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
@@ -725,8 +778,14 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// A TV response never ends by itself: without this, Shutdown would wait its whole timeout for
 	// them and the deferred Stop (which writes the credited watch time) might never run before the
 	// container is killed. Shutdown runs Stop at its start, which ends every fetch; the deferred Stop
-	// stays for the error paths. Stop is idempotent and safe to call twice and concurrently.
-	srv.RegisterOnShutdown(liveSvc.Stop)
+	// stays for the error paths. Stop is idempotent and safe to call twice and concurrently. The
+	// recordings stop first, with a bounded wait, so their runs close their files and stay in the
+	// state recording for the next start (K32-T-25); the shutdown hooks run concurrently, so both
+	// stops are one hook.
+	srv.RegisterOnShutdown(func() {
+		recordingSvc.Stop()
+		liveSvc.Stop()
+	})
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
 	log.Info("listening", "addr", ln.Addr().String(), "startup_ms", time.Since(started).Milliseconds())

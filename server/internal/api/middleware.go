@@ -70,7 +70,7 @@ func requestLog(log *slog.Logger) func(http.Handler) http.Handler {
 				slog.String("request_id", requestIDFrom(r.Context())),
 			}
 			if r.URL.RawQuery != "" {
-				attrs = append(attrs, slog.String("query", r.URL.Query().Encode()))
+				attrs = append(attrs, slog.String("query", logQuery(r)))
 			}
 			level := slog.LevelInfo
 			if stopWatchPoll(r, status) {
@@ -79,6 +79,20 @@ func requestLog(log *slog.Logger) func(http.Handler) http.Handler {
 			log.LogAttrs(r.Context(), level, "http request", attrs...)
 		})
 	}
+}
+
+// recordingsLogPath is the list of the TV recordings: its search text names what an account recorded
+// (concept 32 section 13.4, review of package 6 step A, N-2), so the log keeps only that one was
+// given. The other searches of the contract log their text.
+const recordingsLogPath = BasePath + "/live/recordings"
+
+// logQuery is the query string of a request for the log.
+func logQuery(r *http.Request) string {
+	values := r.URL.Query()
+	if r.URL.Path == recordingsLogPath && values.Has("q") {
+		values.Set("q", "[redacted]")
+	}
+	return values.Encode()
 }
 
 // stopWatchPoll reports a successful getPlaybackSessionState: every playing player asks it every

@@ -124,6 +124,15 @@ func (c *Checker) Formats() []string {
 	return append(append([]string{}, video...), sound...)
 }
 
+// Streams returns the streams of the program's PMT in table order; nil before the PMT is known.
+// The playback of a recording maps its picture and sound by PID from them (concept 32 section 11.4).
+func (c *Checker) Streams() []ES {
+	if !c.havePMT {
+		return nil
+	}
+	return slices.Clone(c.pmt.streams)
+}
+
 // Interlaced reports whether the H.264 picture stream may carry interlaced pictures, by the
 // frame_mbs_only_flag of its last SPS (0: field pictures or MBAFF are possible). known is false
 // before an SPS was read, after the formats changed, for an SPS that ends before the flag within the

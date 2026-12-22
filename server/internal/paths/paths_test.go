@@ -34,6 +34,20 @@ func TestResolve(t *testing.T) {
 	}
 }
 
+// CheckRel is the lexical half of Resolve, without a root (concept 32, code review N-9).
+func TestCheckRel(t *testing.T) {
+	for _, rel := range []string{".", "tv", "a/./b", "..hidden/file..mkv", "tv/neu"} {
+		if err := CheckRel(rel); err != nil {
+			t.Errorf("CheckRel(%q) = %v, want nil", rel, err)
+		}
+	}
+	for _, rel := range []string{"", "..", "../etc", "a/../b", "a/..", "/etc", "a\x00b"} {
+		if err := CheckRel(rel); !errors.Is(err, ErrOutsideRoot) {
+			t.Errorf("CheckRel(%q) = %v, want ErrOutsideRoot", rel, err)
+		}
+	}
+}
+
 func TestNewRootRequiresAbsolutePath(t *testing.T) {
 	if _, err := NewRoot("media"); err == nil {
 		t.Fatal("expected an error for a relative root")

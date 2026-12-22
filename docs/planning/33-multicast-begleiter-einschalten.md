@@ -1,12 +1,12 @@
 # Konzept: Multicast-Begleiter in der Verwaltung ein- und ausschalten
 
 - **Status: Fassung 2 (20. Dezember 2026), freigegeben von Marco am 21. Dezember 2026 («Papier
-  freigeben»). Papier, kein Bauauftrag.** Fassung 1 hat ein Kritiker gegen den Code
+  freigeben»), Bauauftrag am 22. Dezember 2026.** Fassung 1 hat ein Kritiker gegen den Code
   gelesen: REVISE, 3 Blocker, 6 Major, 11 Minor. Fassung 2 arbeitet alle Befunde ein; die
   Nachprüfung der Einarbeitung (ACCEPT WITH CHANGES, kein Blocker, 3 Major, 4 Minor) ist ebenfalls
   eingearbeitet (Abschnitt 12). Sechs Weichen hat Marco am 20. Dezember über Rückfragen entschieden,
   die drei offenen Punkte O-1, O-3 und O-4 am 21. Dezember 2026 (Abschnitt 10).
-  Gebaut wird erst auf Marcos Bauauftrag.
+  Gebaut wird auf dem Zweig `claude/multicast-einschalten`, der auf `claude/aufnahmen` aufsetzt.
 - **Auslöser:** Marco am 20. Dezember 2026: «Auf dem Prod Server funktioniert der LiveStream noch
   nicht weil der Multicast Begleiter fehlt. Kann man ein kleines Konzept machen, dass dieser
   aktivierbar ist resp. beim hinzufügen von Multicast, dass dies nachgefragt wird ob man das
@@ -86,7 +86,9 @@ Stellen ändern, und beide müssen vorher dasselbe sagen:
   auch immer (die Anleitung von Hand sagt «hinten an»).
 
 Die Liste liest der Updater immer am Container `slouchcat`, nie an seinem eigenen: Nach einem
-Selbst-Update tragen die Labels des Updater-Containers die Liste von damals.
+Selbst-Update tragen die Labels des Updater-Containers die Liste von damals. Einzige Ausnahme beim
+Übrigen: Fehlt der Container `slouchcat` nach einem Unterbruch ganz (4.2), nimmt der Updater
+Projektname, Ordner und Env-Dateien von seinem eigenen Container, nie die Liste.
 
 ### 3.2 Prüfen, bevor sich etwas ändert
 
@@ -120,6 +122,9 @@ gab es keinen Unterbruch.
      eine bestehende). Grund: Solange die Datei nicht in der Label-Liste steht, pflegt
      das Update sie nicht, und sie kann veraltet sein.
    - Hat sie eigene Änderungen, bleibt sie, und die Meldung nennt es.
+   - Läuft kein Release (ein Zweig-Image auf dev, ein selbst gebauter Stand), gibt es nichts zum
+     Vergleichen: Der Updater ruft kein Manifest ab und nimmt eine vorhandene Datei, wie sie ist;
+     fehlt sie, lehnt er mit `deploy_files` ab.
    - Erreicht der Updater das Manifest nicht, benutzt er eine vorhandene Datei, wie sie ist; fehlt
      sie, lehnt er ab (`deploy_files`).
    - Wie bei `deployFiles` gilt: nur eine gewöhnliche Datei im Projektordner selbst, kein Link
@@ -180,9 +185,10 @@ multicast`). Scheitert das, bleibt das Update gültig, und die Meldung nennt es.
 ### 3.6 Sicherungen von `.env`
 
 Jede Sicherung trägt alle Geheimnisse aus `.env`. Darum zwei feste Muster, `.bak-vor-multicast-an`
-und `.bak-vor-multicast-aus` (mit `-2`, `-3` … wie heute, nie über eine bestehende), und nach einem
-erfolgreichen Auftrag bleiben je Muster die drei jüngsten; ältere **dieser zwei Muster** räumt der
-Updater weg. Sicherungen des Updates (`.bak-vor-<Version>`) und solche von Hand fasst er nie an.
+und `.bak-vor-multicast-aus` (mit `-2`, `-3` … wie heute, nie über eine bestehende), und nach jedem
+Ende eines Auftrags bleiben je Muster höchstens die drei jüngsten; ältere **dieser zwei Muster**
+räumt der Updater weg. Ein gescheiterter oder zurückgenommener Auftrag löscht auch seine eigene
+Sicherung, sobald `.env` wieder auf der alten Liste steht. Sicherungen des Updates (`.bak-vor-<Version>`) und solche von Hand fasst er nie an.
 
 ## 4. Zustand und Wiederaufnahme
 
@@ -221,6 +227,24 @@ er beim nächsten Start nach der Phase und nach dem, was er vorfindet:
 | `restarting`, `waiting` | Label-Liste des laufenden Servers lesen. Nennt sie die neue Liste: auf den gesunden Server warten und den Auftrag zu Ende führen (ein: Begleiter prüfen wie in 3.3, Schritt 6; aus: weiter mit `removing`). Nennt sie die alte: Rückweg | `done` oder `rolled_back` |
 | `removing` (nur aus) | Entfernen wiederholen (3.4, Schritt 4); ein schon fehlender Container gilt als entfernt | `done` |
 | irgendwo mit «Rückweg läuft» | den Rückweg zu Ende führen | `rolled_back` oder `failed` |
+| `restarting`, `waiting`, und der Container `slouchcat` fehlt auch nach wiederholtem Nachsehen | den Server mit der alten Liste starten (Projekt vom Container des Updaters, Liste aus der Sicherung), `.env` zurück, beim Einschalten den Begleiter entfernen (Nachtrag aus der Prüfung des Baus) | `rolled_back` oder `failed` |
+
+Zurück kommt aus der Sicherung nur der Wert von `COMPOSE_FILE`, nie die ganze Datei: Eine
+untergeschobene oder alte Sicherung bringt so keine alte Fassung zurück, und andere Änderungen an
+`.env` bleiben. Vor einem Neustart des Servers vergleicht der Updater auch hier das Image (3.2,
+`env_drift`); weicht es ab, startet er nichts neu und endet mit `failed`. Fehlt der Container
+`slouchcat`, vergleicht er mit dem Image, das der Server vor dem Auftrag hatte (aus dem laufenden
+Auftrag oder der Marke, siehe unten); ist es nicht bekannt, geht das Zurückholen des Servers vor.
+Das Image des Begleiters zählt nicht, es kann älter sein.
+
+Einen Server, der fehlt oder steht, startet die Wiederaufnahme nur mit der Marke
+`.multicast-restarting`. Der Updater legt sie vor dem Neuerstellen des Servers in den
+Projektordner, den der Server nicht einhängt, und entfernt sie bei jedem Ende. Sie nennt Richtung,
+Beginn und das Image des Servers; Richtung und Beginn müssen zu `multicast.json` passen, sonst
+startet er nichts, endet mit `failed` und nennt den Weg von Hand. Läuft der Server, geht die
+Wiederaufnahme auch ohne Marke weiter, aber ohne ihn neu zu erstellen.
+
+Widerspricht die gespeicherte Phase den Labels, ändert der Updater nichts und endet mit `failed`.
 
 ### 4.3 Gegenseitiger Ausschluss
 
@@ -305,35 +329,56 @@ der Installation).
 
 ### 7.1 Zustände
 
-| Begleiter antwortet | in der Zusammenstellung | Updater | Anzeige | Knopf |
+| Begleiter antwortet | in der Zusammenstellung | Updater | Anzeige | Schalter |
 |---|---|---|---|---|
-| nein | nein | `ready` | «Aus» | «Einschalten» |
-| nein | nein | `refuses` | «Aus», Grund in einem Satz | keiner; Schritte von Hand (7.5) |
-| nein | unbekannt | `outdated` | «Aus», «Updater veraltet» mit dem Befehl | keiner |
-| nein | unbekannt | `missing` | «Antwortet nicht» | keiner; Schritte von Hand |
-| ja | ja | `ready` | «Läuft», Schnittstellen des Begleiters | «Ausschalten» |
-| ja | ja | `refuses` | «Läuft», Grund in einem Satz | keiner; Anleitung |
-| ja | unbekannt | `outdated`, `missing` | «Läuft (von Hand verwaltet)» | keiner; Anleitung |
-| ja | nein | jeder | «Läuft, ausserhalb der Zusammenstellung» (eigenes Projekt, `docker run`) | keiner; Anleitung |
-| nein | ja | `ready` | Warnung «Eingeschaltet, antwortet nicht», Hinweis auf `docker compose logs multicast` und die Schnittstelle | «Ausschalten» |
-| nein | ja | `refuses` | dieselbe Warnung, Grund in einem Satz | keiner |
+| nein | nein | `ready` | «Aus» | aus |
+| nein | nein | `refuses` | «Aus», Grund in einem Satz | aus, gesperrt; Schritte von Hand (7.5) |
+| nein | unbekannt | `outdated` | «Aus», «Updater veraltet» mit dem Befehl | aus, gesperrt |
+| nein | unbekannt | `missing` | «Antwortet nicht» | aus, gesperrt; Schritte von Hand |
+| ja | ja | `ready` | «Läuft», Schnittstellen des Begleiters | ein |
+| ja | ja | `refuses` | «Läuft», Grund in einem Satz | ein, gesperrt; Anleitung |
+| ja | unbekannt | `outdated`, `missing` | «Läuft (von Hand verwaltet)», Grund in einem Satz | ein, gesperrt; Anleitung |
+| ja | nein | jeder | «Läuft, nicht von Slouchcat eingerichtet» (eigenes Projekt, `docker run`) | ein, gesperrt; Anleitung |
+| nein | ja | `ready` | Warnung «Eingeschaltet, antwortet nicht», Hinweis auf `docker compose logs multicast` und die Schnittstelle | ein |
+| nein | ja | `refuses` | dieselbe Warnung, Grund in einem Satz | ein, gesperrt |
+| ja | unbekannt | `refuses` | «Läuft (von Hand verwaltet)», Grund in einem Satz | ein, gesperrt; Anleitung |
+| nein | unbekannt | `refuses` | «Antwortet nicht», Grund in einem Satz | aus, gesperrt; Schritte von Hand |
+
+Statt der Knöpfe «Einschalten» und «Ausschalten» hat die Karte einen Schalter (Marco,
+22. Dezember 2026). Er steht immer da und zeigt den wirklichen Zustand, nie den Wunsch; gesperrt
+nennt er den Grund direkt darunter. Kann der Updater nicht sagen, was in der Zusammenstellung steht,
+gilt das nur eingeschränkt: Ist er bloss beschäftigt oder hat er nach einem Auftrag noch nicht
+geantwortet, behalten Schalter und Kopf der Karte höchstens 75 Sekunden den letzten bekannten Stand,
+nach einem Auftrag dessen Ergebnis. Bleibt es unbekannt und antwortet der Begleiter nicht, steht der
+Schalter auf aus, gesperrt, mit dem Hinweis darunter; ob der Begleiter eingerichtet ist, weiss
+Slouchcat dann nicht.
+
+Die letzten zwei Zeilen kamen beim Bau dazu: Ohne Compose-Labels weiss der Updater nicht, was in
+der Zusammenstellung steht. Der Grund `busy` ist in keiner Zeile ein Fehler (Auftrag eben beendet,
+Update läuft, Updater langsam): ein ruhiger Hinweis, keine Schritte von Hand, und die Seite fragt
+von selbst nach.
 
 Zwei Zustände liegen über der Tabelle:
 
-- **Ein Auftrag läuft:** die Wartefläche (7.4); kein Knopf.
+- **Ein Auftrag läuft:** die Wartefläche (7.4); der Schalter ist gesperrt.
 - **Der letzte Auftrag ist gescheitert:** Die Karte zeigt Richtung, Grund und Meldung als Hinweis
-  über dem Zustand, bis ein neuer Auftrag beginnt.
+  unter dem Schalter, bis ein neuer Auftrag beginnt.
 
 Wer von Hand eingerichtet hat, mit Updater und einer `COMPOSE_FILE`-Zeile, die zu den Labels
-passt, steht in der Zeile «Läuft» mit dem Knopf «Ausschalten»: Für den Updater ist das dieselbe
+passt, steht in der Zeile «Läuft» mit bedienbarem Schalter: Für den Updater ist das dieselbe
 Einrichtung.
 
 ### 7.2 Karte «Multicast-Begleiter»
 
 Auf der Seite mit den Fernseh-Einstellungen, bei «Empfangsplätze» und «Empfang ohne Zuschauer»:
 eine Karte, zugeklappt wie die anderen, mit Zustand, einem Satz Erklärung («Nur für Sender, die
-dein Anbieter per Multicast ins Heimnetz liefert. Für Listen, HLS und Xtream brauchst du ihn
-nicht.») und dem Knopf.
+dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp:// oder rtp://.
+Für alle anderen Sender brauchst du den Begleiter nicht.») und dem Schalter «Multicast-Begleiter».
+Darunter steht immer: «Beim Ein- und Ausschalten startet Slouchcat kurz neu. Laufende Wiedergaben
+brechen ab.» Umlegen öffnet die Nachfrage; der Schalter springt erst um, wenn der Begleiter
+wirklich läuft oder weg ist (Einschränkung in 7.1), und ist gesperrt, solange der Updater prüft.
+(Beim Bau berichtigt:
+Der frühere Satz nahm Listen aus, doch eine Senderliste kann Multicast-Adressen enthalten, 7.3.)
 
 - **Einschalten** fragt nach: «Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen
   ab.» Ohne Zeitangabe; gemessen wird nicht (Konzept 31, Messverbot).
@@ -350,7 +395,7 @@ einen Schritt mit den Vorschlägen der Freigaben und dem Hinweis «Begleiter feh
 
 > **Diese Quelle braucht den Multicast-Begleiter**
 > Ihre Sender kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat
-> startet dafür kurz neu.
+> startet dafür kurz neu. Laufende Wiedergaben brechen ab. Die Freigabe kannst du danach erteilen.
 > [Begleiter einschalten]
 
 - Der Knopf steht nur in der Zeile «Aus» mit `ready` der Tabelle 7.1. In jedem anderen Zustand
@@ -379,6 +424,12 @@ Karte und Hinweise zeigen statt des Knopfs die Schritte von Hand, zum Kopieren, 
 `docs/INSTALLATION.md`. Die Anleitung dort entfernt den Begleiter heute mit
 `docker compose up -d --remove-orphans`; sie wird umgestellt, passend zu 3.4: Zusatzdatei aus
 `COMPOSE_FILE` streichen, `docker compose up -d`, dann `docker rm -f slouchcat-multicast`.
+
+Beim Bau dazugekommen: Die Schritte stehen nur, wo sie zum Grund passen. Bei `env_drift` und
+`compose_file_mismatch` würde `docker compose up -d` genau die andere Version oder die anderen
+Dateien starten, vor denen der Grund warnt; dort und bei `container_name_taken` steht nur, was zu
+berichtigen ist. Bei `no_compose_labels` steht nur der Verweis auf die Anleitung. Vor der Zeile
+`COMPOSE_FILE` steht, dass sie alle Compose-Dateien nennen muss, auch die bisher mit `-f` genannten.
 
 ### 7.6 Texte und Bedienung
 
@@ -485,15 +536,21 @@ Darum gehört zum Paket (Entscheid: test **und** dev bekommen den Begleiter):
 - `dev-deploy.sh` prüft die Zusammenstellung von dev streng, sieht dabei aber nur `slouchcat`,
   den Updater und den Kanal an; ein Dienst `multicast` geht heute schon durch. Der Bau belegt das
   mit einem Test und ergänzt `docs/dev/UMGEBUNGEN.md` (heute: dev ohne Begleiter).
+- **dev bekommt einen eigenen Updater** (Marco am 22. Dezember 2026 auf Rückfrage: «Ja, Updater auf
+  dev»). `dev-deploy.sh` baut ihn aus demselben Commit, ergänzt `compose.updater.yaml` in der Liste und
+  lässt `compose.multicast.yaml` darin, wie sie steht: Was auf dev geschaltet ist, bleibt mit
+  `--keep-data`. Der Updater dient dort nur dem Schalter; ein Release installiert er nie, weil sich die
+  Version eines Zweig-Images nicht als Version lesen lässt. `refresh.sh` lässt ihn weiter weg.
 - Folge, die Marco kennt: Bis zu drei Empfänger im selben Heimnetz treten denselben Gruppen bei.
 
 ### 11.2 Abnahme
 
-dev hat keinen Updater und bekommt keinen (`dev-deploy.sh` bricht mit einem ab). Der Knopf lässt
-sich dort nicht abnehmen.
+Seit dem 22. Dezember 2026 ist dev der Abnahmeort des Schalters, noch vor dem Merge (11.1); vorher
+hatte dev keinen Updater, und erst test hätte ihn zeigen können.
 
-- **dev:** die Zustände ohne Updater (7.1, Zeilen `missing`), die Schritte von Hand, die Frage im
-  Quell-Dialog ohne Knopf.
+- **dev:** einschalten, ausschalten, wieder einschalten, die Frage im Quell-Dialog mit Schalter. Die
+  Zustände ohne Updater (7.1, Zeilen `missing`) und die Schritte von Hand zeigen die Tests und
+  Storybook; auf dev sind sie nur nach einem von Hand gestarteten `refresh.sh dev` zu sehen.
 - **test:** der Kandidat mit Updater: einschalten, ausschalten, wieder einschalten, ein Update
   mit eingeschaltetem Begleiter (3.5).
 - **produktiv:** danach, von Marco.

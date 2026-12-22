@@ -22,13 +22,12 @@ import com.slouchcat.core.player.LiveTvState
 import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.player.ZapChannel
 import com.slouchcat.core.player.ZapState
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
@@ -36,11 +35,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.Call
 import okhttp3.HttpUrl
-import java.time.Instant
 
 /** `listLiveChannels`: the enabled channels the profile may watch, by number, and their groups (the server decides). */
 fun interface LiveChannels {
@@ -54,7 +54,7 @@ class ApiLiveChannels(private val api: ApiCaller, private val http: Call.Factory
     }
 }
 
-/** The channel watched last on this device (B.13): «Fernsehen» plays it again. */
+/** The channel watched last on this device (B.13): the page «Fernsehen» starts at it, the picture plays it when no line chose another. */
 interface LastLiveChannel {
     suspend fun read(): Long?
 
@@ -149,8 +149,11 @@ data class LiveTvUi(
 }
 
 /**
- * «Fernsehen» (concept 31, packages 1 and 3): loads the channel list once, plays the channel
- * watched last on this device or else the one with the smallest number (B.13), and zaps through
+ * «Fernsehen» (concept 31, packages 1 and 3; concept 32 E-M2 and E-M17): loads the channel list
+ * once for the page «Fernsehen» and the live picture above it, and plays only while the picture is
+ * open ([openPicture], [closePicture]): opening the list asks for no reception. The picture starts
+ * with the channel chosen on the list, else the one watched last on this device ([lastSeen]) or the
+ * one with the smallest number (B.13), and zaps through
  * [LiveTvZapping] in the ring of the chosen group. The request names the decoders of the device
  * ([codecs], B.23). It ends when the page goes. A lost session or a too old app found by the stream
  * goes to the app's [SessionEvents], like an API call's. Now and next follow the programme
@@ -189,8 +192,27 @@ class LiveTvViewModel(
     /** What the page says once: a star the server did not take. */
     val messages: Flow<LiveTvMessage> = notes.receiveAsFlow()
 
-    /** The page is in front: only then a request may open (a list that answers later waits for it). */
+    /** The app is in front (started, its output there): only then a request may open; a list that answers later waits for it. */
     private val foreground = MutableStateFlow(true)
+
+    /** The live picture is open (E-M17): only then a request may open at all (E-M2). */
+    private val pictureOpen = MutableStateFlow(false)
+
+    /** The channel a line of the page «Fernsehen» chose while the picture was closed: the picture opens with it. */
+    private var chosen: Long? = null
+
+    /** The page «Fernsehen» shows the list: now and next follow there as well (11.1). */
+    private val pageShown = MutableStateFlow(false)
+
+    private val _lastSeen = MutableStateFlow<Long?>(null)
+
+    /** The channel watched last on this device, when the list still has it: the start of the page and its mark «Zuletzt gesehen». */
+    val lastSeen: StateFlow<Long?> = _lastSeen
+
+    private val _returned = MutableStateFlow<Long?>(null)
+
+    /** The channel shown when the picture closed: the page puts its focus on its line ([returnTaken]). */
+    val returned: StateFlow<Long?> = _returned
 
     /** The channel list is open over the picture. */
     private val listShown = MutableStateFlow(false)
@@ -218,12 +240,16 @@ class LiveTvViewModel(
             }
         }
         viewModelScope.launch {
-            controller.state.filter { it.playing }.map { it.channelId }.distinctUntilChanged().collect { id -> id?.let { last.write(it) } }
+            controller.state.filter { it.playing }.map { it.channelId }.distinctUntilChanged().collect { id ->
+                id ?: return@collect
+                last.write(id)
+                _lastSeen.value = id
+            }
         }
         viewModelScope.launch {
-            combine(controller.state, zapping.state, foreground, listShown) { live, zap, front, shown ->
+            combine(controller.state, zapping.state, foreground, listShown, pageShown) { live, zap, front, shown, page ->
                 val watching = live.playing || live.paused || live.behind
-                refresh.active(front && (shown || watching))
+                refresh.active(page || (front && (shown || watching)))
                 // From the key until the first picture of the channel (K31-F-44).
                 val chosen = zap.channelId != null && zap.channelId != live.channelId
                 refresh.changing(chosen || (live.channelId != null && live.error == null && !watching))
@@ -247,8 +273,13 @@ class LiveTvViewModel(
             ring()
             refresh.follow(ready.channels)
             val remembered = last.read()?.takeIf { id -> ready.channels.any { it.id == id } }
+            _lastSeen.value = remembered
             first = remembered ?: ready.channels.first().id
-            if (foreground.value) first?.let(zapping::play)
+            // Only a picture opened before the list answered plays now (E-M2).
+            if (foreground.value && pictureOpen.value) {
+                (chosen ?: first)?.let(zapping::play)
+                chosen = null
+            }
         }
     }
 
@@ -303,8 +334,60 @@ class LiveTvViewModel(
         if (list.value is ChannelList.Ready) controller.retry() else load()
     }
 
-    /** A line of the list, a channel to watch along: plays at once. */
+    /** A line of the list over the picture, a channel to watch along: plays at once. */
     fun play(channelId: Long) = zapping.play(channelId)
+
+    /**
+     * A line of the page «Fernsehen» (or the guide over it): [openPicture] starts this channel. A
+     * second OK that comes after the picture opened is no choice: the picture zaps on its own, and
+     * the return from the background plays the channel zapped to (H-2 of the review of 7c).
+     */
+    fun choose(channelId: Long) {
+        if (pictureOpen.value) return
+        chosen = channelId
+    }
+
+    /**
+     * The live picture opened (E-M17): the channel chosen on the page, else the one that played,
+     * else the one «Fernsehen» starts with. A list still on its way plays it once it answers.
+     */
+    fun openPicture() {
+        pictureOpen.value = true
+        if (list.value !is ChannelList.Ready || !foreground.value) return
+        (chosen ?: zapping.state.value.channelId ?: first)?.let(zapping::play)
+        chosen = null
+    }
+
+    /**
+     * Back from the picture to the page: the request ends (and a pause on the server), the player
+     * gives its decoders back; the list and its group stay. A message ends with it.
+     */
+    fun closePicture() {
+        _returned.value = ui.value.channel?.id
+        pictureOpen.value = false
+        listShown.value = false
+        chosen = null
+        zapping.cancel()
+        // The picture's own lifecycle stopped first and ended the request already (onBackground).
+        if (!foreground.value && controller.state.value.error == null) return
+        controller.stop()
+        player.background()
+    }
+
+    /** The page put its focus on the line of [returned]. */
+    fun returnTaken() {
+        _returned.value = null
+    }
+
+    /** The marks of the recordings changed (an order, a call-off): the list again, as at a programme boundary. */
+    fun refreshMarks() {
+        viewModelScope.launch { reload() }
+    }
+
+    /** The page «Fernsehen» shows or hides its list (its lifecycle): now and next follow while it shows. */
+    fun pageShown(shown: Boolean) {
+        pageShown.value = shown
+    }
 
     /** Up, Down, Channel +/− in full screen ([repeat]: a held key). */
     fun step(delta: Int, repeat: Boolean) = zapping.step(delta, repeat)
@@ -350,9 +433,10 @@ class LiveTvViewModel(
      */
     fun onForeground() {
         foreground.value = true
-        if (list.value !is ChannelList.Ready) return
-        if (controller.state.value.error?.offersRetry == false) return
-        (zapping.state.value.channelId ?: first)?.let(zapping::play)
+        if (!pictureOpen.value || list.value !is ChannelList.Ready) return
+        if (controller.state.value.error?.offersRetry == false && chosen == null) return
+        (chosen ?: zapping.state.value.channelId ?: first)?.let(zapping::play)
+        chosen = null
     }
 
     override fun onCleared() = controller.close()

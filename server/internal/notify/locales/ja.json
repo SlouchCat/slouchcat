@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}}がこのTV番組をリクエストしました。Seerrで承認を待っています。",
   "device_linked_subject": "新しいデバイスが接続されました",
   "device_linked_body": "{{time}}に、{{kind}}がアカウントに接続されました。デバイス名は「{{name}}」（{{system}}）で、この情報はデバイス自身から送られたものです。心当たりがない場合は、「マイデバイス」でデバイスをログアウトし、パスワードを変更してください。",
-  "device_kind_tv": "テレビ"
+  "device_kind_tv": "テレビ",
+  "recording_failed_subject": "録画に失敗しました",
+  "recording_failed_body": "録画に失敗しました。詳しくは「テレビ › 録画」をご覧ください。",
+  "recording_incomplete_subject": "録画が不完全です",
+  "recording_incomplete_body": "録画が不完全です。詳しくは「テレビ › 録画」をご覧ください。",
+  "recording_storage_subject": "エラー：録画",
+  "recording_storage_storage_unavailable": "録画フォルダーを利用できません。利用できるようになるまで、録画は待機するか失敗します。",
+  "recording_storage_disk_full": "録画フォルダーのディスクに空きがありません。録画は待機するか、不完全なまま終了します。",
+  "recording_storage_write_error": "録画の書き込み中にエラーが発生しました。"
 }

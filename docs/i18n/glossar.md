@@ -453,3 +453,26 @@ einem zweiten Leser je Sprache geprüft; die Tabelle hält fest, was dabei gepr�
 | Zuordnung (Programmdaten zu Sender) | Mapping | association | asignación | associazione | toewijzing | associação | associação | przypisanie | matchning | kobling | tilordning | kohdistus | přiřazení | megfeleltetés | eşleştirme | сопоставление | зіставлення | 割り当て | 매핑 | 匹配 | 對應 |
 | Unterwegs (Arbeit im Hintergrund) | Underway | en cours | en curso | in corso | onderweg | em andamento | em curso | w toku | pågår | undervejs | pågår | käynnissä | probíhá | folyamatban | devam ediyor | в работе | у роботі | 進行中 | 진행 중 | 进行中 | 進行中 |
 | Alle Treffer | All matches | tous les résultats | todos los resultados | tutti i risultati | alle resultaten | todos os resultados | todos os resultados | wszystkie wyniki | alla träffar | alle resultater | alle treff | kaikki osumat | všechny nalezené | minden találat | tüm eşleşmeler | все найденные | усі збіги | 該当するすべて | 모든 결과 | 全部结果 | 所有結果 |
+
+## 13. Aufnahmen und Multicast-Begleiter (Konzepte 32 und 33)
+
+Übersetzt und zweitgelesen am 22. Dezember 2026 (574 Texte der Web-App und 8 des Servers je Sprache).
+
+- **Aufnehmen** ist in fr, fi und tr dasselbe Wort wie «Speichern» («Enregistrer», «Tallenna», «Kaydet»). Kein
+  Dialog darf beide Bedeutungen als Knopf nebeneinander zeigen.
+- **Multicast-Begleiter** heisst wie im bestehenden Text `admin.tv.problems.companion_missing`. Wo die Kurzform
+  mit dem Updater-Begleiter verwechselbar wäre (nb, uk, Knöpfe in es), steht immer der volle Name.
+- **Abgebrochen** (Zustand) darf nicht nach «Unterbrechung» klingen (pl «Anulowane», cs «Zrušeno»).
+- **Serie** ist die Fernsehserie, nie die Buchreihe (pl «serial»). In ja heisst die Funktion «シリーズ録画».
+
+| de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Aufnahme | Recording | enregistrement | grabación | registrazione | Opname | Gravação | Gravação | nagranie | inspelning | optagelse | opptak | tallenne | nahrávka | felvétel | kayıt | запись | запис | 録画 | 녹화 | 录制 | 錄影 |
+| Aufnehmen | Record | Enregistrer | Grabar | Registra | Opnemen | Gravar | Gravar | Nagraj | Spela in | Optag | Ta opp | Tallenna | Nahrát | Felvétel | Kaydet | Записать | Записати | 録画 | 녹화 | 录制 | 錄影 |
+| Serienregel | Series rule | règle de série | regla de serie | regola per serie | Serieregel | Regra de série | Regra de série | reguła serialu | serieregel | serieregel | serieregel | sarjasääntö | pravidlo seriálu | sorozatszabály | dizi kuralı | правило для сериала | правило серіалу | シリーズ録画ルール | 시리즈 녹화 규칙 | 剧集录制规则 | 影集錄影規則 |
+| Kontingent | Quota | quota | cuota | quota | Quotum | Cota | Quota | limit | kvot | kvote | kvote | kiintiö | kvóta | kvóta | kota | квота | квота | 容量上限 | 한도 | 配额 | 配額 |
+| Aufnahmeordner | Recording folder | dossier d’enregistrement | carpeta de grabaciones | cartella delle registrazioni | Opnamemap | Pasta de gravações | Pasta de gravações | folder nagrań | inspelningsmapp | optagelsesmappe | opptaksmappe | tallennekansio | složka nahrávek | felvételmappa | kayıt klasörü | папка записей | папка записів | 録画フォルダー | 녹화 폴더 | 录制文件夹 | 錄影資料夾 |
+| Sofortaufnahme | Instant recording | enregistrement immédiat | grabación inmediata | registrazione immediata | Directe opname | Gravação instantânea | Gravação imediata | nagranie natychmiastowe | snabbinspelning | straksoptagelse | straksopptak | pikatallennus | okamžitá nahrávka | azonnali felvétel | anlık kayıt | мгновенная запись | миттєвий запис | 即時録画 | 즉시 녹화 | 即时录制 | 立即錄影 |
+| Multicast-Begleiter | Multicast companion | compagnon multicast | complemento de multicast | servizio ausiliario multicast | Multicast-hulpprogramma | auxiliar de multicast | auxiliar de Multicast | moduł pomocniczy Multicast | multicast-hjälpare | multicast-hjælper | multicast-hjelper | multicast-apuri | pomocný modul Multicast | Multicast-kísérő | multicast yardımcısı | помощник Multicast | служба Multicast | Multicastコンパニオン | Multicast 도우미 | Multicast 辅助程序 | Multicast 輔助程式 |
+| Unvollständig | Incomplete | Incomplet | Incompleta | Incompleta | Onvolledig | Incompleta | Incompleta | Niepełne | ofullständig | ufuldstændig | ufullstendig | vajaa | Neúplná | hiányos | eksik | неполная | неповний | 不完全 | 불완전 | 不完整 | 不完整 |
+| Geplant | Scheduled | Programmé | Programada | Programmata | Gepland | Agendada | Agendada | Zaplanowane | schemalagd | planlagt | planlagt | ajastettu | Naplánováno | ütemezett | planlandı | запланирована | запланований | 予約済み | 예약됨 | 已预约 | 已預約 |

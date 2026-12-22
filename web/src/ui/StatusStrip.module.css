@@ -1,5 +1,7 @@
+/* A column is never wider than the strip: at 200 % text a tile of 9rem would run out of a
+   narrow page (design review H-12 of B8/B9). */
 .strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
   gap: var(--sc-space-3);
 }

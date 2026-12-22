@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -32,7 +31,8 @@ import (
 // (CLAUDE.md rule 10). An install that ended rolled back or failed is reported once as the event
 // errors (reportInstall); which one was reported is the setting update_install_reported, not a
 // mark in state.json. While an install runs, the server neither restarts nor takes or restores a
-// backup, and the other way round (installRunning, backups.mu).
+// backup, and the other way round (installRunning, backups.mu). The orders for the multicast
+// companion share the link and the exclusion (update_multicast.go).
 
 // SettingUpdateInstallReported is the finish time (RFC 3339) of the last failed or rolled back
 // install that was sent as the event errors.
@@ -99,6 +99,8 @@ type updaterLink struct {
 	reportMu     sync.Mutex // guards reported and reportLoaded
 	reported     time.Time
 	reportLoaded bool
+
+	companion companionLink // the orders for the multicast companion (update_multicast.go)
 }
 
 // WithUpdater sets the updater companion (config.UpdaterURL, "" = none), its shared folder
@@ -108,13 +110,15 @@ func (s *Service) WithUpdater(url, dir string, failed func(context.Context, mode
 	u := &s.ops.updater
 	u.url, u.dir, u.failed = strings.TrimRight(url, "/"), dir, failed
 	u.client = &http.Client{
-		Timeout: updaterInstallTimeout,
+		Timeout: companionSwitchTimeout, // the longest; every call sets its own
 		// A redirect would carry the token elsewhere; the companion never sends one.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	u.watchEvery = 5 * time.Second
 	u.kick = make(chan struct{}, 1)
 	s.forgetUpdaterProbe() // an answer of another companion counts no more
+	u.companion.probeTimeout, u.companion.probeWait = companionProbeTimeout, companionProbeWait
+	s.forgetCompanionProbe()
 	return s
 }
 
@@ -122,8 +126,9 @@ func (s *Service) WithUpdater(url, dir string, failed func(context.Context, mode
 // reported: model.ErrUpdaterUnavailable without a companion, when it does not answer or refuses
 // the token; model.ErrUpdateRunning while an install runs; *model.UpdateRefusedError when it
 // refused before it changed anything. Like RestartServer it answers model.ErrRestartPending while a
-// restart or restore is scheduled and model.ErrBackupBusy while a backup or restore runs, and it
-// holds that lock until the companion answered. A started install is followed by
+// restart or restore is scheduled, model.ErrBackupBusy while a backup or restore runs and
+// model.ErrCompanionSwitching while an order for the multicast companion runs, and it holds that
+// lock until the companion answered. A started install is followed by
 // WatchUpdateInstall, so a failure while this server keeps running is reported at once.
 func (s *Service) InstallUpdate(ctx context.Context) (model.UpdateInstall, error) {
 	u := &s.ops.updater
@@ -134,11 +139,17 @@ func (s *Service) InstallUpdate(ctx context.Context) (model.UpdateInstall, error
 		return model.UpdateInstall{}, model.ErrRestartPending
 	}
 	if !s.backups.mu.TryLock() {
+		if s.ops.updater.companion.switching.Load() { // SwitchMulticast holds the lock until the companion answered
+			return model.UpdateInstall{}, model.ErrCompanionSwitching
+		}
 		return model.UpdateInstall{}, model.ErrBackupBusy
 	}
 	defer s.backups.mu.Unlock()
 	if s.backups.restartPending.Load() { // scheduled by a restore that held the lock until now
 		return model.UpdateInstall{}, model.ErrRestartPending
+	}
+	if s.companionSwitching(ctx) {
+		return model.UpdateInstall{}, model.ErrCompanionSwitching
 	}
 	u.starting.Store(true)
 	defer u.starting.Store(false)
@@ -152,7 +163,7 @@ func (s *Service) InstallUpdate(ctx context.Context) (model.UpdateInstall, error
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var st updater.State
-	decodeErr := decodeState(resp.Body, &st)
+	decodeErr := decodeAnswer(resp.Body, &st)
 	switch resp.StatusCode {
 	case http.StatusAccepted:
 		select { // WatchUpdateInstall follows the install; one waiting kick is enough
@@ -168,6 +179,9 @@ func (s *Service) InstallUpdate(ctx context.Context) (model.UpdateInstall, error
 		s.log.InfoContext(ctx, "update install started", "from", st.From, "to", st.To, "phase", string(st.Phase))
 		return installOf(st), nil
 	case http.StatusConflict:
+		if s.companionSwitching(ctx) { // an order that began meanwhile
+			return model.UpdateInstall{}, model.ErrCompanionSwitching
+		}
 		return model.UpdateInstall{}, model.ErrUpdateRunning
 	case http.StatusUnprocessableEntity:
 		code := string(st.Code)
@@ -372,7 +386,7 @@ func (s *Service) probeUpdater(ctx context.Context, done chan struct{}) {
 			// a development build); one with other characters, or an answer that does not read, counts
 			// as unknown, like that of a companion before 1.18.0.
 			var st updater.State
-			if err := decodeState(resp.Body, &st); err == nil && updaterLabel.MatchString(st.Updater) {
+			if err := decodeAnswer(resp.Body, &st); err == nil && updaterLabel.MatchString(st.Updater) {
 				ver = st.Updater
 			}
 		} else {
@@ -502,18 +516,6 @@ func (s *Service) reportInstall(ctx context.Context, st updater.State) bool {
 	}
 	s.log.InfoContext(ctx, "failed update install reported", "phase", string(st.Phase), "code", string(st.Code), "to", st.To)
 	return true
-}
-
-// decodeState decodes a State from the companion's answer, at most updater.MaxFileBytes.
-func decodeState(r io.Reader, st *updater.State) error {
-	data, err := io.ReadAll(io.LimitReader(r, updater.MaxFileBytes+1))
-	if err != nil {
-		return err
-	}
-	if len(data) > updater.MaxFileBytes {
-		return updater.ErrTooLarge
-	}
-	return json.Unmarshal(data, st)
 }
 
 func knownPhase(p updater.Phase) bool {

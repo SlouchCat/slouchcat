@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { Button, Icon, VisuallyHidden } from '@/ui';
@@ -59,6 +59,27 @@ interface LiveFrameProps {
   onToggleFullscreen: () => void;
   /** The focus entered the frame: it shows, as the film's controls do on any focus. */
   onFocus: () => void;
+  /**
+   * With a recording folder (concept 32, 14.5): «● Aufnahme» beside «LIVE» while the programme
+   * now records for the account and the profile may see it, and the button «Aufnehmen» (or
+   * «Aufnahme beenden», «Aufnahme öffnen») after the guide. Without them the frame is as it was.
+   */
+  recordingMark?: ReactNode;
+  recordControl?: ReactNode;
+}
+
+/**
+ * The channel's title with «● Aufnahme» beside it, not in it (H-6 of the design review): the
+ * heading names the channel only. Without a mark the title stands alone, as before.
+ */
+function TitleRow({ mark, children }: { mark: ReactNode; children: ReactNode }) {
+  if (!mark) return children;
+  return (
+    <div className={styles.frameTitleRow}>
+      {children}
+      {mark}
+    </div>
+  );
 }
 
 /**
@@ -132,6 +153,8 @@ export function LiveFrame({
   onOpenGuide,
   onToggleFullscreen,
   onFocus,
+  recordingMark,
+  recordControl,
 }: LiveFrameProps) {
   const { t, i18n } = useTranslation();
   const times = useProgrammeTimes();
@@ -210,6 +233,7 @@ export function LiveFrame({
       >
         {!phone && t('liveTv.guide')}
       </Button>
+      {recordControl}
     </>
   );
   const fullscreenButton = (
@@ -273,19 +297,21 @@ export function LiveFrame({
           {channel && <ChannelLogo channel={channel} className={styles.frameLogo} />}
           <div className={styles.frameText}>
             {channel && (
-              <h1 className={styles.frameTitle}>
-                <span className={styles.channelNumber}>{channel.number}</span>
-                <span className={styles.channelName}>{channel.name}</span>
-                {lag !== null ? (
-                  // «−4:12» on screen, «4:12 hinter Live» for screen readers.
-                  <span className={styles.lag}>
-                    <span aria-hidden="true">{t('liveTv.lag', { time: lag })}</span>
-                    <VisuallyHidden>{t('liveTv.behindLive', { time: lag })}</VisuallyHidden>
-                  </span>
-                ) : (
-                  playing && <span className={styles.live}>{t('liveTv.live')}</span>
-                )}
-              </h1>
+              <TitleRow mark={recordingMark}>
+                <h1 className={styles.frameTitle}>
+                  <span className={styles.channelNumber}>{channel.number}</span>
+                  <span className={styles.channelName}>{channel.name}</span>
+                  {lag !== null ? (
+                    // «−4:12» on screen, «4:12 hinter Live» for screen readers.
+                    <span className={styles.lag}>
+                      <span aria-hidden="true">{t('liveTv.lag', { time: lag })}</span>
+                      <VisuallyHidden>{t('liveTv.behindLive', { time: lag })}</VisuallyHidden>
+                    </span>
+                  ) : (
+                    playing && <span className={styles.live}>{t('liveTv.live')}</span>
+                  )}
+                </h1>
+              </TitleRow>
             )}
             {programme && (
               <p className={styles.frameDetail}>

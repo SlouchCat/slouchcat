@@ -19,9 +19,10 @@ import (
 )
 
 const (
-	// service is the compose service of the server; an install never touches another one, the
-	// updater included (ADR 0024 point 13). updaterService is the updater's own, which only a
-	// self-update recreates (ADR 0024 addendum point 2).
+	// service is the compose service of the server; an install recreates it and, when the project
+	// has it, the multicast companion (updater.MulticastService, raiseCompanion), and never touches
+	// another one, the updater included (ADR 0024 point 13). updaterService is the updater's own,
+	// which only a self-update recreates (ADR 0024 addendum point 2).
 	service        = "slouchcat"
 	updaterService = "updater"
 
@@ -50,7 +51,8 @@ var pullPauses = []time.Duration{15 * time.Second, 45 * time.Second}
 // digestRef is the form of the manifest field image: a repository with a sha256 digest.
 var digestRef = regexp.MustCompile(`^[a-z0-9][a-z0-9._/:-]*@(sha256:[0-9a-f]{64})$`)
 
-// Updater runs one install at a time and keeps its state in state.json.
+// Updater runs one install or order for the multicast companion at a time and keeps their states in
+// state.json and multicast.json.
 type Updater struct {
 	cfg    settings
 	docker Docker
@@ -68,8 +70,11 @@ type Updater struct {
 	// check (Watch).
 	pullPauses []time.Duration
 	selfEvery  time.Duration
-	// helperCheck is how long a self-update watches its helper container after the start.
-	helperCheck time.Duration
+	// helperCheck is how long a self-update watches its helper container after the start;
+	// companionHold how long the multicast companion must run steadily after its start.
+	helperCheck, companionHold time.Duration
+	// goneWait is how long a resumed order looks for a server docker says is not there.
+	goneWait time.Duration
 
 	// ctx is the lifetime of the process; an install runs under it, not under its request.
 	ctx context.Context
@@ -77,9 +82,17 @@ type Updater struct {
 	// resumeFrom is the phase (restarting, waiting) of an install recover found interrupted
 	// after its restart; Resume waits for it in the background.
 	resumeFrom updater.Phase
+	// resumeOrder is set when recoverCompanion found an order interrupted; Resume ends it in the
+	// background.
+	resumeOrder bool
+
+	// view answers GET /multicast (companionStatus).
+	view companionView
 
 	mu    sync.Mutex
 	state updater.State
+	// companion is the last order for the multicast companion (multicast.json).
+	companion updater.CompanionOrder
 	// selfBusy is set while a self-update runs its steps, selfHold until when /install stays busy
 	// after the helper started (it recreates this container). An install and a self-update never
 	// overlap.
@@ -120,9 +133,10 @@ func (u *Updater) State() updater.State {
 // statePath is <deploy>/updater/state.json.
 func (u *Updater) statePath() string { return filepath.Join(u.cfg.dir(), updater.StateFile) }
 
-// busy reports whether an install or a self-update runs; u.mu is held.
+// busy reports whether an install, an order for the multicast companion or a self-update runs;
+// u.mu is held.
 func (u *Updater) busy() bool {
-	return u.state.Phase.Running() || u.selfBusy || u.now().Before(u.selfHold)
+	return u.state.Phase.Running() || u.companion.Phase.Running() || u.selfBusy || u.now().Before(u.selfHold)
 }
 
 // set makes s the current state and writes it to state.json.
@@ -144,7 +158,7 @@ func (u *Updater) persist(s updater.State) {
 
 // Start begins an install. It runs the checks first and answers with the status code of the
 // HTTP response: 202 and the new state when the install runs, 409 while one runs already (or a
-// self-update), 422
+// self-update or an order for the multicast companion), 422
 // with a failed state (not written to state.json) when a check refused it.
 func (u *Updater) Start() (updater.State, int) {
 	if u.helperRunning() { // a self-update helper is recreating the updater
@@ -357,12 +371,7 @@ func (u *Updater) project(c Container) (Project, *refusal) { return u.projectOf(
 // projectOf reads the compose labels of the container name and checks that every file lies
 // inside the deploy folder (ADR 0024 points 5 and 6).
 func (u *Updater) projectOf(c Container, name string) (Project, *refusal) {
-	p := Project{Name: c.Labels[labelProject], WorkingDir: c.Labels[labelWorkingDir]}
-	for f := range strings.SplitSeq(c.Labels[labelConfigFiles], ",") {
-		if f = strings.TrimSpace(f); f != "" {
-			p.ConfigFiles = append(p.ConfigFiles, f)
-		}
-	}
+	p := Project{Name: c.Labels[labelProject], WorkingDir: c.Labels[labelWorkingDir], ConfigFiles: configFiles(c)}
 	if p.Name == "" || p.WorkingDir == "" || len(p.ConfigFiles) == 0 {
 		return Project{}, refuse(updater.CodeNoComposeLabels, "container %s was not started by docker compose", name)
 	}
@@ -376,14 +385,33 @@ func (u *Updater) projectOf(c Container, name string) (Project, *refusal) {
 		// label then.
 		p.EnvFiles = []string{filepath.Join(p.WorkingDir, ".env")}
 	}
-	// The working folder counts too: relative paths of the compose files (./config, ./cache)
-	// resolve against it, and only the deploy folder is mounted at the host's path.
-	for _, f := range append(append([]string{p.WorkingDir}, p.ConfigFiles...), p.EnvFiles...) {
-		if !inside(u.cfg.deployDir, f) {
-			return Project{}, refuse(updater.CodeOutsideDeployDir, "%s lies outside SLOUCHCAT_DEPLOY_DIR %s", f, u.cfg.deployDir)
-		}
+	if r := u.insideDeploy(p); r != nil {
+		return Project{}, r
 	}
 	return p, nil
+}
+
+// configFiles returns the compose files the labels of c name.
+func configFiles(c Container) []string {
+	var files []string
+	for f := range strings.SplitSeq(c.Labels[labelConfigFiles], ",") {
+		if f = strings.TrimSpace(f); f != "" {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
+// insideDeploy refuses a project with a file outside the deploy folder. The working folder counts
+// too: relative paths of the compose files (./config, ./cache) resolve against it, and only the
+// deploy folder is mounted at the host's path.
+func (u *Updater) insideDeploy(p Project) *refusal {
+	for _, f := range append(append([]string{p.WorkingDir}, p.ConfigFiles...), p.EnvFiles...) {
+		if !inside(u.cfg.deployDir, f) {
+			return refuse(updater.CodeOutsideDeployDir, "%s lies outside SLOUCHCAT_DEPLOY_DIR %s", f, u.cfg.deployDir)
+		}
+	}
+	return nil
 }
 
 // run carries an accepted install through; s is its state in the phase backing_up.
@@ -500,6 +528,7 @@ func (u *Updater) run(p plan, s updater.State) {
 		if end == waitOK {
 			s.Migrated = rec.Migrated()
 			s.Backup = rec.Backup
+			note = withNote(note, u.raiseCompanion(p.project))
 			finish(updater.PhaseDone, "", "")
 			u.afterDone(p.from)
 			return

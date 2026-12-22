@@ -217,7 +217,10 @@ fun AppShell(
                 ) {
                     CompositionLocalProvider(LocalShell provides chrome) { content() }
                     if (snackbar != null) {
-                        SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+                        // In the frame the page already ends above the system's bar, the app's bar or the small player;
+                        // on a full-screen page nothing has kept clear of the system's bars yet.
+                        val clear = if (framed) Modifier else Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).then(clear).padding(16.dp))
                     }
                 }
                 if (framed && !wide && accessory != null) {
@@ -283,7 +286,7 @@ private fun SectionLabel(text: String) {
 
 /** The text a screen reader says for a badge, and what the badge shows. */
 @Composable
-private fun badgeText(badge: ShellBadge?): Pair<String, String>? = when (badge) {
+internal fun badgeText(badge: ShellBadge?): Pair<String, String>? = when (badge) {
     null -> null
     ShellBadge.Dot -> stringResource(R.string.app_shell_badgeDot) to ""
     is ShellBadge.Count -> pluralStringResource(R.plurals.app_shell_badge, badge.count, badge.count) to
@@ -293,7 +296,7 @@ private fun badgeText(badge: ShellBadge?): Pair<String, String>? = when (badge) 
 private const val MAX_BADGE = 99
 
 @Composable
-private fun BadgeMark(shown: String, modifier: Modifier = Modifier) {
+internal fun BadgeMark(shown: String, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     if (shown.isEmpty()) {
         Box(modifier.size(8.dp).clip(CircleShape).background(c.accent))
@@ -314,7 +317,7 @@ private fun BadgeMark(shown: String, modifier: Modifier = Modifier) {
 
 /** `.dn` and `.rn`: a row of the side column or the menu; marked with the accent, as the mockup does. */
 @Composable
-private fun NavRow(
+internal fun NavRow(
     label: String,
     icon: SlouchcatIcon,
     selected: Boolean,
@@ -399,56 +402,11 @@ private fun SideColumn(
     }
 }
 
-/** The bottom bar of the phone (`#tabs`): icon in a pill, label under it; the marked one in the accent. */
+/** The bottom bar of the phone (`#tabs`): the targets of the frame in the shared [TabBar]. */
 @Composable
 private fun BottomBar(frame: ShellFrame, onTarget: (TopDestination) -> Unit) {
-    val c = SlouchcatTheme.colors
-    Column(Modifier.fillMaxWidth().background(c.elev)) {
-        HorizontalDivider(color = c.line)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(vertical = 8.dp),
-        ) {
-            for (target in frame.targets) {
-                val selected = target.key == frame.selectedTarget
-                val label = stringResource(target.label)
-                val said = badgeText(frame.badges[target.key])
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 56.dp)
-                        .clickable(role = Role.Tab, onClick = { onTarget(target) })
-                        .clearAndSetSemantics {
-                            contentDescription = if (said != null) "$label, ${said.first}" else label
-                            role = Role.Tab
-                            this.selected = selected
-                            onClick { onTarget(target); true }
-                        },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box {
-                        Box(
-                            Modifier
-                                .size(width = 64.dp, height = 32.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) c.accent else c.elev),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            SlouchcatIconImage(target.icon, contentDescription = null, size = 22.dp, tint = if (selected) c.onAccent else c.tx2)
-                        }
-                        if (said != null) BadgeMark(said.second, Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = 2.dp))
-                    }
-                    Text(
-                        label,
-                        style = SlouchcatType.caption.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal),
-                        color = if (selected) c.tx else c.tx2,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
+    val items = frame.targets.map { target ->
+        TabBarItem(key = target.key, label = stringResource(target.label), icon = target.icon, selected = target.key == frame.selectedTarget, badge = frame.badges[target.key])
     }
+    TabBar(items) { key -> frame.targets.firstOrNull { it.key == key }?.let(onTarget) }
 }

@@ -1,5 +1,6 @@
 package com.slouchcat.app.mobile.player
 
+import com.slouchcat.core.browse.recordings.recordingTitle
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.SystemClock
@@ -9,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -28,8 +30,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -45,10 +49,18 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.slouchcat.app.mobile.AppGraph
 import com.slouchcat.app.mobile.browse.PlayerRoute
+import com.slouchcat.app.mobile.browse.RecordingPlayerRoute
+import com.slouchcat.app.mobile.recordings.clockTime
 import com.slouchcat.app.mobile.shell.AppScope
 import com.slouchcat.app.mobile.shell.Feature
+import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.browse.recordings.RecordingViewModel
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.media.LoadError
+import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.ServerImages
+import com.slouchcat.core.media.data.RecordingsRepository
+import com.slouchcat.core.player.ApiLiveRecordingCalls
 import com.slouchcat.core.player.ApiPlaybackServer
 import com.slouchcat.core.player.CapabilityRules
 import com.slouchcat.core.player.DataStoreDeviceSettingsStore
@@ -56,12 +68,15 @@ import com.slouchcat.core.player.DeviceFacts
 import com.slouchcat.core.player.DeviceFactsReader
 import com.slouchcat.core.player.DeviceSettingsStore
 import com.slouchcat.core.player.DeviceType
+import com.slouchcat.core.player.LiveRecordingCalls
 import com.slouchcat.core.player.Media3Engine
 import com.slouchcat.core.player.MeteredNetwork
 import com.slouchcat.core.player.PlaybackServer
 import com.slouchcat.core.player.PlayerEngine
+import com.slouchcat.core.player.RecordingLoading
 import com.slouchcat.core.player.TrickplayTile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -83,8 +98,12 @@ class PlayerFeature(
     private val facts: (Context, DeviceType) -> DeviceFacts = { context, type -> DeviceFactsReader(context).read(type) },
     /** Where the facts are read (`MediaCodecList` takes a moment); tests stay on the main thread. */
     private val background: CoroutineContext = Dispatchers.Default,
+    /** The engine of a recording's playback, with the server's loading rule (B5); never the one of the library. */
+    private val recordingEngine: (Context, AppGraph, RecordingLoading) -> PlayerEngine = { context, graph, loading -> Media3Engine(context, graph.http, recording = loading) },
+    private val recordingCalls: (AppGraph) -> LiveRecordingCalls = { graph -> ApiLiveRecordingCalls(graph.api, graph.http) { graph.session.server } },
+    private val recordings: (AppGraph) -> RecordingsRepository = { graph -> graph.media.recordings },
 ) : Feature {
-    override val fullScreen = setOf(PlayerRoute::class)
+    override val fullScreen = setOf(PlayerRoute::class, RecordingPlayerRoute::class)
 
     override fun NavGraphBuilder.register(app: AppScope) {
         val graph = app.graph
@@ -92,6 +111,91 @@ class PlayerFeature(
             val route = entry.toRoute<PlayerRoute>()
             PlayerPage(app, route.itemId, route.startAtMs.takeIf { it >= 0 }, route.fromStart) { server(graph) }
         }
+        composable<RecordingPlayerRoute> { entry ->
+            val route = entry.toRoute<RecordingPlayerRoute>()
+            RecordingPlayerPage(app, route.id, route.fromStart)
+        }
+    }
+
+    /**
+     * The playback of a TV recording (concept 32, 11 and 14.5; B5, web `RecordingPlayerPage`): the
+     * player of the library with the source «Aufnahme». The recording is read for its title and its
+     * state, again every [RUNNING_REFRESH_MS] while it records (its end stops the growing timeline,
+     * the playback goes on); the playback starts once, when its title is there, through the starter.
+     * A running one shows «Laufende Aufnahme», when it ends, the sentence and «Zum aufgezeichneten
+     * Ende» and plays at 1.0. Whether the profile may play it is the server's answer (rule 12).
+     */
+    @Composable
+    private fun RecordingPlayerPage(app: AppScope, recordingId: String, fromStart: Boolean) {
+        val graph = app.graph
+        val context = LocalContext.current.applicationContext
+        val tablet = LocalConfiguration.current.smallestScreenWidthDp >= TABLET_DP
+        val repository = remember(graph) { recordings(graph) }
+        val reading = viewModel(key = "$RECORDING_READING-$recordingId") { RecordingViewModel(graph.session, repository, recordingId) }
+        val vm = viewModel(key = "$RECORDING_PLAYER-$recordingId") {
+            graph.stopSound()
+            val store = settings(context)
+            RecordingPlayerViewModel(
+                calls = recordingCalls(graph),
+                engine = { loading -> recordingEngine(context, graph, loading) },
+                capabilities = { narrowing ->
+                    withContext(background) {
+                        CapabilityRules.build(facts(context, if (tablet) DeviceType.Tablet else DeviceType.Phone), store.settings.first().audio, narrowing)
+                    }
+                },
+                settings = store.settings,
+                metered = MeteredNetwork.of(context),
+                finalScope = graph.scope,
+                clock = SystemClock::elapsedRealtime,
+                saved = createSavedStateHandle(),
+            )
+        }
+        vm.leave = app.navigator::back
+        val read by reading.state.collectAsStateWithLifecycle()
+        val state by vm.state.collectAsStateWithLifecycle()
+        val refusal by vm.server.refusal.collectAsStateWithLifecycle()
+        val ended by vm.server.ended.collectAsStateWithLifecycle()
+        val playback by vm.server.playback.collectAsStateWithLifecycle()
+        val recording = (read.recording as? Loadable.Ready)?.value
+        val title = recording?.let { recordingTitle(it) }
+        // Once per recording, when its title is there: a new reading does not start again (W-2).
+        LaunchedEffect(recordingId, title != null) {
+            if (title != null) vm.open(recordingId, title, fromStart)
+        }
+        LaunchedEffect(recording) { recording?.let(vm::recordingRead) }
+        // Gone while it plays (404 of a new reading): the picture says so, the sound stops (H-4).
+        val gone = (read.recording as? Loadable.Failed)?.error == LoadError.NotFound
+        LaunchedEffect(gone) { if (gone) vm.onGone() }
+        val recordsNow = recording?.state == LiveRecordingState.LiveRecordingStateRecording
+        // A passing failure of a reading keeps the last one (W-2, in the shared view model); in the
+        // background the page reads nothing (H-1).
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(recordsNow, lifecycle) {
+            if (!recordsNow) return@LaunchedEffect
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(RUNNING_REFRESH_MS)
+                    reading.onResume()
+                }
+            }
+        }
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
+        PlayerWindow(phone = !tablet, playing = state.playing)
+        val media3 = vm.engine as? Media3Engine
+        val running = playback?.growing == true && recordsNow
+        PlayerScreen(
+            state = state,
+            events = vm,
+            surface = { if (media3 != null) VideoSurface(media3) },
+            recording = RecordingChrome(
+                running = running,
+                endsAt = recording?.windowEnd?.let { clockTime(it) },
+                problem = recordingProblem(read.recording, state, refusal, ended, onRetryReading = reading::retry),
+                toEndMs = toEndMs(running, state.positionMs, state.durationMs, playback?.availableMs),
+                recordedUntil = recording?.takeIf { running }?.let { clockTime(recordedUntil(it, state.durationMs, playback?.availableMs)) },
+            ),
+        )
     }
 
     /**
@@ -144,6 +248,11 @@ class PlayerFeature(
 
     private companion object {
         const val TABLET_DP = 600
+        const val RECORDING_PLAYER = "recording-player"
+        const val RECORDING_READING = "recording-player-reading"
+
+        /** While the recording runs the page reads it this often (web `RUNNING_REFRESH_MS`). */
+        const val RUNNING_REFRESH_MS = 30_000L
     }
 }
 

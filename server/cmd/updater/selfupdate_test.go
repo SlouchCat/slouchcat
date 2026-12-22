@@ -91,6 +91,8 @@ func TestSelfUpdateConditions(t *testing.T) {
 		setup func(h *harness)
 	}{
 		{"dev build", func(h *harness) { h.u.version = "dev" }},
+		{"branch build", func(h *harness) { h.u.version = branchVersion }},
+		{"server is a branch build", func(h *harness) { h.fake.c.Labels[labelVersion] = branchVersion }},
 		{"same version", func(h *harness) { h.u.version = "1.18.0" }},
 		{"newer updater", func(h *harness) { h.u.version = "1.19.0" }},
 		{"server older", func(h *harness) { h.fake.c.Labels[labelVersion] = "1.17.0" }},

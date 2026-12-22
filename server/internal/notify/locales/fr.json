@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} souhaite cette série. Elle attend l’approbation dans Seerr.",
   "device_linked_subject": "Nouvel appareil connecté",
   "device_linked_body": "Le {{time}}, un {{kind}} a été connecté à votre compte. L’appareil s’appelle « {{name}} » ({{system}}) ; ces informations proviennent de l’appareil lui-même. Si ce n’était pas vous, déconnectez l’appareil dans « Mes appareils » et changez votre mot de passe.",
-  "device_kind_tv": "téléviseur"
+  "device_kind_tv": "téléviseur",
+  "recording_failed_subject": "Échec de l’enregistrement",
+  "recording_failed_body": "Un enregistrement a échoué. Détails sous TV › Enregistrements.",
+  "recording_incomplete_subject": "Enregistrement incomplet",
+  "recording_incomplete_body": "Un enregistrement est incomplet. Détails sous TV › Enregistrements.",
+  "recording_storage_subject": "Erreur : enregistrements",
+  "recording_storage_storage_unavailable": "Le dossier d’enregistrement n’est pas disponible. Les enregistrements attendent ou échouent jusqu’à ce qu’il soit de nouveau prêt.",
+  "recording_storage_disk_full": "Le disque du dossier d’enregistrement est plein. Les enregistrements attendent ou restent incomplets.",
+  "recording_storage_write_error": "L’écriture d’un enregistrement a échoué."
 }

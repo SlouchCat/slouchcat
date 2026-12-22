@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,6 +55,7 @@ import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvMenuItem
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.browse.recordings.rowMark
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveNowNext
@@ -67,6 +70,9 @@ object LiveTvListKeys {
     const val GROUPS = "livetv-groups"
 
     const val AUDIO = "livetv-list-audio"
+
+    /** «Aufnehmen» in the head of the list over the picture (concept 32, E-M20). */
+    const val RECORD = "livetv-list-record"
 
     fun row(channelId: Long) = "livetv-row-$channelId"
 
@@ -89,8 +95,10 @@ object LiveTvListKeys {
  * the line, Guide as well, OK watches the channel, OK held sets or takes away the star of the line
  * (a screen reader names it as an action), digits jump to the number, Back closes the list. The
  * star shows at the end of the line. When the stream carries more than one sound track, «Tonspur»
- * above the groups opens their menu ([onAudio]). The focus stays inside.
+ * above the groups opens their menu ([onAudio]); with recordings «Aufnehmen» beside it acts for the
+ * channel that plays ([recordings], concept 32 E-M20). The focus stays inside.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChannelListPanel(
     ui: LiveTvUi,
@@ -100,6 +108,7 @@ fun ChannelListPanel(
     onGuide: (channelId: Long?) -> Unit,
     onAudio: () -> Unit,
     onClose: () -> Unit,
+    recordings: PictureRecordings? = null,
 ) {
     val c = SlouchcatTheme.colors
     if (ui.list !is ChannelList.Ready) return
@@ -143,7 +152,7 @@ fun ChannelListPanel(
                     val digit = DIGITS[event.key]
                     when {
                         event.key == Key.Guide -> {
-                            onGuide(shown.getOrNull(focused)?.id ?: ui.channel?.id)
+                            if (event.nativeKeyEvent.repeatCount == 0) onGuide(shown.getOrNull(focused)?.id ?: ui.channel?.id)
                             true
                         }
                         digit != null -> {
@@ -178,8 +187,16 @@ fun ChannelListPanel(
                 .padding(start = TvDimens.safeX, end = TvDimens.Menu.PadStart, top = TvDimens.safeY, bottom = TvDimens.safeY),
             verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.TitleGap),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
-                Text(title, style = TvType.h2, modifier = Modifier.weight(1f).semantics { heading() })
+            Text(title, style = TvType.h2, modifier = Modifier.semantics { heading() })
+            // The buttons of the head in a row of their own below the title, as in the mockup: the
+            // sentence of «Aufnehmen» names the channel and does not fit beside it (W-5 of the
+            // design review of 7c); two that do not fit side by side stand one below the other.
+            val playing = ui.channel
+            val record = playing?.let { recordings?.action?.invoke(it) }
+            if (ui.audio.size > 1 || recordings != null && playing != null && record != null) FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(TvDimens.s),
+                verticalArrangement = Arrangement.spacedBy(TvDimens.s),
+            ) {
                 if (ui.audio.size > 1) {
                     TvButton(
                         stringResource(R.string.liveTv_audioTrack),
@@ -188,6 +205,18 @@ fun ChannelListPanel(
                         kind = TvButtonKind.Ghost,
                         small = true,
                         modifier = Modifier.testTag(LiveTvListKeys.AUDIO),
+                    )
+                }
+                if (recordings != null && playing != null && record != null) {
+                    // It names the channel that plays: the list shows others.
+                    TvButton(
+                        recordings.label(playing),
+                        onClick = record,
+                        // The sign as on the line (H-6 of the review of C4 to C6).
+                        icon = recordIcon(rowMark(playing.now)),
+                        kind = TvButtonKind.Ghost,
+                        small = true,
+                        modifier = Modifier.testTag(LiveTvListKeys.RECORD),
                     )
                 }
             }

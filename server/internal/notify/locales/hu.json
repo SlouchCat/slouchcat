@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} kéri a sorozatot. A Seerrben jóváhagyásra vár.",
   "device_linked_subject": "Új eszköz csatlakoztatva",
   "device_linked_body": "{{time}} időpontban egy {{kind}} csatlakozott a fiókjához. Az eszköz saját megadása szerint „{{name}}” ({{system}}); ezek az adatok magától az eszköztől származnak. Ha nem ismeri fel ezt a csatlakozást, jelentkeztesse ki az eszközt az „Eszközeim” oldalon, és változtassa meg a jelszavát.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "recording_failed_subject": "A felvétel nem sikerült",
+  "recording_failed_body": "Egy felvétel nem sikerült. Részletek: TV › Felvételek.",
+  "recording_incomplete_subject": "Hiányos felvétel",
+  "recording_incomplete_body": "Egy felvétel hiányos. Részletek: TV › Felvételek.",
+  "recording_storage_subject": "Hiba: felvételek",
+  "recording_storage_storage_unavailable": "A felvételmappa nem érhető el. A felvételek várakoznak vagy meghiúsulnak, amíg a mappa újra használható nem lesz.",
+  "recording_storage_disk_full": "A felvételmappa lemeze megtelt. A felvételek várakoznak vagy hiányosan érnek véget.",
+  "recording_storage_write_error": "Egy felvétel írása nem sikerült."
 }

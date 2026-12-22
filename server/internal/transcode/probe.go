@@ -82,6 +82,22 @@ type Stream struct {
 	// SAR is the sample aspect ratio of a video stream as ffprobe reports it ("32:27"; empty when
 	// unknown and in probes stored before contract 1.23.0); see SampleAspect.
 	SAR string `json:"sar,omitempty"`
+	// PID and FieldOrder are set by the probe of a recording only (ProbeRecording, concept 32
+	// section 11.6): the stream's PID in the transport stream and ffprobe's field order ("tt",
+	// "bb", "tb", "bt" for interlaced pictures, "progressive"). 0 and "" elsewhere and in probes
+	// of recordings stored before package 5c.
+	PID        int    `json:"pid,omitempty"`
+	FieldOrder string `json:"fieldOrder,omitempty"`
+	// Interlaced is set by the probe of a recording when the SPS of its H.264 picture allows
+	// interlaced pictures (frame_mbs_only_flag 0), read as the live reception reads it
+	// (ts.Checker.Interlaced); the picture counts as interlaced when this or FieldOrder says so.
+	Interlaced bool `json:"interlaced,omitempty"`
+}
+
+// InterlacedPicture reports whether a recording's picture counts as interlaced: ffprobe's field
+// order ("tt", "bb", "tb", "bt") or the SPS (Interlaced), the stricter of the two.
+func (s Stream) InterlacedPicture() bool {
+	return interlaced(s.FieldOrder) || s.Interlaced
 }
 
 // HDR formats of HDRFormat.

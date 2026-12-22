@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} si přeje tento seriál. V Seerr čeká na schválení.",
   "device_linked_subject": "Připojeno nové zařízení",
   "device_linked_body": "Dne {{time}} byla k vašemu účtu připojena {{kind}}. Zařízení se představuje jako „{{name}}“ ({{system}}); tyto údaje pocházejí přímo ze zařízení. Pokud jste to nebyli vy, odhlaste zařízení v části „Moje zařízení“ a změňte si heslo.",
-  "device_kind_tv": "televize"
+  "device_kind_tv": "televize",
+  "recording_failed_subject": "Nahrávání selhalo",
+  "recording_failed_body": "Nahrávání se nezdařilo. Podrobnosti v: TV › Nahrávky.",
+  "recording_incomplete_subject": "Neúplná nahrávka",
+  "recording_incomplete_body": "Nahrávka je neúplná. Podrobnosti v: TV › Nahrávky.",
+  "recording_storage_subject": "Chyba: nahrávky",
+  "recording_storage_storage_unavailable": "Složka nahrávek není dostupná. Nahrávky budou čekat nebo selžou, dokud nebude znovu připravena.",
+  "recording_storage_disk_full": "Disk se složkou nahrávek je plný. Nahrávky budou čekat nebo skončí neúplné.",
+  "recording_storage_write_error": "Při zápisu nahrávky došlo k chybě."
 }

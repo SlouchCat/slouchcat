@@ -62,6 +62,12 @@ interface ButtonProps
     ButtonLook {
   onPress?: () => void;
   isDisabled?: boolean;
+  /**
+   * Its action is on its way: the button looks disabled and ignores a press, but keeps its focus
+   * (a dialog returns the focus to it; `disabled` would drop it to the page). Read as
+   * `aria-disabled`.
+   */
+  isWaiting?: boolean;
   /** Reachable by pointer only (paging buttons whose content arrow keys already reach). */
   excludeFromTabOrder?: boolean;
   children?: ReactNode;
@@ -78,6 +84,7 @@ export function Button({
   overlay,
   onPress,
   isDisabled,
+  isWaiting,
   excludeFromTabOrder,
   type = 'button',
   children,
@@ -91,8 +98,9 @@ export function Button({
       className={buttonClass({ variant, size, iconOnly, block, overlay })}
       disabled={isDisabled}
       tabIndex={excludeFromTabOrder ? -1 : undefined}
-      onClick={onPress}
+      onClick={isWaiting ? undefined : onPress}
       {...rest}
+      {...(isWaiting ? { 'aria-disabled': true, 'data-waiting': '' } : {})}
     >
       <ButtonContent icon={icon}>{children}</ButtonContent>
     </button>

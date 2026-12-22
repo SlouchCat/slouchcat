@@ -95,9 +95,43 @@ data object RadioRoute
 @Serializable
 data object RadioListenRoute
 
-/** «Fernsehen» (concept 31, package 1): the first channel in full screen, without the rail. */
+/**
+ * «Fernsehen» (concept 32, E-M2 and E-M17): the channel list with the recordings, in the frame of
+ * the shell. [guide]: the page opens with the programme guide over it (the way from «Aufnahmen»,
+ * W-7 of the design review of 7c); Back closes the guide, then leaves the page.
+ */
 @Serializable
-data object LiveTvRoute
+data class LiveTvRoute(val guide: Boolean = false)
+
+/** The live picture of «Fernsehen» (concept 31, package 1; E-M17): full screen, without the rail; always above [LiveTvRoute]. */
+@Serializable
+data object LiveTvPictureRoute
+
+/** «Aufnahmen» (concept 32, E-M15): the recordings of the account in rows, a rail entry after «Fernsehen». */
+@Serializable
+data object RecordingsRoute
+
+/**
+ * The details of one recording (concept 32, 14.4 and 14.9; mockup `#tv/folge`, `#tv/ersatzkarte`):
+ * a film, a programme or one episode of a series, with every action as a button (E-M21).
+ */
+@Serializable
+data class RecordingRoute(val id: String)
+
+/** A recorded series (concept 32, 14.4; mockup `#tv/serie`): its episodes, each with its menu (E-M6, E-M21). */
+@Serializable
+data class RecordingSeriesRoute(val key: String)
+
+/**
+ * «Metadaten korrigieren» of one recording or one episode (concept 32, 14.6 and 14.9; E-M6, E-M7;
+ * mockup `#tv/korrektur`): a page of its own with the typing of the search, in the frame of the shell.
+ */
+@Serializable
+data class RecordingMatchRoute(val id: String)
+
+/** The playback of a TV recording (concept 32, 14.5; mockup `#tv/player-laufend`): [fromStart] at its start, else where the server resumes. */
+@Serializable
+data class RecordingPlayerRoute(val id: String, val fromStart: Boolean = false)
 
 /**
  * Where «Abspielen» of a title leads (stage 4): an audiobook or an episode to the audio player, a

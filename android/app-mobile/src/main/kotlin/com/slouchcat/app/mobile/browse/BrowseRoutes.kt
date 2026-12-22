@@ -125,6 +125,32 @@ data object RadioRoute
 @Serializable
 data object LiveTvRoute
 
+/** «Fernsehen» with the programme guide open: the target «Programm» of the bar of «Fernsehen» (concept 32, 14.8). */
+@Serializable
+data object LiveTvGuideRoute
+
+/**
+ * The page «Aufnahmen» (concept 32, 14.4 and 14.8) at [tab] (`library`, `running`, `upcoming`,
+ * `rules`; `null` the first one).
+ */
+@Serializable
+data class RecordingsRoute(val tab: String? = null)
+
+/** The details of the recording [id] (concept 32, 14.4 and 14.8): in the frame of «Fernsehen», «Aufnahmen» chosen. */
+@Serializable
+data class RecordingRoute(val id: String)
+
+/** The recorded series [key] (`LiveRecording.seriesKey`, concept 32, 14.4 and 14.8). */
+@Serializable
+data class RecordingSeriesRoute(val key: String)
+
+/**
+ * The playback of the recording [id] in the player (concept 32, 11 and 14.5; B5): where the server
+ * resumes, or from the start ([fromStart], «Von Beginn ansehen»).
+ */
+@Serializable
+data class RecordingPlayerRoute(val id: String, val fromStart: Boolean = false)
+
 /** The route that plays [itemId]: the audio player for audiobooks and podcast episodes, the video player else. */
 fun playRoute(itemId: String, kind: ItemKind?, startAtMs: Long = PlayerRoute.NO_POSITION, fromStart: Boolean = false): Any =
     if (kind != null && isAudio(kind)) ListenRoute(itemId, startAtMs, fromStart) else PlayerRoute(itemId, startAtMs, fromStart)

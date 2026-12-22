@@ -9,22 +9,24 @@ import (
 )
 
 type Account struct {
-	ID             int64
-	Email          string
-	PasswordHash   string
-	Role           string
-	IsOwner        int64
-	CreatedAt      int64
-	UpdatedAt      int64
-	MaxRating      int64
-	AllLibraries   int64
-	InvitedBy      sql.NullInt64
-	LastSeenAt     sql.NullInt64
-	MaxBitrateKbps sql.NullInt64
-	MaxHeight      sql.NullInt64
-	MaxStreams     sql.NullInt64
-	CanRequest     int64
-	LiveTv         int64
+	ID               int64
+	Email            string
+	PasswordHash     string
+	Role             string
+	IsOwner          int64
+	CreatedAt        int64
+	UpdatedAt        int64
+	MaxRating        int64
+	AllLibraries     int64
+	InvitedBy        sql.NullInt64
+	LastSeenAt       sql.NullInt64
+	MaxBitrateKbps   sql.NullInt64
+	MaxHeight        sql.NullInt64
+	MaxStreams       sql.NullInt64
+	CanRequest       int64
+	LiveTv           int64
+	RecordingKey     sql.NullString
+	RecordingQuotaGb sql.NullInt64
 }
 
 type AccountChannel struct {
@@ -633,6 +635,12 @@ type LiveProgramme struct {
 	Title        string
 	Subtitle     sql.NullString
 	Description  sql.NullString
+	Season       sql.NullInt64
+	Episode      sql.NullInt64
+	EpisodeID    sql.NullString
+	SeriesID     sql.NullString
+	Categories   sql.NullString
+	Year         sql.NullInt64
 }
 
 type LiveSource struct {
@@ -759,15 +767,16 @@ type MyMedium struct {
 }
 
 type Notification struct {
-	ID        int64
-	ProfileID int64
-	Kind      string
-	ItemID    sql.NullString
-	ParentID  sql.NullString
-	WishID    sql.NullInt64
-	DedupeKey string
-	CreatedAt int64
-	ReadAt    sql.NullInt64
+	ID          int64
+	ProfileID   int64
+	Kind        string
+	ItemID      sql.NullString
+	ParentID    sql.NullString
+	WishID      sql.NullInt64
+	DedupeKey   string
+	CreatedAt   int64
+	ReadAt      sql.NullInt64
+	RecordingID sql.NullInt64
 }
 
 type PairingVoucher struct {
@@ -1135,6 +1144,146 @@ type RadioTrack struct {
 	ExpiresAt int64
 }
 
+type Recording struct {
+	ID              int64
+	PublicID        string
+	AccountID       int64
+	ProfileID       sql.NullInt64
+	RuleID          sql.NullInt64
+	Kind            string
+	SandboxOrigin   int64
+	StoreID         sql.NullString
+	RelPath         sql.NullString
+	ChannelID       sql.NullInt64
+	ChannelName     string
+	ChannelNumber   sql.NullInt64
+	HomeOnly        int64
+	EpgSourceID     sql.NullInt64
+	EpgChannelID    sql.NullString
+	ProgrammeStart  sql.NullInt64
+	ProgrammeEnd    sql.NullInt64
+	Title           sql.NullString
+	Subtitle        sql.NullString
+	Description     sql.NullString
+	Season          sql.NullInt64
+	Episode         sql.NullInt64
+	EpisodeID       sql.NullString
+	SeriesID        sql.NullString
+	Categories      sql.NullString
+	Year            sql.NullInt64
+	SeriesKey       sql.NullString
+	AirStart        int64
+	AirEnd          int64
+	WindowStart     int64
+	WindowEnd       int64
+	State           string
+	Reason          sql.NullString
+	CancelledMarker int64
+	ProgrammeLost   int64
+	StartedAt       sql.NullInt64
+	EndedAt         sql.NullInt64
+	Bytes           int64
+	DurationMs      int64
+	Seams           int64
+	MissingMs       int64
+	WholeProgramme  int64
+	Probe           sql.NullString
+	FileMissing     int64
+	Deleting        int64
+	AgeRating       sql.NullInt64
+	CreatedAt       int64
+	UpdatedAt       int64
+}
+
+type RecordingDeletion struct {
+	ID            int64
+	Kind          string
+	StoreID       string
+	RelPath       string
+	SandboxOrigin int64
+	CreatedAt     int64
+}
+
+type RecordingHistory struct {
+	ID          int64
+	AccountID   int64
+	RecordingID sql.NullInt64
+	ChannelID   sql.NullInt64
+	ChannelName string
+	Kind        string
+	Outcome     sql.NullString
+	Reason      sql.NullString
+	StartedAt   sql.NullInt64
+	EndedAt     sql.NullInt64
+	DurationMs  int64
+	Bytes       int64
+	PlayedMs    int64
+	DeletedAt   sql.NullInt64
+	CreatedAt   int64
+	UpdatedAt   int64
+}
+
+type RecordingImage struct {
+	RecordingID int64
+	Kind        string
+	Source      string
+}
+
+type RecordingMetum struct {
+	RecordingID    int64
+	Match          string
+	Media          sql.NullString
+	TmdbID         sql.NullInt64
+	TvdbID         sql.NullInt64
+	ImdbID         sql.NullString
+	OriginalTitle  sql.NullString
+	Year           sql.NullInt64
+	Texts          string
+	Genres         string
+	CastNames      string
+	Certifications string
+	Season         sql.NullInt64
+	Episode        sql.NullInt64
+	EpisodeTexts   string
+	TriedAt        sql.NullInt64
+	UpdatedAt      int64
+}
+
+type RecordingProgress struct {
+	ProfileID   int64
+	RecordingID int64
+	PositionMs  int64
+	DurationMs  int64
+	Completed   int64
+	WatchedAt   sql.NullInt64
+	UpdatedAt   int64
+}
+
+type RecordingRule struct {
+	ID            int64
+	PublicID      string
+	AccountID     int64
+	ProfileID     sql.NullInt64
+	SandboxOrigin int64
+	ChannelID     sql.NullInt64
+	ChannelName   string
+	HomeOnly      int64
+	EpgSourceID   sql.NullInt64
+	EpgChannelID  sql.NullString
+	Title         string
+	SeriesID      sql.NullString
+	SeriesKey     string
+	LimitReached  int64
+	CreatedAt     int64
+	UpdatedAt     int64
+}
+
+type RecordingWatchTime struct {
+	ProfileID int64
+	Quarter   int64
+	PlayedMs  int64
+}
+
 type SearchDoc struct {
 	ID     int64
 	Kind   string
@@ -1292,6 +1441,16 @@ type UserPick struct {
 type VisibleItem struct {
 	ProfileID int64
 	ItemID    string
+}
+
+type VisibleRecording struct {
+	ProfileID   int64
+	RecordingID int64
+}
+
+type VisibleRecordingRule struct {
+	ProfileID int64
+	RuleID    int64
 }
 
 type Watchlist struct {

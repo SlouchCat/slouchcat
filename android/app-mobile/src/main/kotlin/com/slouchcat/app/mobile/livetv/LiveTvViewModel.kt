@@ -125,6 +125,10 @@ data class LiveTvUi(
     val group: LiveTvGroup = LiveTvGroup.All,
     /** The sound tracks of the stream that plays (21.6). */
     val audio: List<LiveAudioTrack> = emptyList(),
+    /** The channel watched last on this device, marked «Zuletzt gesehen» in the list (E-M2); it does not start. */
+    val remembered: Long? = null,
+    /** No channel is chosen on this page: only the list shows, no picture (E-M2); after a choice the picture stands over the list (E-M14). */
+    val listOnly: Boolean = false,
 ) {
     private val channels get() = (list as? ChannelList.Ready)?.channels.orEmpty()
 
@@ -143,6 +147,12 @@ data class LiveTvUi(
         val favorites = LiveTvGroup.Favorites.takeIf { group == it || ready.channels.any(LiveChannel::favorite) }
         return listOfNotNull(favorites, LiveTvGroup.All) + ready.groups.map { LiveTvGroup.Named(it.id, it.name) }
     }
+
+    /** The picture stands over the list: a channel is chosen on this page (E-M2, E-M14). */
+    val watching: Boolean get() = !listOnly && channel != null
+
+    /** The channel the picture shows; `null` while the list stands alone (W-2 of the review: nothing counts as running then). */
+    val shownChannel: LiveChannel? get() = channel.takeIf { watching }
 
     /** The channels named by 409 `live_slots_busy` that the profile may watch along. */
     val running: List<LiveChannel> get() = live.running.mapNotNull { id -> channels.firstOrNull { it.id == id } }
@@ -179,6 +189,8 @@ class LiveTvViewModel(
     pauses: LivePauseCalls = LivePauseCalls.None,
     /** Where the end of a pause is sent when the page goes (outlives the ViewModel); `null`: the ViewModel's own. */
     leave: CoroutineScope? = null,
+    /** Ends the sound of the app (radio, audiobook) when a channel starts, not when the page opens (concept 32, 14.8). */
+    private val stopSound: () -> Unit = {},
 ) : ViewModel() {
     private var decoders: String? = null
     private val controller = LiveTvController(viewModelScope, player, streamUrl, clock, codecs = { decoders }, pauses = pauses, leave = leave ?: viewModelScope)
@@ -201,14 +213,20 @@ class LiveTvViewModel(
 
     private val refresh = LiveListRefresh(viewModelScope, wallClock, reload = ::reload)
 
-    /** The channel «Fernsehen» starts with. */
-    private var first: Long? = null
+    /** The channel watched last on this device (marked, not started: E-M2). */
+    private val remembered = MutableStateFlow<Long?>(null)
+
+    /** The channel chosen on this page; `null` while only the list shows. */
+    private val chosen = MutableStateFlow<Long?>(null)
 
     /** The list with the stars whose answer is out. */
     private val starred = combine(list, starring, ::withStars)
 
-    val ui: StateFlow<LiveTvUi> = combine(starred, controller.state, zapping.state, group, player.audio, ::LiveTvUi)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, LiveTvUi())
+    private val marks = combine(remembered, chosen) { last, now -> last to (now == null) }
+
+    val ui: StateFlow<LiveTvUi> = combine(combine(starred, controller.state, zapping.state, ::Triple), group, player.audio, marks) { (list, live, zap), group, audio, (last, listOnly) ->
+        LiveTvUi(list, live, zap, group, audio, last, listOnly)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LiveTvUi())
 
     init {
         load()
@@ -222,15 +240,20 @@ class LiveTvViewModel(
             }
         }
         viewModelScope.launch {
-            controller.state.filter { it.playing }.map { it.channelId }.distinctUntilChanged().collect { id -> id?.let { last.write(it) } }
+            controller.state.filter { it.playing }.map { it.channelId }.distinctUntilChanged().collect { id ->
+                id?.let {
+                    last.write(it)
+                    remembered.value = it
+                }
+            }
         }
         viewModelScope.launch {
             combine(controller.state, zapping.state, foreground, listShown) { live, zap, front, shown ->
                 val watching = live.playing || live.paused || live.behind
                 refresh.active(front && (shown || watching))
                 // From the tap until the first picture of the channel (K31-F-44).
-                val chosen = zap.channelId != null && zap.channelId != live.channelId
-                refresh.changing(chosen || (live.channelId != null && live.error == null && !watching))
+                val choosing = zap.channelId != null && zap.channelId != live.channelId
+                refresh.changing(choosing || (live.channelId != null && live.error == null && !watching))
             }.collect()
         }
     }
@@ -251,9 +274,8 @@ class LiveTvViewModel(
             val ready = list.value as? ChannelList.Ready ?: return@launch
             ring()
             refresh.follow(ready.channels)
-            val remembered = last.read()?.takeIf { id -> ready.channels.any { it.id == id } }
-            first = remembered ?: ready.channels.first().id
-            if (foreground.value) first?.let(zapping::play)
+            // E-M2: the list opens without a picture; the channel watched last is only marked.
+            remembered.value = last.read()?.takeIf { id -> ready.channels.any { it.id == id } }
         }
     }
 
@@ -308,11 +330,32 @@ class LiveTvViewModel(
         if (list.value is ChannelList.Ready) controller.retry() else load()
     }
 
-    /** A line of the list, a channel to watch along: plays at once. */
-    fun play(channelId: Long) = zapping.play(channelId)
+    /**
+     * The marks of the recordings again (concept 32, 14.2): after an order or a change from this
+     * page the list reads now and next once more, quietly, like at a programme boundary.
+     */
+    fun reloadMarks() {
+        viewModelScope.launch { reload() }
+    }
+
+    /** A line of the list, a channel to watch along: plays at once; the sound of the app ends now (14.8). */
+    fun play(channelId: Long) {
+        if (chosen.value == null) stopSound()
+        chosen.value = channelId
+        zapping.play(channelId)
+    }
 
     /** A vertical swipe, «Vorheriger Sender» (−1), «Nächster Sender» (+1): one channel on in the ring. */
     fun step(delta: Int) = zapping.step(delta)
+
+    /** Back from the picture to the list alone (E-M2): the request ends, nothing plays. */
+    fun closePicture() {
+        chosen.value = null
+        zapping.cancel()
+        controller.stop()
+        // The list alone holds no decoders (W-1 of the review); the next tap opens the player again.
+        player.background()
+    }
 
     /** «Pause» or «Fortsetzen»: pause, or play on behind live (12). */
     fun togglePause() = controller.togglePause()
@@ -352,7 +395,9 @@ class LiveTvViewModel(
         foreground.value = true
         if (list.value !is ChannelList.Ready) return
         if (controller.state.value.error?.offersRetry == false) return
-        (zapping.state.value.channelId ?: first)?.let(zapping::play)
+        // Only a channel chosen on this page starts again; the list alone opens no request (E-M2).
+        if (chosen.value == null) return
+        (zapping.state.value.channelId ?: chosen.value)?.let(zapping::play)
     }
 
     override fun onCleared() = controller.close()

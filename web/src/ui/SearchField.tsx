@@ -14,6 +14,12 @@ interface SearchFieldProps {
   /** `year`: a short field for four digits (search filters), shown with its label. */
   variant?: 'search' | 'year';
   showLabel?: boolean;
+  /**
+   * A sentence under the field, read as its description and announced when it changes (a search
+   * that is still too short). With it the field keeps a polite live region below, empty when the
+   * value is ''; without it there is none.
+   */
+  description?: string;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -31,9 +37,11 @@ export function SearchField({
   focusOnMount = false,
   variant = 'search',
   showLabel = variant === 'year',
+  description,
   ref,
 }: SearchFieldProps) {
   const id = useId();
+  const descriptionId = `${id}-description`;
   const own = useRef<HTMLInputElement | null>(null);
   const { ref: spatialRef, onFocus } = useSpatialItem<HTMLInputElement>({
     focusKey,
@@ -71,7 +79,13 @@ export function SearchField({
         value={value}
         onFocus={onFocus}
         onChange={(event) => onChange(event.target.value)}
+        aria-describedby={description ? descriptionId : undefined}
       />
+      {description !== undefined && (
+        <p id={descriptionId} className={styles.description} aria-live="polite">
+          {description}
+        </p>
+      )}
     </div>
   );
 }

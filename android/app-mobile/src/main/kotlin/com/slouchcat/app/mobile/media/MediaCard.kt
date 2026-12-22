@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -142,9 +143,16 @@ fun FskBadge(rating: Int, modifier: Modifier = Modifier) {
 /** The mark at the top left of a cover (`.pc .tag`): «♥ Tipp», «✓ Gesehen». */
 data class CardTag(val text: String, val icon: SlouchcatIcon? = null)
 
+/**
+ * The mark on the cover, at most the cover's width less its offset of 6 dp on each side (the
+ * caller's padding). From [TAG_WORD_ONLY_SCALE] font the sign goes and the word alone stays, so
+ * «Abgeschlossen» keeps one line on a phone at 200 % (K-2 of the design review of 7b); the word
+ * still says it, the screen reader reads it with the card.
+ */
 @Composable
-private fun TagMark(tag: CardTag, modifier: Modifier = Modifier) {
+internal fun TagMark(tag: CardTag, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
+    val icon = tag.icon?.takeIf { tagMarkIcon(LocalDensity.current.fontScale) }
     Row(
         modifier
             .clip(RoundedCornerShape(6.dp))
@@ -153,10 +161,16 @@ private fun TagMark(tag: CardTag, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        if (tag.icon != null) SlouchcatIconImage(tag.icon, contentDescription = null, size = 12.dp, tint = c.tx)
-        Text(tag.text, style = SlouchcatType.badge.copy(fontSize = 11.sp), color = c.tx, maxLines = 1)
+        if (icon != null) SlouchcatIconImage(icon, contentDescription = null, size = 12.dp, tint = c.tx)
+        Text(tag.text, style = SlouchcatType.badge.copy(fontSize = 11.sp), color = c.tx, maxLines = 2, softWrap = true)
     }
 }
+
+/** Whether the mark on a cover shows its sign: below [TAG_WORD_ONLY_SCALE] font only. */
+internal fun tagMarkIcon(fontScale: Float): Boolean = fontScale < TAG_WORD_ONLY_SCALE
+
+/** From this font scale the mark on a cover is its word alone (like the stacked episode line, 150 %). */
+private const val TAG_WORD_ONLY_SCALE = 1.5f
 
 /** The width of a card in a row (`.pc`): 124 dp, 248 dp wide; from 700 dp 150 dp and 300 dp. */
 @Composable
@@ -216,7 +230,9 @@ fun watchedTag(item: MediaItem): CardTag? =
  * with the backdrop, the play mark and the progress bar), title in at most two lines, [caption]
  * (default [defaultCaption]) in one, [tag] on the cover. [width]: `null` fills the cell of a grid.
  * [onClick] `null` (its page is not there yet): the card is no control. The screen reader says
- * title, caption and tag as one control.
+ * title, caption, tag and [note] as one control. [note]: a sentence below the caption (why a TV
+ * recording is incomplete); [image]: drawn instead of the cover (the fallback card of a recording
+ * without a picture, concept 32 E-M8).
  */
 @Composable
 fun MediaCard(
@@ -227,10 +243,12 @@ fun MediaCard(
     caption: String? = defaultCaption(item),
     tag: CardTag? = null,
     width: Dp? = cardWidth(shape),
+    note: String? = null,
+    image: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val title = item.seriesTitle?.takeIf { item.kind == ItemKind.EPISODE } ?: item.title
-    val said = listOfNotNull(title, caption, tag?.text).joinToString(stringResource(R.string.format_listSeparator))
+    val said = listOfNotNull(title, caption, tag?.text, note).joinToString(stringResource(R.string.format_listSeparator))
     Column(
         modifier
             .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
@@ -251,8 +269,12 @@ fun MediaCard(
                 .clip(RoundedCornerShape(10.dp))
                 .border(BorderStroke(1.dp, c.line), RoundedCornerShape(10.dp)),
         ) {
-            val images = if (shape == CardShape.Wide) item.backdrop.or(item.poster) else item.poster
-            MediaImage(images, title, Modifier.fillMaxSize())
+            if (image != null) {
+                image()
+            } else {
+                val images = if (shape == CardShape.Wide) item.backdrop.or(item.poster) else item.poster
+                MediaImage(images, title, Modifier.fillMaxSize())
+            }
             if (tag != null) TagMark(tag, Modifier.align(Alignment.TopStart).padding(6.dp))
             if (shape == CardShape.Wide) {
                 Box(
@@ -285,6 +307,9 @@ fun MediaCard(
         )
         if (caption != null) {
             Text(caption, style = SlouchcatType.caption.copy(fontSize = 12.5.sp), color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        }
+        if (note != null) {
+            Text(note, style = SlouchcatType.caption, color = c.tx2, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }

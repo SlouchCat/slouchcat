@@ -162,3 +162,43 @@
   align-items: baseline;
   justify-content: space-between;
 }
+
+/* The way to the recording storage at the end of the tab (H-5). */
+.endLink {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* «Aufnahmeergebnisse»: one line per outcome, the number at the end; the swatches (ChartSwatch)
+   carry the stripes of StackedBarChart, so the outcomes differ not by colour alone. */
+.outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  margin: 0;
+}
+
+.outcome {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sc-space-1) var(--sc-space-4);
+}
+
+.outcome dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  color: var(--sc-color-text-secondary);
+}
+
+.outcome dd {
+  margin: 0;
+  color: var(--sc-color-text-primary);
+}
+
+/* The folded table of the history beside the chart: a fixed table without its least width, so
+   it shares the panel's width instead of scrolling (design review H-13). */
+.historyTable {
+  --sc-table-fixed-min-width: 0;
+}

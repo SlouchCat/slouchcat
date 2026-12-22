@@ -102,8 +102,14 @@ func (s *Service) Multicast(ctx context.Context) (model.LiveMulticast, error) {
 	}
 	ifaces, err := s.o.companion.Interfaces(ctx)
 	if err != nil {
-		s.log.InfoContext(ctx, "live multicast companion not answering", "err", err)
+		// The administration asks again and again while its page is open: one line per change.
+		if !s.silent.Swap(true) {
+			s.log.InfoContext(ctx, "live multicast companion not answering", "err", err)
+		}
 		return out, nil
+	}
+	if s.silent.Swap(false) {
+		s.log.InfoContext(ctx, "live multicast companion answers again")
 	}
 	out.Running = true
 	for _, i := range ifaces {

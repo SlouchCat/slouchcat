@@ -2,198 +2,249 @@ package com.slouchcat.app.mobile.livetv
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.player.LiveGuideAxis
 import com.slouchcat.core.player.LiveGuideCell
-import com.slouchcat.core.player.LiveGuideData
+import com.slouchcat.core.player.LiveGuideLoad
+import com.slouchcat.core.player.LiveGuideLoader
+import com.slouchcat.core.player.LiveGuidePlace
 import com.slouchcat.core.player.LiveGuideRow
+import com.slouchcat.core.player.LiveGuideRows
 import com.slouchcat.core.player.LiveGuideSource
-import com.slouchcat.core.player.LiveGuideTimes
-import kotlinx.coroutines.Job
+import com.slouchcat.core.player.LiveGuideView
+import com.slouchcat.core.player.LiveGuideWindows
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** Where the guide stands. */
 sealed interface GuideState {
     data object Closed : GuideState
 
-    data object Loading : GuideState
-
-    /** The rows of the channels of the list, in its order. */
+    /** The rows of the channels of the chosen group, in its order; what is not loaded (yet) is a placeholder. */
     data class Ready(val rows: List<LiveGuideRow>) : GuideState
 
-    /** No channel has programme data in the window: «Keine Programmdaten». */
+    /** No channel has programme data: «Keine Programmdaten». */
     data object NoData : GuideState
 
     /** 404: the profile may not watch TV (any more). */
     data object NotAllowed : GuideState
 
-    /** No answer, or another failure: «Nochmals». */
+    /** No first answer: «Nochmals». */
     data object Failed : GuideState
 }
 
-/** What the guide draws. */
+/** What the guide draws: the parts of [LiveGuideView] it needs, without the left edge a scroll moves. */
 data class LiveTvGuideUi(
     val state: GuideState = GuideState.Closed,
-    /** The start of the window: the half hour of the moment it opened, on the device's clock. */
-    val from: Instant = Instant.EPOCH,
-    /** The end of the window: at most 24 hours after [from] (11.5). */
-    val end: Instant = Instant.EPOCH,
-    /** How far the programmes are loaded: the grid reaches this far. */
-    val until: Instant = Instant.EPOCH,
+    /** From the running half hour as far as the data reach (E-M24). */
+    val axis: LiveGuideAxis = LiveGuideAxis(Instant.EPOCH, Instant.EPOCH, Instant.EPOCH),
     /** The moment of the line «jetzt». */
     val now: Instant = Instant.EPOCH,
     /** The zone of the device: every time shows on its clock. */
     val zone: ZoneId = ZoneId.systemDefault(),
-    /** The row of the chosen programme. */
+    /** The chosen channel. */
     val row: Int = 0,
-    /** A time within the chosen programme: its description is on top. */
+    /** The chosen time: the chosen cell is the one of [row] that holds it. */
     val time: Instant = Instant.EPOCH,
+    /** The choice came from a tap, a step or the opening; after a day or a group its frame is neutral (D-2 of the web's review). */
+    val picked: Boolean = true,
+    /** The day at the left edge of the grid; the corner above the channels names it. */
+    val edge: LocalDate = LiveGuideAxis.dayOf(time, zone),
+    /** The day chosen last, while the grid stands where it led to. */
+    val chosenDay: LocalDate? = null,
+    val place: LiveGuidePlace = LiveGuidePlace(axis.from),
+    /** Goes up when the rows start over at the choice (the opening, another group). */
+    val top: Long = 0,
+    /** A part in view did not load: «Nochmals» beside what is there. */
+    val failed: Boolean = false,
+    /** The day a screen reader hears after a jump. */
+    val announced: LocalDate? = null,
+    /** «Frühere Sendung» and «Spätere Sendung» lead somewhere ([LiveGuideView.canStep]). */
+    val earlier: Boolean = false,
+    val later: Boolean = false,
+    /** The windows of [axis] that did not load. */
+    val windows: LiveGuideWindows = LiveGuideWindows(axis.from),
+    val lost: Set<Int> = emptySet(),
 ) {
     val rows: List<LiveGuideRow> get() = (state as? GuideState.Ready)?.rows.orEmpty()
 
+    /** The days of the day bar, and the one it marks (E-M25). */
+    val days: List<LocalDate> get() = axis.days(zone)
+    val day: LocalDate get() = axis.shownDay(chosenDay ?: edge, axis.from, zone)
+
+    /** Where what did not load begins between [from] and [until]: nothing is on its way there (N-1 of the design review). */
+    fun lostAt(from: Instant, until: Instant): Instant? =
+        if (lost.isEmpty()) null else windows.between(from, until).firstOrNull { it in lost }?.let { maxOf(from, windows.start(it)) }
+
+    /** The chosen channel's row. */
     val chosenRow: LiveGuideRow? get() = rows.getOrNull(row)
 
     /** The index of the chosen cell in [chosenRow]. */
     val cell: Int get() = chosenRow?.cellAt(time) ?: 0
 
-    /** The chosen programme (or gap). */
+    /** The chosen programme (or what stands in its place). */
     val chosen: LiveGuideCell? get() = chosenRow?.cells?.getOrNull(cell)
-
-    /** The columns of half an hour that are loaded. */
-    val slots: List<Instant> get() = LiveGuideTimes.slots(from, until)
 }
 
 /**
  * The programme guide of the phone (concept 31, 11.5 and 13; package 6), the TV's guide for touch:
- * opens on the channel shown at the programme running now, loads the window from the current half
- * hour in pieces of [PIECE_HOURS] hours (the next piece once the chosen programme or the right edge
- * of the grid comes near the end of what is loaded, [seen]), at most 24 hours. A tap chooses a
- * programme ([choose]), «Frühere/Spätere Sendung» go by programme ([step]). The clock and the zone
- * of the device come from [clock] and [zone]; [tick] follows the clock while the guide is open: the
- * line «jetzt» moves, and a choice on the programme that just ended goes on to the one that
- * follows. The guide shows what the server lists (rule 12).
+ * opens on the channel shown at the programme running now. Its axis goes from the running half hour
+ * as far as the server has data, at most a week (concept 32, E-M24); [LiveGuideLoader] brings the
+ * windows in view ([seen]) and of the choice, and the next one. A tap chooses a programme
+ * ([choose]), «Frühere/Spätere Sendung» go by programme ([step]), the day bar leads to «Jetzt» or
+ * the same time of another day ([day], E-M25), another group keeps day and time ([group], E-M23).
+ * The clock and the zone of the device come from [clock] and [zone]; [tick] follows the clock while
+ * the guide is open: the line «jetzt» and the start of the axis move, and a choice on the programme
+ * that just ended goes on to the one that follows. The rules of all that are [LiveGuideView]'s, the
+ * same as the TV's. The guide shows what the server lists (rule 12).
  */
 class LiveTvGuideViewModel(
-    private val source: LiveGuideSource,
+    source: LiveGuideSource,
     private val clock: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : ViewModel() {
     private val state = MutableStateFlow(LiveTvGuideUi())
     val ui: StateFlow<LiveTvGuideUi> = state.asStateFlow()
 
+    private val loader = LiveGuideLoader(viewModelScope, source)
     private var channels: List<LiveChannel> = emptyList()
-    private var data: LiveGuideData? = null
-    private var loading: Job? = null
+    private var group: LiveTvGroup = LiveTvGroup.All
+    private var windows = LiveGuideWindows(Instant.EPOCH)
+    private var view = LiveGuideView()
 
-    /** The time at the right edge of the grid on the screen. */
-    private var edge: Instant = Instant.EPOCH
+    /** What the rows were made of; they are made again only when it changed. */
+    private var made: Triple<LiveGuideLoad, LiveGuideAxis, List<LiveChannel>>? = null
 
-    /** Opens the guide on [channelId] (the channel shown) over [list], the channels of the chosen group. */
-    fun open(list: List<LiveChannel>, channelId: Long?) {
+    init {
+        viewModelScope.launch { loader.load.collect { refreshed() } }
+    }
+
+    /** Opens the guide on [channelId] (the channel shown) over [list], the channels of [group]. */
+    fun open(list: List<LiveChannel>, channelId: Long?, group: LiveTvGroup = LiveTvGroup.All) {
         channels = list
-        val now = clock()
-        val zone = zone()
-        val from = LiveGuideTimes.slotStart(now, zone)
-        val end = from.plus(Duration.ofHours(LiveGuideTimes.MAX_HOURS.toLong()))
-        data = LiveGuideData(from, from)
-        edge = from
-        val row = list.indexOfFirst { it.id == channelId }.coerceAtLeast(0)
-        state.value = LiveTvGuideUi(GuideState.Loading, from = from, end = end, until = from, now = now, zone = zone, row = row, time = now)
-        loading?.cancel()
-        loading = null
-        more()
+        this.group = group
+        made = null
+        val next = view.opened(clock(), zone(), row = list.indexOfFirst { it.id == channelId }.coerceAtLeast(0))
+        windows = LiveGuideWindows(next.axis.from)
+        loader.open(windows)
+        show(next, GuideState.Ready(rows(next.axis)))
+        want()
     }
 
     fun close() {
-        loading?.cancel()
-        loading = null
-        data = null
-        state.value = LiveTvGuideUi()
+        loader.close()
+        made = null
+        show(LiveGuideView(place = view.place, top = view.top), GuideState.Closed)
     }
 
-    /** «Nochmals»: the window again from the start. */
-    fun retry() = open(channels, state.value.chosenRow?.channel?.id ?: channels.getOrNull(state.value.row)?.id)
+    /** «Nochmals»: only what did not load; without a first answer the guide from the start. */
+    fun retry() {
+        val ui = state.value
+        if (ui.state is GuideState.Ready) loader.retry() else open(channels, channels.getOrNull(ui.row)?.id, group)
+    }
+
+    /** A recording was ordered or called off: the marks of what is in view are read again. */
+    fun refresh() = loader.refresh()
+
+    /** The group of the list changed: its channels from the first one on, at the same day and time (E-M23). */
+    fun group(choice: LiveTvGroup, list: List<LiveChannel>) {
+        val ui = state.value
+        if (ui.state == GuideState.Closed || choice == group) return
+        group = choice
+        channels = list
+        show(view.group(), if (ui.state is GuideState.Ready) GuideState.Ready(rows(view.axis)) else ui.state)
+        want()
+    }
 
     /** A tap on a cell: the programme of [row] at [at]; the running one by the moment «jetzt». */
-    fun choose(row: Int, at: Instant) {
-        state.update { ui ->
-            val target = ui.rows.getOrNull(row)?.let { it.cells.getOrNull(it.cellAt(at)) } ?: return@update ui
-            ui.copy(row = row, time = if (target.holds(ui.now)) ui.now else target.start)
-        }
-        more()
+    fun choose(row: Int, at: Instant) = go(view.choose(state.value.rows, row, at))
+
+    /** «Frühere Sendung» and «Spätere Sendung»: the programme before or after the chosen one, brought into view. */
+    fun step(delta: Int) = go(view.step(state.value.rows, delta, windows, loader.load.value.failed))
+
+    /** The day bar (E-M25): [day] at the time of day of the left edge; `null` is «Jetzt», the programme running now. */
+    fun day(day: LocalDate?) = go(view.day(day))
+
+    /** The grid shows [from] to [until] and has followed the order [place]; [moving]: it is being scrolled. */
+    fun seen(from: Instant, until: Instant, place: Long, moving: Boolean = false) {
+        if (state.value.state == GuideState.Closed || place != view.place.serial) return
+        show(view.seen(from, until, place, moving))
+        want(settle = true)
     }
 
-    /** «Frühere Sendung» and «Spätere Sendung»: the programme before or after the chosen one. */
-    fun step(delta: Int) {
-        state.update { ui ->
-            val row = ui.chosenRow ?: return@update ui
-            val target = row.cells.getOrNull(ui.cell + delta) ?: return@update ui
-            ui.copy(time = if (target.holds(ui.now)) ui.now else target.start)
-        }
-        more()
-    }
-
-    /** The grid was scrolled: [at] is the time at its right edge; near the end of what is loaded the next piece comes. */
-    fun seen(at: Instant) {
-        if (at <= edge) return
-        edge = at
-        if (state.value.state is GuideState.Ready || state.value.state is GuideState.NoData) more()
-    }
-
-    /** The clock went on (and the zone may have changed): the line moves; a choice on what just ended follows. */
+    /** The clock went on (and the zone may have changed): the line and the axis move; a choice on what just ended follows. */
     fun tick() {
+        val ui = state.value
+        if (ui.state == GuideState.Closed) return
+        view = view.tick(clock(), zone(), ui.rows)
+        refreshed()
+    }
+
+    /** What the loader has now, on the axis of this moment. */
+    private fun refreshed() {
         if (state.value.state == GuideState.Closed) return
-        state.update { ui ->
-            val now = clock()
-            val running = ui.chosen?.holds(ui.now) == true || ui.rows.isEmpty()
-            ui.copy(now = now, zone = zone(), time = if (running && ui.time < now) now else ui.time)
-        }
-        if (state.value.state is GuideState.Ready) more()
+        val load = loader.load.value
+        val next = view.follow(load.dataUntil, load.gaps)
+        show(
+            next,
+            when {
+                load.notAllowed -> GuideState.NotAllowed
+                !load.answered && load.failed.isNotEmpty() -> GuideState.Failed
+                load.empty -> GuideState.NoData
+                else -> GuideState.Ready(rows(next.axis))
+            },
+        )
+        want(settle = true)
     }
 
-    /** Loads the next piece of the window, unless one is on its way or the window is full. */
-    private fun more() {
-        if (loading?.isActive == true) return
-        loading = viewModelScope.launch {
-            while (true) {
-                val have = data ?: break
-                val ui = state.value
-                if (have.until >= ui.end) break
-                if (ui.state != GuideState.Loading && Duration.between(maxOf(ui.time, edge), have.until) >= AHEAD) break
-                val hours = Duration.between(have.until, ui.end).toHours().coerceIn(1, PIECE_HOURS.toLong()).toInt()
-                val until = have.until.plus(Duration.ofHours(hours.toLong()))
-                when (val answer = source.load(have.until, hours)) {
-                    is ApiResult.Ok -> {
-                        val merged = (data ?: break).plus(answer.value, until)
-                        data = merged
-                        state.update { it.copy(state = if (merged.empty) GuideState.NoData else GuideState.Ready(merged.rows(channels)), until = merged.until) }
-                    }
-                    ApiResult.NotFound -> {
-                        state.update { it.copy(state = GuideState.NotAllowed) }
-                        break
-                    }
-                    // A later piece that fails leaves what is shown (the next scroll asks again); the first one says so.
-                    else -> {
-                        if (state.value.state == GuideState.Loading) state.update { it.copy(state = GuideState.Failed) }
-                        break
-                    }
-                }
-            }
-        }
+    private fun rows(axis: LiveGuideAxis): LiveGuideRows {
+        val load = loader.load.value
+        val old = made
+        val shown = (state.value.state as? GuideState.Ready)?.rows as? LiveGuideRows
+        if (old != null && shown != null && old.first === load && old.second == axis && old.third === channels) return shown
+        made = Triple(load, axis, channels)
+        return load.rows(channels, axis, windows)
     }
 
-    companion object {
-        /** The guide loads this many hours at a time. */
-        const val PIECE_HOURS = 6
+    private fun go(next: LiveGuideView) {
+        if (state.value.state == GuideState.Closed) return
+        show(next)
+        want()
+    }
 
-        /** The next piece loads once the chosen programme or the edge of the grid is this near to the end of what is loaded. */
-        val AHEAD: Duration = Duration.ofHours(3)
+    /** A scroll that changes nothing the guide draws makes no new state. */
+    private fun show(next: LiveGuideView, to: GuideState = state.value.state) {
+        view = next
+        val load = loader.load.value
+        val rows = (to as? GuideState.Ready)?.rows.orEmpty()
+        state.value = LiveTvGuideUi(
+            to,
+            next.axis,
+            next.now,
+            next.zone,
+            next.row,
+            next.time,
+            next.picked,
+            next.edge,
+            next.chosenDay,
+            next.place,
+            next.top,
+            failed = load.failedIn(next.shown(windows)),
+            next.announced,
+            earlier = next.canStep(rows, -1, windows, load.failed),
+            later = next.canStep(rows, 1, windows, load.failed),
+            windows,
+            load.failed,
+        )
+    }
+
+    /** The windows in view, and the one of the choice; [settle]: they come from a scroll. */
+    private fun want(settle: Boolean = false) {
+        if (state.value.state != GuideState.Closed) loader.want(view.wanted(windows), settle, view.moving)
     }
 }

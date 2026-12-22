@@ -155,6 +155,19 @@ export const LastEpisode: Story = {
 /** The time switched to the remaining time and the end time (V-4). */
 export const RemainingTime: Story = { args: { timeDisplay: 'remaining' } };
 
+/**
+ * A TV recording that still runs (concept 32, 11.3): the timeline spans the planned length with
+ * the rest dashed, and the time says how much is recorded and planned.
+ */
+export const Recording: Story = {
+  args: {
+    currentMs: 720_000,
+    durationMs: 3_900_000,
+    buffered: [[720_000, 1_200_000]],
+    recordedMs: 1_800_000,
+  },
+};
+
 /** Offline: the page leaves out the panels it cannot offer (F-15). */
 export const Offline: Story = {
   args: { subtitles: undefined, audio: undefined },

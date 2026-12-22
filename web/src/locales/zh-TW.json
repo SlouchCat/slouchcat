@@ -748,7 +748,8 @@
     },
     "wishes": "心願",
     "wishesLabel_other": "{{name}}，{{count}} 個未完成的心願",
-    "liveTv": "電視"
+    "liveTv": "電視",
+    "liveTvRecordings": "錄影"
   },
   "system": {
     "server": {
@@ -967,7 +968,39 @@
       "account_expired": "提供者的帳號已過期。",
       "not_syncable": "這個來源無法同步。",
       "number_taken": "這個編號已被其他頻道使用。",
-      "keep_warm_exceeds_slots": "無法讓這麼多頻道保持待命：接收名額不足。"
+      "keep_warm_exceeds_slots": "無法讓這麼多頻道保持待命：接收名額不足。",
+      "recording_quota_reached": "帳戶的錄影配額已用完。要等有空間後才會再開始錄影。",
+      "recording_storage_unavailable": "錄影資料夾目前無法使用，因此不能錄影。",
+      "recording_active": "這筆錄影還在進行中。請先停止，再刪除。",
+      "recording_not_playable": "無法播放這筆錄影。",
+      "programme_changed": "節目表中已經沒有這個節目。",
+      "recording_not_yours": "只有建立這筆錄影的個人資料和主個人資料可以變更。",
+      "programme_too_long": "單次錄影最長 12 小時。",
+      "recording_folder_invalid": "這個資料夾不能當作錄影資料夾。",
+      "companion_switching": "Multicast 輔助程式正在切換或剛切換過。稍等一下就可以操作。",
+      "updater_unavailable": "更新程式沒有回應。",
+      "updater_outdated": "更新程式版本過舊，還不認得這個指令。"
+    },
+    "companion": {
+      "already_on": "Multicast 輔助程式已經開啟。",
+      "already_off": "Multicast 輔助程式已經關閉。",
+      "busy": "更新程式還在忙。大約一分鐘後，就可以在這裡再次切換輔助程式。",
+      "no_compose_labels": "Slouchcat 不是用 Docker Compose 啟動的，因此更新程式無法切換 Multicast 輔助程式。設定方式請見說明文件。",
+      "outside_deploy_dir": "Slouchcat 的某個 Compose 檔案或 .env 位於 SLOUCHCAT_DEPLOY_DIR 之外。",
+      "compose_file_not_in_env": ".env 裡缺少 COMPOSE_FILE 這一行。少了它，下次執行 docker compose up 時 Multicast 輔助程式又會消失。",
+      "compose_file_unsupported": ".env 中的 COMPOSE_FILE 行不是以冒號分隔的單純檔名清單，因此更新程式不會修改它。",
+      "compose_file_mismatch": ".env 中 COMPOSE_FILE 行列出的檔案，和 Slouchcat 目前執行時使用的不同。請在該行準確填入正在使用的檔案，之後就能在這裡切換輔助程式。",
+      "env_drift": "依照 .env 和 Compose 檔案的內容，重新啟動後會啟動另一個版本的 Slouchcat。請在 .env 的 SLOUCHCAT_VERSION 填入目前執行中的版本，之後就能在這裡切換輔助程式。",
+      "container_name_taken": "已經有另一個容器叫做 slouchcat-multicast。請移除或重新命名，之後就能在這裡切換輔助程式。",
+      "deploy_files": "無法備妥 compose.multicast.yaml 或 multicast 資料夾。",
+      "companion_refused": "更新程式拒絕執行，而且給的原因 Slouchcat 無法判讀。",
+      "probe_failed": "Docker Compose 不接受修改後的 Compose 檔案。",
+      "companion_not_running": "Multicast 輔助程式一啟動就又停了。常見原因是 SLOUCHCAT_MULTICAST_INTERFACES 裡的網路介面不正確。",
+      "command_failed": "某個 Docker 指令執行失敗。",
+      "unhealthy": "重新啟動後，Slouchcat 沒有恢復正常。",
+      "rollback_failed": "還原也失敗了。請在主機上用 docker compose ps 檢查目前有哪些服務在執行。",
+      "interrupted": "更新程式在執行指令途中被中斷。",
+      "other": "更新程式沒有說明原因。"
     },
     "field": {
       "required": "必填。",
@@ -1000,7 +1033,9 @@
       "not_own": "只有自訂電台可以變更此項。",
       "not_matched": "這本有聲書尚未與任何來源比對。",
       "not_found": "來源中沒有這個項目。",
-      "seerr_url_invalid": "請輸入以 http:// 或 https:// 開頭的位址，不可包含使用者、密碼、查詢字串或錨點。"
+      "seerr_url_invalid": "請輸入以 http:// 或 https:// 開頭的位址，不可包含使用者、密碼、查詢字串或錨點。",
+      "planned_limit_reached": "這個帳戶已有 500 筆預約錄影，無法再新增。",
+      "rule_limit_reached": "這個帳戶已有 100 條影集錄影規則，無法再新增。"
     }
   },
   "setup": {
@@ -1237,7 +1272,8 @@
       "inLibrary": "屬於媒體庫 {{name}}",
       "folder": "資料夾",
       "goTo": "前往",
-      "notUnderRoot": "這個路徑不在任何可瀏覽的資料夾底下，因此清單不會移動。「OK」仍會採用這個路徑，送出表單時由伺服器判斷是否可用。可瀏覽的資料夾由 {{name}} 設定。"
+      "notUnderRoot": "這個路徑不在任何可瀏覽的資料夾底下，因此清單不會移動。「OK」仍會採用這個路徑，送出表單時由伺服器判斷是否可用。可瀏覽的資料夾由 {{name}} 設定。",
+      "notUnderSource": "這個路徑不在任何已開放的資料夾底下。請選擇 {{name}} 某個根目錄底下的資料夾。"
     },
     "provider": {
       "tmdb": "TMDB",
@@ -1634,7 +1670,9 @@
     "seconds": "{{seconds}} 秒",
     "or": " 或 ",
     "listSeparator": "、",
-    "bookLength": "{{hours}} 小時 {{minutes}} 分鐘"
+    "bookLength": "{{hours}} 小時 {{minutes}} 分鐘",
+    "sentences": "{{first}}{{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "影片播放器",
@@ -1873,6 +1911,7 @@
       "exitPictureInPicture": "結束子母畫面",
       "help": "鍵盤快速鍵",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / 已錄 {{recorded}} · 預定 {{planned}}",
       "timeRemaining": "−{{remaining}} · {{end}} 結束",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -5036,7 +5075,10 @@
         "title": "要移除帳戶 {{email}} 嗎？",
         "body": "帳戶、其個人資料和進度都會被刪除。進行中的工作階段和播放會立即結束。帳戶裝置上的下載內容會在下次連線到伺服器時消失。永遠不再上線的裝置會保留這些內容。",
         "confirm": "移除帳戶",
-        "done": "已移除帳戶 {{email}}。"
+        "done": "已移除帳戶 {{email}}。",
+        "recordings_other": "同時會刪除錄影資料夾中這個帳戶的 {{count}} 筆錄影（{{size}}）。進行中的錄影會立即結束。",
+        "recordingsNone": "這個帳戶沒有任何錄影。",
+        "recordingsUnread": "錄影資料夾中這個帳戶的錄影也會一併刪除。"
       },
       "invitations": {
         "intro": "連結只能使用一次，有效期限為七天。開啟連結的人可以建立自己的帳戶。",
@@ -5323,6 +5365,92 @@
         "grid": "星期和時段",
         "gridChart": "依星期和時段的觀看時長",
         "peak": "高峰：{{day}}，{{hour}}"
+      },
+      "tabs": {
+        "label": "統計的各個分類",
+        "overview": "總覽",
+        "recordings": "錄影"
+      },
+      "recordings": {
+        "storageLink": "錄影儲存空間",
+        "unset": "沒有錄影資料夾就無法錄影。請到「管理 › 電視 › 錄影」設定資料夾。",
+        "none": "沒有錄影相關的數據。",
+        "usage": "期間內的使用情形",
+        "tiles": {
+          "total": "錄影",
+          "totalNote": "已完成、不完整和失敗",
+          "activeAccounts": "活躍帳戶",
+          "activeAccountsNote": "錄影或播放",
+          "recorded": "錄影時間",
+          "recordedNote": "實際錄下的時間",
+          "played": "播放時間",
+          "playedNote": "所有個人資料的播放",
+          "watchedShare": "觀看率",
+          "watchedShareNote": "有資料的 {{withData}} 筆錄影中，看過 {{watched}} 筆",
+          "completedShare": "成功率",
+          "completedShareNote": "{{total}} 筆中完成 {{completed}} 筆"
+        },
+        "history": "錄影趨勢",
+        "per": {
+          "day": "{{period}}，按日",
+          "week": "{{period}}，按週",
+          "month": "{{period}}，按月"
+        },
+        "chart": {
+          "day": "每日錄影數，依結果堆疊",
+          "week": "每週錄影數，依結果堆疊",
+          "month": "每月錄影數，依結果堆疊"
+        },
+        "unit": {
+          "day": "日",
+          "week": "週",
+          "month": "月"
+        },
+        "weekLabel": "{{date}} 起的一週",
+        "tooltip": "{{label}}：完成 {{completed}}，不完整 {{incomplete}}，失敗 {{failed}}",
+        "tableFold": "以表格顯示相同數據",
+        "tableRows_other": "{{count}} 列",
+        "outcomes": "錄影結果",
+        "outcome": {
+          "completed": "已完成",
+          "incomplete": "不完整",
+          "failed": "失敗",
+          "cancelled": "已中止（不列入比率）"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "目前保有量",
+        "stockHelp": "不受期間影響",
+        "stored": "已儲存的錄影",
+        "storedNote": "有資料者，所有帳戶",
+        "bytes": "已用空間",
+        "bytesNote": "共 {{total}}，可用 {{free}}",
+        "bytesNoteFree": "可用 {{free}}",
+        "bytesNoteUnknown": "可用空間不明",
+        "rules": "影集錄影規則",
+        "rulesNote": "所有帳戶",
+        "running": "進行中的錄影",
+        "runningNote": "目前，所有帳戶",
+        "accounts": "各帳戶的空間用量",
+        "columns": {
+          "account": "帳戶",
+          "used": "已用 / 配額",
+          "share": "使用率",
+          "channel": "頻道",
+          "recordings": "錄影"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "{{email}} 的使用率",
+        "accountsEmpty": "目前沒有任何帳戶。",
+        "channels": "最常錄影的頻道",
+        "channelsMeta": "最多 10 個，{{period}}",
+        "channelsEmpty": "這段期間沒有任何有資料的錄影結束。",
+        "note": "刪除錄影後，歷史紀錄仍會保留。錄影時間不等於觀看時間。",
+        "noneEnded": "這段期間沒有任何錄影結束。",
+        "tableHead": {
+          "completed": "已完成",
+          "incomplete": "不完整",
+          "failed": "失敗"
+        }
       }
     },
     "announcements": {
@@ -5899,6 +6027,16 @@
           "name": "取得頻道標誌",
           "description": "取得尚無標誌的電視頻道標誌，並存放在快取中。",
           "trigger": "每天以及每次同步電視來源之後"
+        },
+        "recording_maintain": {
+          "name": "維護錄影",
+          "description": "處理錄影的刪除清單、檢查錄影資料夾、與資料庫比對，並移除過舊的歷史紀錄。絕不會自行刪除任何錄影。",
+          "trigger": "每天一次，以及啟動後不久"
+        },
+        "recording_match": {
+          "name": "比對錄影",
+          "description": "向中繼資料服務查詢錄影的標題、簡介、圖片和分級，只採用唯一符合的結果。手動比對會保留。不會寫入任何內容到媒體庫。",
+          "trigger": "預約時、錄影結束仍無符合結果時，以及其後七天內每天一次"
         }
       },
       "tabs": {
@@ -6857,7 +6995,8 @@
         "settings": "設定",
         "guide": "節目表",
         "overview": "總覽",
-        "groups": "群組"
+        "groups": "群組",
+        "recordings": "錄影"
       },
       "kinds": {
         "stream": "串流",
@@ -7104,8 +7243,6 @@
           "multicast": "授權僅允許在這個介面上，以這個連接埠加入這些群組。接收群組不會影響家用網路中的任何裝置。",
           "local": "授權僅允許為這個來源的頻道存取這些位址及其連接埠和路徑。同一裝置的其他路徑和連接埠仍會封鎖。"
         },
-        "companionMissingTitle": "缺少輔助程式",
-        "companionMissing": "沒有 Multicast 輔助程式，即使授權也收不到任何資料：請設定附加檔案 compose.multicast.yaml。",
         "interface": "介面",
         "interfaceDefault": "{{name}}（預設路由）",
         "grant": "授權",
@@ -7155,11 +7292,130 @@
         "revoked": "已撤銷授權 {{target}}。",
         "lifted": "已解除拒絕 {{target}}；此目標會再次列入建議。"
       },
+      "companion": {
+        "title": "Multicast 輔助程式",
+        "help": "僅供提供者以 Multicast 傳送到家用網路的頻道使用，這類頻道的位址以 udp:// 或 rtp:// 開頭。其他頻道都不需要輔助程式。",
+        "switchHelp": "開啟或關閉時，Slouchcat 會短暫重新啟動。進行中的播放會中斷。",
+        "interfaces": "網路介面",
+        "states": {
+          "off": "關閉",
+          "silent": "沒有回應",
+          "running": "執行中",
+          "byHand": "執行中（手動管理）",
+          "outside": "執行中，非由 Slouchcat 設定",
+          "stuck": "已開啟，沒有回應"
+        },
+        "switching": {
+          "on": "開啟中",
+          "off": "關閉中"
+        },
+        "is": {
+          "unread": "Slouchcat 尚未回報 Multicast 輔助程式是否正在執行。頁面會持續查詢。",
+          "unknown": "Multicast 輔助程式沒有回應。",
+          "unclear": "Slouchcat 無法切換 Multicast 輔助程式，因為更新程式沒有回報它是否列在 Compose 檔案中。",
+          "off": "Multicast 輔助程式已關閉。",
+          "silent": "Multicast 輔助程式沒有回應。沒有更新程式時，需要手動設定。如果已經設定過，docker compose logs multicast 會顯示原因。",
+          "running": "Multicast 輔助程式執行中。",
+          "byHand": "Multicast 輔助程式執行中。由於缺少更新程式，Slouchcat 無法自行切換。",
+          "outside": "Multicast 輔助程式執行中，但沒有列在 Slouchcat 的 Compose 檔案裡，因此 Slouchcat 無法將它關閉。",
+          "stuck": "Multicast 輔助程式已開啟，但沒有回應。記錄檔會顯示原因；常見原因是 SLOUCHCAT_MULTICAST_INTERFACES 裡的網路介面不正確。"
+        },
+        "outdated": "更新程式版本過舊，還不支援 Multicast 輔助程式。",
+        "cannot": {
+          "on": "更新程式無法開啟 Multicast 輔助程式",
+          "off": "更新程式無法關閉 Multicast 輔助程式"
+        },
+        "enable": "開啟",
+        "disable": "關閉",
+        "pending": {
+          "action": "更新程式檢查中…",
+          "status": "更新程式檢查中… 最久可能需要一分鐘。",
+          "body": "更新程式正在檢查能否執行，最久可能需要一分鐘。"
+        },
+        "confirm": {
+          "onTitle": "要開啟 Multicast 輔助程式嗎？",
+          "offTitle": "要關閉 Multicast 輔助程式嗎？",
+          "body": "Slouchcat 會為此短暫重新啟動。進行中的播放會中斷。",
+          "someSources": "之後，含 Multicast 頻道的來源將收不到任何內容。",
+          "sources_other": "之後有 {{count}} 個來源將收不到任何內容。"
+        },
+        "ask": {
+          "title": "這個來源需要 Multicast 輔助程式",
+          "titleGranted": "已授權的頻道需要 Multicast 輔助程式",
+          "body": "它的頻道以 Multicast 傳送，由輔助程式在主機所在的網路中接收。Slouchcat 會為此短暫重新啟動，進行中的播放會中斷。",
+          "bodyGranted": "這些頻道以 Multicast 傳送，由輔助程式在主機所在的網路中接收。Slouchcat 會為此短暫重新啟動，進行中的播放會中斷。",
+          "grantLater": "授權可以之後再做。",
+          "action": "開啟輔助程式",
+          "show": "查看輔助程式"
+        },
+        "manual": {
+          "title": "手動步驟",
+          "titleOff": "手動關閉",
+          "intro": "在主機上包含 compose.yaml 和 .env 的資料夾中：",
+          "files": "建立附加檔案和資料夾",
+          "filesHelp": "1000:1000 代表 PUID 和 PGID。如果 .env 中是其他值，請改用那些值。",
+          "env": ".env 中的 COMPOSE_FILE 行",
+          "envHelp": "這一行必須列出啟動 Slouchcat 時用到的所有 Compose 檔案，包括原本用 -f 指定的檔案，例如 compose.intel.yaml。沒列出的內容啟動時就會消失。請把 compose.multicast.yaml 加進去；如果裡面有 compose.updater.yaml，要放在它前面。沒有其他檔案時，內容如下：",
+          "up": "啟動輔助程式",
+          "upHelp": "有了這一行，就不必再用 -f。",
+          "envOff": "把 compose.multicast.yaml 從 .env 的 COMPOSE_FILE 行中刪除。如果你是用 -f 啟動 Slouchcat，就沒有這一行，可略過此步驟。",
+          "upOff": "不帶輔助程式啟動 Slouchcat",
+          "upOffHelp": "如果你用 -f 啟動，請沿用平常的指令並保留其他檔案，只拿掉 -f compose.multicast.yaml。",
+          "remove": "移除輔助程式",
+          "logs": "輔助程式記錄檔",
+          "docs": "說明：透過 Multicast 看電視"
+        },
+        "progress": {
+          "on": "正在開啟 Multicast 輔助程式",
+          "off": "正在關閉 Multicast 輔助程式",
+          "above": "進度顯示在頁面頂端。",
+          "stepsLabel": "切換步驟",
+          "steps": {
+            "prepare": "準備",
+            "companion": "啟動輔助程式",
+            "restart": "重新啟動",
+            "health": "健康檢查",
+            "remove": "移除輔助程式"
+          },
+          "phase": {
+            "checking": "更新程式正在檢查能否執行。",
+            "preparing": "更新程式正在將變更寫入 .env。",
+            "starting": "更新程式正在啟動輔助程式，並確認是否執行中。",
+            "restarting": "Slouchcat 正在重新啟動；進行中的播放會中斷。",
+            "waiting": "更新程式正在等候 Slouchcat 恢復正常。",
+            "removing": "更新程式正在移除輔助程式。"
+          },
+          "silent": {
+            "title": "Slouchcat 已超過 {{minutes}} 分鐘沒有回應",
+            "body": "正常情況不會這麼久。請在主機上用 docker compose ps 和 docker compose logs 檢查 Slouchcat 和更新程式是否正在執行。"
+          }
+        },
+        "done": {
+          "on": "Multicast 輔助程式已開啟。",
+          "off": "Multicast 輔助程式已關閉。",
+          "note": "更新程式的提醒"
+        },
+        "failed": {
+          "on": "開啟 Multicast 輔助程式失敗",
+          "off": "關閉 Multicast 輔助程式失敗",
+          "more": "詳情請見「設定」中的「Multicast 輔助程式」卡片。",
+          "rolledBack": "Slouchcat 已恢復原本的執行狀態。"
+        },
+        "refused": {
+          "on": "更新程式沒有開啟 Multicast 輔助程式",
+          "off": "更新程式沒有關閉 Multicast 輔助程式"
+        },
+        "unanswered": {
+          "title": "指令沒有回應",
+          "asking": "指令仍可能在執行。頁面會持續查詢，直到 Slouchcat 回應。",
+          "none": "Slouchcat 沒有回報任何新指令。",
+          "retry": "請再試一次。"
+        }
+      },
       "networkTitle": "{{name}}：{{problem}}",
       "networkProblems": {
         "grant_missing": "缺少網路授權：在你授權或在「設定」中解除拒絕之前，受影響的頻道會保持關閉。",
         "address_changed": "已授權的名稱現在指向其他位址：在你授權新位址之前，受影響的頻道會保持關閉。",
-        "companion_missing": "Multicast 輔助程式沒有回應：請設定附加檔案 compose.multicast.yaml，或重新啟動輔助程式。",
         "no_multicast_data": "沒有任何群組傳送資料：請檢查介面、路由器的 IGMP Proxy 和防火牆。",
         "multicast_stopped": "接收在幾分鐘後中斷：請在交換器或主機的橋接器上開啟 IGMP Querier，或在該處關閉 IGMP Snooping。",
         "some_groups_silent": "部分群組沒有傳送資料：頻道已停播或位址已變更；請同步來源。"
@@ -7286,7 +7542,8 @@
         "reasons": {
           "keep_warm": "已開啟保持待命",
           "linger": "最後一位觀眾離開後的延續",
-          "neighbour": "觀看中頻道的相鄰頻道"
+          "neighbour": "觀看中頻道的相鄰頻道",
+          "recording": "錄影"
         },
         "end": "結束",
         "endLabel": "結束 {{profile}} 在 {{channel}} 的電視觀看",
@@ -8073,7 +8330,106 @@
         "position": "這個位置不存在。請選擇 1 到 {{max, number}} 之間的位置。",
         "q": "這個搜尋無法使用：最多 200 個字元和 10 個字詞。",
         "selection": "這個選取無法使用。請重新選擇後再試一次。"
+      },
+      "recordings": {
+        "stats": "統計",
+        "storage": "錄影儲存空間",
+        "folder": "錄影資料夾",
+        "folderUnset": "尚未設定",
+        "choose": "選擇資料夾",
+        "chooseOther": "選擇其他資料夾",
+        "folderHelp": "每個帳戶會在其中擁有自己的子資料夾。路徑僅供顯示；請從已開放的根目錄中挑選。",
+        "states": {
+          "ok": "正常",
+          "unset": "尚未設定",
+          "unavailable": "無法使用",
+          "readonly": "唯讀",
+          "foreign": "其他安裝"
+        },
+        "unsetNotice": "沒有錄影資料夾時，錄影功能是關閉的：設定資料夾之前，網頁版和 App 都不會顯示任何錄影相關內容。",
+        "unavailableNotice": "無法存取錄影資料夾。預約的錄影會等待；進行中的錄影會以「錄影資料夾」為原因結束。既有的錄影只要讀得到，仍可播放。",
+        "recheck": "重新檢查",
+        "readonlyTitle": "正式環境的資料夾（測試模式）",
+        "readonlyNotice": "同一套安裝、不同模式：這裡只讀取，不寫入也不刪除。既有的錄影可以播放；不會開始新的錄影。",
+        "foreignTitle": "另一套安裝的資料夾",
+        "foreignNotice": "這個資料夾裡的標記不屬於本伺服器。不會開始新的錄影；既有的錄影只要檔案讀得到，仍可播放。請選擇一個專用的空資料夾。",
+        "checksLabel": "檢查項目",
+        "checks": {
+          "below_root": "位於已開放的根目錄底下（已解析符號連結）",
+          "not_reserved": "不是設定、快取或暫停資料夾，也不是它們的上層",
+          "not_library": "不在媒體庫內、不等於媒體庫，也不是其上層",
+          "directory": "存在且是實體資料夾",
+          "empty_or_marked": "是空的或帶有相符的標記；上層沒有其他錄影儲存區",
+          "writable": "依權限和掛載方式可寫入"
+        },
+        "checkResult": {
+          "passed": "{{check}}：通過",
+          "failed": "{{check}}：未通過",
+          "skipped": "{{check}}：未檢查"
+        },
+        "warningTitle": "警告",
+        "warnings": {
+          "shared_writable": "所屬群組或其他使用者可以寫入這個資料夾。這在 NAS 分享資料夾上很常見；其他程式可能更動裡面的檔案。",
+          "same_filesystem": "這個資料夾和設定或快取資料夾位於同一個檔案系統。錄影塞滿空間可能波及伺服器；2 GB 保留空間的保護有限。"
+        },
+        "quotaDefault": "每個帳戶的預設配額（GB）",
+        "quotaDefaultHelp": "出廠值為 50 GB。進行中的錄影可以超出配額；要有空間才會開始新的錄影。",
+        "quotaRange": "1 到 100,000 的整數。",
+        "folderSet": "已設定錄影資料夾。",
+        "folderInvalid": "這個資料夾不適合當錄影資料夾。未通過：{{checks}}。",
+        "folderSandbox": "測試模式下不能使用正式環境的資料夾：複本絕不寫入其中。",
+        "folderActive": "錄影進行中無法更換錄影資料夾。請等錄影結束。",
+        "physical": "實體儲存空間",
+        "physicalUnset": "設定錄影資料夾後才會顯示。",
+        "used": "錄影已用",
+        "filesystem": "檔案系統",
+        "filesystemValue": "共 {{total}}，可用 {{free}}",
+        "filesystemFree": "可用 {{free}}",
+        "filesystemUnknown": "無法存取",
+        "running": "進行中的錄影",
+        "unknown": "不明檔案",
+        "unknownValue_other": "{{count}} 個項目，{{size}}",
+        "unknownNone": "無",
+        "unknownHelp": "錄影資料夾中伺服器不認得的項目。這些內容一概不會刪除。",
+        "folderState": "資料夾狀態",
+        "quotas": "各帳戶配額",
+        "quotasHelp": "留空代表使用預設值（{{gb}} GB）。「儲存」只會儲存有變更的列；錯誤會顯示在該列。",
+        "columns": {
+          "account": "帳戶",
+          "used": "已用",
+          "quota": "配額（GB）",
+          "load": "使用率",
+          "channel": "頻道",
+          "time": "時間",
+          "state": "狀態"
+        },
+        "quotaOf": "{{email}} 的配額（GB）",
+        "quotaRowRange": "1 到 100,000 的整數，留空則使用預設值。",
+        "loadOf": "{{email}} 的使用率",
+        "quotasEmpty": "目前沒有任何帳戶。",
+        "saved": "已儲存。",
+        "savedPartly": "部分內容未儲存：錯誤顯示在該列。",
+        "situation": "目前狀況",
+        "situationHelp": "不顯示標題。只有所屬帳戶能結束和刪除錄影。",
+        "active": "進行中與等待中",
+        "planned": "接下來的預約",
+        "problems": "問題",
+        "activeEmpty": "目前沒有進行中或等待中的錄影。",
+        "plannedEmpty": "沒有任何預約錄影。",
+        "problemsEmpty": "過去 24 小時內沒有問題。",
+        "plannedSummary": "下一筆：{{when}}，{{channel}}",
+        "problemsSummary": "{{channel}}，{{when}}：{{state}}",
+        "notRunHere": "不在這台伺服器上執行",
+        "activeRunning_other": "{{number}} 筆進行中",
+        "activeWaiting": "{{number}} 筆等待中",
+        "savedPartlyFirst": "未儲存：{{first}}。",
+        "savedPartlyMore_other": "未儲存：{{first}} 及另外 {{count}} 列。"
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · 已超出",
+      "overShare": "{{percent}} · 已超出"
     }
   },
   "language": {
@@ -8602,7 +8958,14 @@
     "wish_season_available": "你的心願有一季可觀看了",
     "wish_approved": "你的心願已核准",
     "wish_declined": "你的心願已被拒絕",
-    "wish_failed": "你的心願處理失敗"
+    "wish_failed": "你的心願處理失敗",
+    "recording_failed": "錄影失敗",
+    "recording_incomplete": "錄影不完整",
+    "recordingAlone": "電視錄影",
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{line}} · {{reason}}",
+    "recordingMissing_other": "{{line}} · 缺少 {{count, number}} 分鐘。",
+    "recordingReasonMissing_other": "{{line}} · {{reason}}缺少 {{count, number}} 分鐘。"
   },
   "settings": {
     "devices": {
@@ -8721,6 +9084,9 @@
         "wish_available": "心願：可觀看",
         "wish_status": "心願：已核准、已拒絕、失敗",
         "wish_review": "心願：需要核准",
+        "recording_failed": "錄影：失敗",
+        "recording_incomplete": "錄影：不完整",
+        "other": "其他事件",
         "help": "要針對哪些事件傳送訊息。",
         "helpAdmin": "要針對哪些事件傳送訊息。「錯誤」僅限管理員。"
       },
@@ -9370,6 +9736,16 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "選單鍵或按住 OK：更多動作",
+      "guideDays": "選擇日期和群組",
+      "guideHint": "OK：觀看 · 按住 OK：日期和群組",
+      "guideHintRecord": "OK：觀看或錄影 · 按住 OK：日期和群組",
+      "menu": "選單：{{name}}",
+      "recentEmptyBody": "可在節目表或頻道列的選單中預約錄影。",
+      "recordingsOff": "這個個人資料未啟用電視錄影。",
+      "recordingsFailed": "無法載入錄影。"
+    },
     "shell": {
       "media": "媒體",
       "switchProfile": "切換個人資料",
@@ -9639,9 +10015,12 @@
     "nextChannel": "下一個頻道",
     "guide": "節目表",
     "guideClose": "關閉節目表",
+    "lastWatched": "上次觀看",
+    "programme": "節目",
     "guideNow": "現在",
     "guideEarlier": "較早的節目",
     "guideLater": "較晚的節目",
+    "guideDayShown": "{{day}} 的節目",
     "watchChannel": "觀看這個頻道",
     "slotsBusyWatch": "所有接收名額都已佔用。以下頻道已在播放，可以一起觀看：",
     "notPlayableHere": "無法在此播放",
@@ -9666,6 +10045,354 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "目前這裡沒有可用的頻道；部分頻道僅限家用網路觀看。",
     "favoriteLabel": "{{name}}：最愛",
-    "favoriteFailed": "無法變更「{{name}}」的星號。請再試一次。"
+    "favoriteFailed": "無法變更「{{name}}」的星號。請再試一次。",
+    "recordings": {
+      "title": "錄影",
+      "overview": "帳戶的所有錄影",
+      "tabs": {
+        "label": "錄影的各個分類",
+        "library": "已完成",
+        "running": "錄影中",
+        "upcoming": "已預約",
+        "rules": "影集規則"
+      },
+      "empty": {
+        "library": {
+          "title": "還沒有任何錄影",
+          "body": "可在節目表中預約錄影，或使用頻道清單中的「錄影」按鈕。"
+        },
+        "running": {
+          "title": "目前沒有進行中的錄影"
+        },
+        "upcoming": {
+          "title": "沒有任何預約錄影"
+        },
+        "rules": {
+          "title": "沒有影集錄影規則",
+          "body": "在節目表中選擇「錄整部影集」，即可建立影集錄影規則。"
+        }
+      },
+      "emptyFilter": "沒有符合所選條件的錄影。",
+      "area": {
+        "all": "所有錄影",
+        "skip": "跳到錄影內容",
+        "showAll": "全部",
+        "showAllLabel": "顯示全部：{{section}}",
+        "running": "錄影中",
+        "runningCount_other": "{{count, number}} 筆進行中",
+        "upcoming": "已預約",
+        "rules": "影集錄影",
+        "recent": "最近錄下",
+        "recentEmpty": "還沒有完成的錄影",
+        "failed": "無法載入「{{section}}」。",
+        "summaryRunning_other": "{{count, number}} 筆進行中",
+        "summaryUpcoming_other": "{{count, number}} 筆已預約",
+        "summaryUsed": "已用 {{percent}}%"
+      },
+      "storage": {
+        "title": "帳戶儲存空間",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "已用 {{used}}，共 {{quota}}",
+        "used": "已用：{{used}}",
+        "free": "可用 {{free}}",
+        "allProfiles": "所有個人資料",
+        "near": "空間快滿了",
+        "reached": "配額已用完：有空間後才會再開始錄影。",
+        "unavailable": {
+          "title": "錄影資料夾無法使用",
+          "body": "預約的錄影會保留，等資料夾恢復連線。既有的錄影只要讀得到，就能播放。"
+        }
+      },
+      "state": {
+        "planned": "已預約",
+        "waiting": "等待中",
+        "recording": "錄影中",
+        "completed": "已完成",
+        "incomplete": "不完整",
+        "failed": "失敗",
+        "cancelled": "已中止"
+      },
+      "kind": {
+        "single": "單次錄影",
+        "series": "影集錄影",
+        "instant": "立即錄影"
+      },
+      "waitReason": {
+        "no_slot": "正在等候提供者的空閒名額。",
+        "quota": "正在等配額騰出空間。",
+        "storage_unavailable": "正在等候錄影資料夾。",
+        "disk_full": "正在等磁碟騰出空間。"
+      },
+      "reason": {
+        "stopped_by_user": "已手動停止。",
+        "sandbox": "測試模式下未錄影。",
+        "no_right": "這個帳戶已無權接收此頻道。",
+        "channel_gone": "這個頻道已不存在。",
+        "source_refused": "提供者拒絕接收。",
+        "disk_full": "磁碟已滿。",
+        "write_error": "無法寫入檔案。",
+        "storage_unavailable": "錄影資料夾無法使用。",
+        "quota": "配額已用完。",
+        "no_slot": "提供者沒有空閒名額。",
+        "missed": "節目播出時伺服器沒有運作。",
+        "source_failed": "頻道沒有畫面。",
+        "gap": "接收曾中斷。",
+        "late_start": "錄影太晚開始，缺少開頭。"
+      },
+      "hint": {
+        "fileMissing": "檔案遺失",
+        "programmeLost": "節目表中已無此節目",
+        "notRunHere": "不在這台伺服器上執行"
+      },
+      "createdBy": "由 {{name}} 建立",
+      "minutesOf": "{{done, number}} / {{total, number}} 分鐘 · 到 {{end}}",
+      "lateBy_other": "晚了 {{count, number}} 分鐘開始，缺少開頭。",
+      "since": "開始於",
+      "today": "今天",
+      "tomorrow": "明天",
+      "episodes_other": "{{count, number}} 集",
+      "rule": {
+        "state": {
+          "active": "啟用中",
+          "resting": "暫停中",
+          "channelMissing": "找不到頻道",
+          "limitReached": "已達上限",
+          "notRunHere": "不在這台伺服器上執行"
+        },
+        "next": "下一集 {{when}}",
+        "noNext": "沒有預約任何一集",
+        "recorded_other": "已錄 {{count, number}} 集",
+        "hint": {
+          "active": "自動預約每一集新內容。",
+          "resting": "測試模式下暫停，不再預約任何內容。",
+          "channelMissing": "頻道已消失或已停用。這條規則不會預約任何內容。",
+          "limitReached": "預約錄影已達上限，不再預約後續集數。",
+          "notRunHere": "在另一種模式下建立。這台伺服器永遠不會套用。"
+        }
+      },
+      "row": {
+        "record": "錄下 {{name}}",
+        "stop": "停止錄影：{{name}}",
+        "open": "開啟錄影：{{name}}",
+        "cancel": "取消錄影：{{name}}"
+      },
+      "dialog": {
+        "title": "錄下節目",
+        "untilEnd": "從現在起，到節目結束後 5 分鐘",
+        "noGuide": "沒有節目表",
+        "what": "要錄什麼？",
+        "once": "只錄這個節目",
+        "onceHelp": "立即開始錄影",
+        "series": "錄整部影集",
+        "seriesHelp": "每集錄一次 · 僅限 {{channel}}。本集從現在開始錄；同一集之後重播時會再錄一次。",
+        "duration": "長度",
+        "minutes_other": "{{count, number}} 分鐘",
+        "quality": "原始畫質 · 帳戶共用配額",
+        "quotaReached": "目前無法開始錄影。請刪除一筆錄影以騰出空間。",
+        "submit": "錄影",
+        "submitting": "預約中…",
+        "quotaReachedTitle": "配額已用完",
+        "durationHelp": "錄影立即開始，錄滿所選長度後結束。",
+        "planTitle": "預約錄影",
+        "onceHelpPlan": "前後各多錄 5 分鐘",
+        "seriesHelpPlan": "每集錄一次 · 僅限 {{channel}}",
+        "quotaReachedPlan": "有空間時錄影才會開始。",
+        "plan": "預約"
+      },
+      "done": {
+        "started": "正在錄「{{title}}」。",
+        "hidden": "已下達錄影；這個個人資料無權查看。",
+        "series": "已建立影集錄影規則；正在錄目前這一集。",
+        "seriesHalf": "已建立影集錄影規則，但目前這一集不會錄：{{reason}}",
+        "stopped": "已停止錄影。",
+        "cancelled": "已取消錄影。",
+        "planned": "已預約「{{title}}」。",
+        "rule": "已建立影集錄影規則：會錄下「{{title}}」。",
+        "cancelledRule": "已取消預約。影集錄影規則不會再預約這一集。",
+        "removed": "已取消預約。",
+        "ruleDeleted": "已刪除影集錄影規則。",
+        "deleted": "已刪除錄影。"
+      },
+      "stop": {
+        "title": "要停止錄影嗎？",
+        "body": "「{{title}}」：目前錄下的部分會以「已中止」狀態保留，仍可播放。",
+        "confirm": "停止",
+        "cancelTitle": "要取消錄影嗎？",
+        "cancelBody": "不會錄下「{{title}}」。",
+        "cancelConfirm": "取消錄影",
+        "confirmFor": "停止：{{title}}"
+      },
+      "mark": {
+        "planned": "已預約",
+        "running": "錄影中",
+        "series": "影集"
+      },
+      "guide": {
+        "legend": "錄影標記",
+        "hint": "選擇節目即可觀看或錄影。"
+      },
+      "choice": {
+        "label": "選項：{{title}}",
+        "watch": "觀看",
+        "watchHelp": "{{channel}} 直播",
+        "record": "錄影",
+        "recordHelp": "只錄這個節目或整部影集",
+        "recordNow": "從現在起：只錄這個節目或整部影集",
+        "recordNoGuide": "從現在起，沒有節目表：選擇長度",
+        "open": "開啟錄影",
+        "stop": "停止錄影",
+        "stopHelp": "已錄的部分會保留",
+        "cancel": "取消錄影",
+        "cancelHelp": "不再另行確認",
+        "cancelRuleHelp": "影集錄影規則不會再預約這一集",
+        "rule": "開啟影集規則",
+        "ruleHelp": "每集錄一次 · 僅限 {{channel}}",
+        "alreadyRecorded": "這個節目已經在錄影了。",
+        "ended": "這個節目已經結束。",
+        "alreadyPlanned": "這個節目已經預約了。",
+        "openHelp": "錄影詳情"
+      },
+      "sandbox": {
+        "recording": "這筆錄影來自另一種模式。這台伺服器不會更動它。",
+        "rule": "這條影集錄影規則來自另一種模式。這台伺服器不會更動它。",
+        "delete": "測試模式下不會刪除錄影。"
+      },
+      "planned": {
+        "title": "預約錄影",
+        "titleWaiting": "等待中的錄影",
+        "channel": "頻道",
+        "day": "日期",
+        "time": "時間",
+        "kind": "類型",
+        "createdBy": "建立者",
+        "seriesNote": "取消這一集後，影集錄影規則不會再預約它。規則本身會保留。",
+        "notYours": "只有建立者和主個人資料可以變更預約。",
+        "remove": "取消預約",
+        "menu": "選項：{{name}}"
+      },
+      "kindLong": {
+        "single": "單次錄影",
+        "series": "影集錄影",
+        "instant": "立即錄影"
+      },
+      "ruleDelete": {
+        "title": "要刪除影集錄影規則嗎？",
+        "body": "「{{title}}」已預約的集數會取消。進行中和既有的錄影會保留。",
+        "confirm": "刪除",
+        "button": "刪除影集規則",
+        "buttonFor": "刪除影集錄影規則：{{title}}"
+      },
+      "page": {
+        "path": "路徑",
+        "filters": "錄影篩選條件",
+        "filterLabel": "顯示",
+        "search": "搜尋錄影",
+        "searchHint": "至少兩個字元",
+        "media": {
+          "all": "全部",
+          "movie": "電影",
+          "show": "影集",
+          "programme": "節目"
+        },
+        "everyEpisode": "每集錄一次 · 僅限此頻道"
+      },
+      "delete": {
+        "button": "刪除",
+        "title": "要刪除錄影嗎？",
+        "body": "「{{title}}」會從整個帳戶中刪除，可釋出 {{size}}。統計資料會保留。",
+        "episodeNote": "影集的其他集數會保留。",
+        "confirm": "永久刪除"
+      },
+      "detail": {
+        "notFound": "找不到這筆錄影，可能已經刪除。",
+        "toRecordings": "回到錄影",
+        "allEpisodes": "影集的所有集數",
+        "quality": "原始畫質",
+        "notYours": "只有建立者和主個人資料可以變更這筆錄影。",
+        "missingNote_other": "缺少 {{count, number}} 分鐘",
+        "seamsNote_other": "中斷 {{count, number}} 次",
+        "since": "{{time}} 起",
+        "info": "錄影資訊",
+        "date": "錄影日期",
+        "size": "佔用空間",
+        "margins": "提前 / 延後",
+        "marginsValue": "{{before}} / {{after}} 分鐘",
+        "marginsInstant": "立即開始 / {{after}} 分鐘",
+        "recorded": "錄影時間",
+        "broadcast": "播出時間",
+        "missing": "缺少時間",
+        "missingNone": "無",
+        "seams": "中斷",
+        "media": {
+          "movie": "電影",
+          "show": "影集",
+          "programme": "節目"
+        },
+        "metadata": {
+          "label": "中繼資料",
+          "matched": "已比對",
+          "programme": "節目表",
+          "removed": "已移除比對"
+        },
+        "recordedNone": "–"
+      },
+      "series": {
+        "episode": "第 {{number}} 集 · {{title}}",
+        "season": "第 {{number}} 季",
+        "otherEpisodes": "更多集數",
+        "empty": "這部影集還沒有任何一集完整錄下。",
+        "notFound": "找不到這部影集，可能已經刪除。",
+        "rule": "影集規則 · 僅限 {{channel}}",
+        "ruleBy": "{{name}} 的影集規則 · 僅限 {{channel}}",
+        "moved": "已儲存比對結果。這一集已不再屬於這部影集。",
+        "episodeNumber": "第 {{number}} 集"
+      },
+      "episodeMenu": {
+        "scope": "僅適用於這一集",
+        "deleteHelp": "其他集數會保留"
+      },
+      "match": {
+        "button": "修正比對",
+        "title": "修正中繼資料",
+        "recording": "錄影",
+        "assigned": "已比對",
+        "assignedNone": "未比對（節目表資訊）",
+        "assignedRemoved": "已移除比對（節目表資訊）",
+        "query": "搜尋字詞",
+        "search": "搜尋",
+        "searching": "搜尋中…",
+        "hits": "搜尋結果",
+        "none": "找不到「{{query}}」。不做比對的話，錄影會保留節目表資訊。",
+        "keep": "保留節目表資訊",
+        "keepRemoves": "移除現有的比對",
+        "keepNone": "不比對",
+        "required": "請選擇一個搜尋結果或「保留節目表資訊」。",
+        "scopeRecording": "修正只適用於這筆錄影。",
+        "scopeEpisode": "修正只適用於這一集。",
+        "save": "儲存",
+        "saving": "儲存中…",
+        "done": {
+          "matched": "已儲存比對結果。",
+          "unmatched": "已移除比對。"
+        },
+        "noMatchNote": "節目表資訊 · 中繼資料服務查無結果",
+        "removedNote": "節目表資訊 · 已手動移除比對"
+      },
+      "play": {
+        "play": "播放",
+        "resume": "繼續播放",
+        "fromStart": "從頭觀看",
+        "fromStartFor": "從頭觀看：{{title}}",
+        "labelFor": "{{label}}：{{name}}"
+      },
+      "player": {
+        "running": "錄影進行中",
+        "runningNote": "最多可快轉到目前錄到的位置。不會額外佔用提供者的名額。",
+        "endsAt": "錄影將於 {{time}} 結束",
+        "recordedUntil": "已錄到 {{recorded}} · 預定錄到 {{planned}}",
+        "toEnd": "跳到已錄末端",
+        "liveMark": "錄影"
+      }
+    }
   }
 }

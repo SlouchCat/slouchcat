@@ -41,12 +41,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.slouchcat.app.mobile.common.LoadableContent
+import com.slouchcat.app.mobile.media.CountTab
+import com.slouchcat.app.mobile.media.CountTabs
 import com.slouchcat.app.mobile.media.MediaEmpty
 import com.slouchcat.app.mobile.media.MediaImage
 import com.slouchcat.app.mobile.media.MediaRow
@@ -153,45 +154,18 @@ fun WishesScreen(state: WishesUiState, events: WishesEvents, snackbar: SnackbarH
     }
 }
 
-/** The two tabs under the bar (mockup `.tabs`): the chosen one with the accent line. */
+/** The two tabs under the bar (mockup `.tabs`): the chosen one with the accent line, the number of open wishes at «Meine Wünsche». */
 @Composable
 private fun Tabs(state: WishesUiState, onTab: (WishesTab) -> Unit) {
-    val c = SlouchcatTheme.colors
     val open = state.counts?.open ?: 0
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = gutter())
-            .semantics { },
-    ) {
+    CountTabs(
         listOf(
-            WishesTab.Discover to stringResource(R.string.wishes_area_discover),
-            WishesTab.Mine to stringResource(R.string.wishes_area_mine),
-        ).forEach { (tab, label) ->
-            val selected = state.shownTab == tab
-            Column(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clickable { onTab(tab) }
-                    .semantics {
-                        role = Role.Tab
-                        this.selected = selected
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(label, style = SlouchcatType.button, color = if (selected) c.tx else c.tx2)
-                    if (tab == WishesTab.Mine && open > 0) {
-                        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.s3).padding(horizontal = 7.dp, vertical = 1.dp)) {
-                            Text(open.toString(), style = SlouchcatType.badge, color = c.tx)
-                        }
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(3.dp).background(if (selected) c.accent else c.line))
-            }
-        }
-    }
+            CountTab(WishesTab.Discover, stringResource(R.string.wishes_area_discover)),
+            CountTab(WishesTab.Mine, stringResource(R.string.wishes_area_mine), count = open.takeIf { it > 0 }),
+        ),
+        selected = state.shownTab,
+        onSelect = onTab,
+    )
 }
 
 @Composable

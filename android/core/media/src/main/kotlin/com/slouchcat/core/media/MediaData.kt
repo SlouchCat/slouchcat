@@ -5,6 +5,7 @@ import com.slouchcat.core.media.data.ApiAudioRepository
 import com.slouchcat.core.media.data.ApiChannelsRepository
 import com.slouchcat.core.media.data.ApiCollectionsRepository
 import com.slouchcat.core.media.data.ApiRadioRepository
+import com.slouchcat.core.media.data.ApiRecordingsRepository
 import com.slouchcat.core.media.data.AudioRepository
 import com.slouchcat.core.media.data.ApiDetailRepository
 import com.slouchcat.core.media.data.ApiHomeRepository
@@ -26,6 +27,7 @@ import com.slouchcat.core.media.data.NotificationsRepository
 import com.slouchcat.core.media.data.PersonRepository
 import com.slouchcat.core.media.data.ProfileSettingsRepository
 import com.slouchcat.core.media.data.RadioRepository
+import com.slouchcat.core.media.data.RecordingsRepository
 import com.slouchcat.core.media.data.SearchRepository
 import com.slouchcat.core.media.data.WishesRepository
 import okhttp3.Call
@@ -63,6 +65,8 @@ data class MediaData(
     val notifications: NotificationsRepository,
     /** The channels of the account and the push subscription of this device (stage 8). */
     val channels: ChannelsRepository,
+    /** The TV recordings of the account (concept 32, package 7): views, one recording, rules, orders, correction. */
+    val recordings: RecordingsRepository,
     /** «Merkliste» in the media choice and «Mehr»: every page that changes the list adjusts it. */
     val watchlistCount: LiveCount = LiveCount(),
     /** «Sammlungen» in the media choice. */
@@ -102,6 +106,7 @@ data class MediaData(
                 wishes = ApiWishesRepository(api, http),
                 notifications = ApiNotificationsRepository(api, http),
                 channels = ApiChannelsRepository(api, http),
+                recordings = ApiRecordingsRepository(api, http),
             )
         }
     }

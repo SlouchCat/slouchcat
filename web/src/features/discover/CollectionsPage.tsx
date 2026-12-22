@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { imageUrl } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -8,6 +8,7 @@ import { paths } from '@/app/paths';
 import { useBackKeys } from '@/lib/useBackKeys';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
+import { useSearchText } from '@/lib/useSearchText';
 import {
   Button,
   ChoiceChips,
@@ -61,23 +62,10 @@ export function CollectionsPage() {
 
   // The text field follows the URL when it changes from elsewhere (Back); typing filters at once
   // and replaces the address a moment later.
-  const [text, setText] = useState(params.q ?? '');
-  const [seenQ, setSeenQ] = useState(params.q);
-  if (params.q !== seenQ) {
-    setSeenQ(params.q);
-    if ((params.q ?? '') !== text.trim()) setText(params.q ?? '');
-  }
+  const [text, setText] = useSearchText(params.q, (q) => update({ q }), {
+    delay: SEARCH_SETTLE_MS,
+  });
   const typed = text.trim();
-  useEffect(() => {
-    if (typed === (params.q ?? '')) return;
-    const timer = window.setTimeout(() => {
-      void navigate({
-        search: (previous) => changed(previous, { q: typed || undefined }),
-        replace: true,
-      });
-    }, SEARCH_SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [navigate, typed, params.q]);
 
   const list = useQuery(collectionsQuery);
   const all = useMemo(() => list.data ?? [], [list.data]);

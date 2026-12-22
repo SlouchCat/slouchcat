@@ -1,0 +1,6 @@
+/* As the body of the confirmation (ui/Dialog.module.css `.body`): its size and colour, not the
+   smaller running text of the compact administration (design review W-4). */
+.sentence {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+}

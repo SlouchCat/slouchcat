@@ -396,8 +396,14 @@ type AdminService interface {
 	// InstallUpdate asks the updater companion to install the newest release (ADR 0024):
 	// model.ErrUpdaterUnavailable, model.ErrUpdateRunning, *model.UpdateRefusedError.
 	// InstallStatus reads its last install from state.json (idle without one).
+	// SwitchMulticast asks it to switch the multicast companion on or off (concept 33): the errors
+	// of InstallUpdate, model.ErrCompanionSwitching, model.ErrUpdaterOutdated. While an order runs,
+	// InstallUpdate, RestartServer, the restores and CreateBackup answer model.ErrCompanionSwitching.
+	// MulticastControl reports what the updater knows and can do, and the last order.
 	InstallUpdate(ctx context.Context) (model.UpdateInstall, error)
 	InstallStatus(ctx context.Context) (model.UpdateInstall, error)
+	SwitchMulticast(ctx context.Context, on bool) (model.LiveMulticastOrder, error)
+	MulticastControl(ctx context.Context) model.LiveMulticastControl
 	// ListAccounts returns the main account first, then the guests, newest first (A-2).
 	ListAccounts(ctx context.Context) ([]model.AdminAccount, error)
 	// Stats returns the statistics of the last days days: 7, 30, 90 or 365 (*model.ValidationError).
@@ -779,9 +785,10 @@ type LiveService interface {
 	// ServeAdminLogo answers getAdminLiveChannelLogo from the cache for any channel of the catalog;
 	// without a logo model.ErrNotFound.
 	ServeAdminLogo(w http.ResponseWriter, r *http.Request, channelID int64) error
-	// Guide answers getLiveGuide: the programmes per channel of ListChannels in the window;
-	// model.ErrNotFound without the right, *model.ValidationError on from and hours (package 6).
-	Guide(ctx context.Context, r *http.Request, session model.Session, window model.LiveGuideWindow) ([]model.LiveGuideChannel, error)
+	// GuideAnswer answers getLiveGuide: the programmes per channel of ListChannels in the window and
+	// how far the programme data of those channels reaches (DataUntil); model.ErrNotFound without
+	// the right, *model.ValidationError on from and hours (package 6).
+	GuideAnswer(ctx context.Context, r *http.Request, session model.Session, window model.LiveGuideWindow) (model.LiveGuide, error)
 	// PutFavorite and DeleteFavorite mark and unmark a channel for the active profile, idempotent;
 	// model.ErrNotFound for a channel the profile may not watch from the place of r (package 8).
 	PutFavorite(ctx context.Context, r *http.Request, session model.Session, channelID int64) error
@@ -887,4 +894,118 @@ type LiveService interface {
 	EndSession(ctx context.Context, sessionID int64)
 	EndAccount(ctx context.Context, accountID int64)
 	EndProfile(ctx context.Context, profileID int64)
+}
+
+// RecordingService is the TV recordings (concept 32, contract 1.60.0; package recording): the
+// recording folder with its checks and state and the quotas of the accounts (package 2), and the
+// recordings of the viewers with their rights (package 3b). Every decision about who sees or
+// changes a recording falls in the service (rule 12); the request is passed for the rule «Nur im
+// Heimnetz».
+type RecordingService interface {
+	// Settings returns the folder, its state, the result of every check, the warnings, the space and
+	// the default quota.
+	Settings(ctx context.Context) (model.RecordingSettings, error)
+	// UpdateSettings sets the folder and the default quota: *model.ValidationError (quotaDefaultGb,
+	// folder.rootId, folder.rel), *model.RecordingFolderError (a failed check), model.ErrSandbox (a
+	// folder of production in sandbox mode), model.ErrRecordingActive (a recording runs).
+	UpdateSettings(ctx context.Context, in model.RecordingSettingsInput) (model.RecordingSettings, error)
+	// Accounts returns the quota of every account.
+	Accounts(ctx context.Context) ([]model.RecordingAccount, error)
+	// SetQuota sets an own quota or, with nil, the default: *model.ValidationError (quotaGb),
+	// model.ErrNotFound.
+	SetQuota(ctx context.Context, accountID int64, quotaGb *int) (model.RecordingAccount, error)
+	// Activity answers getLiveRecordingActivity: channel, time, state and account, never a title.
+	Activity(ctx context.Context) (model.RecordingActivity, error)
+
+	// Create answers createLiveRecording. It returns the recording and whether it was created; a nil
+	// recording without an error is an order the profile may not see (202). Errors:
+	// model.ErrNotFound, *model.ValidationError, model.ErrProgrammeChanged,
+	// model.ErrProgrammeTooLong, model.ErrRecordingStorage, model.ErrRecordingQuota,
+	// model.ErrSandbox.
+	Create(ctx context.Context, r *http.Request, session model.Session, in model.RecordingInput) (*model.Recording, bool, error)
+	// FindRecordings answers listLiveRecordings, with a group key (series) the recordings of a
+	// series, with a search text or a kind (q, media; V-3, V-4) the entries of the view library that
+	// pass them: model.ErrNotFound without the TV right (before every other check),
+	// *model.ValidationError for an unknown view, a cursor or key that is none, a key, a search text
+	// or a kind with another view than library, a search text or a kind with a key, a search text
+	// out of 2 to 100 characters, an unknown kind.
+	FindRecordings(ctx context.Context, r *http.Request, session model.Session, in model.RecordingListQuery) (model.RecordingList, error)
+	// Recording answers getLiveRecording: model.ErrNotFound for everything the profile may not see.
+	Recording(ctx context.Context, r *http.Request, session model.Session, id string) (model.Recording, error)
+	// Place returns where the request comes from for the recordings (section 9.5), as getLiveRecording
+	// decides it; the inbox lists entries about recordings with it.
+	Place(ctx context.Context, r *http.Request, session model.Session) (model.RecordingPlace, error)
+	// StopRecording answers stopLiveRecording: model.ErrNotFound, model.ErrRecordingNotYours,
+	// model.ErrSandbox.
+	StopRecording(ctx context.Context, r *http.Request, session model.Session, id string) error
+	// DeleteRecording answers deleteLiveRecording: model.ErrNotFound, model.ErrRecordingNotYours,
+	// model.ErrRecordingActive while it is planned, waits or runs, model.ErrSandbox.
+	DeleteRecording(ctx context.Context, r *http.Request, session model.Session, id string) error
+	// Storage answers getLiveRecordingStorage: model.ErrNotFound without the TV right.
+	Storage(ctx context.Context, session model.Session) (model.RecordingStorage, error)
+	// Marks returns the programmes of the account that are planned, wait or run, as far as the
+	// profile may see their recording; none without the TV right.
+	Marks(ctx context.Context, r *http.Request, session model.Session) ([]model.RecordingMark, error)
+
+	// Package 3b part 2: the series rules, the groups of the library and a deleted account.
+
+	// CreateRule answers createLiveRecordingRule. It returns the rule and whether it was created; a
+	// nil rule without an error is a rule the profile may not see (202). Errors: model.ErrNotFound,
+	// model.ErrProgrammeChanged, model.ErrRecordingStorage, *model.ValidationError.
+	CreateRule(ctx context.Context, r *http.Request, session model.Session, in model.RecordingRuleInput) (*model.RecordingRule, bool, error)
+	// Rules answers listLiveRecordingRules: model.ErrNotFound without the TV right.
+	Rules(ctx context.Context, r *http.Request, session model.Session) ([]model.RecordingRule, error)
+	// DeleteRule answers deleteLiveRecordingRule: model.ErrNotFound, model.ErrRecordingNotYours,
+	// model.ErrSandbox.
+	DeleteRule(ctx context.Context, r *http.Request, session model.Session, id string) error
+	// RuleMarks returns the programmes between from and until that belong to a series rule the
+	// profile may see; none without the TV right.
+	RuleMarks(ctx context.Context, r *http.Request, session model.Session, from, until time.Time) ([]model.RecordingRuleMark, error)
+	// EndAccount ends the running recordings of an account before it is deleted and waits for
+	// their end state.
+	EndAccount(ctx context.Context, accountID int64) error
+
+	// Package 5a: the correction by hand and the images (section 10).
+
+	// SearchMatch answers searchLiveRecordingMatch: model.ErrNotFound, model.ErrRecordingNotYours,
+	// *model.ValidationError, model.ErrTooManyAttempts, model.ErrProviderNotConfigured,
+	// model.ErrTMDBKeyInvalid, model.ErrTMDBUnreachable.
+	SearchMatch(ctx context.Context, r *http.Request, session model.Session, id string, in model.RecordingMatchQuery) ([]model.RecordingMatchHit, error)
+	// SetMatch answers setLiveRecordingMatch: the errors of SearchMatch but the limit, and
+	// model.ErrSandbox.
+	SetMatch(ctx context.Context, r *http.Request, session model.Session, id string, in model.RecordingMatchInput) error
+	// ClearMatch answers clearLiveRecordingMatch: model.ErrNotFound, model.ErrRecordingNotYours,
+	// model.ErrSandbox.
+	ClearMatch(ctx context.Context, r *http.Request, session model.Session, id string) error
+	// RecordingImage answers getLiveRecordingImage: model.ErrNotFound for everything the profile
+	// may not see and a request of another site, model.ErrTMDBUnreachable for now.
+	RecordingImage(ctx context.Context, r *http.Request, session model.Session, id, kind, size string, preferWebP bool) (model.StreamSource, error)
+
+	// Package 5b: the playback in the form Original (section 11).
+
+	// StartPlayback answers startLiveRecordingPlayback: model.ErrNotFound, *model.WatchLimitError,
+	// model.ErrRecordingNotPlayable, *model.StreamLimitError, model.ErrTranscodeBusy (the form
+	// conversion found no transcode budget, package 5c), *model.ValidationError.
+	StartPlayback(ctx context.Context, r *http.Request, session model.Session, publicID string, in model.RecordingPlayInput) (model.RecordingPlayback, error)
+	// ReportProgress answers reportLiveRecordingProgress: model.ErrNotFound, *model.WatchLimitError
+	// (the playbacks of the profile ended), *model.ValidationError.
+	ReportProgress(ctx context.Context, r *http.Request, session model.Session, id string, in model.RecordingProgressReport) error
+	// EndPlayback answers endLiveRecordingPlayback: model.ErrNotFound.
+	EndPlayback(ctx context.Context, session model.Session, id string) error
+	// ServePlaylist writes the playlist of a playback (getLiveRecordingPlaylist); errors are not
+	// written: model.ErrNotFound, model.ErrRecordingNotPlayable.
+	ServePlaylist(w http.ResponseWriter, r *http.Request, session model.Session, id string) error
+	// ServeSegment writes a segment of a playback (getLiveRecordingSegment); errors are not written:
+	// model.ErrNotFound, model.ErrProgressRequired, model.ErrRecordingNotPlayable,
+	// model.ErrSegmentRestarted (the form conversion).
+	ServeSegment(w http.ResponseWriter, r *http.Request, session model.Session, id string, n int64) error
+	// ServeInit writes the head of a section of the form conversion (getLiveRecordingInit, package
+	// 5c); errors are not written: model.ErrNotFound, model.ErrProgressRequired,
+	// model.ErrRecordingNotPlayable, model.ErrSegmentRestarted.
+	ServeInit(w http.ResponseWriter, r *http.Request, session model.Session, id string, section int64) error
+	// EndLoginPlayback, EndProfilePlayback and EndAccountPlayback end the playbacks of a login, a
+	// profile or an account (SessionEnds).
+	EndLoginPlayback(ctx context.Context, sessionID int64)
+	EndProfilePlayback(ctx context.Context, profileID int64)
+	EndAccountPlayback(ctx context.Context, accountID int64)
 }

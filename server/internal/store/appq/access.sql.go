@@ -570,7 +570,7 @@ func (q *Queries) InsertInvitationLibrary(ctx context.Context, arg InsertInvitat
 const insertInvitedAccount = `-- name: InsertInvitedAccount :one
 INSERT INTO accounts (email, password_hash, role, max_rating, all_libraries, can_request, live_tv, invited_by, created_at, updated_at)
 VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?6, ?7, ?8, ?8)
-RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, live_tv
+RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, live_tv, recording_key, recording_quota_gb
 `
 
 type InsertInvitedAccountParams struct {
@@ -615,6 +615,8 @@ func (q *Queries) InsertInvitedAccount(ctx context.Context, arg InsertInvitedAcc
 		&i.MaxStreams,
 		&i.CanRequest,
 		&i.LiveTv,
+		&i.RecordingKey,
+		&i.RecordingQuotaGb,
 	)
 	return i, err
 }

@@ -126,6 +126,13 @@ class LiveTvListScreenTest {
 
     private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
 
+    /** A profile without a recording folder (concept 32, E-M9): the TV as before, no area, no record button. */
+    private val noRecordings = com.slouchcat.core.browse.testing.FakeRecordings(
+        storageAnswer = com.slouchcat.core.api.ApiResult.Ok(
+            com.slouchcat.core.browse.testing.recordingStorage(com.slouchcat.core.api.generated.models.LiveRecordingFolderState.LiveRecordingFolderStateUnset),
+        ),
+    )
+
     private fun idle(ms: Long) {
         compose.mainClock.advanceTimeBy(ms)
         ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
@@ -135,9 +142,13 @@ class LiveTvListScreenTest {
     private fun openTv() {
         val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
         val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
-        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio()) }, features = features, auth = auth)
+        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio(), recordings = noRecordings) }, features = features, auth = auth)
         pages.waitFor(s(R.string.nav_liveTv))
         pages.openRail(s(R.string.nav_liveTv))
+        idle(FRAME)
+        // The page «Fernsehen» (E-M2, E-M17): OK on its start line opens the live picture.
+        compose.onNode(hasTestTag(LiveTvPageKeys.PAGE)).assertExists()
+        remote.ok()
         idle(FRAME)
     }
 
@@ -517,13 +528,18 @@ class LiveTvListScreenTest {
         remote.assertFocused("Arte")
         remote.press(Key.ChannelUp)
         remote.assertFocused("Das Erste")
-        // Back closes the list, the next Back the overlay, then the page is left.
+        // Back closes the list, the next Back the overlay, then the picture is left for the page
+        // «Fernsehen» (E-M17), which ends the request; Back from the page leaves «Fernsehen».
         remote.back()
         assertTrue(panel().isEmpty())
         idle(OVERLAY_MS)
         remote.back()
         idle(FRAME)
         compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+        assertEquals(listOf("stop", "background"), player.calls.takeLast(2))
+        compose.onNode(hasTestTag(LiveTvPageKeys.PAGE)).assertExists()
+        remote.back()
+        idle(FRAME)
         assertTrue(player.released)
     }
 

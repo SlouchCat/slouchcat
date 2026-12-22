@@ -234,6 +234,7 @@ type Service struct {
 	log             *slog.Logger
 	now             func() time.Time
 	zone            *time.Location // time zone of the watch-time grid (stats.go); UTC until WithLocation
+	recordings      RecordingStats // nil until WithRecordings (concept 32 section 16)
 	anilist         bool           // AniList switched on (SLOUCHCAT_ANILIST, WithAniList); true until set
 	// spotlightGap replaces the minute between two manual spotlight fetches; 0 = the minute
 	// (WithSpotlightRefreshGap, e2e suite only).

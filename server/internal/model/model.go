@@ -180,6 +180,35 @@ func Carrier(ctx context.Context) (bearer, known bool) {
 	return bearer, known
 }
 
+type recordingPlaceKey struct{}
+
+// RecordingPlace is where a request comes from for the TV recordings (concept 32 section 9.5): away
+// from home, and the channels whose source is «Nur im Heimnetz» today (a JSON array of ids). Unknown
+// is a place that could not be decided: the inbox then shows no entry about a recording.
+type RecordingPlace struct {
+	Away    bool
+	Hidden  string
+	Unknown bool
+}
+
+// WithRecordingPlace stores the place of the request for the inbox (entries about recordings).
+func WithRecordingPlace(ctx context.Context, p RecordingPlace) context.Context {
+	return context.WithValue(ctx, recordingPlaceKey{}, p)
+}
+
+// RecordingPlaceOf returns the place stored by WithRecordingPlace; without one the place is unknown,
+// so the inbox shows no entry about a recording (a caller that forgets the place reveals nothing).
+func RecordingPlaceOf(ctx context.Context) RecordingPlace {
+	p, ok := ctx.Value(recordingPlaceKey{}).(RecordingPlace)
+	if !ok {
+		return RecordingPlace{Away: true, Hidden: "[]", Unknown: true}
+	}
+	if p.Hidden == "" {
+		p.Hidden = "[]"
+	}
+	return p
+}
+
 type clientIPKey struct{}
 
 // WithClientIP stores the client address of the request (login and setup rate limit).
@@ -1249,12 +1278,15 @@ type Collection struct {
 type Notification struct {
 	ID        int64
 	ProfileID int64
-	Kind      string // new_episode, wish_available (concept 25)
+	Kind      string // new_episode, wish_available (concept 25), recording_failed (concept 32)
 	CreatedAt time.Time
 	ReadAt    *time.Time
 	Item      ItemSummary  // the new episode, the title of a wish; zero for a wish entry without a title
 	Parent    *ItemSummary // the followed series or podcast, nil when not visible
 	Wish      *NotificationWish
+	// RecordingID is the public id of the recording of a recording entry (concept 32 section 15),
+	// "" otherwise; the entry is listed only while the profile may see the recording.
+	RecordingID string
 }
 
 // NotificationWish is the wish of an inbox entry about a wish (concept 25, 06-benachrichtigungen.md

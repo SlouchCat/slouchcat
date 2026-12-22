@@ -1,5 +1,3857 @@
 # Aktueller Stand
 
+## Release 1.61.0: Aufnahmen, Programmführer mit 7 Tagen, Multicast-Schalter (22. Dezember 2026, Kandidat in Vorbereitung)
+
+Marco hat den Stand auf dev (`6cca8dee8`) am 22. Dezember 2026 abgenommen und Merge und test verlangt. Der Zweig
+`claude/multicast-einschalten` enthält Konzept 32, Konzept 33 und die Programmführer-Arbeiten; ein Pull Request, Vertrag
+und Server 1.61.0 (1.60.0 wurde nie veröffentlicht), Migrationen 00109 bis 00117.
+
+- **Schlussprüfung (nur gelesen, drei unabhängige Prüfer):** Sicherheit, die bis dahin ungeprüften Commits samt Merges und
+  Migrationen, und jede Vorgabe DVR-001 bis DVR-019. Kein Befund, der den Merge sperrt.
+- **Übersetzungen:** je 574 Texte der Web-App und 8 des Servers in zwanzig Sprachen, übersetzt und zweitgelesen;
+  `task i18n:check` grün. Begriffe im Glossar, Abschnitt 13.
+- **Bekannt, für später:** (1) Scheitert `dev-deploy.sh` nach dem Anhalten, verlangt der nächste Lauf frische Daten, weil
+  `--keep-data` nur aus dem Zustand `running` geht. (2) Dauert jede kommende Sendung 6 Stunden oder länger, reicht der
+  Programmführer nur 24 Stunden. (3) Die letzte Fehlerzeile von `docker compose` kann in die Meldung zum Update geraten.
+- **Noch ohne Nachweis:** Ein- und Ausschalten des Multicast-Begleiters gegen echtes Docker; Wiedergabe von Aufnahmen auf
+  einem Handy und auf Android TV; die Migrationen an einer echten Kopie von produktiv (kommt mit test). Vor der Freigabe
+  für produktiv auf test prüfen.
+
+## Programmführer: Tage ohne Programm fallen weg (22. Dezember 2026)
+
+Marcos Befund auf dev: zu viele Tage zur Auswahl, zu wenig Programmdaten. Gemessen auf dev: Die Quelle «GIT Daten
+Init7» hat Daten bis in die Nacht auf den 23. Dezember und dann erst wieder ab dem 27. Dezember, 18 Uhr. Die Lücke
+entspricht genau der öffentlichen Datei `tv7_init7_epg.xml.gz` (die Adresse selbst ist verschlüsselt und nicht gelesen). Die volle Datei desselben
+Anbieters (`tv7_epg.xml.gz`) hat für den 23. bis 26. Dezember Daten für 106 von 146 zugeordneten Sendern. Die Adresse
+ändert Marco in der Verwaltung; der Server sucht nicht selbst nach einer anderen Datei.
+
+- **Server, Vertrag 1.61.0 (additiv):** `getLiveGuide` nennt in `gaps` die Strecken ab einer Stunde zwischen jetzt und
+  `dataUntil`, in denen kein sichtbarer Sender eine Sendung hat. Ein Eintrag ab 6 Stunden zählt nicht als Sendung: Auf
+  dev überdeckte eine «Sendepause» von 131 Stunden auf einem Sender die Lücke aller anderen. Aus demselben Grund
+  zählt er auch für `dataUntil` nicht. Der Wert kommt aus der
+  Tabelle im Speicher; die Abfrage dazu brauchte auf dev 121 ms, nach jedem Laden und alle 30 Minuten.
+- **Web, Handy und TV (E-M26):** Die Tagesleiste lässt einen Tag weg, der von 6 Uhr bis Mitternacht in einer Lücke
+  liegt. Heute und der letzte Tag bleiben immer. Ein Sprung in eine Lücke führt an ihr Ende am selben Tag, sonst eine
+  Stunde vor ihren Beginn. Das Raster rollt weiter auch durch die Lücke.
+- **Grenze:** Die Lücken gelten für alle sichtbaren Sender, nicht je Gruppe. Eine Gruppe ohne Daten zeigt also auch
+  Tage, an denen nur andere Sender ein Programm haben.
+
+## Konzept 33 (Multicast-Begleiter in der Verwaltung): gebaut auf eigenem Zweig (22. Dezember 2026)
+
+Marcos Bauauftrag vom 22. Dezember 2026: «Baue und spiele es am schluss selbständig auf dev». Gebaut auf
+`claude/multicast-einschalten`, der auf `claude/aufnahmen` (`08ecd0dbc`) aufsetzt und `main` (`8135c3124`)
+enthält; **nicht in `main`, nicht gepusht, kein `task ci`**. Konzept 33 kommt so erst mit oder nach
+Konzept 32 nach `main`. Keine Migration, Vertrag 1.61.0 (additiv).
+
+- **Updater** (`server/cmd/updater/multicast.go`, Protokoll `server/internal/updater/multicast.go`): zwei
+  Aufträge ohne Parameter, ein und aus, mit Rückweg, Wiederaufnahme nach einem Unterbruch und eigener Datei
+  `multicast.json`. Das Update zieht einen eingeschalteten Begleiter nach.
+- **Server:** `getLiveMulticast` mit `configured`, `switch` und `order`; neu `enableLiveMulticastCompanion` und
+  `disableLiveMulticastCompanion`; gegenseitiger Ausschluss mit Update, Sicherung, Wiederherstellung und
+  Neustart (409 `companion_switching`).
+- **Web:** Karte «Multicast-Begleiter» unter Fernsehen, Einstellungen, seit Marcos Rückmeldung vom selben Tag mit
+  einem Schalter statt Knöpfen und dem Hinweis auf den Neustart darunter; Frage im bestehenden Schritt des
+  Quell-Dialogs; Wartefläche über den Neustart; ohne schaltbaren Updater die Schritte von Hand.
+- **Skripte:** `refresh.sh` legt den Ordner `multicast/` an und bricht bei laufendem Schaltauftrag ab.
+  `dev-deploy.sh` nimmt `--keep-data` mit `--replace` auch für einen Zweig, der auf dem laufenden Stand
+  aufsetzt, und gibt dev einen eigenen Updater aus demselben Commit, nur zum Schalten; Releases installiert er dort
+  nicht (Entscheidungsprotokoll, 22. Dezember 2026).
+
+**Geprüft:** gezielte Tests je Teil (Stufe 1) und unabhängige Prüfungen von Updater (drei Runden, die letzte
+Korrektur nur vom Koordinator gelesen), Server, Web und Gestaltung; Befunde eingearbeitet. Der Updater lief nur
+gegen die Docker-Attrappe der Tests, nie gegen echtes Docker.
+
+**Auf dev** (CT 192) seit dem 22. Dezember 2026, zuletzt `029ef0b05` mit Schalter und Updater, Daten erhalten. Server,
+Updater und Begleiter laufen ohne Neustart. Die Verwaltung wurde dort vom Agenten nicht angemeldet angesehen.
+
+**Offen:** Das wirkliche Ein- und Ausschalten gegen echtes Docker, zuerst auf dev durch Marco, dann mit einem
+Kandidaten auf test. Die Korrekturen in `029ef0b05` sind inzwischen unabhängig gelesen (oberster Abschnitt).
+
+## Konzept 32 (Fernsehaufnahmen): gebaut und von Marco auf dev abgenommen (22. Dezember 2026)
+
+Marcos Auftrag vom 19. Dezember 2026 («SlouchCat – LiveTV-Aufnahmefunktion (DVR)», 19 verbindliche Entscheide
+DVR-001 bis DVR-019) hebt den Ausschluss von Aufnahmen für genau diese Funktion auf. Gebaut sind die Pakete 2 bis 8
+(Server, Web-App, Handy-App, TV-App, Statistik) auf `claude/aufnahmen`, enthalten in
+`claude/multicast-einschalten`. Am 22. Dezember 2026 lief dort der Commit `6cca8dee8` auf dev, und Marco hat den
+Stand abgenommen und den Merge beauftragt (Entscheidungsprotokoll, 22. Dezember 2026).
+
+- Auftrag im Wortlaut: `docs/planning/32-aufnahmen/auftrag-2026-12-19.md`; Konzept in Fassung 2 mit Bauplan:
+  `docs/planning/32-aufnahmen/README.md`; Prüfung von Fassung 1: `docs/planning/32-aufnahmen/pruefung.md`.
+- **Abschlussbericht je Vorgabe** mit Nachweisen, Grenzen und offenen Punkten:
+  `docs/planning/32-aufnahmen/abschlussbericht.md`.
+- Anleitung zum Einrichten: `docs/INSTALLATION.md`, «Aufnahmen von Fernsehen»; für die Benutzung:
+  `docs/benutzer/aufnahmen.md`.
+- ADR 0062 «Fernsehaufnahmen als Verbraucher des einen Empfangs» und die Nachträge in ADR 0057, 0059 und 0060:
+  «angenommen».
+
+**Nach Empfehlung entschieden, von Marco nicht einzeln bestätigt** (O-2 bis O-14, Konzept 32 Abschnitt 21.2; er kann
+jeden umstossen). Die mit den spürbarsten Folgen:
+
+- **O-8:** Eine laufende Aufnahme behält ihren Platz beim Anbieter bis zum Ende ihres Fensters, auch wenn ihre
+  Quelle gestört ist (DVR-001). Bei einem Zugang mit einem Platz ist dann so lange kein anderer Sender schaubar.
+- **O-4:** Ein Profil mit Altersgrenze sieht seine eigene Bestellung erst, wenn ihre Freigabe bekannt und
+  erlaubt ist, und kann sie bis dahin nicht absagen.
+- **O-9:** Keine Obergrenze gleichzeitiger Aufnahmen je Konto.
+- **O-10:** «Abgeschlossen» heisst: Es fehlen höchstens 10 Sekunden Sendezeit.
+
+**Offen:** Die Wiedergabe von Aufnahmen auf Handy und Android TV ist an keinem Gerät und keinem Emulator
+nachgewiesen (nur Robolectric). Die Übersetzungen sind nachgezogen. Der Freigabe-Lauf nur
+auf Marcos ausdrückliches Wort. Messungen und Läufe gegen echte Anbieter gab es auftragsgemäss
+nicht.
+
+Die folgenden Unterabschnitte sind der Stand am Tag des jeweiligen Pakets («nicht gepusht», «nicht auf dev» meint
+diesen Tag).
+
+### Bau: Paket 2 (Speicher)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+
+- **Vertrag 1.60.0** (additiv): vier Operationen der Verwaltung (`x-visibility: admin`):
+  `getLiveRecordingSettings`, `updateLiveRecordingSettings` (Ordner und Standard-Kontingent),
+  `listLiveRecordingAccounts`, `setLiveRecordingQuota` (eigener Wert 1 bis 100 000 GB, `null` zurück zum
+  Standard). Ein Ordner, der eine Prüfung nicht besteht, antwortet 409 `recording_folder_invalid` mit
+  `recordingChecks`; ein Ordner von produktiv im Testbetrieb 409 `sandbox`.
+- **Migration 00109:** `accounts.recording_key` (26 Zeichen, eindeutig) und `accounts.recording_quota_gb`;
+  die Einstellungen `recording.root`, `recording.store` und `recording.quota_default_gb` (ab Werk 50, im Code)
+  in `settings`. Eingefrorener Stand `testdata/db/aufnahmen-2.sql`. Abfragen in `server/queries/recordings/`,
+  erzeugt nach `store/recordingq`, nur aus `internal/recording` erlaubt (`depguard`).
+- **`internal/paths`:** `OpenDirIn` öffnet einen echten Unterordner als eigene Wurzel, `SpaceAt` liest den
+  freien Platz.
+- **`internal/recording/store`:** die Ordnerprüfung K32-S-01 (sechs Prüfungen, keine schreibt, zwei Hinweise),
+  die Marke `.slouchcat-recordings` (K32-S-02, angelegt nur mit `O_EXCL` in einem leeren Ordner, nie
+  geändert), die Zustände K32-T-12, der Kontoschlüssel K32-S-03 und der Kontoordner als eigene Wurzel
+  (K32-S-04), die Reserve von 2 GiB als Konstante.
+- **`internal/recording`:** der Dienst für die vier Operationen mit dem Ordnerwechsel nach 6.7 (leerer Ordner
+  bekommt eine neue Ablage-Kennung, ein Ordner mit der Marke der eingestellten Ablage wird wieder angenommen),
+  verdrahtet in `main` mit `cfg.Sandbox`, den Wurzeln und den Serverordnern; beim Start steht der Zustand im
+  Protokoll (`recording folder`).
+- **Gegenprüfung:** `library.ValidateNewRoot` lehnt eine Bibliothek gleich, in oder über dem Aufnahmeordner ab
+  (`ErrRecordingFolder`), die Ordnerprüfung das Umgekehrte.
+- **Testbetrieb:** neue Klasse `marked` im Wächter (`doc.go`, `sites_test.go`, eigener Test
+  `TestSandboxMarkedClassNeedsAGuardTest`); in `sites.txt` stehen `CreateMarker` und `OpenAccount` als
+  `marked` mit `TestSandboxRecordingNoMarkerInAFolderOfProduction`,
+  `TestSandboxRecordingNoAccountFolderInAFolderOfProduction` und `TestSandboxRecordingProductionFolderIsReadonly`
+  (falsches Gegenüber: ein Ordner mit der Marke von produktiv; kein Schreiben, kein neuer Eintrag, die Marke
+  bleibt Byte für Byte gleich). `TestSandboxLiveAsInProduction` unverändert grün.
+- **Skripte:** `refresh.sh` übernimmt `compose.recordings.yaml` nicht; Riegel (c) in `refresh.sh` und
+  `dev-deploy.sh` hält an, wenn `/recordings` oder der Ordner aus `RECORDINGS_DIR` von produktiv (gleich, darin
+  oder darüber) beschreibbar eingehängt ist. Neue Fälle in `refresh.test.sh` (26 bis 26i) und
+  `dev-deploy.test.sh` (5k bis 5p).
+- **Auslieferung:** `deploy/compose.recordings.yaml` (`${RECORDINGS_DIR:?}:/recordings`, beschreibbar,
+  ausserhalb von `/media`), Prüfung in `task deploy:config`, Abschnitt «Aufnahmen von Fernsehen: der
+  Aufnahmeordner» in `docs/INSTALLATION.md`, Zeilen in `deploy/README.md`.
+
+**Nicht gebaut** (spätere Pakete oder bewusst offen): die tägliche Prüfung des Ordners (es gibt noch keinen
+Job), Belegung, Zahl der Aufnahmen und Regeln in der Kontoliste (3b), unbekannte Dateien (4c), eine Seite in
+der Verwaltung (6). Die Funktion für den Kontoschlüssel hat noch keinen Aufrufer im Server. Regel 13 in
+`CLAUDE.md` hat der Koordinator danach nachgezogen (`29143103c`).
+
+**Prüfung und Korrekturen.** Zwei unabhängige Prüfungen (Code, Sicherheit) haben Paket 2 gelesen: freigeben
+nach Korrekturen, ein hoher Befund. Behoben auf demselben Zweig:
+
+- **Speicher im Speicher (S-H1, hoch):** Ein leerer Ordner *in* einem Ordner mit Marke (etwa
+  `…/recordings/accounts/<Schlüssel>` von produktiv) bestand alle Prüfungen; die Kopie hätte dort eine eigene
+  Marke angelegt. Jetzt scheitert Prüfung 5, sobald ein Ordner darüber (aufgelöster Pfad bis `/`, auch über
+  die freigegebene Wurzel hinaus) einen Eintrag `.slouchcat-recordings` trägt (nur `lstat`); Zustand
+  `foreign`. Gilt im Testbetrieb und produktiv. Test `TestSandboxRecordingNoStoreInsideAFolderOfProduction`,
+  in `sites.txt` bei `CreateMarkerAfter` (früher `CreateMarker`) und `OpenAccount`.
+- **Wettläufe (S-N1, S-N2):** Der geöffnete Ordner muss der geprüfte sein (`os.SameFile`, sonst
+  `paths.ErrChanged`); die Marke wird nicht blockierend geöffnet und muss die gesehene gewöhnliche Datei
+  sein, ein FIFO hängt nichts mehr auf.
+- **Pfadvergleich (S-N5):** `Related` vergleicht zusätzlich Gerät und Inode des Ordners und seiner Vorfahren.
+- **Eigener Typ (S-N7):** `OpenAccount` gibt `store.Account` zurück, das sein Root nicht herausgibt;
+  Schreiben und Löschen kommen in 4b und 4c als Methoden dieses Typs, vor jedem Löschen mit erneut gelesener
+  Marke.
+- **Marke erst vor dem Commit (C-M1, C-N3):** Der Dienst zieht die Kennung, schreibt die Einstellungen in einer
+  Transaktion, legt dann die Marke an und bestätigt erst danach; scheitert die Marke, wird zurückgerollt. Eine
+  gescheiterte Prüfung nennt die Prüfung, die wirklich scheitert.
+- **`readonly` nur für die eigene Installation (C-N4, C-N5):** `readonly` und 409 `sandbox` gelten nur für
+  den Ordner mit der Kennung der Einstellung und dem Betrieb produktiv; eine andere Kennung ist `foreign` und
+  409 `recording_folder_invalid`. Den Betrieb liest `StateOf` nur noch aus der Prüfung.
+- **Kontingent (C-N1):** Fehlt `quotaGb`, antwortet die Schnittstelle 422; `null` führt weiter zum Standard.
+- **Skripte (S-N3, S-N4):** `dev-deploy.sh` liest `RECORDINGS_DIR` wie `refresh.sh` (`env_get`); ein Wert,
+  der ohne abschliessende Schrägstriche leer ist (`RECORDINGS_DIR=/`), hält in beiden an.
+- **Tests und Klarheit (C-N6 bis C-N9):** ehrlicher Kommentar am Test ohne Testbetriebs-Abhängigkeit, ein
+  Schlüssel mit 26 Zeichen im Formtest, ein Test mit gleichzeitigem `AccountKey`, `paths.CheckRel` statt einer
+  Schein-Wurzel.
+- **Versuchsordner auf test und dev (C-M2):** Riegel (c) bleibt streng; das Rezept für einen eigenen Ordner an
+  einem anderen Ziel über `compose.env.yaml` steht in `docs/dev/UMGEBUNGEN.md`.
+
+- **Nachprüfung (Verfügbarkeit, mittel):** Nach C-M1 lief die ganze Ordnerprüfung innerhalb der offenen
+  Schreibtransaktion; auf einer hängenden NFS- oder CIFS-Freigabe hätte sie die eine Schreibsperre des
+  Servers unbegrenzt gehalten. Jetzt prüft der Dienst vor `BeginTx`, und in der Transaktion legt nur noch
+  `CreateMarkerAfter` mit dem Bericht des Vorlaufs die Marke an (Ordner öffnen mit `SameFile`-Vergleich, einmal
+  auflisten, `O_EXCL`, schreiben, `Sync`). Es bleibt das Fenster, in dem die Freigabe genau zwischen Prüfung
+  und Anlegen hängt. Tests `TestUpdateSettingsChecksBeforeTheWriteTransaction` und
+  `TestCreateMarkerAfterRunsNoSecondCheck`.
+
+**Bekannte Grenzen:** Scheitert das `Commit` der Einstellungen, nachdem die Marke geschrieben ist, bleibt sie
+liegen, und der Ordner gilt danach als fremd (ein Fenster von einem Aufruf; nie wird eine Marke gelöscht oder
+die Kennung einer fremden Marke übernommen). Riegel (c) erkennt den Ordner von produktiv nur am Host-Pfad aus
+`RECORDINGS_DIR` und am Ziel `/recordings`; ein benanntes Volume mit Treiber-Optionen sieht er nicht, dann bleibt
+die Marke die letzte Absicherung. Eine Sperre «leerer Ordner bei gesetzter Kennung» kommt mit Paket 3b an die
+Regel «solange Aufnahmen bestehen». Hängt jemand auf einer Kopie nur einen **Unterordner** des Speichers von
+produktiv ein, liegt die Marke über dem Einhängepunkt und ist im Container unsichtbar; ein leerer Ordner darin
+lässt sich dann als eigener Speicher festlegen. Das verlangt eine bewusst gebaute Einhängung am Riegel der
+Skripte vorbei; weder Marke noch Skripte fangen es. `dev-deploy.sh` kennt den Ordner von produktiv nur aus der
+`.env` von dev (bei der letzten Auffrischung von produktiv kopiert); ändert jemand dort `RECORDINGS_DIR` von
+Hand, bleibt nur der Vergleich mit dem Ziel `/recordings`.
+
+### Bau: Paket 3a (Programmdaten)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt. Der
+Vertrag ändert sich nicht.
+
+- **Leser (K32-T-33, `internal/live/epg/episode.go`):** Der XMLTV-Leser behält für jede Sendung, die er
+  behält (nicht im Zuordnungslauf und nicht für verworfene Sendungen), Staffel und Folge aus `episode-num`
+  `xmltv_ns` (in der Datei nullbasiert, gespeichert einsbasiert, auch «n/gesamt»), aus `onscreen` nur die
+  Formen «S02E05» und «2x05» (in dieser Form höchstens drei Ziffern Staffel und vier Ziffern Folge, damit
+  «1920x1080» keine Folge ist), dazu aus `dd_progid` die Serienkennung (Teil vor dem Punkt) und die
+  Folgenkennung (nur mit einem Folgenteil, der nicht aus lauter Nullen besteht), die Kategorien (höchstens 16
+  zu je 128 Zeichen, Reihenfolge der Datei) und das Jahr aus `date`. `xmltv_ns` hat Vorrang; nur wenn es keine
+  Staffel liefert und `onscreen` Staffel und Folge mit derselben (oder keiner anderen) Folgennummer, gilt
+  `onscreen`. Jede Angabe hat eine harte Grenze; was nicht sicher lesbar ist, bleibt leer, ohne den Lauf
+  scheitern zu lassen. Altersangaben und Bilder werden weiterhin nicht übernommen.
+- **Migration 00110:** `live_programmes` bekommt `season`, `episode`, `episode_id`, `series_id`,
+  `categories` (JSON-Array) und `year`, alle leer erlaubt, je mit CHECK, ohne Index. Eingefrorener Stand
+  `testdata/db/aufnahmen-3a.sql` (eine Sendung von vor 00110 behält alle Werte).
+- **Speichern und Lesen:** `InsertLiveProgramme` füllt die neuen Spalten; die Abfragen und die Antwort des
+  Programmführers bleiben unverändert (13.1). `live.Service.ChannelProgrammes` liefert die Sendungen eines
+  Senders in einem Zeitraum mit den Folgenangaben, über die **jetzige** Zuordnung zum Programmkanal; sie prüft
+  keine Rechte und ist für Paket 3b gedacht.
+- **Rückruf (K32-T-28, A-17, `internal/live/guidehook.go`):** `live.Service.OnGuidesLoaded` trägt eine
+  Funktion ein, die jeder Lauf der Programmdaten an seinem Ende aufruft, auch ein teilweise gescheiterter oder
+  abgebrochener, mit den Quellen, deren Sendungen er ersetzt hat. Der Rückruf läuft in einer eigenen
+  Goroutine ausserhalb jeder Sperre von `live`; nie zwei gleichzeitig, Läufe dazwischen werden zu einem Aufruf
+  mit der Vereinigung ihrer Quellen zusammengefasst; ein Panic wird ohne seinen Wert protokolliert. `Stop`
+  bricht seinen Kontext spät ab (nach den Empfängen und der Hintergrundarbeit) und wartet höchstens 10 s. Der
+  Rückruf darf selbst kein Laden anstossen. Nutzer ist bisher nur der Test.
+
+**Geprüft (Stufe 1):** `go test ./internal/live/...` ganz grün; die neuen Tests des Lesers, des Speicherns und
+Lesens und des Rückrufs (auch unter `-race`); `TestFrozenStatesMigrate` und `TestMigration00110…`;
+`task server:check:fast` gegen den Stand vor dem Paket; `golangci-lint` ohne Befund.
+
+**Prüfung und Korrekturen.** Eine Prüfung hat Paket 3a gelesen: kein kritischer oder hoher Befund. Behoben:
+Die Folgenangaben werden nur noch für behaltene Sendungen berechnet (das Laden wird nicht langsamer); der Test
+des Zusammenfassens prüft die Vereinigung zweier Läufe mit je einer Quelle; `onscreen` ergänzt eine fehlende
+Staffel von `xmltv_ns` und erkennt keine Auflösungen mehr; die Beschreibung des Rückrufs nennt, wann sein
+Kontext endet, dass er unter keiner Sperre läuft und kein Laden anstossen darf; ein Test belegt, dass der Wert
+einer Panic nicht ins Protokoll gelangt.
+
+### Bau: Paket 3b, Teil 1 (Planung)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Vertrag 1.60.0, nur additiv.
+
+- **Migration 00111 (Abschnitt 12):** Tabelle `recordings` mit allen Spalten des Konzepts, auch denen, die
+  erst der Schreiber füllt (Bytes, Dauer, Nähte, fehlende Sendezeit, Kennung des Speichers, relativer Pfad,
+  «ganze Sendung»), Altersfreigabe als eigene Spalte (leer = unbekannt = 18). Die zwei partiellen eindeutigen
+  Indizes aus K32-T-30, Indizes für Planer, Listen und Verweise. `rule_id` ist eine einfache Zahl ohne
+  Fremdschlüssel: Teil 2 legt `recording_rules` an, leert die Spalte beim Löschen einer Regel und ergänzt den
+  eindeutigen Index je Regel und Sendungsbeginn, ohne `recordings` neu zu bauen. Die Sicht
+  `visible_recordings` ist die eine Stelle der Altersregel (`COALESCE(age_rating, 18) <= min(Profil, Konto)`),
+  des Fernsehrechts von Konto und Profil und der Kontotrennung. Eingefrorener Stand
+  `testdata/db/aufnahmen-3b1.sql`.
+- **Aufnahmedienst (`internal/recording/recordings.go`, `quota.go`):** Einzelaufnahme (der Server sucht die
+  Sendung über die **jetzige** Zuordnung des Senders und kopiert sie; 409 `programme_changed`; 200 mit der
+  vorhandenen; Fenster ±5 min; 422 `programme_too_long` über 12 Stunden), Sofortaufnahme (laufende Sendung ohne
+  Dauer, sonst Dauer aus 30/60/90/120/180; Ordner, Platte und Kontingent sofort mit 409; ohne Platz angelegt
+  und wartend, 201), Listen nach Ansicht mit Cursor und Zahl, Einzelheiten, Absagen und Beenden, Speicheranzeige,
+  Kennzeichen für den Programmführer. Prüfreihe nach 9.6 an jeder Operation im Dienst: Fernsehrecht (404),
+  Konto (404), «Nur im Heimnetz» als Strengeres aus gemerktem und heutigem Wert (404), Altersregel (404, beim
+  Anlegen 202 nach O-4), Recht zum Ändern (403 `recording_not_yours`), dann Zustand und Grenzen. Schutzgrenze
+  500 geplante je Konto (422).
+- **Planer (`internal/recording/planner.go`):** austauschbare Uhr, ein Wecker auf das nächste Ereignis,
+  Sicherheitsprüfung alle 30 s, Versuch einer Wartenden alle 10 s und beim Signal «Platz verfügbar»
+  (`SlotAvailable`, exportiert, blockiert nie). Jeder Übergang ist eine bedingte Änderung einer Zeile;
+  höchstens ein Lauf je Aufnahme. Wiederherstellen nach K32-T-25, die Herkunft zuerst. Prüfreihe K32-T-26:
+  Herkunft, Recht und Sender, Ordner/Platte/Kontingent ohne Wirkung nach aussen, dann die Engine, dann die
+  Zulassung als Transaktion (scheitert sie, wird der Lauf sofort beendet und die Aufnahme wartet).
+  Endzustände nach K32-T-21 mit der Rangfolge der Gründe aus 7.1; «Abgebrochen» ohne Daten entfernt die Zeile.
+  Herkunft im Testbetrieb nach 17.2: Eine fremde Zeile beginnt nie, wird nie fortgesetzt und bleibt im
+  offenen Fenster unberührt; danach schliesst die Kopie sie nur in der Datenbank ab.
+- **Engine:** eine schmale Schnittstelle (`Begin`, `Settle`, ein `Run` mit `Write`, `Stop`, `Done`,
+  `Result`), die nicht vom Mitschnitt in `live` abhängt. Die Attrappe gibt es nur in den Tests; die Engine
+  des Servers ist der Schreiber aus Paket 4b.
+- **Verwaltung:** `getLiveRecordingActivity` mit Sender, Zeit, Zustand und Konto, ohne Titel (O-13); Belegung
+  und Zahl der Aufnahmen in `getLiveRecordingSettings`, `listLiveRecordingAccounts` und
+  `setLiveRecordingQuota`. Sperre aus 6.7: Solange Aufnahmen des laufenden Betriebs in einen Speicher
+  geschrieben wurden, nimmt der Server beim Festlegen nur einen Ordner mit der Marke desselben Speichers an;
+  ein leerer Ordner (auch derselbe Pfad) wird mit 409 `recording_folder_invalid` (`empty_or_marked`)
+  abgelehnt und bekommt keine Marke. Solange eine Aufnahme des laufenden Betriebs läuft, ändert sich der
+  Ordner gar nicht, auch nicht auf einen Ordner mit der Marke desselben Speichers: 409 `recording_active`
+  (Vertrag 1.60.0, nur ein neuer Code an der bestehenden 409). Beides prüft der Server in der
+  Transaktion, die die Einstellung schreibt, noch einmal; die Zulassung liest die Einstellung in ihrer
+  Transaktion und lässt eine Aufnahme nicht zu, wenn der Speicher seit der Runde gewechselt hat.
+- **Programmführer:** `LiveProgramme` und `LiveProgrammeBrief` tragen das freiwillige Kennzeichen
+  `recording` (Kennung und Zustand), im Handler aus dem Aufnahmedienst ergänzt und nach 9.3 gefiltert.
+  `live` importiert `recording` nicht; `recording` liest den Fernsehdienst über eine eigene Schnittstelle
+  (`live/recordchannel.go`: Sender ohne Adresse, Sender «Nur im Heimnetz», Ort der Anfrage).
+
+**Nach dem Review (19. Dezember 2026):** Ein Auftrag, dessen vorhandene Aufnahme das Profil nicht sehen
+darf, bekommt genau die Antwort eines neuen Auftrags (dieselben Grenzen in derselben Reihenfolge, dann 202);
+eine sichtbare vorhandene bleibt 200. Merkt sich die vorhandene «Nur im Heimnetz», ist der Auftrag ausser
+Haus 404. Zählen der 500 und Anlegen sind eine Schreibtransaktion. Der Cursor trägt die öffentliche Kennung
+statt der Zeilennummer, und sie entscheidet auch Gleichstände. Die zwei Eindeutigkeiten gelten je Herkunft
+(Migration 00111 an Ort und Stelle geändert, `aufnahmen-3b1.sql` neu eingefroren). Ein Beenden, das in das
+Herunterfahren fällt, meldet einen Fehler statt Erfolg; `Stop` wartet einen laufenden Beginn ab. Eine
+Fortsetzung prüft Fernsehrecht und Sender. Ein Fehler beim Lesen der Kennzeichen kostet nur die
+Kennzeichen (geloggt ohne Titel), nicht die Senderliste oder den Programmführer. Die Aufnahme merkt sich
+den Programmkanal (`epg_source_id`, `epg_channel_id`). Eine verletzte Eindeutigkeit erkennt der Server am
+Fehlercode des Treibers.
+
+**Bekannte Grenzen:**
+
+- `CountStoredRecordings` zählt auch Zeilen ohne Datei: Ein leerer Ordner bleibt gesperrt, bis die Zeilen
+  gelöscht sind (Löschen kommt mit 4c).
+- Jede Runde liest jede aktive Zeile einzeln neu, und `ListRecordingProblemActivity` sortiert ohne Index.
+  Beides zählt erst bei einem grossen Bestand und ist unverändert.
+- Ein Beenden, das in das Herunterfahren fällt, antwortet 500; an `stopLiveRecording` ist 500 im Vertrag
+  nicht beschrieben (wie an den anderen Operationen).
+
+**Offen für Marco (nicht gebaut):**
+
+- Ein Kinderprofil kann bis zu 500 Aufträge anlegen, die es selbst nicht sieht (O-4). Vorschlag: eine
+  Grenze je Profil für offene Aufträge, die das Profil nicht sieht.
+
+**Nicht in diesem Teil:** Serienregeln, Nachziehen nach den Programmdaten, Folgenschlüssel, Löschen von
+Profil und Konto (Teil 2); Schreiber und Datei (4b); Löschen, Meldungen, Verlauf und der Versuch nach dem
+Löschen einer Aufnahme (4c); Metadaten und damit eine bekannte Freigabe (5a; die Altersregel ist gebaut und mit
+gesetzter Spalte getestet); Wiedergabe (5b, 5c); Oberflächen.
+
+**Geprüft (Stufe 1):** `go build ./...`; `go test -count=1` für `./internal/recording/...`,
+`./internal/api/...` (Vertrags- und Schema-Tests, `TestRecordingViewers`, `TestRecordingViewerRights`),
+`./internal/live/...`, `./internal/sandboxguard/...` und `./internal/store/...`; `task gen` ohne Änderung am
+erzeugten Code; `task server:check:fast`; `golangci-lint` ohne Befund für `recording`, `api`, `live`, `model`
+und `cmd`.
+
+**Offen:** Staffel 0 (Specials, etwa `S00E05`) bleibt leer, die Folge gilt dann als nicht eindeutig erkannt
+und wird aufgenommen. Die Serienkennung ist der Teil von `dd_progid` vor dem Punkt und trägt das Präfix
+(`EP`, `SH`, …); die Vereinheitlichung für den Vergleich macht Paket 3b. Der Rückruf kommt auch mit leerer
+Liste (Lauf ohne gespeicherte Sendungen); eine gut gelesene Quelle ohne zugeordneten Sender zählt als ersetzt.
+
+### Bau: Paket 3b, Teil 2 (Serienregeln, Nachziehen, Löschen von Profil und Konto)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Vertrag 1.60.0, nur additiv (die Fassung ist noch nicht veröffentlicht).
+
+- **Rest aus der Nachprüfung (R-3):** Ein Auftrag ausser Haus, dessen vorhandene Aufnahme das Profil wegen
+  seiner Altersgrenze nicht sieht, entscheidet die Altersregel vor «Nur im Heimnetz»: Er bekommt die Antwort
+  eines neuen Auftrags (202), kein 404, und es entsteht keine zweite Zeile. Das Kennzeichen im Programmführer
+  nimmt bei zwei Zeilen derselben Sendung (Kopie im Testbetrieb) die des laufenden Betriebs.
+- **Migration 00112 (Abschnitt 12):** Tabelle `recording_rules` (Konto, erstellendes Profil, Herkunft, ein
+  Sender mit Kopie des Namens, Programmkanal, Titel, Serienkennung, Gruppenschlüssel, Hinweis «Grenze
+  erreicht»), eine Regel je Konto, Herkunft, Sender und Serie. `recordings` wird nicht neu gebaut: höchstens
+  eine Zeile je Regel und Sendungsbeginn (Markierung eingeschlossen), ein Trigger leert `rule_id`, wenn die
+  Regel geht, ein Index auf den Gruppenschlüssel. Die Sicht `visible_recording_rules` ist die eine Stelle der
+  Sichtbarkeit einer Regel (9.3): Ein Profil unter 18 sieht sie nur über eine Aufnahme, die es sehen darf.
+  Eingefrorener Stand `testdata/db/aufnahmen-3b2.sql`.
+- **Serie und Folge (`internal/recording/series.go`):** Serienkennungen der Form `EP`/`SH` mit nur Ziffern
+  zählen nach den Ziffern, alle anderen wie sie sind. Zugehörigkeit nach K32-T-34 (beide Kennungen, sonst der
+  Titel in NFKC, klein, Leerraum vereinheitlicht). Folgen vergleichen auf dem stärksten gemeinsamen Schlüssel
+  (Folgenkennung, Staffel × Folge, Untertitel, aber nicht gleich dem Titel); ohne gemeinsamen Schlüssel wird
+  aufgenommen. Der Gruppenschlüssel (K32-T-55) kommt aus den Programmdaten und wird als Prüfsumme mit 32
+  Zeichen gespeichert. Nach aussen (Feld `seriesKey`, Parameter `series`) geht er nur als HMAC-SHA256 über
+  Konto und gespeicherten Schlüssel, mit einem Geheimnis aus der Schlüsseldatei des Servers
+  (`secrets.Keyring.Derive("recording-series")`): Er verrät keinen Titel, ist in jedem Konto ein anderer und
+  übersteht einen Neustart. Ein Schlüssel eines anderen Kontos antwortet wie ein unbekannter (leere Liste).
+- **Serienregeln (`internal/recording/rules.go`):** aus einer Sendung des Programmführers, an ihren Sender
+  gebunden; angewendet beim Anlegen, nach jedem Laden der Programmdaten (nach dem Nachziehen) und wenn eine
+  Aufnahme der Regel anders als «Abgeschlossen» endet. Jede Folge höchstens einmal; als vorhanden zählt nur
+  «Abgeschlossen» mit ganzer Sendung und vorhandener Datei, auf jedem Sender. Die Markierung «abgesagt»
+  (Absagen einer geplanten Aufnahme einer Regel) sperrt die Ausstrahlung bis zum Ende ihres Fensters und
+  erscheint in keiner Liste. Bei 500 geplanten hält die Regel an und zeigt den Hinweis. «Sender fehlt»: Die
+  Regel plant nichts. Höchstens 100 Regeln je Konto (422 `rule_limit_reached`). Löschen sagt Geplantes und
+  Wartendes ab, Laufendes und Vorhandenes bleibt ohne Regel. Regeln der anderen Herkunft werden nie
+  angewendet (`TestSandboxRecordingForeignRuleNeverPlans`), eine Regel des Testbetriebs plant nur in ihren
+  ersten 48 Stunden und ruht danach (`TestSandboxRecordingRuleRestsAfter48Hours`).
+- **Nachziehen (`internal/recording/follow.go`):** Rückruf `live.OnGuidesLoaded`, auch mit leerer Liste;
+  er prüft jedes Mal alle offenen Zeilen und alle Regeln und startet kein Laden. Erst ziehen alle Zeilen
+  (geplant, wartend, laufend, Markierungen) nach: gleicher Titel am gleichen Beginn; sonst innerhalb von
+  3 Stunden sicher eindeutig (Folgenkennung, Titel mit Folge, Titel allein nur ohne Folgenangabe); sonst
+  Hinweis `programmeLost` und die Zeiten bleiben. Eine andere Folge am selben Beginn ist nicht dieselbe
+  Sendung (Entscheid M-4), Stufe 2 vergleicht nach dem stärksten gemeinsamen Folgenschlüssel. Geplante
+  Zeilen und Markierungen wandern in beide Richtungen, wartende und laufende werden nur länger, höchstens auf
+  12 Stunden. Nie eine andere Sendung. Das Nachziehen geht in zwei Schritten: erst das Ziel jeder Zeile, dann
+  eine Schreibtransaktion (verschobene Zeilen parken auf einem Beginn, den keine Sendung hat, und nehmen dann
+  den neuen), so trifft kein Block, kein Tausch und keine Markierung auf eine noch nicht nachgezogene Zeile.
+  Ein Zusammenstoss ist nur dieselbe Sendung nach dem Nachziehen: Die vorhandene bleibt; eine sicher
+  wiedergefundene Zeile verdrängt eine unsichere, die nicht begonnen hat (Entscheid M-3, zur Bestätigung
+  durch Marco); eine Markierung verdrängt nie eine Aufnahme. Gesucht wird über die heutige
+  Zuordnung des Senders (`live.RecordingProgrammes`), die Kopie des Programmkanals nur ohne Zuordnung.
+  Danach die Regeln.
+- **Löschen von Profil und Konto (9.4):** `auth.WithProfileDeleting` und `WithAccountDeleting` sind Ketten
+  (`TestDeletingHooksChain` mit Attrappen); die echten Rückrufe der Wünsche und der Aufnahmen an einem
+  `auth.Service` prüft `TestDeletingChainWithWishesAndRecordings`. Ein gelöschtes Profil gibt Wünsche,
+  Aufnahmen und Regeln an das Hauptprofil. Beim Löschen eines Kontos enden laufende Aufnahmen vor der
+  Transaktion (`EndAccount` im Handler `deleteAccount`), die Zeilen gehen in ihr mit dem Konto; nach dem Commit
+  enden der Rückruf und die Endfunktion des Handlers einen Lauf, der dazwischen begann
+  (`TestDeleteAccountEndsTheRecordingsFirst`).
+- **Vertrag:** `listLiveRecordingRules`, `createLiveRecordingRule` (201, 200, 202, 404, 409, 422) und
+  `deleteLiveRecordingRule` (204, 403 `recording_not_yours`, 404, 409 `sandbox`), je `scoped` mit
+  `x-clients: [app, tv]`; kein Ändern (O-12). Kennzeichen `seriesRule` an `LiveProgramme` und
+  `LiveProgrammeBrief`. `LiveRecording` mit `seriesKey`, `episodes` und `programmeLost`; die Ansicht
+  `library` fasst eine Serie zusammen, `series=<Schlüssel>` listet ihre Folgen nach Staffel und Folge. Die
+  Verwaltung zählt die Regeln je Konto (`rules`), ohne Titel.
+
+**Für Paket 4c zu ergänzen:** Die Dateien der Aufnahmen eines gelöschten Kontos bleiben heute auf dem
+Speicher. 4c muss in `recording.AccountDeleting` (in der Transaktion, vor dem Löschen der Zeilen) die
+relativen Pfade der Aufnahmen des Kontos (`store_id`, `rel_path`) auf seine Löschliste setzen und den Ordner
+`accounts/<Kontoschlüssel>/` nach dem Commit entfernen. `Job.AirEnd` ist nach einer Verlängerung durch das
+Nachziehen veraltet; der Schreiber aus 4b liest das Ende der Sendung darum aus der Zeile.
+
+**Bekannte Grenzen:** Eine erneute Ausstrahlung einer abgesagten Folge wird geplant (die Markierung sperrt
+nur ihre Ausstrahlung; `TestFollowRepeatOfACancelledEpisode`). Die Kennzeichen der Regeln lesen die Sendungen
+jedes Senders mit Regel einzeln. Haben Aufnahmen derselben Serie teils eine Serienkennung und teils keine,
+entstehen in der Bibliothek zwei Gruppen (K32-T-55: der Schlüssel kommt aus der Kennung oder, ohne sie, aus
+dem Titel). Eine reine Ziffernkennung eines anderen Schemas gilt als dieselbe Serie wie `EP`/`SH` mit
+denselben Ziffern (`normSeriesID`).
+
+**Korrekturrunde nach dem Review:** Nachziehen in zwei Schritten (K-1, M-3), andere Folge am selben Beginn
+(W-1, M-4), Regel und Recht in der Schreibtransaktion neu gelesen und Regelkennungen mit `AUTOINCREMENT`
+(W-2, 00112 an Ort, `aufnahmen-3b2.sql` neu eingefroren), Gruppenschlüssel nach aussen signiert (W-3), echte
+Löschkette (W-4), 404 vor 422 bei `series` (H-1), «Sender fehlt» auch bei abgeschaltetem Sender (H-2), Hinweis
+«Grenze erreicht» geht, wenn die Regel nichts plant (H-3), abgelaufene Markierungen nur nach dem Rückruf der
+Programmdaten und höchstens einmal je Minute (H-4), stärkster Folgenschlüssel in Stufe 2 (H-5), Regeln merken
+sich «Nur im Heimnetz» (H-8), Testlücken (H-9) und der Wächter der Abfragen auf `recording_rules` (H-10).
+
+**Offen für Marco (nicht gebaut):** die Grenze je Profil für offene Aufträge, die das Profil nicht sieht
+(N-4, R-1, R-2).
+
+**Nicht in diesem Teil:** Schreiber und Datei (4b); Löschen von Aufnahmen und deren Dateien (4c);
+Metadaten (5a); Wiedergabe; Oberflächen.
+
+**Geprüft (Stufe 1):** `go build ./...`; `task gen` ohne Änderung; `go test -count=1` für
+`./internal/recording/...`, `./internal/api/...`, `./internal/store/...`, `./internal/live/...`,
+`./internal/sandboxguard/...`, `./internal/auth/` und `./internal/wishes/`; `task server:check:fast`;
+`golangci-lint` ohne Befund für `recording`, `api`, `auth`, `live`, `store` und `cmd`.
+
+### Bau: Paket 4a (Mitschnitt)
+
+Auf dem Zweig `claude/aufnahmen-4a` (ab `79369be0e`), lokal, **nicht gepusht, nicht in `main`**, nicht auf dev
+eingespielt. Paket 4a baut nur den Mitschnitt im Paket `live` (Konzept 32, Abschnitt 5). Es gibt noch keinen
+Verbraucher: kein Paket `recording` für Aufnahmen, keine Datei, keinen Planer, keine Oberfläche.
+
+- **Schnittstelle** (`server/internal/live/tap.go`): `OpenTap(ctx, channelID)` öffnet den Mitschnitt eines
+  Senders, `Tap.Read` liefert Läufe, `Tap.Close` gibt ihn zurück, `NotifySlots` meldet «Platz verfügbar». Der
+  Mitschnitt ist kein Zuschauer: kein Eintrag bei den laufenden Streams, keine Sehzeit, kein Stream eines
+  Profils.
+- **Öffnen:** Läuft der Empfang des Senders, tritt der Mitschnitt bei, ohne zweite Verbindung und ohne zweiten
+  Platz. Sonst startet der Empfang wie für einen Zuschauer, der Platz vor der Verbindung. Empfänge ohne
+  Zuschauer weichen in der bestehenden Reihenfolge; Zuschauer und andere Aufnahmen weichen nie, dann gibt es
+  `ErrTapNoSlot`. Vorher geprüft wie bei Zuschauern: Sender an, spielbar, Quelle nicht endgültig abgewiesen.
+- **Halten:** Ein Empfang mit Mitschnitt weicht niemandem, läuft nicht nach und zählt nicht zu den warmen
+  Sendern. Nach dem Mitschnitt gilt die bestehende Regel ab dem Weggang des letzten Zuschauers; ein Empfang,
+  den nie ein Zuschauer sah, endet sofort.
+- **Lesen:** Läufe ganzer Pakete einer Generation innerhalb eines Ringblocks, mit eigenem Lesezeiger. Beginn
+  am ersten abgeschlossenen Startpunkt nach dem Öffnen. Je Lauf: die abgeschlossenen Startpunkte mit Art, die
+  Ringzeit, die Tabellen bei Änderung (an ihrer Stelle im Strom) und eine Naht, wenn davor Daten fehlen (neue
+  Generation, Überholung, Störung, Limit).
+- **Ende mit Grund:** `shutdown`, `source_changed`, `channel_gone`, `final`; `disturbed` und `limit` nur im
+  Wettlauf beim Beitritt.
+- **Dauerversuch:** Bleibt die Quelle nach der Leiter gestört, endet der Empfang nicht. Er behält seinen Platz
+  und versucht alle 30 s einmal, nach zwei Limit-Absagen des Anbieters einmal je `max(30 s, lockMax)`. Warn
+  einmal, danach Debug, Info bei der Rückkehr. Ein Zuschauer, der dazukommt, bekommt sofort einen Versuch und
+  die ganze Leiter.
+- **Schutz der Zuschauer:** Schonfrist 2 s (kein neuer Platz für eine Aufnahme, solange ein Zuschauer des
+  Logins startet oder ein Platz vor weniger als 2 s zurückkam), Wartezeit 60 s nach dem Start des Servers für
+  begrenzte Logins, Signal 2 s nach seiner Ursache.
+- **Übersicht der Verwaltung:** neuer Wert `recording` in `LiveWarmChannel.reason` (Vertrag 1.60.0, additiv,
+  `getLiveStatus` ist `admin` ohne `x-clients`), Texte «Aufnahme» und "Recording".
+- **Eingriffe in den Bestand** (ohne Mitschnitt ändert sich für Zuschauer nichts): `reception.go` (`attach`,
+  `attachFeed`, `idleLocked`, `yieldRank`, `loop`, `gated`), `slots.go` (`configure`, `release`, `setup`),
+  `service.go` (`New`, `Start`), `stream.go` (`ServeStream`, `startLocked`), `hls.go` (`browserFor`),
+  `status.go` (`Status`), `ring.go` (`setTablesLocked`). Die vorhandenen Tests von `live` sind unverändert,
+  bis auf den Wackler `TestUnderway` (siehe Korrekturen).
+
+**Belege** (im Käfig, nacheinander, auf dem Stand `6540fba0c`): `go test -count=1 ./internal/live/...` grün
+(`live` 25,2 s, alle Unterpakete `ok`); `go test -count=1 -race ./internal/live/` grün (122,9 s);
+`go tool golangci-lint run ./internal/live/...` «0 issues.»; `go build ./...` ohne Ausgabe;
+`go test ./internal/sandboxguard/` grün; `task web:check:fast` grün auf `9d17e0b34` (der Web-Teil ist seither
+unverändert). Je Korrektur eine Gegenprobe: Ohne die Korrektur wird ihr Test rot.
+
+**Architekturprüfung und Korrekturen.** Urteil: «auf den Bauzweig nach Korrekturen». Behoben in einer Runde:
+
+- **Wackler `TestUnderway`** (Bestand, auch auf `79369be0e` rot bei `-count=300`): Der Test stellte die Zeit
+  des Dienstes auf den 15. Januar 2027; lief das erste `prune` der Dienstschleife erst danach, galt ein Eintrag
+  als länger als 14 Tage fehlend und `list_version` stieg zwischen Vorschau und Anwenden. Der Test nimmt jetzt
+  die echte Zeit. `-count=300` auf zwei Kernen grün (`6c5d9bcde`).
+- **K-1, Sperrzeit:** Die Versuche des Dauerversuchs lernen nicht mehr. Eine Limit-Absage verlängert die
+  Sperrzeit des Logins nicht, startet sie nicht neu und speichert nichts; die Leiter davor lernt wie ein
+  Empfang ohne Mitschnitt (`b6d8630bf`).
+- **M-3, Warteschlange:** Ein Versuch des Dauerversuchs beginnt nur, wenn kein Zuschauer des Logins startet
+  und an der Warteschlange des Logins niemand steht; sonst entfällt die Runde. Stellt sich während des
+  Versuchs jemand an, wird der Versuch abgebrochen, solange seine Verbindung nicht steht (eigener Kontext nur
+  für den Aufbau); ein stehender Strom wird nie abgebrochen. Für den Weg ohne Mitschnitt: eine Abfrage beim
+  Anstellen, eine am Kontext des Verbindungsversuchs (`b6d8630bf`).
+- **M-1, Endgrund:** Trifft ein Stopp den Empfang genau am Dauerversuch, endet er als gestoppt; der Mitschnitt
+  bekommt `source_changed` oder `shutdown` statt `disturbed`. Ohne Mitschnitt liefert die Schleife dasselbe wie
+  zuvor (`894728a72`).
+- **H-1, Signal:** Es kommt jetzt auch, wenn ein Zuschauerstart endet, der einer Aufnahme «kein Platz»
+  eingebracht hatte, und einmal nach dem Ende der 60 s Wartezeit; beides nur, solange jemand zuhört
+  (`f1016d002`).
+- **Niedrig:** Ein Empfang ohne je einen Zuschauer endet nach dem Mitschnitt sofort, auch wenn ihn inzwischen
+  ein Nachbar hielt oder er warm gehalten war (`62b94b7f1`). Die Tabellen eines Laufs kommen an ihrer Stelle
+  im Strom; der Ring merkt sich dafür, ab welchem Paket seine Tabellen gelten (ein Vergleich je
+  Tabellenabschnitt, nichts je Paket; `6540fba0c`).
+- **Bleibt so (entschieden):** Nach `source_changed` gilt die Schonfrist auch für den eigenen frei gewordenen
+  Platz (bis zu 2 s, das Signal fängt es auf), damit Zuschauer, deren Empfänge dieselbe Änderung beendete,
+  zuerst wieder an ihre Plätze kommen.
+
+**Restbefund R-1 der Architekturprüfung (mittel), behoben** (`cc190871f`): Ein Empfang mit Mitschnitt lernte
+nach einer gelungenen Halteverbindung wieder Sperrzeit. Brach die Verbindung danach ab, lief die Leiter mit
+normalen Versuchen, und zwei Limit-Absagen verlängerten und speicherten die Sperrzeit, bevor der Empfang
+wieder in den Dauerversuch ging; ein Anbieter, der abwechselnd annimmt und ablehnt, trieb sie so in drei
+Runden auf 30 s. Jetzt ist jeder Versuch eines Empfangs, der einmal im Dauerversuch war und nur noch von
+Mitschnitten gehalten wird, ein Versuch des Dauerversuchs, auch auf der Leiter nach einer Rückkehr: Er lernt
+nichts, beginnt nur bei leerer Warteschlange, wartet die Sperrzeit seit der letzten geschlossenen Verbindung
+ab und bricht seinen Aufbau ab, sobald sich jemand anstellt. Nach einer Limit-Absage eines solchen Versuchs
+wartet der nächste die Sperrzeit des Logins ab, mindestens 1 s; kein anderer Aufbau wartet dafür. Kommt ein
+Zuschauer dazu, gelten wieder die normalen Versuche. Die erste Leiter eines Empfangs und alles ohne Mitschnitt
+bleiben, wie sie waren. Test `TestTapHoldTeachesNothingAfterItRecovered` (drei Runden «annehmen, abbrechen,
+zweimal 509»: Sperrzeit und gespeicherter Wert bleiben bei 2 s, ein Zuschauer eines anderen Senders desselben
+Logins öffnet direkt nach einer Absage ohne Wartezeit) und `TestAttemptOfAHeldReception`. Gegenprobe: Ohne
+die Markierung auf der Leiter lernt der Empfang (zweiter Versuch nach 4 s statt 2 s), ohne die Wartezeit nach
+der Absage folgt der zweite Versuch sofort; beide Male wird der Test rot. Belege (im Käfig, nacheinander, auf
+`cc190871f`): beide Tests einzeln grün; `go test -count=1 ./internal/live/...` grün (`live` 23,7 s, alle
+Unterpakete `ok`); `go test -count=1 -race ./internal/live/` grün (130,4 s);
+`go tool golangci-lint run ./internal/live/...` «0 issues.»; `go build ./...` ohne Ausgabe.
+
+**Nachprüfung von R-1, Befunde W-1 und H-1, behoben:** W-1 (wichtig): Hängte sich ein Zuschauer an den
+Empfang, während ein Halteversuch auf den Anbieter wartete, und sagte der Anbieter diesen Versuch wegen des
+Limits ab, lernte das Login nichts, und der nächste Versuch (jetzt ein normaler, für den Zuschauer) wartete
+nicht. Eine zweite Absage gleich danach liess den Empfang wieder in den Dauerversuch gehen, und der Strom des
+Zuschauers endete. Jetzt fragt der Halteversuch bei einer Limit-Absage, ob gerade ein Zuschauer zuschaut
+(Wandlungen zählen nicht); wenn ja, lernt und speichert das Login die Sperrzeit wie auf dem Weg der Zuschauer,
+und der nächste Versuch wartet sie ab. Gewählt ist die nachgeholte Lektion statt einer eigenen Wartezeit nach
+`heldRefused`, weil sie den normalen Weg genau nachbildet (gleiche Sperrzeit, gleicher gespeicherter Wert,
+gleiche Wartezeit) und nur `openHeld` ändert; eine Wartezeit hätte `setup` je Empfang unterscheiden müssen.
+Ein Empfang, den nur Mitschnitte halten, lernt weiterhin nie (K32-T-56); ohne Mitschnitt ändert sich nichts.
+H-1 (Hinweis): Die Markierung eines Halteversuchs gilt nur noch, solange der Empfang einen Mitschnitt und keinen
+Zuschauer hat, auch wenn `holdOn` sie vor dem Anhängen eines Zuschauers gesetzt hat. Tests
+`TestViewerOfAHoldAttemptLearnsAsEver`, `TestAttemptAfterAViewerCameBehindTheHold`,
+`TestHeldRefusalDelaysTheHoldOfAnotherReception` (zwei gehaltene Empfänge desselben Logins teilen die Wartezeit
+nach einer Absage) und `TestNewReceptionAfterASourceChangeLearns` (ein neuer Empfang nach einer Quellenänderung
+lernt auf seiner ersten Leiter wieder). Gegenprobe: Ohne die nachgeholte Lektion folgt nach der Absage sofort ein
+zweiter Versuch, ohne die Änderung an der Markierung bleibt der Versuch markiert; beide Tests werden rot. Belege
+(im Käfig, nacheinander): `go build ./...` ohne Ausgabe; `go test -count=1 ./internal/live/...` grün (`live`
+22,6 s, alle Unterpakete `ok`); `go test -count=1 -race ./internal/live/` grün (132,7 s);
+`go tool golangci-lint run ./internal/live/...` «0 issues.».
+
+**Abgebrochener Aufbau eines Halteversuchs** (gelesen, ohne Änderung): Ein Zuschauer, der sich anstellt,
+wartet auf die Rückkehr des abgebrochenen Halteversuchs. Alle Öffner achten den Abbruch sofort, eine längere
+Wartezeit ergibt sich nicht. HTTP-TS und Xtream (`/live/…/<id>.ts` über `source.Detecting.Open` und
+`source.HTTP.Open`): Die Anfrage trägt den Kontext, `net/http` kehrt beim Abbruch sofort aus Verbindungsaufbau,
+TLS und dem Warten auf die Antwort zurück und bricht das Lesen der ersten Bytes ab (`sniffTimeout` 10 s greift
+dann nicht). HLS (`source.HLS.Open`): die Abrufe der Wiedergabelisten mit demselben Kontext, die Segmente erst
+nach `Open`. Multicast über den Begleiter: Das Login hat kein Limit, ein Halteversuch steht also in keiner
+Warteschlange; der Aufruf des Begleiters bricht über `DialContext` und eine Frist in der Vergangenheit ab.
+
+**Nicht gebaut:** alles ausserhalb des Mitschnitts (Paket `recording`, Datei, Planer, Oberflächen); die
+Übersetzung von `recording` in die 20 weiteren Sprachen (`de` und `en` stehen, `task web:check:fast` meldet je
+Sprache «1 missing» als Warnung).
+
+**Bekannte Grenzen:**
+
+- **Rest einer alten Generation:** Bei einer neuen Generation leert der Ring sich. Was der Mitschnitt von der
+  alten noch nicht gelesen hatte, geht verloren; er setzt am ersten Startpunkt der neuen fort, mit Naht.
+- **`tapLag` = 64 Pakete:** Der Mitschnitt lässt die neuesten 64 Pakete ungelesen, weil ein Startpunkt erst
+  einige Pakete nach seinem ersten Paket markiert wird. Ein später entschiedener Startpunkt wird nicht
+  genannt. Der Wert ist eine Annahme, nicht gemessen.
+- **Schonfrist grob je Login:** Sie gilt für das ganze Login samt geteilten Plätzen. Auch ein frisch gehaltener
+  Nachbar weicht erst nach 2 s; ist das erste Opfer zu jung, gibt es «kein Platz», das nächste wird nicht
+  versucht.
+- **Das Signal ist ein Hinweis, keine Zusage:** `OpenTap` kann danach wieder `ErrTapNoSlot` liefern, und es
+  gibt unnötige Hinweise (etwa nach einer Verdrängung). Der Verbraucher meldet sich vor dem ersten `OpenTap`
+  an und braucht trotzdem einen eigenen Wiederholtakt.
+- **Dauerversuch hinter Zuschauern:** Solange Zuschauer des Logins starten oder Verbindungen aufbauen,
+  entfallen Runden; die Aufnahme bleibt dann länger gestört.
+- **Leiter nach einer Rückkehr:** Ihre Versuche prüfen nur die Warteschlange, nicht ob gerade ein Zuschauer
+  des Logins startet (das prüft nur der Versuch nach einer Runde). Ein Versuch kann darum beginnen, kurz bevor
+  sich ein startender Zuschauer anstellt, und bricht dann seinen Aufbau ab. Ein abgebrochener oder wegen der
+  Warteschlange ausgelassener Versuch zählt als gescheiterter Versuch der Leiter.
+- **Tabellen:** Der Ring hält nur seine neuesten. Von mehreren Änderungen innerhalb dessen, was der Mitschnitt
+  noch nicht gelesen hat, kommt nur die letzte; ein erster Lauf, der vor einer Änderung liegt, trägt schon die
+  Tabellen danach.
+- **Zuschauer an einem haltenden Empfang:** Er bekommt nach 10 s «kein Signal», wie heute an einer Quelle ohne
+  Signal.
+
+### Bau: Paket 4b (Schreiber und Start des Planers)
+
+Auf dem Zweig `claude/aufnahmen` (ab `cbf908462`), lokal, **nicht gepusht, nicht in `main`**, nicht auf dev
+eingespielt. Paket 4b baut den Schreiber, die Engine des Planers (Konzept 32, Abschnitte 5.4, 5.5, 6.3 bis
+6.5, 8.3), und startet den Planer im Server. Commit `8e0c0ec99`.
+
+- **Zwei Goroutinen je Aufnahme** (`server/internal/recording/writer.go`): Der Leser am Mitschnitt kopiert
+  jeden Lauf in einen Puffer fester Grösse (16 MiB, wächst nie) und wartet nie auf die Platte. Passt ein Lauf
+  nicht, geht er verloren; weiter geht es am nächsten Startpunkt mit Naht (K32-T-09). Der Schreiber schreibt
+  auf die Platte. Eine Panik endet nur ihre Aufnahme (`write_error`). Hängt die Platte, endet der Lauf trotzdem
+  zur Zeit: `Stop` gibt den Mitschnitt sofort zurück, `Done` folgt spätestens 5 s danach (K32-T-10).
+- **Datei** (`server/internal/recording/store/file.go`): `aufnahme.ts`, der unveränderte MPEG-TS-Strom, vor
+  jedem Startpunkt die Tabellen (K32-T-14), am endgültigen Ort angelegt (kein Umbenennen), Datei 0600, Ordner
+  0700, nur echte Ordner und Dateien (`O_NOFOLLOW`, kein FIFO). `Sync` alle 5 s und am Ende, nur aus der
+  Schreib-Goroutine. Die Datei entsteht erst mit den ersten Daten: Ein Lauf ohne Daten, ein Stopp davor und
+  eine gescheiterte Zulassung hinterlassen keinen Ordner.
+- **Index** `index`: Kopf mit Kennung und Fassung 1, Einträge zu 32 Byte (Versatz, Ankunft, Aufnahmezeit,
+  Lücke, Art, Naht, neue Tabellen, Prüfsumme). Prüfungen beim Lesen: Länge, Prüfsumme je Eintrag, wachsende
+  Versätze, nie fallende Zeiten.
+- **Fortsetzung nach einem Neustart** (6.5, K32-T-25): Der Index wird von hinten gegen die Datei geprüft
+  (Versatz in der Datei, Byte `0x47`), ungültige Einträge und alle danach werden abgeschnitten. Von der Datei
+  wird nur ein unvollständiges Paket abgeschnitten. Danach ein neuer Abschnitt mit Naht; nie überschreiben,
+  nie eine zweite Datei.
+- **Nähte und fehlende Zeit** (K32-T-16, K32-T-20): Vor- und Nachlauf zählen nicht. Eine Sofortaufnahme
+  zählt ab ihrem ersten Startpunkt. Das Kennzeichen «ganze Sendung» wird gesetzt. Die Zusammenfassung in der
+  Zeile (`UpdateRecordingProgress`) höchstens alle 10 s. Das Ende der Sendung liest der Schreiber aus der Zeile,
+  eine Verlängerung durch das Nachziehen gilt also sofort.
+- **Ende des Empfangs** (5.4): `shutdown` lässt den Zustand «Läuft»; `source_changed` öffnet nach der
+  Schonfrist neu (beim Hinweis «Platz verfügbar»); `disturbed` und `limit` nach 30 s; `final` wird
+  `source_refused`, `channel_gone` bleibt `channel_gone`. Kein Versuch nach dem Fenster, der Platz wird immer
+  frei. Ohne Platz versucht der Lauf es beim Hinweis oder alle 10 s; der Schreiber lehrt den Mitschnitt keine
+  Sperrzeit (K32-T-56).
+- **Platte und Ordner** (8.3): `disk_full` (auch bei weniger als 2 GiB frei, geprüft alle 10 s),
+  `write_error`, `storage_unavailable` (Ordner nicht mehr «ok»).
+- **Mehrere Konten auf einem Sender:** ein Empfang, je Aufnahme ein eigener Mitschnitt und Puffer.
+- **Schreiben nur über `recstore.Account`:** neue Stelle `(*Account).OpenRecording` in
+  `server/internal/sandboxguard/sites.txt` als `marked` mit `TestSandboxRecordingWriterKeepsOutOfProduction`.
+- **Planer:** `Stop` eines Profils wartet höchstens 15 s auf den Lauf und gibt dann einen Fehler zurück, damit
+  `s.begin` frei wird (die Absage wird gespeichert, sobald der Lauf endet); `Stop` des Dienstes wartet höchstens
+  15 s. `main.go`: Start nach dem Fernsehdienst, Stopp davor; beim Herunterfahren ein Haken, der erst die
+  Aufnahmen, dann den Fernsehdienst stoppt.
+
+**Tests** (`writer_test.go`, `writer_ends_test.go`, `store/file_test.go`): Ende zu Ende mit Vergleich Paket für
+Paket gegen den gesendeten Strom; drei Konten auf einem Sender; Störung über 10 s, bis 10 s, nur im Vor- und im
+Nachlauf; Quelle liefert nie; `final`, `channel_gone`, `source_changed`, `limit`; hängende Platte; überlaufender
+Puffer; volle Platte, Schreibfehler, Reserve erreicht; Ordner verschwindet; Panik; Neustart sauber, Index vor
+der Datei, kaputter Index; doppelter Start; Stopp durch ein Profil (jede Zelle der rechten Spalte von
+K32-T-21); Zulassung scheitert nach dem Öffnen; Sofortaufnahme ab dem ersten Startpunkt; verlängertes Ende;
+Ordnersperre während der Aufnahme; Frist für `Stop`; Testbetrieb. Erweitert: `TestRecordingQueriesCarryTheRules`
+(die neue Abfrage `UpdateRecordingProgress` als Abfrage ohne Profil).
+
+**Belege** (im Käfig, nacheinander, auf `8e0c0ec99`): `go build ./...` ohne Ausgabe; `task gen` ohne Änderung;
+`go test -count=1` für `./internal/recording/...`, `./internal/live/...`, `./internal/api/...`,
+`./internal/sandboxguard/...`, `./internal/store/...`, `./cmd/...` grün; `go test -count=1 -race
+./internal/recording/...` grün (165,1 s); `task server:check:fast` grün; `go tool golangci-lint run` für
+`recording`, `cmd/slouchcat` und `sandboxguard` «0 issues.».
+
+**Tests gegen den echten Fernsehdienst:** Die meisten Tests des Schreibers laufen gegen nachgebaute Mitschnitte
+(`writer_env_test.go`, Bilder aus `livetest.Stream`). Der Nachbau ist seit der Korrekturrunde dem Mitschnitt
+angeglichen (Blockzeit, ungelesenes neuestes Bild, Tabellen nur bei Änderung, Nähte `disturbed`, `limit` und
+`overrun`). Dazu kommen seit dem Nachtrag zu W-5 Tests Ende zu Ende gegen den echten `live.Service`
+(`server/internal/live/recording_e2e_test.go`, siehe unten). Von aussen und ohne Änderung an `live` ist der Weg
+über `livetest.Upstream` (TCP) verschlossen: Eine Quelle auf Loopback ist nie freigebbar (K31-S-08), und eine
+TCP-Verbindung blockiert unter `testing/synctest` nicht dauerhaft, die gesteuerte Zeit stünde still. Die neuen
+Tests nehmen darum den Weg der Mitschnitt-Tests aus 4a, Quellen als Pipes.
+
+**Korrekturrunde nach dem Architektur-Review** (ein kritischer, fünf wichtige Befunde, acht Hinweise):
+
+- **K-1:** Eine fortgesetzte Aufnahme ohne nutzbaren Ordner (Freigabe nach einem Neustart noch nicht
+  eingehängt) bleibt «Läuft»: `resume` prüft den Speicher vor dem Mitschnitt, `Writer.Begin` prüft Ordner
+  und Reserve vor `OpenTap`. Es wird keine Verbindung geöffnet; sobald der Ordner da ist, geht es mit Naht
+  weiter (`153457559`).
+- **W-1:** Bei einer Sofortaufnahme ist nur der Weg vom ersten Öffnen des Mitschnitts bis zum ersten
+  Startpunkt entschuldigt (im Index als Lücke des ersten Eintrags). Die Wartezeit davor zählt als fehlend,
+  Grund `late_start`.
+- **W-2, W-3, W-4, H-2, H-3, H-6, H-7** (`8c5d8326b`):
+  - `Done` kommt auf jedem Weg. Die Platte wird nach der Frist nicht mehr gelesen, Ersatz ist die
+    Zusammenfassung der Zeile, und jeder Datenbankaufruf am Ende hat 2 s.
+  - Ein aufgegebener Lauf schreibt nichts mehr, er schliesst nur noch.
+  - Ein gescheiterter Schreiber öffnet keinen Mitschnitt mehr.
+  - Die Aufnahmezeit nach einem Neustart liegt hinter den Daten nach dem letzten Startpunkt (geschätzt,
+    mindestens 1 ms).
+  - Das Log nennt nur die Fehlerklasse und den Typ eines Panikwerts, nie einen Pfad oder Schlüssel.
+  - Die Zusammenfassung läuft in einer eigenen Goroutine, der Schreiber wartet nie auf die Datenbank.
+  - Paniken am Ende, beim Lesen der Platte und beim Hinweis «Platz verfügbar» werden aufgefangen.
+- **H-4:** `Stop` des Planers dauert insgesamt höchstens 6 s, weniger als die 10 s des Servers, auch hinter
+  dem Stopp eines Profils, der auf seinen Lauf wartet. Die Mitschnitte gehen zuerst zurück, der Fernsehdienst
+  stoppt danach (`e69dfdae3`).
+- **H-8:** Neue Dateien einer Aufnahme entstehen mit `O_EXCL`. Was zwischen Prüfung und Öffnen an ihrem Namen
+  auftaucht, wird abgewiesen (`fdf981901`).
+- **H-5:** Kommentare berichtigt. `Settle` legt im Testbetrieb im Ordner von produktiv nichts an; der Test ist
+  erweitert.
+- **W-5:** Der Nachbau ist angeglichen, und es gibt neue Fälle: Ringüberlauf mit Lücke aus der Stromzeit,
+  Tabellenwechsel mitten im Lauf, gehaltene Störung mit ihrer Naht, Fortsetzen nach 60 s ohne Platz, Fortsetzen
+  ohne Ordner, Sofortaufnahme mit Wartezeit, Stopp durch ein Profil und Herunterfahren bei hängendem echtem
+  Schreiber (`ee5f89b5b`). Die Grenzen in `TestWriterDisturbance` lassen ein Bild mehr zu: Wie in `live` geht
+  der ungelesene Rest der alten Generation verloren.
+- **W-5, Nachtrag: ganz behoben** (`ae2d7f3ad`). Tests Ende zu Ende im externen Testpaket `live_test`
+  (`server/internal/live/recording_e2e_test.go`): echter `live.Service`, echter Schreiber über
+  `recording.LiveTaps`, echter Planer, Aufnahmeordner in `t.TempDir()`, gesteuerte Zeit. Die Testumgebung von
+  `live` (Quellen als Pipes mit `livetest.Stream`) leiht `server/internal/live/export_test.go` aus; die Datei
+  wird nur mit den Tests übersetzt, der Produktionscode von `live` bleibt unverändert, und das Server-Binary
+  bekommt keine neue Funktion. Fälle:
+  - Einzelaufnahme: «Abgeschlossen», die Datei ist Paket für Paket der gesendete Strom ab dem ersten
+    Startpunkt, der Index ist gültig.
+  - Drei Konten auf demselben Sender: eine Verbindung zum Anbieter, drei Dateien.
+  - Quellenwechsel mitten in der Aufnahme: neue Verbindung nach der Schonfrist, eine Naht, Ende am Fensterende,
+    «Abgeschlossen» (2,6 s fehlen, unter der Toleranz).
+  - Zugang mit einem Platz: Die laufende Aufnahme behält ihren Platz, ein Zuschauer eines anderen Senders bekommt
+    «Empfangsplätze belegt», ein Zuschauer desselben Senders schaut ohne zweite Verbindung mit (K32-T-53). Hält
+    ein Zuschauer den Platz, wartet die Aufnahme («kein Platz») und beginnt, sobald er weg und die Schonfrist um
+    ist; die Wartezeit fehlt (`late_start`).
+  - Abweichung vom Auftrag: Dort sollte der Zuschauer einer Aufnahme, die den einzigen Platz hält, den Platz
+    bekommen (mit Verweis auf K32-T-56). Das widerspricht K32-T-53 («Eine laufende Aufnahme behält ihren
+    Platz») und `TestTapKeepsItsSlotAgainstAViewer`. K32-T-56 betrifft nur die Runden des Dauerversuchs. Gebaut
+    ist darum das Verhalten nach K32-T-53.
+- **Reste der Nachprüfung** (`1af1b7284`):
+  - `s.begin` ist ein Semaphor (Kanal mit Kapazität 1). `Stop` wartet darauf mit `select` und Frist, ohne
+    Abfragen und ohne Goroutine über die Frist hinaus.
+  - `finish` schliesst `reportQuit` auf jedem Weg, auch nach einer Panik.
+  - Im Formatkommentar des Index steht jetzt: Die Lücke bedeutet fehlende Zeit nur zusammen mit «Naht». Leser
+    dulden am Dateiende ein angefangenes Paket und Daten ohne Eintrag.
+  - Der Rückfall auf die Zeile zählt einen gültigen Ordner der Zeile als Daten und endet dann «Unvollständig»,
+    nicht «Fehlgeschlagen». Die fehlende Zeit kommt aus den Zahlen der Zeile, nie aus `updated_at`.
+- **Belege des Nachtrags** (im Käfig, nacheinander, auf `1af1b7284`):
+  - `go build ./...` ohne Ausgabe.
+  - `go vet ./internal/live/ ./internal/recording/...` ohne Befund.
+  - `go test -count=1 ./internal/live/...` grün.
+  - `go test -count=1 -race ./internal/live/` grün (181,1 s).
+  - `go test -count=1 ./internal/recording/...` grün.
+  - `go test -count=1 -race ./internal/recording/...` grün (215,3 s).
+  - `go tool golangci-lint run ./internal/live/... ./internal/recording/...`: «0 issues.».
+  - `task server:check:fast` grün.
+  - Die neuen Tests Ende zu Ende mit `-count=10` grün (187,6 s).
+- **Belege der Korrekturrunde** (im Käfig, nacheinander, auf `28959e1ae`):
+  - `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+  - `go test -count=1` für `./internal/recording/...`, `./internal/live/...`, `./internal/api/...`,
+    `./internal/sandboxguard/...` und `./cmd/...` grün.
+  - `go test -count=1 -race ./internal/recording/...` grün (208,6 s).
+  - `task server:check:fast` grün.
+  - `go tool golangci-lint run` für `recording`, `cmd/slouchcat` und `sandboxguard`: «0 issues.».
+  - Gegenprobe je Befund: Ohne die Korrektur wird ihr Test rot.
+
+**Bekannte Grenzen:**
+
+- Nach einem Absturz zählt, was nach dem letzten Startpunkt auf der Platte stand, als fehlend: Die Lücke läuft
+  ab der Ankunft des letzten Eintrags. Nach einem beschädigten Index bleiben die Daten hinter dem letzten guten
+  Eintrag ohne Eintrag in der Datei.
+- Eine hängende Platte hält die Schreib-Goroutine und die offenen Dateien, bis der Schreibaufruf zurückkehrt;
+  der Platz beim Anbieter ist trotzdem frei.
+- Die Reserve wird alle 10 s geprüft; bis dahin kann die Aufnahme darüber hinaus schreiben.
+- Die Lücke an einer Naht ist um einige 100 ms zu gross: Die Stromzeit eines Laufs ist die seines Ringblocks,
+  nicht die seines Datenendes, und die Ankunft hinkt um den Leseabstand nach.
+- Ein kaputter Eintrag mitten im Index schneidet bei der Fortsetzung auch alle gültigen Einträge danach ab.
+- Die Aufnahmezeit hinter dem letzten Startpunkt vor einem Neustart ist geschätzt, aus Bytes je Zeit der
+  Einträge davor.
+- Nach einem aufgegebenen Lauf (hängende Platte) landet höchstens der Schreibaufruf noch, der gerade lief.
+- An einer Naht trägt der erste Eintrag danach dieselbe Aufnahmezeit wie der letzte davor. Die Daten hinter dem
+  letzten Startpunkt vor der Naht, bis zu einer Bildgruppe, haben im Index keine Dauer. Das zeigt der Test mit
+  Quellenwechsel.
+- **L-1 behoben** (`250732eb6`): Der Ring in `live` verlor bei niedriger Rate seinen Lesestand.
+  - Ursache: Unter 72 Paketen je Sekunde (rund 108 kbit/s) überspannt ein Ringblock mehr als `ringSpan` (8 s).
+    Die Kürzung nach der Spanne liess dann nur einen Block übrig, sobald der nächste begann.
+  - Wirkung vorher: Der Mitschnitt (`tapLag`) fiel bei jedem Block aus dem Ring, mit einer Naht `overrun`. Ein
+    Zuschauer, der einige Pakete zurücklag, endete mit `errOverrun`; das bestand schon in 1.59.x.
+  - Jetzt kürzt der Ring nach der Spanne nur, solange er mehr als zwei Blöcke hält; die Grenze in Bytes geht
+    weiter vor.
+  - Der Eingang einer Wandlung beginnt höchstens `ringSpan` hinter dem neuesten Paket. Sonst begänne er bei
+    niedriger Rate im längeren Ring weiter zurück.
+  - Das ist eine Änderung am Ring aus Konzept 31. Sie wirkt nur unter 128 Paketen je Sekunde und kostet je
+    Empfang höchstens einen Block (96 KiB) mehr.
+  - Tests: `TestRingKeepsTwoBlocksAtALowRate`, `TestRingFeedStartAtALowRate`,
+    `TestViewerLowRateBehindKeepsItsPlace`, `TestTapLowRateWithoutOverrun`. Mit der alten Kürzung sind
+    `TestRingKeepsTwoBlocksAtALowRate`, `TestTapLowRateWithoutOverrun` (sechs Nähte `overrun`) und
+    `TestViewerLowRateBehindKeepsItsPlace` rot, ohne die Begrenzung `TestRingFeedStartAtALowRate`.
+  - Die Tests Ende zu Ende senden weiter rund 95 Pakete je Sekunde. Probeweise mit rund 18 Paketen je Sekunde
+    waren sie nach der Korrektur ebenfalls grün; sie sind dafür nicht umgebaut.
+  - Belege (im Käfig, nacheinander, auf `250732eb6`): `go build ./...` ohne Ausgabe; `go test -count=1` für
+    `./internal/live/...` und `./internal/recording/...` grün; `go test -count=1 -race ./internal/live/` grün
+    (182,3 s); `go tool golangci-lint run ./internal/live/...` «0 issues.»; `task server:check:fast` grün.
+- Sender ohne Bild (reiner Ton) sind weder schaubar noch aufnehmbar: Startpunkte gelten nur Bildern. Das ist der
+  Umfang von Konzept 31.
+- Nicht gebaut (spätere Pakete): Löschen, Abgleich, Verlauf und Meldungen (4c), Metadaten (5a), Wiedergabe
+  (5b, 5c), Oberflächen.
+
+**Offen für Marco (nicht gebaut):** eine Obergrenze für den entschuldigten Weg bis zum ersten Startpunkt einer
+Sofortaufnahme. Nach dem Wortlaut von K32-T-20 ist er heute unbegrenzt, auch wenn die Quelle tot ist.
+Ebenso offen: ob Sender ohne Bild (reiner Ton) schaubar und aufnehmbar werden sollen. Das ginge über den
+Umfang von Konzept 31 hinaus.
+
+### Bau: Paket 4c (Löschen, Abgleich, Verlauf, Meldungen)
+
+Auf dem Zweig `claude/aufnahmen` (ab `433f20ae8`), lokal, **nicht gepusht, nicht in `main`**, nicht auf dev
+eingespielt. Paket 4c baut das Löschen von Aufnahmen, den Abgleich mit dem Ordner, den Verlauf und die
+Meldungen (Konzept 32, Abschnitte 6.6, 6.7, 9.2, 9.4, 15, 16). Commits `081e42c2e`, `fb69dfe00`, `c1b443d52`,
+`92cb6eb3e`, `b6f64c2cf` `1a392f1be` (Frist von `Stop`).
+
+- **Migration 00113** (`server/migrations/00113_recording_deletions_history.sql`):
+  - Löschliste `recording_deletions`: Kennung des Speichers, ganzer Pfad relativ zum Aufnahmeordner, Herkunft.
+  - Verlauf `recording_history`: ohne Titel und ohne Profil. Eine Zeile mit Ausgang bleibt, wenn die Aufnahme
+    geht, und verliert nur den Verweis. Eine Zeile ohne Ausgang geht mit (Trigger).
+  - Posteingang und Zustellungen sind neu gebaut für `recording_failed` und `recording_incomplete`, mit
+    Verweis auf die Aufnahme. Jede bestehende Zeile ist kopiert (`TestMigration00113…`).
+- **Löschen in zwei Schritten** (K32-T-18, `server/internal/recording/delete.go`, `store/remove.go`):
+  - Schritt 1, eine Transaktion: Die Aufnahme ist «wird gelöscht» und sofort unsichtbar, ihr Platz steht auf
+    der Löschliste, der Verlauf bekommt «gelöscht am».
+  - Schritt 2: `recstore.Sweeper` löscht genau `aufnahme.ts`, `index` und den leeren Ordner. Vor jedem
+    Löschen liest er die Marke neu: Kennung aus `recording.store` und laufender Betrieb. Er löscht nie
+    rekursiv und folgt nie einem Symlink (`paths.RemoveFileIn`, `paths.RemoveEmptyDirIn`). Eine Marke wird nie
+    geändert oder gelöscht. Erst danach gehen die Zeile und der Eintrag.
+  - Fremde Dateien im Ordner der Aufnahme bleiben liegen, der Ordner auch.
+  - Einträge der anderen Herkunft und eines anderen Speichers bleiben unberührt.
+  - Die Liste wird abgearbeitet: nach jedem Löschen, wenn der Ordner wieder «ok» wird, täglich. `Stop` wartet
+    auf einen laufenden Durchgang, danach beginnt keiner mehr.
+  - Neue Stellen in `sandboxguard/sites.txt`: `(Sweeper).RemoveRecording` und `removeDir` als `marked` mit
+    `TestSandboxRecordingSweeperKeepsOutOfProduction`, die zwei Helfer in `paths`.
+- **Rechte** (9.2): Löschen dürfen das anlegende Profil und das Hauptprofil. Ein anderes Profil des Kontos
+  bekommt 403 `recording_not_yours`, nach allen Prüfungen der Sichtbarkeit. Was das Profil nicht sieht,
+  bekommt 404. Eine geplante, wartende oder laufende Aufnahme bekommt 409 `recording_active`; sie wird zuerst
+  abgesagt oder beendet. Eine Aufnahme des anderen Betriebs bekommt 409 `sandbox`.
+- **Konto gelöscht** (9.4): In der Transaktion von `auth` kommen die Plätze seiner Aufnahmen und sein Ordner
+  auf die Löschliste. Der Ordner des Kontos geht erst, wenn keine seiner Aufnahmen mehr auf der Liste steht.
+- **Abgleich** (K32-T-19, `maintain.go`):
+  - setzt und löscht «Datei fehlt» und führt die Grösse nach;
+  - zählt unbekannte Einträge (ein fremder Ordner zählt einmal) und löscht nie etwas;
+  - tut nichts bei «nur lesen» und nichts an Zeilen der anderen Herkunft.
+- **Täglicher Job** `recording.maintain`, 2 Minuten nach dem Start, dann alle 24 h:
+  - Löschliste, Prüfung des Ordners, Abgleich;
+  - Verlauf älter als 400 Tage;
+  - abgelaufene Merker «abgesagt» (Rest 4 der Nachprüfung von Paket 3b Teil 2).
+  - Texte in der Jobliste der Verwaltung (de, en).
+- **Verlauf** (K32-T-51): eine Zeile beim Beginn oder beim Scheitern, der Ausgang am Ende. Keine Zeile ohne
+  Aufnahmetätigkeit. Die gespielte Zeit legt das Feld an; gefüllt wird es mit 5b.
+- **Meldungen** (Abschnitt 15, K32-S-08, `server/internal/notify/recordings.go`):
+  - «Fehlgeschlagen» und «Unvollständig» gehen in den Posteingang des anlegenden Profils, wenn es die
+    Aufnahme sehen darf, sonst des Hauptprofils. Dazu kommen die Kanäle des Kontos, die das Ereignis gewählt
+    haben.
+  - Kein Titel im Text, je Aufnahme und Art einmal.
+  - Der Posteingang zeigt den Eintrag nur, solange `visible_recordings` die Aufnahme zeigt.
+  - Probleme des Ordners (`storage_unavailable`, `disk_full`, `write_error`) gehen als `errors` an die
+    Administratoren, je Ursache höchstens einmal in der Stunde.
+  - Keine Meldung für Aufnahmen der anderen Herkunft.
+- **Wartende Aufnahme:** Ein Löschen weckt den Planer. Eine Aufnahme, die auf Platz im Kontingent wartet,
+  beginnt.
+- **Vertrag 1.60.0** (`92cb6eb3e`):
+  - `deleteLiveRecording` (`scoped`, `x-clients: [app, tv]`), `LiveRecording.fileMissing`;
+  - `unknownFiles` und `unknownBytes` in den Einstellungen;
+  - die Arten `recording_failed` und `recording_incomplete` mit `recordingId` und die gleichnamigen Werte von
+    `EventType`.
+  - Die Beschreibung von `recording_active` passt jetzt auf beide Fälle.
+- **Eingefrorener Stand** `testdata/db/aufnahmen-4c.sql` mit `frozenAufnahmen4cCoversTheStage`.
+
+**Tests:**
+- `recording`: `delete_test.go`, `history_test.go`, `store/remove_test.go`, `paths/removein_linux_test.go`.
+  Abgedeckt sind:
+  - genaues Löschen, fremde Datei bleibt, Symlink, Ordner fehlt oder ist nicht «ok»;
+  - falsches Gegenüber: Ordner mit der Marke von produktiv, nichts gelöscht, Marke Byte für Byte gleich;
+  - Rechte, Konto gelöscht, keine automatische Löschung;
+  - Abgleich und «nur lesen», `CountStoredRecordings` mit einer Zeile ohne Datei (6.7);
+  - Verlauf und Aufbewahrung, Meldungsweg.
+- `notify`: `recordings_test.go`.
+- `api`: `TestRecordingDeleteViewers` und der Eintrag in `TestContractCoversEveryOperation`.
+- Ergänzt, nichts geändert:
+  - `TestRecordingQueriesCarryTheRules` mit neun Abfragen ohne Profil;
+  - `newRecordingEnv` stoppt den Aufnahmedienst beim Aufräumen.
+
+**Belege** (im Käfig, nacheinander, auf `b6f64c2cf`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...`, `./internal/api/...`, `./internal/store/...`,
+  `./internal/sandboxguard/...`, `./internal/auth/`, `./internal/wishes/`, `./internal/notify/...`,
+  `./internal/paths/`, `./internal/model/` und `./cmd/...` grün.
+- `go test -count=1 -race ./internal/recording/...` grün (223,2 s).
+- `task server:check:fast` grün.
+- `NODE_OPTIONS=--max-old-space-size=4096 task web:check:fast` grün, dazu Vitest für `src/locales`,
+  `jobsFormat` und `notifications` (143 Tests).
+- `go tool golangci-lint run` für `recording`, `api`, `model`, `notify`, `store`, `paths` und `cmd/slouchcat`:
+  «0 issues.».
+- Nachtrag: `Stop` wartet auf die Löschliste in derselben Frist wie auf den Planer (höchstens 6 s insgesamt,
+  H-4). Danach `go test -count=1` und `-race` für `./internal/recording/...` und golangci-lint erneut grün.
+
+**Bekannte Grenzen:**
+
+- **Ereignisse wählen:** Die Ereignisse `recording_failed` und `recording_incomplete` sind ab Werk bei keinem
+  Kanal gewählt. Bestehende Konten bekommen sie nicht nachträglich. In der Web-App sind sie noch nicht
+  wählbar, nur über den Vertrag; das Kästchen kommt mit der Oberfläche. Die Texte der zwei Ereignisse sind
+  schon da (de, en), weil die Typen der Web-App sie verlangen.
+- **Anzeige der Meldungen:**
+  - Der Posteingang der Web-App zeigt einen Eintrag einer Aufnahme ohne Text.
+  - Die Apps zeigen ihn über ihren Rückfall als «Wunsch fehlgeschlagen».
+  - Der Link der Meldung führt auf `/tv`, weil es die Seite der Aufnahmen noch nicht gibt.
+- **Datei ohne Kennung:** `paths.RemoveFileIn` prüft keine Dateikennung, weil der Server für Aufnahmedateien
+  keine speichert. Geschützt wird über die Marke, den genauen Pfad und das Verbot von Symlinks.
+- **Wann die Liste wieder läuft:** Dass der Ordner wieder «ok» ist, merkt der Dienst nur bei einer Prüfung
+  des Speichers: Planer, Einstellungen, Abgleich. Dazwischen wartet die Löschliste bis zum täglichen Job.
+- **Stop:** `Stop` wartet auf einen Durchgang der Löschliste nur innerhalb seiner Frist von 6 s. Was liegen
+  bleibt, folgt beim nächsten Start.
+- **Nicht gebaut** (spätere Pakete): Metadaten (5a), Wiedergabe und gespielte Zeit (5b, 5c), Statistik (8),
+  Oberflächen.
+
+**Korrekturrunde nach Review und Sicherheitsprüfung** (Auftrag
+`.omc/handoffs/k32/brief-paket4c-korrektur.md`, Teil A S-1 bis S-6, Teil B W-1 bis W-5 und H-1 bis H-10).
+Commits auf `claude/aufnahmen` nach `d7da394e9`:
+
+- `a641a22fb` **S-1:** `paths.RemoveFileIn` und `RemoveEmptyDirIn` löschen mit `unlinkat` und fester Art
+  (`AT_REMOVEDIR` nur für den Ordner). Ein Eintrag, der zwischen Prüfung und Löschen gegen die andere Art
+  getauscht wird, bleibt (`TestRemoveInKeepsAnEntrySwappedForTheOtherKind`). Der Wächter in
+  `sandboxguard` erkennt jetzt auch Dateiaufrufe aus `syscall` und `golang.org/x/sys/unix`; neue Zeile
+  `unlinkIn` als Helfer in `sites.txt`.
+- `d9a0461c2` **S-3:** Fehler des Sweepers nennen nur noch die Klasse (Sentinel oder errno), nie einen
+  Schlüssel oder Pfad (`TestSweeperErrorsNameNoKey`).
+- `0204281af` **W-1, W-2:** eine Frist für `Stop`; ein zweiter Aufruf wartet nur deren Rest. `Stop` bricht
+  den Durchgang der Löschliste ab, danach beginnt keiner mehr (`TestStopEndsThePassOfTheDeleteList`,
+  `TestStopHasOneDeadlineForTheDeleteList`). Geändert, nicht nur ergänzt:
+  `TestDeleteRecordingAfterStopLeavesTheListForTheNextStart` arbeitet die Liste nach `Stop` mit einem neuen
+  Dienst ab (dem nächsten Start), weil der gestoppte Dienst nichts mehr löscht.
+- `62a462046` **S-4, W-3, H-5, H-6, H-8:** Der Abgleich schreibt eine Zeile nur, wenn sie sich seit dem
+  Lesen nicht geändert hat und der Wert sich ändert. Ordner, die während der Bestandsaufnahme bekannt
+  werden, zählen nicht als unbekannt. Ein unlesbarer Ordner zählt als unbekannt, der Abgleich läuft weiter;
+  die Grösse rechnet er nur für unbekannte Ordner. Fehlt der Ordner, endet der tägliche Job nicht mit Fehler
+  (`compare_race_test.go`, `TestMaintainWithoutTheFolderIsNoFailure`).
+- `240c5d0be` **W-4:** Endzustand und Verlaufszeile in einer Transaktion; der tägliche Job repariert
+  Zeilen ohne Ausgang (`TestHistoryAndEndStateInOneTransaction`, `TestMaintainRepairsTheHistory`).
+- `16a333822` **W-5** (Entscheid des Koordinators): Aufnahmen «wird gelöscht» zählen nicht mehr für die
+  Sperre von 6.7. Beim Wechsel auf einen neuen Speicher gehen ihre Zeilen im selben Schreiben; ihre Einträge
+  bleiben beim alten Speicher und werden erst abgearbeitet, wenn er wieder eingestellt ist
+  (`TestFolderChangeAfterTheOldFolderWentAway`). Geändert, nicht nur ergänzt:
+  `TestDeleteRecordingWaitsForTheFolder` erwartete nach dem Löschen `CountStoredRecordings == 1` (alte
+  Sperre); die eine Prüfung erwartet jetzt 0.
+- `aebe76d25` **S-2:** Das Löschen eines Kontos mit Ordnerschlüssel setzt seinen Ordner auch ohne
+  Aufnahmen auf die Löschliste (`TestAccountDeletionRemovesAnEmptyAccountFolder`,
+  `TestAccountDeletionWithoutAFolderKey`).
+- `abf565526` **H-1:** Beim Löschen kommt 409 `recording_active` vor 409 `sandbox` (Fall «fremd und laufend»
+  in `TestDeleteRecordingRefusesActiveAndForeign` ergänzt).
+- `1b63e65a0` **H-2, H-7:** Einträge zu Aufnahmen im Posteingang folgen dem Ort wie `getLiveRecording`
+  (auch «Nur im Heimnetz», gemerkt oder heute): von ausserhalb weder gelistet noch gezählt noch als gelesen
+  markierbar. Ohne bekannten Ort gilt das Strengere (`TestRecordingEntryFollowsThePlace`,
+  `TestPlaceAsTheRecordingsDecideIt`). Ohne Profil geht die Meldung je Aufnahme und Art nur einmal hinaus
+  (`TestRecordingProblemWithoutAProfileOnce`).
+- `83098ba6b` **H-4:** Wartende Aufnahmen melden ein Speicherproblem nur beim Wechsel der Ursache oder
+  höchstens einmal je Stunde je Ursache (`TestWaitForStorageTellsOncePerCause`).
+- `1cd59b395` **S-5, H-10:** Tests über die Betriebe hinweg (`TestSandboxSweepLeavesAnEntryOfProduction`,
+  `TestProductionSweepLeavesAFolderOfTheSandbox`, Marke Byte für Byte gleich) und nach einem Absturz
+  zwischen Dateien und Zeile (`TestSweepAfterACrashBetweenFilesAndRow`).
+- `cc8f9cbf6` **H-3:** Index auf `recording_history.channel_id` in 00113 selbst; `aufnahmen-4c.sql` neu
+  eingefroren.
+
+**Belege der Korrekturrunde** (im Käfig, nacheinander, auf `cc8f9cbf6`, Lint-Korrektur `5bfc0b4a2`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...`, `./internal/api/...`, `./internal/store/...`,
+  `./internal/sandboxguard/...`, `./internal/paths/...`, `./internal/notify/...`, `./internal/auth/` und
+  `./cmd/...`: 15 Pakete «ok» (`recording` 80,6 s, `store` 179,0 s, `api` 55,6 s).
+- `go test -count=1 -race ./internal/recording/...` grün (228,4 s).
+- `task server:check:fast` grün.
+- `go tool golangci-lint run` für `recording`, `api`, `model`, `notify`, `store`, `paths`, `sandboxguard`
+  und `cmd/slouchcat`: ein Befund (`usestdlibvars` im neuen Test), behoben in `5bfc0b4a2`, danach
+  «0 issues.».
+- Gegenproben: ohne `unlinkIn` in `sites.txt` schlägt der Wächter an; mit der alten Frist dauern zwei
+  `Stop` 12 s; `aufnahmen-4c.sql` ist gleich dem `Dump` des daraus geladenen Stands.
+
+**Bekannte Grenzen (Nachtrag):**
+
+- **Einhängepunkt unter dem Ordner einer Aufnahme:** `os.Root` hält an einem Einhängepunkt nicht an.
+  Liegt unter `accounts/<Schlüssel>/<Aufnahme>` ein eingehängtes Dateisystem, löscht der Sweeper dort
+  höchstens die zwei bekannten Dateinamen; der Ordner selbst bleibt mit `EBUSY` stehen, der Eintrag auch.
+- **Bestandsaufnahme ohne Obergrenze:** Der Abgleich liest jeden Eintrag unter `accounts/`; eine
+  Obergrenze der Einträge gibt es nicht.
+- **Ort im Posteingang:** `GetRecordingNoticeProfile` wählt das Profil beim Ende der Aufnahme, ohne
+  Anfrage und damit ohne Ort. Der Ort wird bei jedem Lesen des Posteingangs geprüft, nicht beim Ablegen.
+
+**Offen für Marco (nicht gebaut):**
+
+- **Neue Arten in den Apps:** Die Apps zeigen die Einträge `recording_failed` und `recording_incomplete`
+  über ihren Rückfall als «Wunsch fehlgeschlagen», bis eine App-Version die neuen Arten kennt.
+
+**Reste aus der Nachprüfung** (Auftrag `.omc/handoffs/k32/brief-paket4c-reste.md`, auf `89f8202a6`):
+
+- `5c6c600e9` **Rest 4:** Der Wächter zählt auch `Open`, `Openat`, `Openat2`, `Creat`, `Fallocate`, die
+  `Utime`- und `Utimes`-Aufrufe und die `xattr`-Aufrufe von `syscall` und `unix` als Dateistellen; nur
+  strenger (`TestSandboxFinderReportsSysFileCalls`).
+- `785da94b5` **Rest 2, 3, 6, 8:**
+  - Der Eintrag des Kontoordners trägt je Speicher eine Herkunft, unabhängig von der Reihenfolge einer
+    Map: die laufende, wenn die Plätze sie tragen, sonst deren; der eingestellte Speicher nur, wenn kein
+    Platz ihn nennt (`TestAccountFolderEntryHasADeterministicOrigin`).
+  - Ein zwischen Prüfung und `unlinkat` vertauschter Eintrag (`EISDIR`, `ENOTDIR`) bleibt als
+    unbekannt liegen, der Eintrag der Löschliste ist erledigt (`TestSweeperKeepsAnEntrySwappedForTheOtherKind`).
+  - Die Reparatur des Verlaufs nimmt nur Aufnahmen der laufenden Herkunft
+    (`TestMaintainRepairsOnlyTheHistoryOfTheRunningMode`).
+  - Die Durchsicht hält vor jedem Kontoordner am Kontext an (`TestSurveyFolderStopsWithItsContext`).
+- `554997ea2` **Rest 1, 5, 7:**
+  - Ein Ort, der sich nicht bestimmen lässt (`RecordingPlace.Unknown`), zeigt im Posteingang keinen
+    Eintrag zu Aufnahmen, weder gelistet noch gezählt noch als gelesen markierbar
+    (`TestRecordingEntryWithAnUnknownPlace`).
+  - Scheitert die Bestimmung des Orts, antwortet der Posteingang trotzdem, ohne diese Einträge, und
+    warnt ohne Kennungen (`TestInboxWithAPlaceThatFails`).
+  - Die Meldung ohne Profil hält die öffentliche Kennung der Aufnahme zurück, nicht die Zeilennummer
+    (`TestRecordingProblemWithoutAProfileAfterARowIDCameBack`).
+- **Rest 1, jetzt ganz** (`7d10c4248`, Entscheid des Koordinators): Ein Kontext ganz ohne Ort gilt als
+  «unbekannt»; ein Aufrufer, der den Ort vergisst, verrät nichts. Einträge anderer Arten bleiben
+  (`TestRecordingEntryWithAnUnknownPlace`, Fall «Kontext ganz ohne Ort»). Über die API kommt kein Aufruf
+  ohne Ort an. Freigegeben angepasst, Erwartungen unverändert: In `notify/recordings_test.go` geben die
+  Hilfe `recordingInbox` (genutzt von `TestRecordingProblemInboxAndChannels` und
+  `TestRecordingEntryFollowsTheVisibility`) und der Aufruf von `MarkRead` in
+  `TestRecordingEntryFollowsTheVisibility` ausdrücklich den Ort «zu Hause» mit. Die übrigen Aufrufer in
+  Tests (`notify_test.go`, `wishes_test.go`) lesen nur Einträge ohne Aufnahme und bleiben unverändert.
+  Belege auf `7d10c4248`: `go build ./...` grün; `go test -count=1` für `notify`, `api`, `model` und
+  `recording` (je mit Unterpaketen) grün; golangci-lint für `notify`, `model` und `api` «0 issues.»;
+  `task server:check:fast` im zweiten Lauf grün. Der erste Lauf scheiterte an
+  `live/TestConversionStartsBeforeTheRingTrims` («the fetch of the conversion ended»), während andere
+  Testläufe auf der Maschine liefen; das Paket `live` ist hier nicht berührt, der Test allein mit
+  `-count=5` grün.
+
+Belege (im Käfig, nacheinander, auf `554997ea2`): `go build ./...` grün; `task gen` ohne Änderung;
+`go test -count=1` für `recording`, `notify`, `api`, `sandboxguard`, `model` und `store` (je mit
+Unterpaketen) grün; `go test -count=1 -race ./internal/recording/...` grün (231,4 s);
+`go tool golangci-lint run` für die berührten Pakete «0 issues.»; `task server:check:fast` grün.
+
+### Bau: Paket 5a (Metadaten, Bilder, Altersfreigabe, Korrektur)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Paket 5a gleicht Aufnahmen mit den Metadatendiensten ab, holt ihre Bilder, setzt ihre Altersfreigabe und
+erlaubt die Korrektur von Hand (Konzept 32, Abschnitte 9.3 und 10, K32-T-41 bis K32-T-44). Commits
+`629026684` (Rest L-1: zwei Kommentare in `live/ring.go`), `93e62556f` (Dienst), `36c2f4c68` (Vertrag).
+
+- **Migration 00114** (`server/migrations/00114_recording_meta.sql`):
+  - `recording_meta` je Aufnahme: Art der Zuordnung (`none`, `auto`, `manual`, `manual_none`), Film oder
+    Serie, Kennungen (TMDB, TVDB, IMDb), Originaltitel, Jahr, Texte je Sprache, Genres, Besetzung, Freigaben
+    je Land, Staffel, Folge, Folgentexte, letzter Versuch.
+  - `recording_images`: Poster, Hintergrund und Folgenbild als TMDB-Pfad.
+  - Die Altersfreigabe bleibt in `recordings.age_rating`. Damit trägt die Sicht `visible_recordings` sie an
+    jede Stelle: Listen, Einzelheiten, Gruppen, Zählungen, Kennzeichen im Programmführer, Meldungen, Bild.
+- **`metadata` liefert, schreibt nichts** (`server/internal/metadata/recording_titles.go`):
+  - `SearchRecordingTitles` sucht in der ersten Textsprache des Servers, `RecordingTitle` liest Film oder
+    Serie in allen Textsprachen, `RecordingSeason` die Folgen einer Staffel, `RecordingAge` rechnet Freigaben
+    nach ADR 0034 um. Antworten bleiben 10 Minuten im Speicher.
+  - Keine Zeile in `items`, `external_titles` oder einer anderen Tabelle der Bibliothek. Nur TMDB, über den
+    vorhandenen Schlüssel, Begrenzer und Schutz; IMDb-Kennungen nur aus TMDB.
+  - `OpenRecordingImage` holt ein Bild beim ersten Abruf über den geschützten Bildabruf und skaliert es wie
+    bei den Wunschtiteln nach `<cache>/recordings/<Hash des Pfads>/`. Gleiche Bilder liegen einmal.
+    `PruneRecordingImages` entfernt Ordner, die keine Aufnahme mehr nennt (täglicher Job
+    `recording.maintain`).
+  - `OnRatingCountryChanged`: Nach einem neuen Freigabeland rechnet `recording` die Freigaben aus den
+    gespeicherten Freigaben neu, ohne Anfrage.
+  - Neue Stellen in `sandboxguard/sites.txt`: `OpenRecordingImage` und `PruneRecordingImages` als `inside`,
+    `fetchRecordingImage` als Helfer. Abrufe sind GET.
+- **Job `recording.match`** (`server/internal/recording/match.go`), allgemeiner Pool, Priorität 3:
+  - eingereiht beim Bestellen einer Sendung und nach jeder Serienregel, die plant, am Ende einer Aufnahme und
+    täglich (5 Minuten nach dem Start, dann alle 24 h);
+  - fällig ist eine Aufnahme ohne Treffer: nie versucht, seit ihrem Ende nicht versucht, oder vor einem Tag
+    versucht und höchstens sieben Tage nach ihrem Ende;
+  - nie: Aufnahmen ohne Sendung (Sofortaufnahme mit Dauer), «wird gelöscht», Merker «abgesagt», Aufnahmen der
+    anderen Herkunft;
+  - eine Anfrage je Suchschlüssel (Art, gefalteter Titel) und je Titel und Staffel pro Lauf, mit Pause
+    zwischen zwei Anfragen; ohne Schlüssel oder mit abgewiesenem Schlüssel fragt der Rest des Laufs nichts;
+  - ein Fehlschlag oder kein Treffer ändert keinen Zustand und schreibt nichts in den Verlauf;
+  - Planer, Schreiber und Nachziehen rufen ihn nie (`TestMatchNeverInThePlanner`).
+- **Eindeutigkeit** (K32-T-42):
+  - Serie, wenn die Sendung Staffel und Folge, einen Folgentitel, eine Kategorie mit «Serie» oder eine
+    Serienregel hat; sonst Film.
+  - Eindeutig ist genau ein Kandidat mit gleichem Titel oder Originaltitel (gefaltet wie 7.7), bei Filmen
+    mit bekanntem Jahr dazu Jahr ±1.
+  - Folge über Staffel und Nummer, sonst über genau einen gleichen Folgentitel in allen Staffeln. Ohne
+    eindeutige Folge bleibt die Serie zugeordnet.
+  - `manual` und `manual_none` überschreibt kein Lauf; `auto` ersetzt nur ein anderer eindeutiger Treffer.
+- **Speichern** (10.3): eine Transaktion je Aufnahme, Bilder ersetzt, Altersfreigabe gesetzt (ohne
+  Freigabe: unbekannt). Ein Treffer als Serie gibt einer Aufnahme ohne Gruppe die Gruppe aus ihren
+  Programmdaten (K32-T-55). Staffel und Folge eines Treffers gehen als Folgenschlüssel in den Vergleich der
+  Serienregeln ein (7.7).
+- **Signal für 5b:** `OnAgeRatingChanged(fn)` hört jede Aufnahme, deren Freigabe sich durch Abgleich,
+  Korrektur oder neues Freigabeland geändert hat, nach dem Speichern. In `main.go` noch nicht verdrahtet;
+  das macht 5b mit der Wiedergabe.
+- **Korrektur** (`server/internal/recording/correct.go`, K32-T-44):
+  - Prüfreihe 9.6: Recht und Ort, Sichtbarkeit (404), Recht zu ändern (403 `recording_not_yours`).
+  - Suche 2 bis 100 Zeichen, Jahr und Art freiwillig; 30 Suchen je Minute je Konto.
+  - Ein Profil mit Altersgrenze sieht nur Treffer mit bekannter Freigabe innerhalb der Grenze und kann keinen
+    anderen setzen; die Antwort ist dieselbe wie für einen unbekannten Titel (422 `tmdbId`).
+  - Setzen gilt nur für diese eine Aufnahme; Entfernen setzt `manual_none`, die Freigabe ist wieder
+    unbekannt. Aufnahmen der anderen Herkunft: 409 `sandbox`.
+- **Bildroute** `getLiveRecordingImage`: Sichtbarkeit wie `getLiveRecording`, eine Cookie-Anfrage einer
+  fremden Seite bekommt 404 (K32-S-21), nur die Arten, die die Aufnahme hat; Grössen wie bei den
+  Wunschtiteln, WebP nach `Accept`.
+- **Vertrag 1.60.0** (`36c2f4c68`): `searchLiveRecordingMatch`, `setLiveRecordingMatch`,
+  `clearLiveRecordingMatch`, `getLiveRecordingImage` (alle `scoped`, `x-clients: [app, tv]`) und das
+  freiwillige Feld `LiveRecording.metadata`.
+- **Texte:** Jobname, Beschreibung und Auslöser von `recording.match` in `de` und `en` (keine ss-Wörter).
+- **Eingefrorener Stand** `testdata/db/aufnahmen-5a.sql` mit `frozenAufnahmen5aCoversTheStage`.
+
+**Tests:**
+- `metadata`: `recording_titles_test.go` gegen den falschen TMDB-Server: Suche einmal je Schlüssel, Film,
+  Serie, Staffel, unbekannte Titel, ohne Schlüssel keine Anfrage, Bilder (Skalierung, ein Abruf je Pfad,
+  keine fremde Adresse, Aufräumen), Haken des Freigabelandes, keine Zeile in den Tabellen der Bibliothek.
+- `recording`: `match_test.go` mit einem falschen `metadata`: Eindeutigkeit (Film mit und ohne Jahr, Jahr
+  ±1 und weit weg, zwei Kandidaten, keiner, Originaltitel, Folge über Nummer und über Titel, Titel doppelt,
+  Kategorie, ohne Sendung, «wird gelöscht», andere Herkunft), Zustand und Verlauf unverändert, Bibliothek
+  unverändert, eine Anfrage je Suchschlüssel, Zeitplan bis sieben Tage, Ausfall des Dienstes, Hand bleibt,
+  Einreihen, Altersregel überall samt Bild, Meldung und neuem Freigabeland, Korrektur nach Rechten, Grenze
+  und Begrenzer, Bildroute, Folgenschlüssel in der Serienregel (mit Gegenprobe).
+- `api`: `TestRecordingMatchViewers` und die Einträge in `TestContractCoversEveryOperation`.
+- Ergänzt, nichts geändert:
+  - `TestRecordingQueriesCarryTheRules`: vier Abfragen ohne Profil (`ListDueRecordingMatches`,
+    `SetRecordingAgeRating`, `SetRecordingSeriesKey`, `GetRecordingMatchKey`);
+  - `checkContract` (`TestContractOpenAPI`): Bildpfade unter `/live/recordings/{recordingId}/` sind erlaubt,
+    wie die der Wunschtitel;
+  - `newRecordingEnv` gibt dem Dienst einen falschen `metadata`.
+
+**Belege** (im Käfig, nacheinander, auf `36c2f4c68`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...`, `./internal/metadata/...`, `./internal/api/...`,
+  `./internal/store/...`, `./internal/sandboxguard/...`, `./internal/notify/...`, `./internal/jobs/...` und
+  `./cmd/...`: 15 Pakete «ok» (`recording` 83,2 s, `metadata` 21,9 s, `api` 56,0 s, `store` 175,7 s).
+- `go test -count=1 -race ./internal/recording/...` grün (231,4 s).
+- `task server:check:fast` grün.
+- `go tool golangci-lint run` für `recording`, `metadata`, `api`, `model`, `jobs`, `store`, `sandboxguard`
+  und `cmd/slouchcat`: «0 issues.».
+- `NODE_OPTIONS=--max-old-space-size=4096 task web:check:fast` grün; die drei neuen Texte fehlen in den 20
+  übrigen Sprachen (nur `de` und `en` verlangt).
+
+**Bekannte Grenzen:**
+
+- **Nur TMDB:** TVDB und fanart.tv werden für Aufnahmen nicht gefragt; die TVDB-Kennung einer Serie stammt
+  aus TMDB. Bilder kommen nur von TMDB.
+- **Sprache der Suche:** Die automatische Suche fragt in der ersten Textsprache des Servers. Eine Sendung in
+  einer anderen Sprache findet nur über ihren Originaltitel einen Treffer.
+- **Ein automatischer Treffer wird nicht neu versucht:** Fällig sind nur Aufnahmen ohne Treffer. Die Regel
+  «auto nur durch einen anderen eindeutigen» greift, wenn ein Lauf einen Treffer speichert; einen
+  falschen automatischen Treffer korrigiert die Hand.
+- **Gruppe in der Bibliothek:** Titel, Bild und Freigabe eines Gruppeneintrags stammen von der jüngsten
+  sichtbaren Folge, auch wenn erst eine ältere einen Treffer hat (K32-T-55). Eine eigene Abfrage dafür hätte
+  die Zahl der Zuschauerabfragen im Wächter erhöht.
+- **Folgenschlüssel nur in Serienregeln:** Staffel und Folge eines Treffers zählen beim Planen der Regeln,
+  nicht beim Nachziehen einer verschobenen Sendung (7.4), das weiter nur die Programmdaten vergleicht.
+- **Serie erkannt aus Programmdaten:** Ohne Staffel, Folge, Folgentitel, Serienkategorie oder Regel gilt eine
+  Sendung als Film; eine Serie ohne diese Angaben findet keinen Treffer.
+- **Speicher im Arbeitsspeicher:** Suche, Titel und Staffeln bleiben 10 Minuten im Speicher, ein Neustart
+  leert ihn. Die Bilder der Aufnahmen zählen nicht zur Obergrenze des Bildspeichers der Wunschtitel.
+- **Bildroute ohne Begrenzer:** Wie das Senderlogo hat sie keinen eigenen Begrenzer; geholt wird nur ein
+  Pfad, den die Aufnahme nennt.
+- **Neues Freigabeland:** Das Neurechnen läuft im Speichern der Einstellungen, in Seiten zu 500 Aufnahmen.
+- **Nicht gebaut** (spätere Pakete): Wiedergabe und gespielte Zeit (5b, 5c), Statistik (8), Oberflächen (6,
+  7).
+
+**Offen für Marco:**
+
+- **Signal für 5b:** `OnAgeRatingChanged` ist da, hört aber noch nichts; laufende Wiedergaben gibt es erst
+  mit 5b.
+- **TVDB und fanart.tv:** ob Aufnahmen später auch dort nach Bildern fragen sollen (Konzept 10.4 nennt «den
+  vorhandenen Bildabruf»; gebaut ist der von TMDB).
+
+**Korrekturrunde nach dem Review** (Auftrag `.omc/handoffs/k32/brief-paket5a-korrektur.md`, W-1 bis W-4,
+H-1 bis H-13). Commits auf `claude/aufnahmen` nach `903d0371c`: `3d1b8874f` (metadata), `2207de2ae` (live),
+`3c75fd0a0` (recording), `cf87a6db2` (api).
+
+- **W-1 Altersfreigabe nach neuem Freigabeland:** `storeMeta` rechnet die Freigabe beim Speichern aus den
+  Freigaben je Land mit `RecordingAge`, unter der Sperre `ageMu`. `RatingCountryChanged` hält dieselbe Sperre
+  für den ganzen Lauf. Nichts kommt mehr aus dem `MinAge` eines gemerkten Titels. Suche und Setzen der
+  Korrektur filtern ebenso über `RecordingAge`. `metadata.RecordingTitle` merkt sich einen Titel je
+  Freigabeland. Tests: `TestMatchAgeFollowsTheCountry`, `TestMatchCountryChangesDuringARun`,
+  `TestRecordingTitleAgePerCountry`.
+- **W-2 Neurechnen wiederholt:** Der tägliche Job `recording.maintain` rechnet alle Freigaben neu (ohne
+  Anfrage), also auch der erste nach einem Start (2 Minuten danach). Ein halb gescheiterter Lauf wird so
+  vervollständigt. Test: `TestMatchAgesCompletedByTheUpkeep`.
+- **W-3 Gelöschte Zeile:** `storeMeta` prüft in der Transaktion, dass die Zeile da ist und nicht «wird
+  gelöscht» trägt; sonst schreibt es nichts. `Match` zählt Fehler je Aufnahme und läuft weiter, `SetMatch`
+  und `ClearMatch` antworten 404. Test: `TestMatchGoesOnAfterAGoneRecording` (gelöscht und «wird gelöscht»).
+- **W-4 DVR-009:** `TestRecordingMatchStaysOutOfTheLibrary`. Eine Aufnahme mit der TMDB-Kennung eines Films
+  der Bibliothek ändert keine Antwort von Startseite, Zeile, Bibliotheken, Titelliste, Titel und Suche. Die
+  Zeilen von `items` und `media_files` bleiben gleich. Der alte Test in `recording` bleibt stehen.
+- **H-1, Entscheid des Koordinators:** Ein unvollständiger automatischer Treffer ist wieder fällig. Das ist
+  eine Serie ohne Staffel und Folge oder ein Treffer ohne Altersfreigabe. Fällig wird er am Ende und täglich
+  bis sieben Tage danach. Ersetzt wird er nur durch einen eindeutigen. Vollständige automatische Treffer,
+  `manual` und `manual_none` nie. Test: `TestMatchRetriesAnIncompleteAutoMatch`.
+- **H-2:** bleibt (nur TMDB), siehe «Offen für Marco».
+- **H-3, Entscheid des Koordinators:** Staffel und Folge, die eine Aufnahme nur aus dem Treffer hat, machen
+  eine Sendung nur dann zur selben Folge, wenn die Untertitel der Programmdaten nicht abweichen
+  (`sameRuleEpisode`). Kommentar an `findAgain`: Beim Nachziehen zählt der Schlüssel aus dem Treffer nicht.
+  Test: `TestMatchEpisodeKeyYieldsToSubtitles` (Untertitel «B» wird geplant, «A» und ohne nicht).
+- **H-4:** Der Begrenzer der Wunschsuche zählt je Profil, nicht je Konto. Ihn zu teilen hiesse, `wishes` in
+  `recording` zu reichen. Darum bleibt der eigene Begrenzer (30 je Minute je Konto). Suche und Setzen
+  zählen jetzt beide dagegen.
+- **H-5:** Ein Treffer als Film oder das Entfernen nimmt die Gruppe wieder weg, wenn die Aufnahme sonst
+  nicht serienartig ist: kein Folgenschlüssel, keine Serienregel. Neue Abfrage `ClearRecordingSeriesKey`.
+  Test: `TestMatchGroupFollowsTheMatch`.
+- **H-6:** Der Gruppeneintrag der Bibliothek zeigt Titel, Texte und Bilder der jüngsten für das Profil
+  sichtbaren Folge mit Treffer, ohne deren Folgenangaben. Ohne Treffer zeigt er die Programmdaten. Die
+  Abfrage `CountVisibleGroupEpisodes` liefert diese Folge mit, eine neue Zuschauerabfrage gibt es nicht.
+  Die Bildroute des Eintrags greift auf ihre Bilder zurück. Test: `TestMatchGroupEntryAndAgeRule`.
+- **H-7:** `live.CrossSite` gibt es einmal; `recording` nutzt es, `live` unverändert.
+- **H-8:** Die automatische Suche liest bis zu drei Ergebnisseiten (`SearchRecordingMatches`). Hat TMDB
+  mehr, ist kein Kandidat eindeutig. Tests: `TestRecordingSearchPages`, `TestMatchNeedsAllPages`.
+- **H-9:** nur Doku, siehe «Bekannte Grenzen».
+- **H-10:** Die Altersregel für Gruppeneintrag, Zählung und `SeriesRecordings` (Grenze 12 und 6) prüft
+  `TestMatchGroupEntryAndAgeRule`.
+- **H-12:** Die Bildroute antwortet mit `Cache-Control: private, no-cache` und `ETag`. Der Browser fragt so
+  bei jeder Verwendung, die Sichtbarkeit wird jedes Mal geprüft. Test: `TestRecordingImageAsksEveryTime`
+  (304 mit Validator, nach dem Entfernen 404 trotz `If-None-Match`).
+- **H-13:**
+  - Befund: `mapError` schreibt für `ErrTMDBUnreachable` einen festen Text. Der `*url.Error` (Adresse mit
+    `query=`) konnte aber in Fehlertexten von Jobs und in Logs landen.
+  - Die Redaction maskiert `query` nicht. Der TMDB-Schlüssel geht im Kopf, nicht in der Adresse.
+  - Jetzt behält `send` nur den inneren Fehler.
+  - Test: `TestRecordingSearchErrorNamesNoTerm` (weder Suchbegriff noch Schlüssel im Fehler oder im Log).
+- Gegenproben: Je W-1, W-2, W-3, H-3, H-5, H-6, H-8, H-13 und der Merkmalsspeicher je Land wurde die
+  Korrektur kurz zurückgenommen; der zugehörige Test war dann rot.
+- Ergänzt, nichts geändert:
+  - `TestRecordingQueriesCarryTheRules`: `ClearRecordingSeriesKey` als Abfrage ohne Profil;
+  - der falsche TMDB-Server in `metadata_test.go`: Suchen mit mehreren Seiten;
+  - die Fakes von `metadata` in `match_test.go` (Haken `partial`, `onTitle`, `ageHook`, Methode
+    `SearchRecordingMatches`) und `recording_match_test.go`. Dort rechnet `RecordingAge` jetzt aus dem
+    Zertifikat, wie der Dienst; das feste `nil` ist weg.
+- Migration 00114 unverändert, `aufnahmen-5a.sql` nicht neu eingefroren.
+
+**Belege der Korrekturrunde** (im Käfig, nacheinander, auf `cf87a6db2`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...`, `./internal/metadata/...`, `./internal/api/...`,
+  `./internal/store/...`, `./internal/sandboxguard/...`, `./internal/live/...` und `./cmd/...`: 22 Pakete
+  «ok» (`recording` 87,8 s, `metadata` 20,8 s, `api` 57,7 s, `store` 176,5 s, `live` 42,7 s).
+- `go test -count=1 -race ./internal/recording/...` grün (232,3 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `metadata`, `api` und `live`: «0 issues.».
+- Jeder der vier Commits baut für sich (`go build ./...` und `go vet` der berührten Pakete auf dem Stand
+  jedes Commits).
+
+**Bekannte Grenzen (Nachtrag):**
+
+- Ersetzt «Ein automatischer Treffer wird nicht neu versucht» und «Gruppe in der Bibliothek» oben: beide
+  sind behoben (H-1, H-6).
+- **H-9 Folge über den Untertitel:** liest bis zu 40 Staffeln je Textsprache, je Lauf einmal je Staffel.
+- **Gruppeneintrag:** Die Bildroute greift nur auf die Folge mit Treffer zurück, wenn der Eintrag selbst kein
+  Bild dieser Art hat. Die Freigabe im Eintrag ist die jener Folge.
+- **Neurechnen:** läuft jetzt auch täglich über alle Treffer, ohne Anfrage, in Seiten zu 500.
+- **Begrenzer:** eigener, je Konto, nicht der der Wunschsuche (H-4).
+
+**Offen für Marco (Nachtrag):** die zwei Entscheide des Koordinators, H-1 (unvollständige automatische
+Treffer bis sieben Tage neu versuchen) und H-3 (Folgenschlüssel aus dem Treffer weicht abweichenden
+Untertiteln). Weiter offen: «Nur TMDB» (H-2).
+
+**Reste aus der Nachprüfung** (Brief `brief-paket5a-reste.md`, Urteil «bereit»; ein Commit
+`fix(recording): close the remainders of the review of package 5a`):
+
+1. **Bildroute wie die Liste:** `RecordingImage` greift nur auf das Bild der Gruppe zurück, wenn die Aufnahme
+   noch gar keinen Treffer hat (`none` oder keine Zeile), und nur für Poster und Hintergrund. Nie für das
+   Folgenbild, nie bei eigenem Treffer `auto` oder `manual` und nie bei `manual_none` (von Hand entfernt). Die
+   Liste (`countEpisodes`) nimmt dieselbe Regel: Ein Eintrag mit `manual_none` zeigt seine Programmdaten.
+   Test `TestMatchImageFallsBackLikeTheList`.
+2. **Eine Abfrage für alle Gruppeneinträge:** `countEpisodes` liest die Metadaten der Folgen mit Treffer
+   gemeinsam (`ListRecordingMetaOf`, `ListRecordingImageKindsOf`) statt je Eintrag `GetRecording`. Die
+   Kennungen kommen nur aus der Spalte `matched` von `CountVisibleGroupEpisodes`; der Wächter
+   `TestRecordingQueriesCarryTheRules` nennt das Muster (Kommentar ergänzt). Test
+   `TestMatchGroupEntriesOfAPage` (drei Gruppen auf einer Seite).
+3. **Keine fremde Freigabe im Gruppeneintrag:** `groupMeta` gibt die Freigabe der anderen Folge nicht mehr
+   aus; der Eintrag hat ohne eigenen Treffer keine. Test `TestMatchGroupEntriesOfAPage`. Damit gilt der
+   Punkt «Gruppeneintrag» im Nachtrag oben nicht mehr.
+4. **Lauf blättert weiter:** `Match` schliesst die in diesem Lauf schon versuchten Zeilen in
+   `ListDueRecordingMatches` aus (`skip`, JSON-Liste) und endet erst bei einer leeren Seite, nach 20 Seiten
+   oder bei `ctx.Err()`. Eine ganze Seite nicht speicherbarer Zeilen beendet den Lauf nicht mehr. Test
+   `TestMatchPagesPastUnstorableRows`.
+5. **DVR-009 geschärft:** `TestRecordingMatchStaysOutOfTheLibrary` prüft zusätzlich eine abgeschlossene
+   Aufnahme mit Treffer (Startseite, Bibliotheken, Titel, Suche und Zeilen von `items` und `media_files`
+   unverändert).
+
+**Bekannte Grenzen (Reste):**
+
+- **Häufige kurze Titel:** Die Suche liest höchstens drei Ergebnisseiten. Hat ein Titel mehr, ist die Suche
+  unvollständig und es gibt nie einen automatischen Treffer. Die Aufnahme bleibt für Profile mit
+  Altersgrenze unsichtbar, bis jemand von Hand zuordnet.
+- **Staffel und Folge ohne Untertitel:** Eine Sendung ohne Untertitel, deren Staffel und Folge nur mit denen
+  aus dem Treffer einer vorhandenen Folge übereinstimmen, überspringt die Serienregel als schon aufgenommen.
+  Zählen Sender und Dienst die Folgen verschieden, fehlt so eine Folge (H-3 schützt nur bei zwei
+  verschiedenen Untertiteln).
+- **`recomputeAges`** hält `ageMu` über alle Aufnahmen; ein Treffer, der in dieser Zeit gespeichert wird,
+  wartet so lange.
+- **Liste und Bildroute:** Die Bildroute fragt die Gruppe je Bild einzeln (`CountVisibleGroupEpisodes` mit
+  einem Schlüssel), die Liste für die ganze Seite gemeinsam.
+
+### Bau: Paket 5b (Wiedergabe in der Form Original, Fortschritt, gespielte Zeit)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Paket 5b spielt Aufnahmen in der Form Original ab, merkt sich den Fortschritt je Profil und zählt die
+gespielte Zeit (Konzept 32, Abschnitt 11, K32-T-46 bis K32-T-50, K32-S-07, K32-S-21, K32-S-22). Commits
+`80ffe5486` (Verteiler), `272f7bab5` (Ströme in drei Richtungen), `44001d983` (Migration), `694a1105e`
+(Probe über die Pipe), `a64e49926` (Sitzungsdienst, Playlist, Segmente, gespielte Zeit, Tageslimit,
+Meldepflicht), `252e8b620` (Fortschritt an den Antworten), `128f033ed` (Vertrag, Handler, Verdrahtung).
+
+- **Verteiler «Sitzungen beenden»** (`server/internal/api/session_ends.go`, `api.SessionEnds`): eine Stelle
+  statt der einzelnen Aufrufe von Bibliothek, Radio und Fernsehen. Umgehängt:
+  - `auth_handlers.go` Abmelden (`Login`);
+  - `profile_handlers.go` Profilwechsel (`Login`), Fernsehrecht des Profils aus (`TVProfile`), Profil löschen
+    (`Profile` in der Löschung, danach `DeletedProfile`);
+  - `my_devices_handlers.go` Gerät abmelden (`Login`);
+  - `account_access_handlers.go` Fernsehrecht des Kontos aus (`TVAccount`), Konto löschen (`Account`);
+  - `cmd/slouchcat/main.go`: `Revoked` für die Sitzungen, die `auth` und `admin` ausserhalb der Handler
+    widerrufen.
+  - Der erste Commit ist ein reiner Umbau; die bestehenden Tests blieben unverändert grün. Erst `128f033ed`
+    hängt die Wiedergaben der Aufnahmen an `Login`, `Revoked`, `DeletedProfile`, `TVAccount` und `TVProfile`.
+    Das Löschen des Kontos beendet sie über `recording.EndAccount`.
+- **Ströme in drei Richtungen** (K32-S-07): `playback.AdmitStream` zählt unter der Startsperre der Bibliothek
+  Bibliothek, Fernsehen und Aufnahmen zusammen und nimmt die Wiedergabe in derselben Sperre auf.
+  `live.OnExtraStreams` lässt das Fernsehen die Wiedergaben der Aufnahmen mitzählen. Tests:
+  `TestAdmitStreamCountsEverySource`, `TestAdmitStreamRace` (unter `-race`), `TestExtraStreamsCountForTV`,
+  `TestPlaybackStreamLimits`.
+- **Migration 00115** (`server/migrations/00115_recording_playback.sql`): `recording_progress` (Stelle, Dauer
+  und die zwei Angaben der Bibliothek je Profil und Aufnahme, seit der Korrekturrunde: `completed` und
+  `watched_at`) und `recording_watch_time` (gespielte Zeit je Profil und Viertelstunde).
+  `SumPlayedMs` und `SumPlayedMsByQuarterHour` haben die Viertelstunden der Aufnahmen als vierte Quelle.
+  Eingefrorener Stand `testdata/db/aufnahmen-5b.sql`.
+- **Probe über die Pipe** (`server/internal/transcode/probe_recording.go`, `Runner.ProbeRecording` mit
+  `ProbeRecordingArgs()`): ffprobe liest höchstens 2 MiB aus dem Anfang der Aufnahme über `pipe:0`, mit
+  `-protocol_whitelist pipe` und festem Eingabeformat `mpegts`, leerer Umgebung, leerem Arbeitsordner im Cache
+  und den Grenzen für Adressraum und offene Dateien vor dem ersten Byte. ffprobe bekommt nie einen Pfad und nie
+  eine Adresse. Titel und Tags werden nicht gespeichert. Die Probe entsteht einmal je Aufnahme
+  (`recordings.probe`), sobald ein Segment da ist. Tests: `TestProbeRecordingConfinement`,
+  `TestProbeRecordingArgsNoPathNoAddress`, `TestProbeRecordingCutsAndFails`, `TestPlaybackProbeAndForm`.
+- **Sitzungsdienst** (`server/internal/recording/playback.go`), im Speicher:
+  - Start: Prüfreihe 9.6 (404), Tageslimit (403), Aufnahme mit mindestens einem Segment (409
+    `recording_not_playable`), Probe, Form über `playback.DecideRecording`, Strom über `AdmitStream` (409
+    `stream_limit_reached`), gemerkte Stelle.
+  - Die Sitzung ist eine zufällige Kennung (128 Bit). Sie gilt nur mit der Anmeldung und dem Profil, die sie
+    begonnen haben; sonst 404. Nach 2 Minuten ohne Anfrage endet sie.
+  - Ende ausserdem beim Löschen der Aufnahme (vor ihren Dateien), bei einer Altersfreigabe, die das Profil
+    nicht mehr sieht (`RecheckPlayback` an `OnAgeRatingChanged` aus 5a), und bei `Stop`.
+  - Wiedergabe schreibt nichts in Datei, Index oder Zeile und öffnet keinen Empfang
+    (`TestPlaybackChangesNothing`).
+- **Playlist und Segmente** (K32-T-46, K32-T-48): Typ `EVENT`, `EXT-X-START:TIME-OFFSET=0`,
+  `EXT-X-TARGETDURATION:10`, Segmente von rund vier Sekunden zwischen Einstiegspunkten, eine Grenze und
+  `EXT-X-DISCONTINUITY` an jeder Naht, feste Nummern, `EXT-X-ENDLIST` mit dem Endzustand. Ein Segment sind genau
+  die Bytes, die der Index nennt, gelesen über `recording/store.Reader` (nur lesen, Zustände `ok` und
+  `readonly`). Jenseits des Index 404. Jede Anfrage prüft Sitzung, Recht, Ort, Sichtbarkeit und fremde Website
+  neu. Tests: `TestPlaybackPlaylistAndSegments`, `TestPlaybackGrowingRecording`, `TestPieces`,
+  `TestPlaybackSessionOwnership`, `TestPlaybackChecksEveryRequest`, `TestPlaybackEnds`.
+- **Fortschritt und gespielte Zeit** (K32-T-49, K32-T-50): Die gespielte Zeit ist höchstens die Zeit seit der
+  letzten angenommenen Meldung (oder dem Start) plus 10 %. Eine Meldung mit nicht höherer Nummer zählt nichts.
+  Viertelstunden, Summe in der Verlaufszeile aus 4c und Stelle in einer Transaktion. «Gesehen» nach der Regel
+  der Bibliothek (Ende erreicht, 90 %). Test: `TestPlaybackPlayedTime`.
+- **Tageslimit und Meldepflicht** (K32-S-07, K32-S-22): Erreicht eine Meldung das Limit, enden die Wiedergaben
+  des Profils (403 `watch_limit_reached`). Ohne Meldung seit mehr als 60 s gibt es kein Segment (409
+  `progress_required`), bis eine kommt. Test: `TestPlaybackWatchLimitAndDuty`.
+- **Fortschritt an den Antworten:** `LiveRecording.progress` an `getLiveRecording` und den Listen, eine Abfrage
+  je Seite. Test: `TestPlaybackProgressInAnswers`.
+- **Vertrag** (1.60.0): `startLiveRecordingPlayback`, `reportLiveRecordingProgress`, `endLiveRecordingPlayback`,
+  `getLiveRecordingPlaylist` und `getLiveRecordingSegment` (binär), alle `scoped` mit `x-clients: [app, tv]`;
+  Einträge im Vertragstest; `TestRecordingPlaybackViewers`.
+- Keine Sitzungskennung, kein Titel und kein Pfad in Logs oder Fehlertexten; daher kein neuer Schlüssel in der
+  Redaction-Liste.
+
+**Belege** (im Käfig, nacheinander, auf `128f033ed`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `recording/...`, `playback/...`, `live/...`, `transcode/...`, `auth/...`, `api/...`,
+  `store/...`, `sandboxguard/...`, `logging/...` und `./cmd/...`: alle «ok» (`recording` 87,9 s, `api` 58,8 s,
+  `store` 177,7 s, `live` 43,6 s, `transcode` 64,0 s).
+- `go test -count=1 -race` für `recording/...` und `playback/...` grün (236,0 s und 62,4 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `playback`, `live`, `transcode`, `api`, `model` und
+  `cmd/slouchcat`: «0 issues.».
+- `task web:check:fast` grün (der erzeugte Client in `packages/api-client` hat sich geändert).
+
+**Bekannte Grenzen:**
+
+- Seit der Korrekturrunde (W-1) gilt nicht mehr, dass einer beendeten Aufnahme das Ende fehlt: Ihr letztes Segment
+  reicht bis zum Ende der Daten (ganze Pakete). Einer laufenden Aufnahme fehlen weiterhin die Bytes nach dem
+  letzten Einstiegspunkt, bis der nächste kommt.
+- Ein einzelner Abstand von mehr als 10 s zwischen zwei Einstiegspunkten ergibt ein Segment über der Zieldauer
+  (Annahme 19.3 des Konzepts); sonst schliesst jedes Segment spätestens am letzten Eintrag davor.
+- Die Summe der gespielten Zeit in der Verlaufszeile ist nicht gekappt, die Viertelstunde schon (15 min). Zwei
+  Geräte zugleich laufen darum auseinander, bewusst wie in `live`: Der Verlauf zählt die gespielte Zeit je
+  Wiedergabe, das Tageslimit die Zeit des Profils.
+- Zwei gleichzeitige Wiedergaben eines Profils zählen je Viertelstunde zusammen höchstens 15 min (wie
+  `live_watch_time`); mit einem Stromlimit von 1 entfällt das.
+- Die Sitzungskennung steht im Zugriffslog (im Pfad), wie bei der Bibliothek (`/playback/sessions/{id}`). Sie gilt
+  nur zusammen mit der Anmeldung und dem Profil, die sie begonnen haben; bewusst so belassen.
+- Wird das Tageslimit über Fernsehen oder Radio erreicht, endet die Wiedergabe einer Aufnahme erst bei ihrer
+  nächsten Meldung (rund 10 s; ohne Meldung greift nach 60 s die Meldepflicht). `live/watchtime.go` und
+  `radio/listentime.go` beenden nur ihre eigenen Ströme; bewusst so belassen, kein Eingriff in `live` und `radio`.
+- Zwei gleichzeitige Starts desselben Profils bei einem Limit von einem Strom können sich gegenseitig ablehnen,
+  wenn einer davon Fernsehen oder ein Film ist (beide zählen den angemeldeten anderen). Das schadet nicht: Kein
+  Limit wird überschritten, ein neuer Versuch geht durch. Starts von Aufnahmen untereinander laufen nacheinander
+  und lassen genau einen zu.
+- Die Sitzungen leben im Speicher: Ein Neustart beendet sie, der Player startet neu.
+- Die Probe liest den Anfang der Aufnahme. Ändern sich die Spuren später (Naht), entscheidet die Form nach dem
+  Anfang.
+
+**Offen bis 5c** (mit Paket 5c erledigt, siehe «Bau: Paket 5c»):
+
+- Die Form Wandlung. Entscheidet `playback.DecideRecording` auf etwas anderes als Direktwiedergabe, antwortet
+  der Start mit `recording.ErrConversionPending` (`model.ErrNotImplemented`, 501 `not_implemented`, kein neuer
+  Code im Vertrag). Test: `TestPlaybackProbeAndForm`. Der Browser ohne MPEG-TS bekommt deshalb noch keine
+  Wiedergabe. `getLiveRecordingInit` folgt mit 5c.
+- H-10 der Korrekturrunde: Die Fähigkeitsangaben der Geräte nennen nicht, ob ein Gerät HLS mit MPEG-TS-Stücken
+  abspielt. `model.PlaybackCapabilities` (`server/internal/model/model.go`, Typ `PlaybackCapabilities`) kennt
+  nur `containers` (Dateien, die Android-Apps melden `ts`) und `hls` (`native`, `mse`, `none`), Fernsehen und
+  Bibliothek fragen nichts anderes. `playback.DecideRecording` (`server/internal/playback/recording.go`)
+  wählt Original, wenn `ts` und die Codecs passen, auch bei `hls: none` (dort gilt in `playback.Decide`
+  «ohne HLS direkt»). Mit 5c zu entscheiden: eine Angabe für TS in HLS oder die Regel, dass Original HLS
+  verlangt.
+
+**Offen für Marco:**
+
+- Die zwei neuen Fehlercodes an den neuen Operationen, die das Konzept nicht nennt: 409
+  `recording_not_playable` und 409 `progress_required`.
+- Meldepflicht (Entscheid des Koordinators, S-5): Sie begrenzt die Zeit, nicht die Menge, genau wie K32-S-22
+  («ohne Meldung in den letzten 60 s keine weiteren Segmente»). Ein eigens gebauter Client kann in diesen 60 s
+  beliebig viele Segmente laden. Das wird nicht zusätzlich begrenzt: Derselbe Client kann nach 19.2 auch zu
+  kleine Zeiten melden, eine Mengengrenze schlösse die Lücke nicht und könnte ehrliche Player stören
+  (Vorauspuffer, Spulen). Restrisiko zu 19.2.
+- Vorschlag (R-5): Der Satz in 11.1 des Konzepts («so lässt sich das Tageslimit nicht umgehen, indem ein Client
+  die Meldungen unterdrückt») gilt erst ab der 61. Sekunde. In den ersten 60 s nach dem Start oder nach einer
+  Meldung lädt ein eigens gebauter Client beliebig viele Segmente. Vorschlag: 19.2 des Konzepts um diesen Satz
+  ergänzen (das Konzept ist nicht geändert).
+
+#### Korrekturrunde (Sicherheitsprüfung und Code-Review)
+
+Commits `b7192032b` (Meldepflicht und Limit), `f21911180` (Sitzungen), `3076ef114` (Probe), `27eb96bb1`
+(Stücke und Ende), `7562468a1` («gesehen», Migration, Vertrag), `b9ebf2f9a` (Bitrate), `2cad4f342` (Tests des
+Verteilers), `f7acdadb4` (Rest). Zu jedem Punkt ein Test; jede Gegenprobe (Korrektur kurz zurückgenommen) war rot.
+
+- **S-1** Nur eine angenommene Meldung erneuert die Meldepflicht. Eine wiederholte Nummer zählt nichts, prüft
+  aber das Tageslimit (403 beendet die Wiedergaben). Test `TestPlaybackRepeatedSeqKeepsNoDuty`.
+- **S-2, W-2** Ruhende Sitzungen räumt jeder Start und `ActiveStreams` weg. Je Anmeldung höchstens 8, die
+  älteste geht. Ein Neustart derselben Aufnahme durch dieselbe Anmeldung ersetzt die alte Sitzung unter der
+  Startsperre und zählt nicht gegen sich selbst. Tests `TestPlaybackIdleSessionsSwept`,
+  `TestPlaybackRestartReplaces`.
+- **S-3** Je Aufnahme läuft eine Probe, ein zweiter Start wartet auf ihr Ergebnis. Höchstens 2 Proben zugleich.
+  Eine gescheiterte Probe wird 5 Minuten nicht wiederholt. Eine hängende Probe von A hält B nicht auf. Test
+  `TestPlaybackProbeOncePerRecording`.
+- **S-4** `RecheckPlayback` loggt die Fehlerklasse statt des Texts. Test `TestRecheckPlaybackLogsTheErrorClass`.
+- **S-5** nur Doku, siehe «Bekannte Grenzen» und «Offen für Marco».
+- **W-1, W-6, H-4, H-8** (`recording/playback.go`, `cutter`; `recording/store`, `Reader.IndexAfter`):
+  - Das letzte Segment einer beendeten Aufnahme reicht bis zum Ende der Daten (ganze Pakete). Seine Dauer kommt
+    aus der Zeile (`duration_ms`); fehlt sie, wird sie aus der Datenrate geschätzt.
+  - Ein Segment schliesst spätestens am letzten Eintrag vor 10 s. Die Nummern bleiben fest: Wachsen ergibt
+    dieselben Segmente wie alles auf einmal.
+  - Ein Stück der Länge null an einer Naht geht im Stück davor auf, sonst mindestens 1 ms.
+  - Der Index wird nur ab dem bekannten Ende weitergelesen, bei einer beendeten Aufnahme nach dem ersten
+    vollständigen Lesen nie wieder.
+  - Die Probe einer laufenden Aufnahme liest weiterhin nur geschlossene Segmente.
+  - Tests `TestPlaybackEndsWithTheData`, `TestPiecesTargetAndSeams`, `TestPlaybackReadsTheIndexOnce`.
+- **W-3** «Gesehen» nach dem Muster der Bibliothek: `completed` folgt der neuesten Meldung (unter 90 % öffnet sie
+  für «Weiterschauen» wieder), `watched_at` bleibt. Migration 00115 an Ort geändert, `aufnahmen-5b.sql` neu
+  eingefroren (mit einem wieder geöffneten Fortschritt). `LiveRecording.progress` ist jetzt das `Progress` der
+  Bibliothek, das eigene Schema `LiveRecordingProgress` entfällt. Test `TestPlaybackWatchedStays`.
+- **W-4** ffprobe nennt für MPEG-TS über die Pipe keine Bitrate (echte Ausgabe im Test
+  `TestProbeRecordingOfTSHasNoBitRate`). Die Bitrate kommt aus dem Index, sonst aus Bytes und Dauer der Zeile.
+  Ohne jede Angabe gilt ein Bitratenlimit des Profils als nicht erfüllt. Test `TestPlaybackBitrateFromTheIndex`.
+- **W-5** Test `TestRecordingPlaybackEndsAtEveryPlace` mit einem zählenden Aufnahmedienst über alle Handler.
+  Er fand eine Lücke: Das Tageslimit der Bibliothek beendete die Wiedergaben der Aufnahmen nicht. `main` gibt
+  den Haken `OnProfileEnd` jetzt an `SessionEnds.ProfileEnded` (Radio wie bisher, Aufnahmen beim Tageslimit).
+  Gerät abmelden und Konto löschen beenden absichtlich zweimal: `auth` beendet vor und nach seiner Transaktion
+  (`auth/devices.go`, Review m-2; `auth/accounts.go`). Der Test erwartet genau diese zwei gleichen Aufrufe.
+- **H-1** Der tägliche Unterhalt löscht gespielte Zeit älter als 400 Tage (zuerst 90 Tage gebaut, in den
+  Resten als R-7 nach Konzept 12 und 16.4 auf 400 berichtigt, `d2462a3cb`). Test
+  `TestMaintainDeletesOldRecordingWatchTime`.
+- **H-3** Ein sichtbares Segment, dessen Datei hier nicht lesbar ist, gibt 409 `recording_not_playable`;
+  jenseits des Index bleibt 404. Test `TestPlaybackSegmentOfAnUnreadableFile`.
+- **H-6** Der Wettlauf zwischen Fernsehstart und Wiedergabestart war echt: Die Wiedergabe zählte vor dem
+  Eintragen, das Fernsehen trägt vor dem Zählen ein, so bekamen beide den letzten Strom. Die Wiedergabe trägt
+  sich jetzt vor dem Zählen ein (`recording/playback.go`), `live` ist unverändert. Test
+  `live/TestTVAndRecordingStartShareTheLastStream` unter `-race` mit den drei Haken wie in `main`; dazu zwei
+  Testhelfer in `live/export_test.go`.
+- **H-7** `Stop` bricht eine laufende Probe ab und wartet innerhalb seiner Frist auf Proben und Gutschriften.
+  Danach schreibt die Wiedergabe nichts mehr. Test `TestPlaybackStopCancelsAndWaits`.
+- **H-9** Eine Meldung im Wettlauf mit dem Löschen ihres Profils gibt 404 und beendet die Wiedergabe. Geloggt
+  wird nur die Fehlerklasse. Test `TestPlaybackReportRacesTheProfileDeletion`.
+- **H-10** nur Doku, siehe «Offen bis 5c».
+
+Mit Freigabe des Koordinators geänderte bestehende Tests (alle aus Paket 5b, sie schrieben das fehlende Ende fest):
+- `TestPlaybackPlaylistAndSegments`: `AvailableMs` 10 000 → 12 000; ein Segment `seg/3` (2 s) vor `ENDLIST`;
+  «jenseits des Index» `seg/3` → `seg/4`.
+- `TestPlaybackProbeAndForm`: Die Probe liest bei einer beendeten Aufnahme bis zum Ende der Daten. Dazu ein Fall
+  der laufenden Aufnahme mit der alten Erwartung (nur geschlossene Segmente).
+- `TestPlaybackPlayedTime`: Stelle 11 000 → 12 000 (Dauer jetzt 13 s, 90 % = 11,7 s). Die Prüfung «gesehen»
+  bleibt und liest `watched_at` und `completed` statt `watched`.
+- `TestPlaybackProgressInAnswers` (`progress_answer_test.go`): 11 500 → 12 000, Dauer 12 000 → 13 000; die
+  Prüfung «gesehen» bleibt.
+- 13 000: Die Zeile der Testaufnahme hat keine Dauer. 13 Einträge im Abstand von 1 s plus die Daten eines
+  weiteren Eintrags ergeben geschätzt 1 s nach dem letzten Eintrag, also 13 s. `TestPlaybackEndsWithTheData`
+  belegt die Schätzung und die Summe gleich `duration_ms`, wenn die Zeile eine Dauer hat.
+- `frozenAufnahmen5bCoversTheStage` (`store/frozen_aufnahmen_test.go`): Spalte `watched` → `completed` und
+  `watched_at` nach dem neuen Einfrieren (W-3); ein Fortschritt ist jetzt wieder geöffnet.
+
+**Belege der Korrekturrunde** (im Käfig, nacheinander, auf `f7acdadb4`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `recording/...`, `playback/...`, `live/...`, `transcode/...`, `api/...`, `store/...`,
+  `sandboxguard/...` und `./cmd/...`: alle «ok» (`recording` 90,0 s, `api` 59,4 s, `store` 178,2 s, `live`
+  44,0 s, `transcode` 63,2 s).
+- `go test -count=1 -race` für `recording/...` und `playback/...` grün (238,6 s und 61,4 s), dazu
+  `live/TestTVAndRecordingStartShareTheLastStream` (18,5 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `live`, `api`, `playback`, `transcode`, `model`, `store` und
+  `cmd/slouchcat`: «0 issues.».
+- `task web:check:fast` grün (der erzeugte Client hat sich mit W-3 geändert).
+
+#### Reste aus der Nachprüfung
+
+Commits `ed10a6b0a` (Bitrate), `4679bb414` (Zuschnitt), `b9cdeab32` (Probe), `d2462a3cb` (Frist),
+`07a2fde9a` (Zählen beim Start). Zu jedem Punkt mit Änderung ein Test; jede Gegenprobe war rot.
+
+- **R-1** Die Bitrate rechnet mit Gleitkomma und ist nie negativ (`bitsPerSecond`), für den Index und für die
+  Zeile. Vorher lief Bytes · 8 · 10⁹ ab rund 1,15 GB über. Test `TestPlaybackBitrateLargeRecording` (4 GiB in
+  3600 s = 9,54 Mbit/s; ein Profil mit 5000 kbit/s bekommt nicht Original).
+- **R-2** Der Zuschnitt schiebt einen Zeiger statt den Rest zu kopieren. Test `TestCutterLinear`: 50 000
+  Einträge belegen weniger als dreimal ihre Grösse (vorher rund 20 GB).
+- **R-3** Der Befund trifft nicht zu: Die Aufnahmezeit läuft über eine Naht ohne die Lücke weiter (Konzept,
+  Abschnitt 6.4, «Aufnahmezeit»; `writer.go`, `fileWriter.base`), die Lücke steht nur in `Gap`. Die gemessene
+  Bitrate enthält darum keine Lückenzeit. Test `TestPlaybackBitrateWithAGap` hält das fest; die Gegenprobe
+  (ein Index, dessen Zeit über die Lücke springt) ist rot.
+- **R-4** Eine gescheiterte Probe wird beim Löschen der Aufnahme vergessen, abgelaufene beim Merken einer neuen
+  weggeräumt. Test `TestPlaybackProbeFailuresDoNotGrow`.
+- **R-6** Die Starts von Aufnahmen mit Stromlimit laufen je Schlüssel der Startsperre der Bibliothek
+  nacheinander, von der Anmeldung bis zur Zulassung. Gezählt und ersetzt werden nur zugelassene Wiedergaben,
+  die Obergrenze je Anmeldung verdrängt keinen laufenden Start. Fernsehen und Bibliothek zählen weiter jeden
+  angemeldeten Start. Tests (unter `-race -count=20`): `TestPlaybackConcurrentStartsAdmitOne`,
+  `TestPlaybackDoubleStartBesideTV`, `TestPlaybackLibraryStartAgainstRecordingStart` (der Start der
+  Bibliothek als ihre Zulassung mit Reservierung unter derselben Sperre, die Umgebung hat keinen Titel der
+  Bibliothek), dazu unverändert `live/TestTVAndRecordingStartShareTheLastStream`. Der Vorschlag des Prüfers,
+  die Aufnahmen aus dem Rückruf der Bibliothek zu nehmen, hätte `TestPlaybackStreamLimits` geändert (er stellt
+  Fernsehen über diesen Rückruf dar); darum die gleichwertige Lösung mit der Sperre je Schlüssel.
+- **R-7** Die gespielte Zeit bleibt 400 Tage (Konzept, Abschnitte 12 und 16.4), nicht 90. Die Zahlen in
+  `TestMaintainDeletesOldRecordingWatchTime` sind berichtigt, die Prüfung bleibt.
+- **R-8** Die Probe läuft mit einem Kontext des Dienstes (endet mit `Stop` und der Zeit des Probers). Bricht ein
+  Client ab, endet nur sein Warten. Test `TestPlaybackProbeOutlivesItsClient`.
+- **R-9** Nicht geändert: Die Datei schreibt eine Beschreibung neben `$ref` an 125 Stellen. `allOf` mit
+  Beschreibung steht nur dort, wo zusätzlich `nullable` gilt. `progress` folgt dieser Regel.
+- **R-5 und Doku-Punkt:** siehe «Bekannte Grenzen» und «Offen für Marco».
+
+**Belege der Reste** (im Käfig, nacheinander; Code-Stand `045f51ee4`, davor nur die Reihenfolge der Importe):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `recording/...`, `playback/...`, `live/...` und `api/...`: alle «ok» (`recording`
+  90,0 s, `live` 46,1 s, `api` 55,6 s).
+- `go test -count=1 -race` für `recording/...` und `playback/...` grün (240,5 s und 60,7 s); die drei Tests
+  aus R-6 mit `-race -count=20` grün (38,0 s), `live/TestTVAndRecordingStartShareTheLastStream` mit
+  `-race -count=20` grün (33,6 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `playback` und `live`: «0 issues.».
+- Der erzeugte Client hat sich nicht geändert; `task web:check:fast` war nicht nötig.
+
+#### Reste aus der Nachprüfung, zweite Runde (in der Korrekturrunde von Paket 5c)
+
+Commit `3eb8fba85`. Zu jedem Punkt ein Test; jede Gegenprobe war rot.
+
+- **P-1** Eine angemeldete, noch nicht zugelassene Wiedergabe verschwindet auf jedem Weg aus dem Start wieder
+  (`defer`, solange `admitted` falsch ist), auch bei einer Panik. Vorher blieb sie bis zu 2 min als Strom
+  stehen. Test `TestPlaybackRegistrationGoesOnEveryWayOut` (Panik in der Zählung der Ströme).
+- **P-2** Neuer Test `TestPlaybackLibraryAndRecordingStartInterleaved`: Start der Bibliothek gegen Start einer
+  Aufnahme bei Limit 1, beide Reihenfolgen mit einem Haltepunkt in der Zählung unter der Startsperre erzwungen
+  (`synctest`); genau der erste bekommt den Strom. `TestPlaybackLibraryStartAgainstRecordingStart` bleibt
+  unverändert.
+- **P-3** Läuft eine Probe noch, während die Aufnahme gelöscht wird, merkt sie ihren Fehlschlag nicht mehr
+  (`probeCall.deleted`). Test `TestPlaybackProbeFailureAfterDeletion`.
+
+### Bau: Paket 5c (Wiedergabe in der Form Wandlung)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Paket 5c spielt Aufnahmen in der Form Wandlung über den vorhandenen Transcoder ab (Konzept 32, Abschnitte 11.2,
+11.3 und 11.6, K32-T-47, K32-S-16). Commits `30411707a` (Sitzung mit Plan je Abschnitt, der wachsen kann),
+`a3154c81f` (Plan und Playlist aus dem Index), `6c68b8a68` (Läufe über die Pipe mit Anker), `c337371d1`
+(Sitzungsdienst der Aufnahmen), `a94f1addc` (Test des gemeinsamen Budgets), `114e69e10` (Vertrag, erzeugter Code, Handler).
+
+- **Quelle «Aufnahme» im Transcoder** (`server/internal/transcode/recording.go`, `recording_run.go`,
+  `recording_anchor.go`): Der Plan kommt aus den Segmenten des Index (`NewRecordingPlan`), jede Naht beginnt
+  einen Abschnitt mit eigenem Kopf. Die Sitzung wächst mit dem Index (`Session.Extend`), bekannte Segmente
+  ändern sich nie. Die Playlist (`RecordingPlaylist`) ist vom Typ `EVENT`, mit `EXT-X-MAP` je Abschnitt,
+  `EXT-X-DISCONTINUITY` an jeder Naht und `EXT-X-ENDLIST` erst nach dem Ende.
+- **Eigene Startfunktion** `startRecordingFFmpeg`: ffmpeg liest nur `pipe:0` (`-protocol_whitelist pipe`,
+  `-f mpegts`), bekommt keinen Pfad und keine Adresse, arbeitet im leeren Laufordner unter dem Cache
+  (Ausgaben `seg%05d.m4s` und `list.txt` relativ), hat eine leere Umgebung (beim Kodieren auf Hardware nur
+  `LIBVA_DRIVER_NAME`, `LIBVA_DRIVERS_PATH` bzw. `CUDA_VISIBLE_DEVICES`, `NVIDIA_VISIBLE_DEVICES`,
+  `NVIDIA_DRIVER_CAPABILITIES`), höchstens 64 offene Dateien und 1 GiB Adressraum, wenn das Bild kopiert
+  wird. stderr wird verworfen. `Manager.Start` lehnt den Plan einer Aufnahme ab; `StartRecording` ist ihr
+  einziger Start.
+- **Zubringer**: `recording` reicht dem Transcoder eine Funktion (`transcode.Feeder`), die über
+  `recstore.OpenReader` und `Section` liest. Ein Lauf liest vom Einstiegspunkt seines ersten Segments bis zum
+  Ende des letzten Segments seines Abschnitts, das bei seinem Start bekannt ist: Er endet an der nächsten
+  Naht oder an der bekannten Stelle, nie am wachsenden Dateiende. Endet oder stirbt der Lauf, schliessen
+  sich Pipe und Leser (`TestRecordingFeederEndsWithTheRun`).
+- **Anker** (Entscheid des Koordinators zu 19.3 Zeilen 1 und 2): ffmpeg behält die Zeitstempel (`-copyts`),
+  `-output_ts_offset` setzt das Bild am Einstiegspunkt auf die Zeit des Index plus 10 s. PTS und Bild-PID kommen
+  aus den ersten Bytes ab dem Einstiegspunkt (bis 1 MiB, Tabellen davor), die vor dem Start gelesen und dann
+  unverändert zuerst eingespeist werden. Der Leser prüft jede Länge, überspringt verschlüsselte und kaputte
+  Pakete und baut die Regel des Demuxers zum Überlauf nach (60 s vor dem Überlauf zählt ffmpeg negativ). Ohne
+  Bild mit PTS scheitert der Lauf mit einer Fehlerklasse. Alle Läufe eines Abschnitts nutzen den Anker seines
+  ersten Einstiegspunkts, solange der eigene Einstiegspunkt höchstens 2 s davon abweicht (`sectionDrift`);
+  sonst den eigenen. Kodierende Läufe behalten jede Bildzeit (`-fps_mode passthrough`,
+  `-enc_time_base:v -1`) und setzen die Schlüsselbilder 1 ms vor die Grenzen.
+- **Entscheid** (`playback.DecideRecording`, `RecordingTarget`): mit den echten Fähigkeiten des Hosts. Ein
+  Gerät ohne HLS (`hls: none`) gilt als Gerät ohne MPEG-TS und bekommt die Wandlung (H-10). Eine unbekannte
+  Bitrate bei einem Bitratenlimit gilt als nicht erfüllt: Transcode im Limit statt `ErrConversionPending`. Ein
+  Bild mit Zeilensprung wird in der Wandlung für ein Gerät ohne MPEG-TS (den Browser) entflochten (`bwdif`) und
+  kodiert; ein Gerät mit MPEG-TS behält die Kopie des Bilds (zuerst «für jedes Gerät» gebaut, in der
+  Korrekturrunde nach E-1 und Konzept 11.2 berichtigt, `fa43621fb`); in der Form Original bleibt es. Die Probe einer Aufnahme kennt neu `pid` und `fieldOrder`.
+- **Sitzungsdienst** (`server/internal/recording/playback.go`): Die Wandlung startet nach der Zulassung am
+  Stromlimit, unter derselben Startsperre, an der Stelle des Fortschritts, mit eigener zufälliger Kennung
+  (nicht der Sitzungskennung). Am Budget abgelehnt: 503 `transcode_busy`, die Wiedergabe ist wieder weg. Die
+  Sitzung der Wandlung endet an jeder Stelle, an der eine Wiedergabe endet (`removeLocked`), auch bei `Stop`
+  innerhalb seiner einen Frist. `recording.ErrConversionPending` ist entfernt.
+- **Vertrag 1.60.0**: neu `getLiveRecordingInit` (`GET /live/recordings/sessions/{sessionId}/init/{section}`,
+  binär, `x-visibility: scoped`, `x-clients: [app, tv]`), Segmente zusätzlich als `video/mp4` mit 206, 503
+  `transcode_busy` am Start, 503 `segment_restarted` an Segment und Kopf. Jede Anfrage prüft Sitzung, Recht,
+  Ort und Sichtbarkeit neu, mit Meldepflicht und `Cache-Control: no-store`.
+- **Testbetrieb**: Der neue Aufruf schreibt nur in seinen Laufordner unter dem Cache und fällt unter die
+  bestehende Zeile `file internal/transcode * inside`; `sites.txt` bleibt unverändert.
+
+**Befund zu 19.3 Zeilen 1 und 2 und Ausweg (Entscheid des Koordinators, Abweichung von 11.6 Punkt 2).** Ohne
+`-copyts` zieht ffmpeg den frühesten Zeitstempel der Eingabe ab, und der hängt vom Tonvorlauf am Einstiegspunkt
+ab. Im Versuch bekam dasselbe Bild im Lauf ab dem Anfang 14,021 s, im Lauf ab 4 s 14,245 s (Tonvorlauf 21 ms
+bzw. 266 ms). Mit `-copyts` und dem Anker bekommen beide Läufe dasselbe Bild-tfdt (14,000 s). Abweichung von 11.6
+Punkt 2: Die Ausgabezeit setzt der Server nicht allein aus dem Index, sondern aus dem Index und der PTS des
+Bilds am Einstiegspunkt.
+
+**Klärung der Annahmen 19.3 (Zeilen mit «F»):**
+
+| # | Test | Ergebnis |
+|---|---|---|
+| 1 | `TestRecordingRunsMeetAtTheIndex`, `TestRecordingCutsFollowThePictures`, `TestRecordingCutsOverAFixedMultiplex` | Jedes Segment beginnt mit dem Schlüsselbild seines Einstiegspunkts; dessen Zeit ist die Zeit des Ankers im Index plus der PTS-Abstand zum Anker, plus 10 s (±1 ms). Der Ton beginnt höchstens 300 ms davor. Seit der Korrekturrunde (W-2) auch, wenn die Zeiten des Index neben den Bildern liegen. |
+| 2 | wie Zeile 1 | Zwei Läufe ab verschiedenen Einstiegspunkten geben jedem Segment dieselben Bilder (gleiche erste Bildzeit, gleiche Zahl), ohne fehlendes oder doppeltes GOP an der Laufgrenze; der Kopf des ersten Laufs dekodiert mit den Segmenten des zweiten alle Bilder. Der Ton des späteren Laufs beginnt 256 ms früher (Überlappung, im Test erlaubt bis 300 ms, wie beim Remux der Bibliothek). |
+| 3 | `TestRecordingSeam` | Ein Lauf endet an der Naht (ein Lauf je Abschnitt), der Abschnitt danach hat einen eigenen Kopf mit neuer Bildgrösse, beide dekodieren je 150 Bilder; die Playlist setzt Diskontinuität und neuen Kopf. Im Browser (hls.js) folgt mit Paket 6. |
+| 4 | `TestRecordingPTSWrap` | Überlauf 4,9 s in die Aufnahme: ein Lauf über den Überlauf, einer mit Einstieg 0,9 s davor (ffmpeg zählt dort negativ) und einer danach setzen ihre Segmente auf die Zeit des Index, als Remux und als Transcode; die Läufe dekodieren zusammen alle 350 Bilder. Die Form Original liefert die Bytes unverändert. |
+| 5 | `TestRecordingLateSound` | AC-3, das 3 s nach dem Bild beginnt, stört den Start über die Pipe nicht; der Ton wird ab seinem Beginn zu AAC. |
+| 6 | `TestRecordingPIDAfterTableChange` | Nach einer Naht mit vertauschter Reihenfolge der Tonspuren in der PMT wählt der Lauf weiter die Monospur mit PID 258; fehlt die PID, nimmt er die erste Tonspur. Die Bild-PID kommt aus den Tabellen am Einstiegspunkt. |
+| 7 | `TestRecordingProbeOverThePipe` | ffprobe über die Pipe liefert Codecs, Grösse, Kanäle, PIDs und `fieldOrder`. |
+| 10 | `TestRecordingDeinterlace` | Software-Weg: 576i wird mit `bwdif` zu 50 Vollbildern je Sekunde (250 Bilder in 5 s), progressiv, Segmente auf der Zeit des Index. |
+| 11 | `TestRecordingRunsMeetAtTheIndex`, `TestRecordingRunChild` | Kopierende Läufe laufen unter 1 GiB Adressraum (geprüft mit kleinen erzeugten Strömen, nicht mit HD und nicht gemessen); kodierende haben keine Grenze. |
+| 12 | `TestRecordingGrowing` | Der Lauf einer laufenden Aufnahme endet an der bekannten Stelle; sein letztes Segment ist ohne Folgepunkt vollständig; später angehängte Segmente schreibt ein neuer Lauf, die Playlist endet nach dem Ende. |
+
+Weitere Tests: `TestReadAnchor*`, `TestPESTimes`, `FuzzReadAnchor` (Saatkorpus läuft als normaler Test, dazu
+einmal 20 s Fuzzing ohne Fund), `TestRunOffset`, `TestRecordingRunChild` (Argumente ohne Pfad und Adresse,
+Umgebung nach Liste, leerer Ordner unter dem Cache, Grenzen), `TestStartRefusesARecordingPlan`,
+`TestRecordingEnv`, `TestRecordingSharesTheBudget`, `TestRecordingJumpWithoutSeam`; in `playback`
+`TestDecideRecordingConversion`; in `recording` `TestConversionForADeviceWithoutTS`,
+`TestConversionProfileLimits`, `TestConversionBudget`, `TestConversionEndsWithItsPlayback`,
+`TestConversionGrows`. Geändert: `TestPlaybackProbeAndForm` und `TestPlaybackBitrateFromTheIndex` prüfen die
+Wandlung statt `ErrConversionPending`.
+
+**Geänderte bestehende Funktionen des Transcoders (die Bibliothek ändert sich nicht):** `Session.OpenInit`,
+`OpenSegment`, `startLocked`, `collect`, `collectSplit`, `finish`, `idleCheck` und `Manager.Start` haben für
+eine Datei denselben Ablauf wie vorher; die neuen Zweige gelten nur mit `s.rec != nil` bzw. einem Plan mit
+`Pieces`. `run.stop` ist für eine Datei die Zahl aller Segmente, `inits[0]` ersetzt `initReady`, `cpuPlan`
+nimmt das Ziel statt des Plans. Die Tests von `transcode`, `playback` und `api` liefen unverändert grün.
+
+**Bekannte Grenzen:**
+
+- **Zeitsprung ohne Naht** (Bedingung 5): Der Empfang erkennt einen Sprung der PCR um mehr als 2 s vor oder
+  1 s zurück als neue Generation; der Schreiber vermerkt daraus eine Naht (`TestTapReadGoesOnAfterANewGeneration`,
+  Paket 4b). Kleinere Sprünge der PCR und Sprünge nur der Bildzeit vermerkt niemand. `TestRecordingJumpWithoutSeam`
+  zeigt die Folge mit einem erzeugten Strom (13 s vor, 19 s zurück): ffmpeg bricht nicht ab, jedes Segment kommt,
+  nichts hängt. Seit der Korrekturrunde (W-2) endet ein Lauf vor der ersten Grenze nach dem Sprung (ihr Bild
+  liegt mehr als 2 s neben dem Index), und der nächste Lauf nimmt dort seinen eigenen Anker: Nur das Segment,
+  das den Sprung enthält, spielt zur falschen Zeit; die Segmente danach liegen wieder auf der Zeit des Index
+  (Remux und Transcode, Segment 2 auf 18,000 s). Sprünge bis 2 s im selben Abschnitt behält der Anker des
+  Abschnitts (die Läufe danach stimmen untereinander, liegen aber um den Sprung neben dem Index).
+- Gespeicherte Proben aus 5b haben weder `pid` noch `fieldOrder`. Sie gelten weiter: Das Bild kommt aus den
+  Tabellen, der Ton ist die erste Tonspur der Tabellen, und ein Zeilensprung gilt als unbekannt (keine
+  Entflechtung). Keine Migration, keine neue Probe.
+- Die Hardware-Wege (VAAPI, QSV, NVENC) mit `-copyts`, `-enc_time_base:v -1` und Entflechtung sind nicht
+  praktisch geprüft (19.3 Zeile 10), ebenso der Adressraum bei HD-Aufnahmen.
+- Den Anker liest der Start eines Laufs seit der Korrekturrunde (S-4) ohne die Sperre der Sitzung; siehe dort.
+- Eine Wandlung, die eine laufende Wiedergabe derselben Anmeldung und Aufnahme ersetzt, beendet die alte schon
+  bei der Zulassung; lehnt danach das Budget ab, ist keine von beiden mehr da.
+- Ein Gerät, das HLS nicht kann, bekommt trotzdem HLS (die Wandlung); spielt es HLS wirklich nicht, spielt es
+  keine Aufnahme.
+
+**Offen für Marco:**
+
+- Entscheid des Koordinators zu 19.3 Zeilen 1 und 2: `-copyts` mit `-output_ts_offset = At + 10 s − PTS(Bild
+  am Einstiegspunkt)`, Abweichung von 11.6 Punkt 2 (Befund und Zahlen oben). Zur Bestätigung.
+- Zeitsprung ohne Naht (Bekannte Grenzen): als örtliche Störung hingenommen. Ob der Schreiber künftig auch
+  Sprünge der Bildzeit als Naht vermerken soll, ist offen (am Schreiber und am Indexformat ist in 5c nichts
+  geändert).
+- H-10: Regel «Original verlangt HLS; ohne HLS die Wandlung», statt einer neuen Angabe in den Fähigkeiten.
+- Zeilensprung in der Wandlung: seit der Korrekturrunde nach dem Entscheid des Koordinators E-1 nur für Geräte
+  ohne MPEG-TS entflochten (siehe dort).
+
+#### Korrekturrunde (Sicherheitsprüfung und Architekturprüfung)
+
+Commits `279657cdb` (Lauflänge und Argumente, S-1, S-3), `abc1c76a9` (Vorlesen ausserhalb der Sperre und
+Startfehler, S-4), `eb384eed8` (Schnittzeiten aus der PTS, W-2), `7ac193c5a` (`collect` und Grenzen, S-2),
+`8d96dbd84` (Tonspur, W-1), `4719424dc` (`Extend`, W-3), `fa43621fb` (Zeilensprung, E-1, H-4), `3eb8fba85`
+(Reste 5b, unter «Bau: Paket 5b»), `7b92b79c8` (Rest, H-3, H-5). Zu jedem Punkt ein Test; jede Gegenprobe
+(Korrektur kurz zurückgenommen) war rot.
+
+- **S-1** Ein Lauf deckt höchstens `maxRunSegments` = 150 Segmente (bei 4 s rund 10 min). Ein Abschnitt von 12 h
+  ohne Naht hat rund 10 800 Grenzen; `-force_key_frames` und `-segment_times` lagen damit über der Grenze eines
+  Arguments (128 KiB), `cmd.Start` scheiterte mit E2BIG. Der Folgelauf nimmt den Anker des Abschnitts und
+  schreibt keinen neuen Kopf. Tests `TestRecordingArgsStayBelowArgMax` (12 h, Anker einen Takt vor dem
+  Überlauf, ab Anfang, Mitte und Ende, Remux und Transcode) und `TestRecordingRunsInPieces` (Läufe zu zwei
+  Segmenten geben dieselben Bildzeiten wie ein Lauf, alle 500 Bilder, Remux und Transcode). 150 begrenzt auch
+  das Lesen der Grenzen (W-2): je Lauf höchstens 149 Lesevorgänge zu 64 KiB an verschiedenen Stellen der Datei.
+  Berichtigt in den Resten der Nachprüfung (N-1): Bis dahin öffnete jede Grenze die Aufnahme neu (je Öffnung
+  zwei Lesungen der Datenbank, die Prüfung des Ordners, Öffnen der Datei), bis 149 Öffnungen vor dem ersten
+  Segment; seither eine Öffnung je Vorbereitung.
+- **S-2** `collect` veröffentlicht für eine Aufnahme nichts ab `r.stop`: Die Datei wird gelöscht, der Lauf
+  beendet; `collectSplit` schreibt dort nichts. Für die Bibliothek ist `stop` die Zahl aller Segmente, der
+  Ablauf bleibt gleich. Test `TestRecordingRunNeverPublishesBeyondItsStop`. Der Prüfstand von
+  `TestRecordingSharesTheBudget` schrieb 30 Segmente für einen Plan mit einem und lief darum weiter; er schreibt
+  jetzt eines und wartet (nur der Prüfstand geändert, die Prüfungen nicht).
+- **S-3** `recordingArgs` meldet, ob der Lauf das Bild kodiert; Adressraumgrenze und Umgebung richten sich nur
+  danach. Test `TestRecordingRunLimitsFollowTheArgs` (Probe ohne Bild, Tabellen mit Bild, Transcode: nur der
+  Ton, leere Umgebung, 1 GiB).
+- **S-4** Anker, Abschnittsanker und Grenzen liest der Start ohne die Sperre der Sitzung (`preparing`); solange
+  er liest, startet keine andere Anfrage einen Lauf, `Stop` bricht das Lesen ab und schliesst den Leser.
+  Danach startet ffmpeg nur, wenn die Sitzung noch läuft. Startfehler (kein Anker, Start scheitert) zählen in
+  `failures` und bremsen nach `maxFailures`. Tests `TestRecordingStartFailureCountsAndBacksOff`,
+  `TestRecordingFeedHangDoesNotBlockStop` (Kanäle, keine Schlafzeiten).
+- **S-5** siehe «Bekannte Grenzen» unten.
+- **W-1** Die Tonspur folgt den Sprachen des Profils wie in der Bibliothek (`trackpick.Audio`, ohne Serienwahl
+  und Originalsprache; `playback.DecideRecordingFor`), ohne Treffer die erste wie bisher. Tests
+  `TestDecideRecordingAudioLanguage` (`fra` zuerst, `deu`, Profil `de` → `deu`) und
+  `TestConversionSoundOfTheProfile` (das Ziel des Plans trägt die Spur; ihre PID wählt der Lauf, belegt mit
+  `TestRecordingPIDAfterTableChange`). `DecideRecording` bleibt für die bestehenden Tests, ohne Sprache.
+- **W-2** (Entscheid des Koordinators) Die Grenzen bleiben die Einstiegspunkte des Index; die Schnittzeit jeder
+  Grenze eines Laufs ist die PTS des Bilds an diesem Einstiegspunkt nach der des Ankers, gelesen mit dem Leser
+  des Ankers (bis zum Bild, in Stücken zu 64 KiB, höchstens 1 MiB) und je Sitzung gemerkt. Der Segment-Muxer
+  misst `-segment_times` ab dem ersten Bild des Laufs (im Versuch mit 620 ms Tonvorlauf geprüft); ein
+  kopierender Lauf schneidet darum mit der Toleranz der Bibliothek (2 ms). Ohne lesbare PTS (seit den Resten
+  der Nachprüfung, N-2: Indexzeit für diese Grenze, der Lauf geht weiter), bei einer Zeit, die nicht nach der
+  vorigen liegt, oder mehr als 2 s neben dem Index endet der Lauf vor dieser Grenze. Die
+  Ausgabezeit bleibt am Anker des Abschnitts, die Playlist aus dem Index. Tests
+  `TestRecordingCutsFollowThePictures` (Index −800, −300, −50, +50, +300, +800 ms neben den Bildern; Läufe ab
+  0 und ab 3 geben jedem Segment dieselben Bilder, zusammen alle 750) und `TestRecordingCutsOverAFixedMultiplex`
+  (fester Multiplex `-muxrate 1100k`, Indexzeiten aus der PCR am Einstiegspunkt: PTS − PCR schwankt um rund
+  470 ms, EXTINF weicht höchstens rund 430 ms von der Dauer eines Segments ab und läuft nicht auf).
+  `TestRecordingRunsMeetAtTheIndex` bleibt grün. Gegenprobe mit den Indexzeiten als Schnittzeiten: rot
+  (Segmente ein GOP länger oder kürzer). Geklärt ist damit, dass jeder Schnitt das Bild seines Einstiegspunkts
+  trifft; Annahme bleibt, dass PTS − PCR in echten Sendungen unter `sectionDrift` (2 s) bleibt.
+- **W-3** Der Plan nimmt jedes Stück: Beginnt ein Stück vor dem Ende des vorigen (ein Stück ohne Länge wird auf
+  1 ms gehoben), beginnt sein Segment am Ende des vorigen und behält mindestens 1 ms; eine Lücke bleibt ein
+  Fehler. `handed` rückt erst nach gelungenem `Extend` vor; scheitert es, endet die Wiedergabe (404). Tests
+  `TestRecordingPlanFollowsTheTime`, `TestConversionPlanTakesEveryPiece` (zwei Nähte gleicher Zeit, erster
+  Eintrag mit gleich alter Naht), `TestConversionEndsWhenItCannotGrow`.
+- **E-1** (Entscheid des Koordinators) Zeilensprung wird nur für ein Gerät ohne MPEG-TS (den Browser)
+  entflochten und kodiert. Ein Gerät, das `ts` meldet und wegen des Tons oder fehlendem HLS in die Wandlung
+  fällt, behält die Kopie des Bilds. Neue Zeilen in `TestDecideRecordingConversion`.
+- **H-3** `watch` bricht den Kontext eines Laufs einer Aufnahme nach dem Ende des Zubringers ab (vorher blieb
+  er bis zum Schliessen des Managers ein Kind). Test `TestRecordingRunReleasesItsContext`.
+- **H-4** Die Probe einer Aufnahme liest zusätzlich das SPS des H.264-Bilds wie der Empfang
+  (`ts.Checker.Interlaced`) und hält es fest (`interlaced`); es gilt das Strengere. Tests `TestSPSInterlaced`,
+  `TestRecordingProbeSPS`, Zeilen in `TestDecideRecordingConversion`.
+- **H-5** `TestRecordingRunReleasesItsContext` deckt auch ffmpeg, das vor dem Ende einer grossen Eingabe endet:
+  Leser zu, `watch` endet, Kontext frei.
+
+**Geänderte bestehende Funktionen des Transcoders in der Korrekturrunde (die Bibliothek ändert sich nicht):**
+`restartLocked` (wartet, solange ein Lauf einer Aufnahme vorbereitet wird), `OpenSegment` (übernimmt danach die
+neue Generation), `close` und `idleCheck` (brechen die Vorbereitung ab bzw. räumen währenddessen nicht),
+`collect` und `collectSplit` (nichts ab `r.stop`), `watch` (Kontext frei nach dem Zubringer). Die neuen Zweige
+gelten nur mit `s.rec != nil`, `preparing` ist für die Bibliothek immer leer, und `r.stop` ist dort die Zahl
+aller Segmente. Die bestehenden Tests von `transcode`, `playback` und `api` liefen unverändert grün; geändert
+sind nur Tests aus 5c: der Prüfstand von `TestRecordingSharesTheBudget` (oben) und eine zusätzliche Prüfung in
+`TestRecordingJumpWithoutSeam` (die Segmente nach dem Sprung liegen auf der Zeit des Index).
+
+**Endgültige Argumentlisten** (`recordingArgs`; Grenzen `t_k` = PTS des Bilds an Grenze k minus PTS des
+Ankers, höchstens 149 je Lauf):
+
+```
+kopierend:  -nostdin -hide_banner -loglevel error -protocol_whitelist pipe -probesize 5000000
+            -analyzeduration 5000000 -f mpegts -i pipe:0 -map 0:i:<Bild-PID> -map 0:i:<Ton-PID>
+            -map_metadata -1 -map_chapters -1 -dn -sn -copyts -c:v copy [-tag:v hvc1]
+            -c:a aac -b:a <k>k -ac <n> -output_ts_offset <s> -max_muxing_queue_size 4096
+            -avoid_negative_ts disabled -f segment -segment_format mp4 -segment_format_options <movflags>
+            -segment_times t_1,…,t_n,<Ende+1h> -segment_time_delta 0.002000 -segment_start_number <i>
+            -individual_header_trailer 0 -reset_timestamps 0 -segment_list list.txt
+            -segment_list_type flat seg%05d.m4s
+kodierend:  -nostdin -hide_banner -loglevel error [Hardware-Eingang] -protocol_whitelist pipe … -i pipe:0
+            -map … -copyts -vf [bwdif=mode=send_field:parity=auto:deint=interlaced,]<Kette>
+            <Encoder> -fps_mode passthrough -enc_time_base:v -1
+            -force_key_frames PTS(Anker)+t_1−1ms,…  (Ton wie oben) -output_ts_offset <s> …
+            -segment_times t_1,…,t_n,<Ende+1h> -segment_time_delta 0.250000 …
+```
+
+**Nachtrag vom 22. Dezember 2026:** Der Ton wird seit `1e3353f21` immer als AAC kodiert, nie kopiert (vorher stand
+hier auch `-c:a copy`). Dem Kopf der fMP4-Ausgabe fehlte bei kopiertem AAC aus einem MPEG-TS die Beschreibung des
+Tons, und Chromium lehnte die Aufnahme ab (Konzept 32, 11.6). Entscheid und Bitrate zählen den Ton entsprechend
+seit `b6613cb04` und `cc2d31140`.
+
+Umgebung leer, beim Kodieren auf Hardware nur die feste Liste; Arbeitsordner leer unter dem Cache; stdin eine
+Pipe, stdout und stderr verworfen; 64 offene Dateien immer, 1 GiB Adressraum, wenn der Lauf das Bild nicht
+kodiert; SIGTERM, nach 2 s SIGKILL; niedrige Priorität.
+
+**Bekannte Grenzen (Korrekturrunde):**
+
+- `-protocol_whitelist pipe` gilt für den Eingang; der Segment-Muxer schreibt mit der Standardliste in den
+  Laufordner (feste, relative Namen, kein Angriffsweg).
+- Der Start einer Wandlung wartet unter der Startsperre bis 10 s auf das Budget; wird er abgelehnt, ist eine
+  dabei ersetzte alte Wiedergabe derselben Anmeldung schon beendet. Während des Wartens zählt die Wiedergabe
+  schon als Strom.
+- Jeder Abruf ausserhalb des Fensters (Spulen, Wechsel des Kopfs) beendet ffmpeg und startet es neu, wie bei der
+  Bibliothek; begrenzt durch einen Lauf je Sitzung, das Stromlimit, 8 Sitzungen je Anmeldung und das Budget.
+  Alle 150 Segmente beginnt ein neuer Lauf.
+- Einstiegspunkte ohne IDR (offenes GOP): Ein kopierender Lauf beginnt dort mit führenden B-Bildern ohne
+  Referenz, wie bei der Bibliothek.
+- Unter einer Sperre liegen nach S-4 nur noch das Öffnen des Lesers der Aufnahme beim Zubringer der Form
+  Original und das Lesen der Einstellungen; der Lauf der Wandlung liest ohne Sperre der Sitzung.
+- Segmente über 10 s gibt es nur bei einer einzelnen Lücke (Annahme 13).
+- 19.3 Zeile 11 (Adressraum) ist nur mit kleinen erzeugten Strömen belegt.
+- Die einzige Pfadnennung in den Argumenten ist der Gerätepfad der Hardware-Beschleunigung (`/dev/dri/…`); für
+  QSV und NVENC sind die Argumente nicht durch einen Test belegt.
+- Ein Wechsel des Zeilensprungs mitten in der Aufnahme wird nicht erkannt: Es gilt, was die Probe am Anfang sah.
+- Die Schnittzeiten kommen aus dem ersten Bild des Laufs. Beginnt ein kodierender Lauf an einem offenen GOP mit
+  dekodierbaren führenden Bildern, misst der Muxer ab deren Zeit; nicht durch einen Test belegt.
+
+#### Reste aus der Nachprüfung
+
+Auftrag `.omc/handoffs/k32/brief-paket5c-reste.md`: Sicherheit und Architektur sagten «bereit», es blieben ein
+niedriger Befund der Sicherheit (N-1), ein wichtiger der Architektur (N-1), ein Hinweis (N-2) und Kleines.
+Commits `333b2aa7f` (eine Öffnung je Vorbereitung), `c401fb47c` (Log ohne Fehlertext), `f56375382` (Grenze ohne
+PTS), `0532f4fb6` (Kleines). Zu jedem Punkt ein Test; jede Gegenprobe (Korrektur kurz zurückgenommen) war rot.
+
+- **N-1 Architektur: eine Öffnung je Vorbereitung.** Der Zubringer gibt einen Abschnitt der Datei, der der Reihe
+  nach und an einer Stelle gelesen wird (`transcode.FeedReader`: `Read`, `ReadAt`, `Close`; im Speicher der
+  bestehende Weg `recstore.Reader.Section`, jetzt mit `ReadAt`, nie über sein Ende hinaus). Die Vorbereitung
+  eines Laufs öffnet ihn einmal: ab dem ersten Einstiegspunkt des Abschnitts, wenn dessen Anker noch zu lesen
+  ist, sonst ab dem Einstiegspunkt des Laufs, bis zum Ende seines letzten Segments im Index. Abschnittsanker,
+  Anker und alle Grenzen liest sie an ihrer Stelle in diesem Leser, der Lauf liest daraus seine Bytes. Je
+  Laufstart eine Öffnung, gleich wie viele Grenzen (vorher 1 + Zahl der ungelesenen Grenzen + 1 für den
+  Abschnittsanker). Der Leser schliesst nach dem Lauf, nach einem Fehler der Vorbereitung und wenn die Sitzung
+  während des Lesens endet. Kein Pfad nach `transcode` (Regel 4), die Rechte prüft weiter die Anfrage.
+  `maxRunSegments` bleibt 150. Tests `TestRecordingPreparationOpensOnce` (60 Segmente, ab 0 und ab 20 mit
+  Abschnittsanker: 1 Öffnung, bis genau zum Ende im Index; Gegenprobe mit dem alten Lesen: 60 bzw. 41
+  Öffnungen), `TestRecordingPreparationClosesItsReader` (Erfolg, Fehler, Stopp während des Lesens einer
+  Grenze; Gegenprobe ohne Schliessen beim Fehler: rot), `TestConversionFeedReadsOnlyIndexedBytes` in
+  `recording` (laufende Aufnahme mit ungeschriebenem Ende im Index: weder der Reihe nach noch an einer Stelle
+  ein Byte danach; nach dem Entfernen des Ordners `ErrRecordingNotPlayable` ohne Pfad; Gegenprobe mit einem
+  Abschnitt bis zum Dateiende: rot). `TestRecordingFeedHangDoesNotBlockStop` und
+  `TestRecordingFeederEndsWithTheRun` bleiben grün.
+- **N-1 Sicherheit: Log ohne Fehlertext (Regel 10).** Ein Lesefehler aus `os.Root` trägt als `*PathError` den
+  Pfad der Aufnahme. Ein gescheiterter Start eines Laufs hält nur noch seine Klasse (`open`, `read`, `anchor`,
+  `args`, `start`) im Fehler, in `failures` und in der Warnung «ffmpeg start failed» (`class=`). Geprüft alle
+  Log-Stellen, die in 5c und der Korrekturrunde für Aufnahmen dazukamen: «ffmpeg failed» trägt für Aufnahmen
+  nur den Exit-Status, «publish segment» Fehler des Caches, `recording/playback.go` nur `errClass`. Test
+  `TestRecordingRunLogsNoPath` (Leser mit `/geheim/x.ts` und EIO: beim Öffnen, beim Vorlesen, mitten im Lauf;
+  weder Pfad noch Fehlertext in Log und Fehlern, die Klasse schon; Gegenprobe mit dem alten Log: rot).
+- **N-2 Grenze ohne lesbare PTS.** Nur wenn an einer Grenze keine PTS lesbar ist, nimmt der Lauf für diese eine
+  Grenze den Abstand der Indexzeiten zur letzten Grenze mit gelesener PTS (bzw. zum Anker), sofern die Zeit
+  streng nach der vorigen liegt; sie wird nicht gemerkt, ein späterer Lauf liest wieder. Der Lauf geht weiter;
+  das Segment an dieser Grenze kann ein GOP länger oder kürzer werden, die Schnitte danach treffen ihre Bilder
+  wieder. Andere Bild-PID, nicht steigende Zeit, mehr als 2 s Abstand und ein Lesefehler beenden den Lauf
+  weiter vor der Grenze. Test `TestRecordingBoundaryWithoutPTS` (Grenze 2 ohne PTS, Grenze 3 300 ms neben dem
+  Index: Lauf bis zum Ende, Schnitte 4, 8, 12,3, 16, 20 s, Grenze 2 nicht gemerkt; Sprung um 5 s ab Grenze 3:
+  Lauf endet davor; Gegenprobe mit dem alten Verhalten: rot, Lauf endet vor Grenze 2).
+- **Kleines:** `scanAnchor` meldet ein Bild-PES ohne PTS als endgültig (`errPictureWithoutTime`, ein
+  `errNoAnchor`); `cutTime` hört dann nach dem ersten Stück auf statt bis 1 MiB zu lesen. Jedes Stück wird
+  weiter ab dem Einstiegspunkt geprüft: die Regel ist ein Stück (Tabellen und PES-Kopf liegen am
+  Einstiegspunkt), höchstens 16, und ein vom Stückende geteiltes Paket wird so ganz gelesen; ein fortlaufender
+  Leser hätte den Weg jedes Ankers geändert. Test `TestCutTimeStopsAtAPictureWithoutTime` (1 statt 16
+  Lesungen; Gegenprobe: 16). `FuzzReadAnchor` prüft auch `scanAnchor(in, 0)`, den Weg von `cutTime` (nur die
+  Saaten, kein Fuzzing-Lauf).
+
+Geänderte bestehende Tests: keine der Bibliothek. Aus 5c angepasst (nur Typen, keine Prüfung): Die Attrappen
+des Zubringers (`countingFeed`, `testRecording.feed`, `hangingReader`, drei Funktionsliterale in
+`recording_run_test.go`) geben `FeedReader` statt `io.ReadCloser`, `hangingReader` hat dazu `ReadAt`.
+
+**Bekannte Grenzen (Reste):**
+
+- Die Startzeit eines Laufs auf einem langsamen Speicher ist nicht gemessen: bis zu 149 Lesungen zu 64 KiB an
+  verschiedenen Stellen der Datei vor dem ersten Segment (kein Messauftrag; Abnahme auf dev).
+- Ein direkter Sprung auf ein Segment, dessen Einstiegspunkt keine lesbare Bildzeit hat, scheitert weiter (kein
+  Anker; nach `maxFailures` 409). Nur ein Lauf, der davor beginnt, kommt darüber hinweg.
+- Zwei Läufe können dieselbe Grenze ohne lesbare Bildzeit um bis zu ein GOP verschieden schneiden: Die
+  Ersatzzeit hängt an der letzten gelesenen Grenze des jeweiligen Laufs und wird nicht gemerkt (Nachprüfung
+  der Reste, Hinweis H-a).
+- Die Anfrage, die einen Lauf selbst vorbereitet, folgt beim Lesen nicht ihrem eigenen Kontext, nur dem Ende
+  der Sitzung und dem des Dienstes: Hängt der Speicher, hängt diese eine Anfrage bis dahin.
+- Eine Tonspur mit Audiodeskription trägt in DVB dieselbe Sprache wie der Hauptton; die Probe hält weder Titel
+  noch Art der Spur, darum entscheidet bei gleicher Sprache die Reihenfolge der Tabelle.
+
+**Belege der Reste** (im Käfig, nacheinander, Code-Stand `0532f4fb6`):
+- `go build ./...` ohne Ausgabe.
+- `go test -count=1 -p 2` für `transcode/...`, `recording/...`, `playback/...`, `api/...`: alle «ok»
+  (`transcode` 77,6 s, `recording` 72,3 s, `playback` 4,7 s, `api` 54,3 s).
+- `go test -count=1 -race` für `transcode/...` (81,6 s) und `recording/...` (241,8 s) grün.
+- `go tool golangci-lint run` für `transcode`, `recording`, `playback`, `api`: «0 issues.».
+- `task server:check:fast` Exit 0, 39 Pakete «ok».
+- Kein Fuzzing über die Saaten hinaus, keine Messung, Vertrag unverändert.
+
+**Offen für Marco (Korrekturrunde):**
+
+- E-1 als Entscheid des Koordinators: Zeilensprung nur im Browser entflochten; die Apps zeigen ihn wie beim
+  Fernsehen, auch in der Wandlung.
+- W-2 als Entscheid des Koordinators: Schnittzeiten aus der PTS des Bilds am Einstiegspunkt, Grenzen aus dem
+  Index.
+
+**Belege der Korrekturrunde** (im Käfig, nacheinander, Code-Stand `7b92b79c8`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1 -p 2` für `transcode/...`, `recording/...`, `playback/...`, `live/...`, `api/...` und
+  `./cmd/...`: alle «ok» (`transcode` 76,5 s, `recording` 71,8 s, `live` 39,0 s, `api` 55,6 s).
+- `go test -count=1 -race` für `transcode/...`, `playback/...` und `recording/...` grün (81,0 s, 61,0 s,
+  239,9 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `transcode`, `playback`, `recording`, `live`, `api` und `cmd/slouchcat`:
+  «0 issues.».
+- Vertrag und erzeugter Client unverändert; `task web:check:fast` war nicht nötig. Kein Fuzzing über die Saaten
+  hinaus, keine Messung.
+
+### Bau: Paket 8 (Server): Statistik der Aufnahmen
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Paket 8 (Server-Teil) liefert den Abschnitt «Aufnahmen» der vorhandenen Statistik `getStats` (Konzept 32,
+Abschnitt 16, DVR-019). Commits `57a860640` (Index), `91777a4cd` (Dienst), `2f96c55a2` (Vertrag, Handler).
+Der Abschnitt in der Oberfläche (`StatsPage.tsx`) gehört zu Paket 6 und ist nicht gebaut.
+
+- **Eine Funktion in `recording`** (`server/internal/recording/stats.go`, `Service.Stats(ctx, fromMs, toMs,
+  loc)`), Abfragen in `server/queries/recordings/stats.sql`. `admin` fragt sie über die Schnittstelle
+  `admin.RecordingStats` (`WithRecordings`, verdrahtet in `cmd/slouchcat/main.go`) und importiert
+  `recordingq` nicht. Keine Abfrage berührt `items`, `media_files` oder `tracks`. Zeitraum und Zeitzone sind
+  dieselben wie in den übrigen Abschnitten (`from`, `toMs`, `s.zone` aus `admin/stats.go`).
+- **Bestand** (unabhängig vom Zeitraum):
+  - Aufnahmen insgesamt und Speicherverbrauch: `recordings` im eingestellten Speicher, Zustände «Läuft»,
+    «Abgeschlossen», «Unvollständig», «Abgebrochen» mit Daten; ohne «Fehlgeschlagen», «Datei fehlt», «wird
+    gelöscht» und Merker «abgesagt» (`RecordingStatsStock`).
+  - Frei und gesamt: `storage()` des Planers mit `s.space` (Weg von `recording/store`), nur bei Ordnerzustand
+    «ok», sonst fehlen die Werte in der Antwort. `storageState` merkt sich dazu die Grösse.
+  - Je Konto belegt zu Kontingent: `ListRecordingAccounts` und `ListRecordingUsage`, wie
+    `listLiveRecordingAccounts` (Kennung und E-Mail).
+  - Serienaufnahmen: Summe von `CountRecordingRulesByAccount`.
+- **Verlauf** (Zeitraum `[jetzt − Tage, jetzt]`):
+  - aus `recording_history` (Ende im Zeitraum, mit Ausgang): Tagesreihe nach Ausgang, Aufnahmezeit,
+    Ausgänge mit Anteilen (Nenner ohne «Abgebrochen»), Wiedergabequote, beliebteste zehn Sender
+    (`RecordingStatsEnded`, `RecordingStatsChannels`);
+  - aus `recording_watch_time` (Viertelstunden, die im Zeitraum beginnen): Wiedergabezeit
+    (`RecordingStatsPlayed`); aktive Konten aus beiden Quellen (`RecordingStatsActiveAccounts`).
+  - Tagesreihe: je Kalendertag in der Zeitzone des Servers vom Tag des Beginns bis heute (Tage + 1
+    Einträge). Gruppiert wird in SQL nach dem genauen Ende, der Tag in Go mit `.In(loc)` (seit den Resten
+    aus der Prüfung; vorher nach der UTC-Viertelstunde wie `weekGrid`).
+  - «Angesehen»: `played_ms > 0` und (`played_ms ≥ 120 000` oder `2 · played_ms ≥ duration_ms`), aus der
+    Summe in der Verlaufszeile (alle Profile, bis heute, nach dem Löschen eingefroren).
+- **Migration 00116** (`server/migrations/00116_recording_watch_time_quarter.sql`): Index auf
+  `recording_watch_time (quarter, played_ms)` (deckend, seit den Resten aus der Prüfung), sonst liefen Wiedergabezeit und aktive Konten über die ganze Tabelle.
+  Eingefrorener Stand `testdata/db/aufnahmen-8.sql` mit `frozenAufnahmen8CoversTheStage`, Test
+  `TestMigration00116WatchTimeQuarter`.
+- **Vertrag** 1.60.0, additiv: `Stats.recordings` (freiwillig) mit `StatsRecordings`,
+  `StatsRecordingsStock`, `StatsRecordingsAccount`, `StatsRecordingsPeriod`, `StatsRecordingsDay`,
+  `StatsRecordingsChannel`; kein Titel, kein Profil. `getStats` bleibt `admin` ohne `x-clients`.
+
+**Tests:**
+- `recording/stats_test.go`: fester Datensatz (jeder Endzustand, «Datei fehlt», «wird gelöscht», Merker,
+  geplante, laufende, früherer Speicher, drei Konten, Sender gelöscht, Wiedergabe mehrerer Profile, Ränder
+  der Zeiträume, Mitternacht in Zürich) mit jeder Kennzahl für 7, 30, 90 und 365 Tage
+  (`TestStatsEveryValue`); `TestStatsDeletedRecording`, `TestStatsDeletedAccount`, `TestStatsEmpty` (mit und
+  ohne Ordner), `TestStatsChannels` (zehn, Gleichstand, umbenannt, nur mit Daten),
+  `TestStatsWatchedThreshold`, `TestStatsDaysInTheZone` (Sommerzeit), `TestStatsQueriesUseIndexes`
+  (`EXPLAIN QUERY PLAN`).
+- `admin/stats_recordings_test.go`: gleicher Zeitraum und gleiche Zone; mit Zeilen der Aufnahmen bleiben
+  Titel, Profile, Geräte und Raster der Bibliothek gleich (16.5).
+- `api/stats_recordings_test.go`: Schema ohne Titel und Profil, Antwort mit Nullen und mit Aufnahme ohne
+  Titel und Profil.
+- Nur ergänzt: `TestRecordingQueriesCarryTheRules` (`RecordingStatsStock` in der Liste ohne Profil),
+  `frozenCoverage` um `aufnahmen-8.sql`. Kein bestehender Test geändert.
+
+**Belege** (im Käfig, nacheinander, auf `2f96c55a2`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...` (85,5 s), `./internal/admin/...` (33,6 s),
+  `./internal/api/...` (55,9 s), `./internal/store/...` (175,1 s) und `./cmd/...`: alle «ok».
+- `go test -count=1 -race ./internal/recording/... ./internal/admin/...` grün (229,9 s und 139,4 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `admin`, `api`, `model`, `store` und `cmd/slouchcat`:
+  «0 issues.».
+- `NODE_OPTIONS=--max-old-space-size=4096 task web:check:fast` grün (der erzeugte Client hat sich geändert).
+
+**Bekannte Grenzen:**
+
+- Der Bestand liest `recordings` ganz (`SCAN recordings`): Er zählt die Aufnahmen mit Daten, also fast die
+  ganze Tabelle; ein Index hilft dort nicht. `ListRecordingUsage` (Verwaltung) liest sie ebenso.
+- Wiedergabezeit und aktive Konten über die Wiedergabe kommen aus den Viertelstunden: je Profil und
+  Viertelstunde auf 15 min gekappt, mit dem Profil gelöscht; eine Viertelstunde zählt nach ihrem Beginn.
+- Frei und gesamt fehlen, wenn der Ordner nicht «ok» ist (auch bei «nur lesen»).
+- Die Tagesreihe hat Tage + 1 Einträge, der erste und der letzte Tag sind angebrochen.
+- Ein gelöschter und mit gleichem Namen neu angelegter Sender erscheint unter «beliebteste Sender» zweimal:
+  einmal unter der neuen Kennung, einmal unter dem kopierten Namen.
+- `getStats` ruft über `storage()` die Prüfung des Aufnahmeordners auf (wie andere Abfragen der
+  Verwaltung). Auf einem langsamen Speicher wartet die Statistik darauf; kommt der Ordner dabei wieder auf
+  «ok», stösst das den Durchgang der Löschliste an.
+- «Abgebrochen ohne Daten» und «fremde Herkunft» ohne Verlaufszeile belegt Paket 4c (`history_test.go`),
+  die Summe über mehrere Profile Paket 5b (`credit`); die Statistik prüft beides nicht noch einmal.
+
+**Offen für Marco:**
+
+- Wiedergabezeit: gelesen als «im Zeitraum gespielt» (Viertelstunden, 11.5), nicht als «gespielte Zeit der
+  Aufnahmen, die im Zeitraum endeten» (Verlaufszeile). Grund: Nur die Quote ist in 16.3 ausdrücklich «bis
+  heute», und «aktive Konten» braucht die Wiedergabe im Zeitraum.
+- Erfolgsquote: geliefert als drei Anteile (abgeschlossen, unvollständig, fehlgeschlagen) am Nenner ohne
+  «Abgebrochen», dazu die Zahl der abgebrochenen; keine zusammengefasste Zahl.
+- Bestand nur im eingestellten Speicher (wie die Belegung der Konten); Aufnahmen eines früheren Speichers
+  oder der Produktion auf einer Kopie zählen nicht.
+- «Angesehen» verlangt gespielte Zeit über null (eine Aufnahme mit Dauer 0 ist sonst sofort angesehen).
+- Speicherauslastung zeigt jedes Konto, auch ohne Aufnahmen und ohne Fernsehrecht (wie
+  `listLiveRecordingAccounts`).
+- Serienaufnahmen zählen im Testbetrieb auch die Regeln fremder Herkunft (wie die Kontenliste der
+  Verwaltung; 6.7 schliesst nur Aufnahmen aus).
+- Wiedergabezeit aus den Viertelstunden: gekappt auf 15 min je Profil und Viertelstunde, sinkt beim
+  Löschen eines Profils.
+
+#### Reste aus der Prüfung
+
+Auftrag `.omc/handoffs/k32/brief-paket8-reste.md` (Urteil «bereit», sechs Punkte). Commit `31962b482`.
+
+- **1, Plan-Test:** `TestStatsQueriesUseIndexes` verlangt je Abfrage des Verlaufs und der Wiedergabe die
+  `SEARCH`-Zeile mit Indexname und Bereich (`ended_at>? AND ended_at<?`, `quarter>? AND quarter<?`) und
+  verwirft jedes `SCAN` ausser dem Zwischenergebnis `SCAN (subquery…)`, auch unter Alias und mit `USING`.
+  Kein voller Durchlauf gefunden.
+- **2, Tag:** Der Test mit `Asia/Kathmandu`, `Asia/Kolkata` und einer festen Zone +5:37 (je 1 ms vor und
+  genau auf Ortsmitternacht, dazu 5 min danach) zeigte: Der Rückfall für einen fehlenden Schlüssel allein
+  genügt nicht. Bei +5:37 beginnt die UTC-Viertelstunde eines Endes kurz nach Mitternacht am Vortag, der
+  Schlüssel fehlt also nicht, der Tag ist aber falsch (Gegenprobe rot). Darum gruppiert
+  `RecordingStatsEnded` jetzt nach dem genauen Ende statt nach der Viertelstunde, und der Tag kommt aus
+  dem Ende. Ein Tag ausserhalb der Reihe zählt nur in den Summen, nie still auf Tag 0
+  (`TestStatsDaysAtMidnightOfOddZones`). Abweichung vom Vorschlag des Auftrags (Rückfall nur ohne
+  Schlüssel); die Zahl der Gruppen ist höchstens die Zahl der Verlaufszeilen im Zeitraum.
+- **3, Index:** Migration 00116 an Ort auf `(quarter, played_ms)`, `aufnahmen-8.sql` neu eingefroren
+  (geändert: der Index, der Zeitstempel der Migration, die Reihenfolge der drei Zeilen der gespielten
+  Zeit). `TestMigration00116WatchTimeQuarter` und `frozenAufnahmen8CoversTheStage` prüfen die Spalten; der
+  Plan-Test verlangt `USING COVERING INDEX` für die Summe und für die aktiven Konten.
+- **4, Vertrag:** Satz in `StatsRecordingsAccount.usedBytes`: zählt wie das Kontingent und kann in der
+  Summe über `bytes` des Bestands liegen.
+- **5, letzter Tag:** `api/stats_recordings_test.go` setzt die Zone `Asia/Kathmandu` und verlangt deren
+  Ortsdatum (vor oder nach der Anfrage gelesen, falls sie über Mitternacht geht).
+- **6, Doku:** siehe «Bekannte Grenzen» und «Offen für Marco» oben.
+
+**Belege der Reste** (im Käfig, nacheinander, auf `31962b482`):
+- `go build ./...` ohne Ausgabe; `task gen` danach ohne Änderung.
+- `go test -count=1 ./internal/recording/... ./internal/admin/... ./internal/api/... ./internal/store/...`:
+  alle «ok» (`recording` 84,3 s, `admin` 33,1 s, `api` 58,4 s, `store` 182,4 s).
+- `go tool golangci-lint run` für `recording`, `api` und `store`: «0 issues.».
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `NODE_OPTIONS=--max-old-space-size=4096 task web:check:fast` grün (Beschreibung im erzeugten Client).
+- Gegenprobe zu Punkt 2: mit der Gruppierung nach Viertelstunde und dem Rückfall nur ohne Schlüssel war
+  `TestStatsDaysAtMidnightOfOddZones/+05:37` rot (alle drei Enden auf dem 14. Dezember).
+- Geändert sind nur Tests aus Paket 8: `TestStatsQueriesUseIndexes` (geschärft), `TestStatsRecordingsSection`
+  (Ortsdatum), `TestMigration00116WatchTimeQuarter` und `frozenAufnahmen8CoversTheStage` (Spalten des
+  Index); neu `TestStatsDaysAtMidnightOfOddZones`.
+
+### Nachweise zu Abschnitt 18 (Nachtrag)
+
+Eine Suche in den Testkörpern fand für sieben Kriterien aus Abschnitt 18 von Konzept 32 keinen oder nur
+einen halben Nachweis. Sie haben jetzt je einen benannten Test; jeder nennt sein Kriterium im Kommentar
+und war in einer Gegenprobe rot.
+
+| Vorgabe | Kriterium | Test | Datei |
+|---|---|---|---|
+| DVR-003 | Regel steht nach Neustart | `TestRuleSurvivesRestart` | `server/internal/recording/rules_test.go` |
+| DVR-007 | Während der Aufnahme läuft kein ffmpeg (Laufzeit: die Aufnahme startet keine Wandlung; das Umpacken einer HLS-Quelle in fMP4 gehört zum Empfang, läuft wie für Zuschauer nach 6.3 und ist nicht Teil dieses Nachweises, weil der Prüfstand nur MPEG-TS liefert) | `TestRecordingStartsNoTranscoder` | `server/internal/live/recording_e2e_test.go` |
+| DVR-007 | Während der Aufnahme läuft kein ffmpeg (nur direkte Importe des Schreibpfads; `live/convert.go` importiert `transcode` für die Zuschauer) | `TestRecordingWritePathImportsNoTranscoder` | `server/internal/recording/writepath_test.go` |
+| DVR-007 | Keine Operation und keine Einstellung für Qualität oder Komprimierung (Namen und `enum`-Werte; ohne «level», das den Füllstand des Kontingents nennt) | `TestRecordingContractHasNoQualityKnob` | `server/internal/api/contract_recording_quality_test.go` |
+| DVR-010 | Keine Hardlinks: Die Dateien sind eigene Dateien | `TestWriterThreeAccountsOneChannel` (ergänzt) | `server/internal/recording/writer_test.go` |
+| DVR-010 | Keine Hardlinks: Die Dateien sind eigene Dateien | `TestRecordingThreeAccountsOneConnection` (ergänzt) | `server/internal/live/recording_e2e_test.go` |
+| DVR-011 | Zwei überlappende Fenster auf einem Sender | `TestWriterOverlappingWindowsOneChannel` | `server/internal/recording/writer_test.go` |
+| DVR-011 | Zwei überlappende Fenster auf zwei Sendern | `TestWriterOverlappingWindowsTwoChannels` | `server/internal/recording/writer_test.go` |
+| DVR-012 | Beim Start des Servers endet keine Aufnahme mit `channel_gone`, bevor die Sender geladen sind | `TestPlannerWaitsUntilTheChannelsAreLoaded` | `server/internal/recording/planner_test.go` |
+| DVR-012 | (dasselbe, die Auskunft des Fernsehens) | `TestChannelsLoaded` | `server/internal/live/recordchannel_test.go` |
+| DVR-019 | Aufnehmen ohne Zuschauer schreibt keine Schauzeit | `TestRecordingWritesNoWatchTime` | `server/internal/live/recording_e2e_test.go` |
+
+DVR-004 «Dieselbe Serie auf einem anderen Sender wird nicht geplant» ist schon durch
+`TestRulePlansEachEpisodeOnce` belegt (Folge auf dem zweiten Sender, `server/internal/recording/rules_test.go`).
+
+**Absicherung im Code (DVR-012, Abschnitt 5.4).** Bisher sicherte nur die Reihenfolge in
+`cmd/slouchcat/main.go` (`liveSvc.Start` vor `recordingSvc.StartRecording`), dass keine Aufnahme mit
+`channel_gone` endet, bevor das Fernsehen seine Sender geladen hat. Jetzt sagt die schmale Schnittstelle der
+Aufnahmen zum Fernsehen (`recording.Live`) mit `ChannelsLoaded()`, ob die Sender geladen sind
+(`live.Service` liest `loaded`, gesetzt in `Start`). Solange nicht, gilt im Planer «Sender nicht gefunden»
+als noch nicht entscheidbar: Beim Beginn (`attempt`) und beim Fortsetzen (`resume`) behält die Aufnahme
+ihren Zustand und wird nach 10 s wieder versucht, ohne Endzustand und ohne Meldung. Die übrigen Stellen,
+die nach dem Sender fragen, machen daraus nichts Endgültiges und bleiben unverändert: die Serienregel
+plant vor dem Laden nichts und wird beim nächsten Lauf der Programmdaten wieder angewendet (`applyRule`),
+die Liste der Regeln zeigt «Sender fehlt» nur als Anzeige (`Rules`), Bestellungen antworten 404
+(`Create`, `CreateRule`), und der Schreiber bekommt vor dem Laden von `OpenTap` «noch nicht bereit», was
+er wie «kein Platz» behandelt (der Planer fragt ihn vor dem Laden aber gar nicht mehr).
+
+**Belege** (im Käfig, nacheinander, auf `b00919f74`):
+- `go build ./...` ohne Fehler.
+- `go test -count=1 ./internal/recording/... ./internal/live/... ./internal/api/...`: alle «ok»
+  (`recording` 104,3 s, `live` 56,9 s, `api` 55,7 s).
+- `go test -count=1 -race ./internal/recording/...` «ok» (261,4 s); `go test -count=1 -race -run
+  'TestRecording|TestChannelsLoaded' ./internal/live/...` «ok» (81,6 s).
+- `go tool golangci-lint run ./internal/recording/... ./internal/live/... ./internal/api/...`: «0 issues.».
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- Vorhandene Tests sind unverändert, ausser den zwei ergänzten Zusicherungen zu DVR-010. Am Prüfstand
+  geändert: `NewPipedEnv` nimmt Optionen des Dienstes, `PipedEnv` hat `WatchCodecs` und `SetFormats`
+  (`live/export_test.go`), `newRecEnvWith` neben `newRecEnv`, die Attrappe `fakeLive` kennt «nicht
+  geladen».
+
+### Lokaler Lauf `task ci` (20. Dezember 2026, auf Marcos Wort)
+
+Der erste volle Lauf des Zweigs, in seinen Teilen nacheinander im Käfig (24 Kerne, Deckel rund 14,5 GB),
+Stand `713d3e3b9`, der Server-Teil nach der Korrektur auf `0ffaeade4`, e2e nach der Korrektur auf
+`da48781d1`. Jeder Teil ist grün gelaufen. Nichts gepusht, kein Pull Request.
+
+| Teil | Ergebnis |
+|---|---|
+| `ci:workflows` | grün (133 s) |
+| `ci:server` | erster Lauf rot in `server:lint`, nach `0ffaeade4` grün: Lint, `govulncheck` (0 betroffen), 63 Pakete unter `-race`, 0 FAIL (1540 s) |
+| `ci:relay` | grün (4 s) |
+| `ci:android` | grün (375 s, `--no-daemon`) |
+| `ci:web` | erster Lauf vom Käfig beendet (24 Vitest-Worker bei 11,1 GB Deckel, `oom-kill`); auf 12 Kernen grün: 251 Dateien, 2853 Tests (200 s) |
+| `ci:storybook` | grün, 609 Tests (137 s, 4 Worker) |
+| `build` | grün |
+| `ci:e2e:parallel` | erster Lauf 928 von 929 (rot einmal `e2e/admin-tv-channels.spec.ts:166` in Firefox); nach `da48781d1` grün: 2 Shards, 476 und 453 Tests, 929 von 929 (1626 s) |
+
+- **Befund, behoben (`0ffaeade4`):** Der Analyzer `itemsaccess` (Regel 2) meldete in
+  `server/internal/api/recording_match_review_test.go` (Paket 5a) SQL auf `items` und `media_files`. Der Test
+  ändert und zählt die Zeilen jetzt über zwei Helfer des Prüfgerüsts (`vistest.Fixture.SetTMDBID`,
+  `LibraryRows`); seine Aussage ist dieselbe. Der Befund blieb im Bau unbemerkt, weil
+  `task server:check:fast` nur `go vet` und `go test` fährt und die Pakete `golangci-lint` einzeln riefen,
+  nie `itemsaccess`.
+- **Wackler, behoben (`da48781d1`):** `e2e/admin-tv-channels.spec.ts:166` («the channel list: search, one
+  Tab stop, …», Firefox) war im vollen Lauf einmal rot: Der Fokus stand auf dem Schalter der Zeile 005 statt
+  auf ihrem Kästchen. Ursache aus dem Trace: Nach einer Sammelaktion lädt die Seite die Listen neu und setzt
+  erst dann einen verlorenen Fokus auf eine Zeile zurück (`useChannelBulk.ts`, `refresh`;
+  `rowFocus.ts`, `refocusAfterListAction`). Der Test wartete nur auf die Meldung und rief dann `resetFocus`;
+  unter Last kam die Rückgabe der Seite danach, das erste Tab von `toBox` ging vom Kästchen zum Schalter, und
+  `Home` und die Pfeile behielten die Spalte. Kein Fehler des Produkts und nichts von diesem Zweig: Test und
+  Code stehen so in `main`. Der Test wartet jetzt nach jeder der drei Sammelaktionen, bis der Fokus in der
+  Liste liegt (`focusBackInList`); kein längeres Timeout, keine Wiederholung, nichts abgeschwächt.
+  Nachgestellt auf zwei Kernen (`taskset -c 4-5`, `--repeat-each=20`): vorher 3 von 20 rot, nachher 20 von 20
+  grün; ganzer Spec in Chromium und Firefox 36 grün; ganze Suite danach 929 von 929. Unabhängig geprüft:
+  «bereit».
+- **Aus der Prüfung, nicht behoben (steht so in `main`, eigener Schritt):** `expectNoFocusTrap`
+  (`web/e2e/keyboard.ts`) wertet «Fokus auf `body`» als Ende der Seite. Direkt nach `resetFocus` liegt der
+  Fokus auf `body`, der Helfer kehrt also ohne ein Tab zurück: An 29 Stellen der Specs (`resetFocus(page)`
+  unmittelbar vor `expectNoFocusTrap(page)`) findet die Prüfung «keine Fokusfalle» aus Regel 8 nicht statt.
+  Wird das behoben, braucht `e2e/admin-tv-groups.spec.ts:274-282` dasselbe Warten wie oben (das Löschen einer
+  Zeile gibt den Fokus ebenfalls spät zurück).
+
+### Mockup V3 und Entscheide zu den Oberflächen (20. Dezember 2026)
+
+Marco hat am 20. Dezember 2026 das freigegebene Mockup aus dem Auftrag geliefert
+(`SlouchCat_DVR_Mockups_V3.html`, SHA-256 `2f8b31875d436419872ceb539dfdc80e49e83123f232ecdb3dc5387733487cf1`).
+Damit ist der offene Punkt O-1 erledigt. Die Datei enthält echte Cover und liegt darum nur lokal unter
+`~/.local/share/slouchcat-design/mockups/32-aufnahmen/`; im Arbeitsbaum zeigt ein Link darauf, den Git auslässt
+(`docs/planning/mockups/32-aufnahmen/NOTIZEN.md`). 122 Bildschirmfotos aller Ansichten (Web, Handy, Android
+TV, vier Vorschau-Profile) liegen lokal unter `~/.local/share/slouchcat-design/out/k32-mockup-v3/`.
+
+Das Mockup wurde gegen Konzept, Auftrag und den gebauten Vertrag abgeglichen (27 Abweichungen, Lücken je
+Plattform). Acht echte Weichen hat Marco per Rückfrage entschieden; sie stehen im Konzept in Abschnitt 14.10
+und im Entscheidungsprotokoll (Nachtrag zu Frage 41):
+
+| Nr. | Entscheid |
+|---|---|
+| E-M1 | Programmführer: Klick und Enter öffnen eine Auswahl, «Schauen» ist vorgewählt (gegen die Empfehlung gewählt) |
+| E-M2 | Handy und TV: «Fernsehen» wie im Mockup ohne Live-Bild; Live startet erst mit der Wahl eines Senders (gegen die Empfehlung gewählt) |
+| E-M3 | Aufnahmen: Filter «Alle», «Filme», «Serien», «Sendungen» und Suche |
+| E-M4 | Senderzeile: Stern zuerst, dann Aufnahmeknopf |
+| E-M5 | Planen bei erreichtem Kontingent bleibt erlaubt, mit Warnung (wie gebaut) |
+| E-M6 | Löschen und Korrigieren nur je Folge |
+| E-M7 | Statistik der Aufnahmen nur im Web |
+| E-M8 | Ohne Metadaten-Treffer eine Ersatzkarte ohne Foto, kein Bild aus dem Video |
+
+Folgen: Die Oberflächen brauchen sechs additive Ergänzungen am Vertrag (V-1 bis V-6, Konzept 13.4, **gebaut mit
+Paket 6, Schritt A**, Unterabschnitt unten); E-M1 und E-M2 ändern bestehendes Verhalten und damit vorhandene Tests des Programmführers und der
+zwei Fernsehseiten der Apps (Liste in Konzept 20.2).
+
+Stand der Arbeit:
+
+- Die Prüfung der Nachführung des Konzepts (`4a6447339`) ist abgeschlossen; ihre Befunde sind behoben
+  (`21e9ffd1e`, `ea3a29dbd`).
+- Die Ergänzung zum Mockup ist fertig: die Zustände, die V3 nicht zeigt, und die geänderten Punkte für Web, Handy
+  und TV, 98 Ansichten unter 130 Adressen, ohne echte Bilder (nur gezeichnete Ersatzkarten und erfundene Namen).
+  Sie wurde in drei Runden unabhängig geprüft (Gestaltung und gemessene Prüfung im Browser) und liegt im
+  Repository unter `docs/planning/mockups/32-aufnahmen/ergaenzung/` (`61cf8f994`).
+- Marco hat die Ergänzung am 20. Dezember 2026 freigegeben, samt den Vorschlägen zur Bedienung aus Konzept 21.5,
+  und ihre 13 Weichen entschieden (Konzept 14.10, Entscheidungsprotokoll, Nachtrag zu Frage 41; Tabelle unten).
+  Dazu hat er die Vertragsergänzung V-6 bestätigt (`canEdit` an den Kennzeichen des Programmführers).
+- Am Abend hat Marco E-M22 entschieden (Tabelle unten) und für die Oberflächen das Herauslösen gemeinsamer
+  Bausteine statt Kopien gewählt.
+- Bauauftrag für die Pakete 6 und 7 am 20. Dezember 2026 erteilt, Bau lokal auf dem Zweig `claude/aufnahmen`
+  (ohne Push, Pull Request, `task ci` und dev); Stand je Schritt in den Unterabschnitten «Bau: Paket 6 …».
+  Paket 9, Merge und Tag bleiben ohne sein Wort verboten.
+
+| Nr. | Entscheid |
+|---|---|
+| E-M9 | Programmführer ohne Aufnahmeordner: Enter schaut direkt, keine Auswahl; der Führer bleibt in allen Clients, wie er ist |
+| E-M10 | Einzelheiten einer Aufnahme ohne Altersfreigabe im Kopf, wie die Bibliothek |
+| E-M11 | «Serie aufnehmen» an einer laufenden Sendung nimmt auch die laufende Folge auf (gegen die Empfehlung gewählt); zwei Aufrufe des Clients, halber Erfolg mit Meldung; Web, Handy und TV |
+| E-M12 | Handy ab 700 dp: Leiste des Fernsehens als Seitenspalte |
+| E-M13 | Handy: Kurzzeile über der Senderliste führt zum Aufnahmebereich darunter |
+| E-M14 | Handy: Live-Bild nach der Senderwahl über der Liste, die Leiste bleibt |
+| E-M15 | TV, «Aufnahmen»: Reihen in der Reihenfolge des Aufnahmebereichs, keine Reiter |
+| E-M16 | TV, Senderzeile: «Rechts» geht zum Stern und zu «Aufnehmen», nicht mehr zum Programmführer |
+| E-M17 | TV, Fernsehen in zwei Seiten: Liste mit Leiste, Live-Bild ohne |
+| E-M18 | TV: Zurück aus dem Fernsehen führt zu Start wie in der Shell |
+| E-M19 | TV, Programmführer: Knopf «Aufnahmen» im Kopf, Hoch aus der ersten Zeile |
+| E-M20 | TV, Live-Bild: Knopf «Aufnehmen» im Kopf der Senderliste über dem Bild; Aufnahmetaste wirkt weiter |
+| E-M21 | TV: Aktionen über Menütaste oder langes OK, dazu die Seite der Folge; sichtbarer Hinweis auf das Menü |
+| E-M22 | TV, «Aufnahmen»: nur die vier Filter, keine Suche (Suche in Web und Handy) |
+
+#### Bau: Paket 6, Schritt A (Vertrag)
+
+Gebaut am 20. Dezember 2026 auf `claude/aufnahmen`, nur lokal (kein Push, kein Pull Request, kein `task ci`,
+nichts auf dev). Die Ergänzungen V-1 bis V-6 und das Meldungsziel L-1 stehen mit den endgültigen Namen im Konzept,
+Abschnitt 13.4; der Vertrag bleibt 1.60.0 und ist nur additiv gewachsen.
+
+| Commit | Inhalt |
+|---|---|
+| `75db5c65f` | Dienst und Abfragen: Suche und Filter in `view=library` (`FindRecordings`, `LibraryMatches`, Abfrage `ListVisibleLibraryRecordings` mit den Regeln 9.2, 9.3, 9.5), `createdByProfile`, `seriesKey` an der Regel, `canEdit` an den Kennzeichen, `running` im Bestand; Tests |
+| `d54af10da` | Vertrag (`api/openapi.yaml`), erzeugter Code aus `task gen`, Handler, Vertragstests (`recording_supplement_test.go`) |
+| `17f3e42d9` | L-1: Meldungen führen nach `/tv/recordings` |
+
+Belege (Stufe 1, je Befehl im Käfig):
+
+- `go test ./internal/recording/... ./internal/model/... -count=1`: `ok recording 90.891s`, `ok recording/store`, `ok model`;
+  darunter `TestLibrarySearchKeepsTheRules`, `TestLibrarySearchGroups`, `TestLibrarySearchLiteralAndPages`,
+  `TestLibrarySearchRefusals`, `TestRecordingSupplementFields`, `TestRuleRecordsAgainAfterAnInstantEpisode` (E-M11)
+  und der Wächter `TestRecordingQueriesCarryTheRules`.
+- `go test ./internal/api/ -count=1`: `ok api 53.489s` (mit `TestContractCoversEveryOperation`,
+  `TestXClientsCompatibility`, `TestRecordingContractHasNoQualityKnob` und den neuen
+  `TestRecordingSupplementFields`, `TestRecordingSearchThroughTheContract`, `TestStatsRecordingsRunning`).
+- `go test ./internal/notify/ -count=1`: `ok notify 6.667s` (mit `TestRecordingProblemLinksToTheRecordings`).
+- `go tool golangci-lint run` für `recording`, `model`, `store/recordingq`, `api`, `notify`: je `0 issues.`
+- `go run ./tools/itemsaccess/cmd/itemsaccess ./...`: Ausgang 0.
+- `task server:check:fast`: `go vet` grün, 38 Pakete `ok`; einmal rot `TestChannelProgrammesWithEpisodes` in
+  `internal/live` (von diesem Schritt nicht berührt), danach allein mit `-count=5` und als ganzes Paket grün
+  (`ok live 54.981s`).
+- `task web:check:fast`: Ausgang 0 (eslint, stylelint, `tsc` für beide Projekte, `i18n: 22 language files, no errors`).
+
+Zwei bestehende Tests wurden angepasst, weil sie die neuen Werte vollständig vergleichen: die Zahl der Abfragen mit
+Regeln im Wächter (10 auf 11) und der erwartete Bestand in `TestStatsEveryValue` (`Running: 1`). Abweichend vom
+Auftrag antworten `q` und `media` an falscher Stelle mit 422 `validation_failed` (wie `series`), nicht mit 400.
+
+**Korrekturrunde** (20. Dezember 2026, nach der Prüfung von `61911b012` durch zwei Prüfer, Code und Sicherheit,
+ohne kritischen Befund):
+
+| Commit | Inhalt |
+|---|---|
+| `91146d1ab` | W-1: `media` ordnet eine Gruppe nach den Metadaten, die ihr Eintrag zeigt (eigener Treffer der Kopf-Folge, sonst jüngste sichtbare Folge mit Treffer; Regel `borrowsGroupMeta` an einer Stelle). N-1/H-1: `searched` einmal je Zeile, die Suchabfrage liest nur Kennung, Titel und Art, die Zeilen der Seite kommen über die neue `ListVisibleLibraryRecordingsByID` (Wächter jetzt 12 Abfragen mit Regeln). H-3: Helfer `canEditRule`. H-4: `ListRecordings` entfernt, zwei Tests auf `FindRecordings`. Tests für die Lücken (Folgenzahl unter Suche, Heimnetz einzeln, Altersgrenze des Kontos, Seitenlauf über Verborgenes, Blättern mit `media` über Gruppen, Cursor der ungefilterten Liste mit Filter) |
+| `465382f01` | N-2/H-6: Zugriffslog ersetzt `q` nur für `GET /live/recordings` durch `[redacted]`. Texte von `media` (W-1) und `cursor` (H-2) im Vertrag; erzeugter Code nur in Beschreibungen |
+
+Belege: `go test ./internal/recording/... ./internal/model/... -count=1` `ok recording 91.192s`;
+`go test ./internal/api/ -count=1` `ok api 53.420s` (mit `TestRequestLogHidesTheSearchOfTheRecordings`);
+`go tool golangci-lint run` für `recording`, `api`, `store/recordingq` `0 issues.`; `itemsaccess` Ausgang 0;
+`task web:check:fast` Ausgang 0. H-7 (Akzente: «Munchen» findet «München» nicht) bleibt wie der übrige
+Textvergleich; für Marco notiert.
+
+Nachbesserung nach der Nachprüfung (Urteil freigegeben): Bei gleicher Sendezeit zweier Folgen mit Treffer wählte
+`CountVisibleGroupEpisodes` die Folge nach einem Textvergleich mit nicht aufgefüllter Zeilen-ID (`":9" > ":10"`),
+die Suche nach der Zahl; jetzt sind beide Teile auf 20 Stellen aufgefüllt (`TestLibraryKindOfAGroupOnATie`, vor
+der Korrektur rot: `kind movie: entry … shows metadata of kind "show"`). Verschwinden die Zeilen einer Seite
+zwischen den zwei Abfragen der Suche, trägt die Seite trotzdem den Cursor (Stelle aus der ersten Abfrage;
+`TestLibrarySearchPageLeadsOnWhenItsRowsWent`). Belege: `go test ./internal/recording/... -count=1`
+`ok recording 91.266s`; `go tool golangci-lint run ./internal/recording/... ./internal/store/recordingq/...`
+`0 issues.`; `itemsaccess` Ausgang 0.
+
+#### Bau: Paket 6, Schritt B1 (Web: Grundlagen)
+
+Gebaut am 20. Dezember 2026 auf `claude/aufnahmen`, nur lokal (kein Push, kein Pull Request, kein `task ci`,
+nichts auf dev). Auftrag: `.omc/handoffs/k32/brief-paket6b-web.md`, Zeile «B1 Grundlagen».
+
+| Commit | Inhalt |
+|---|---|
+| `d92417332` | N-2: Hook `useSearchText` in `web/src/lib` (Suchtext folgt der Adresse, verzögert; ein selbst geschriebener Wert wird nicht zurückgenommen). Darauf umgestellt: `CollectionsPage`, `SearchPage`, `RadioPage` und zusätzlich `WishSearchPage` (eine vierte Kopie derselben Art, im Auftrag nicht genannt) |
+| `64ad39247` | N-8: Zeichen `record` (gefüllter Punkt im Ring) und `clock` (für «Geplant») in `ui/Icon.tsx`. N-7: Baustein `SkipLink` in `web/src/ui` mit der Klasse des Sprunglinks, `AppLayout` nutzt ihn. N-6: `StorageMeter` auch aus `@/ui`, die Download-Seite nimmt ihn von dort. `ChoiceChips` mit `variant="tabs"` (Aussehen der `Tabs`) und Zahl je Wahl. Stories, Tests, Bildschirmfoto-Referenzen |
+| `3765e2002` | Route `/tv/recordings` (unter dem App-Kopf; `view`, für «Fertig» `media` und `q` in der Adresse), Routertest gegen `/tv/$channelId`; Abfragen `['live','recordings',view,filter]` (Cursor, `useInfiniteQuery`), `['live','recordingRules']`, `['live','recordingStorage']`; Seite `RecordingsPage` mit Rückweg «Fernsehen» über dem h1, «Programmführer», vier Reitern mit Zahlen und den Zuständen Laden, Fehler mit «Erneut versuchen», leer je Reiter, leer nach Filter, 404 (ohne Fernsehrecht); Navigationseintrag «Aufnahmen» nach «Fernsehen» nur mit Fernsehrecht und Aufnahmeordner ≠ `unset`, «Fernsehen» dort nicht markiert; neue Fehlercodes und Feldcodes; Texte `de`, `en`, `de-DE`; Vitest und Playwright-Tastaturtest `e2e/tv-recordings.spec.ts` |
+
+Belege (Stufe 1, je Befehl im Käfig, einer nach dem anderen):
+
+- `vitest run` der vier umgestellten Seiten und des Hooks: `Test Files 5 passed`, `Tests 41 passed`.
+- `task web:check:fast` je Commit: Ausgang 0 (eslint, stylelint, Prettier, `tsc` für beide Projekte,
+  `vitest related`: zuletzt `Test Files 123 passed`, `Tests 1652 passed`; `i18n: 22 language files, no errors`).
+- `task web:storybook:update -- -g "ui-icon--all|ui-choicechips--tabs|ui-skiplink--focused"` für die neuen und
+  geänderten Stories (die alte Referenz von `ui-icon--all` gelöscht und neu geschrieben, weil die zwei neuen
+  Zeichen unter der Schwelle von 0,1 % lagen), danach `task storybook:test`: `612 passed`.
+- `task e2e:quick -- e2e/tv-recordings.spec.ts` mit `E2E_PORT=8497`: `1 passed`.
+- `task e2e:quick -- e2e/tv.spec.ts` mit `E2E_PORT=8497` (Navigation berührt): `5 passed`.
+- Ansicht bei 390, 768 und 1440 Pixeln Breite: ein Wegwerf-Spec über den e2e-Server (angemeldet; `sc-shot` kennt
+  keine Sitzung), Bilder nur lokal im Scratchpad, kein waagrechter Überlauf (`overflow 0` in allen drei Breiten).
+
+Nicht in B1 (folgt im genannten Schritt): die Routen `/tv/recordings/$recordingId`, die Serie und
+`/tv/recordings/$recordingId/play` (B5 und B7, sie haben in B1 noch keine echte Seite), der Speicherbalken im Kopf und
+das Kartenraster der Reiter mit Filter und Suche (B4), die Texte unter `admin.tv.recordings.*` und
+`admin.stats.recordings.*` (B8, B9). Eigene Entscheide: Reiter als `ChoiceChips` im Aussehen der vorhandenen
+`Tabs` (Fläche und Akzentring, Zahl im Abzeichen) statt des Unterstrichs der Ergänzung; Reiterwechsel ersetzt den
+Eintrag im Verlauf wie «Meine Wünsche»; ein Suchtext unter zwei Zeichen geht nicht an den Server.
+
+#### Bau: Paket 6, Schritt B2 (Web: Fernsehen)
+
+Gebaut am 20. Dezember 2026 auf `claude/aufnahmen`, nur lokal (kein Push, kein Pull Request, kein `task ci`,
+nichts auf dev). Auftrag: `.omc/handoffs/k32/brief-paket6b-web.md`, Zeile «B2», mit dem Umfang aus der Nachricht des
+Koordinators (Sofortaufnahme samt Wahl der Dauer, Zustand ohne Aufnahmeordner, N-3).
+
+| Commit | Inhalt |
+|---|---|
+| `3aa81ef78` | N-11: `Choices` (Auswahl mit einem Satz je Wahl) aus der Senderliste der Verwaltung nach `web/src/ui`, über `@/ui/aria`; die Verwaltung nimmt es von dort, `GroupCheck` bleibt bei ihr. Zeichen `stop`. `StorageMeter` mit den Tönen `warning` und `danger`. Stories, Test, Bildschirmfoto-Referenzen |
+| `fe4670ba2` | `/tv` mit Aufnahmeordner: Bereich «Aufnahmen» neben der Senderliste (unter 1100 px darunter, im Dokument nach der Liste) mit Speicher des Kontos (fast voll, erreicht, «Aufnahmeordner nicht verfügbar»), «Läuft gerade» (Beenden nur mit `canEdit`, «Erstellt von», später Beginn), «Geplant» (Wartende zuerst, mit Grund), höchstens zwei «Serienaufnahmen», drei Karten «Zuletzt aufgenommen» (N-3, Ersatzkarte ohne Poster nach E-M8); je Block leer, laden, Fehler mit «Erneut versuchen»; Sprunglink «Zu den Aufnahmen». In jeder Zeile nach dem Stern «Aufnehmen», «Aufnahme beenden» oder «Aufnahme öffnen» ohne eigenen Tab-Halt (E-M4, W6), dazu «Aufnahme läuft» oder «Wartend» in Worten. Dialog «Sendung aufnehmen» (Sofortaufnahme; ohne Programmdaten Dauer 30 bis 180 Min.; «Serie aufnehmen» nach E-M11 mit Meldung des halben Erfolgs; Warnung bei erreichtem Kontingent nach E-M5), Rückfrage «Aufnahme beenden?». Ohne Aufnahmeordner oder wenn der Speicher nicht lesbar ist, bleibt die Seite wie bisher. Texte `de`, `en`, `de-DE`; Vitest, Playwright-Tastaturtest `e2e/tv-recordings-area.spec.ts` |
+
+Belege (Stufe 1, je Befehl im Käfig, einer nach dem anderen):
+
+- `tsc -p . --noEmit`: ohne Ausgabe.
+- `vitest run` von `RecordingsArea.test.tsx` (10), `RecordDialog.test.tsx` (9), `recordingText.test.ts` (4),
+  `ui/Choices.test.tsx` (3), dazu alle Tests unter `features/livetv` und `features/admin/livetv` unverändert:
+  zuletzt alle grün (`Test Files 35 passed`, `Tests 401 passed` vor den neuen Tests).
+- `task web:check:fast` vor dem ersten Commit: Ausgang 0, `Test Files 261 passed`, `Tests 2909 passed`,
+  `i18n: 22 language files, no errors`; vor dem zweiten Commit: Ausgang 0, `Test Files 112 passed`,
+  `Tests 1578 passed`.
+- `task web:storybook:update -- -g "ui-icon--all|ui-choices--|ui-storagemeter--warning|ui-storagemeter--reached"`
+  (alte Referenz von `ui-icon--all` vorher gelöscht): `6 passed`; danach `task storybook:test`: `617 passed`.
+- `task e2e:quick -- e2e/tv-recordings-area.spec.ts e2e/tv.spec.ts e2e/tv-channel.spec.ts` mit `E2E_PORT=8497`:
+  `14 passed`; `e2e/tv-recordings.spec.ts` (B1) ebenfalls grün. `tv.spec.ts` und `tv-channel.spec.ts` sind
+  unverändert (der e2e-Server hat keinen Aufnahmeordner, die Seite bleibt dort wie bisher).
+- Ansicht bei 390, 768 und 1440 Pixeln Breite (Wegwerf-Spec über den e2e-Server mit nachgestellten Antworten der
+  Aufnahmen; Bilder nur im Scratchpad): kein waagrechter Überlauf. Danach korrigiert: Ersatzkarte (Abzeichen
+  überdeckten den Sender), Hinweis «Aufnahme läuft» in einer schmalen Liste unter den Namen, Kartenraster ab
+  `--sc-size-poster-sm`, Kopf des Dialogs ohne leeren Platz für ein fehlendes Logo.
+
+Nicht in B2 (folgt im genannten Schritt): Verweise der Karten auf die Detailseite und «Aufnahme öffnen» dorthin (B5;
+bis dahin führt «Aufnahme öffnen» auf den Reiter «Läuft gerade» oder «Geplant»), «Von Beginn ansehen» (B7), das Menü
+«…» der geplanten Zeilen mit dem Dialog «Geplante Aufnahme» (B4), «Aufnahme programmieren» aus dem Programmführer und
+«Metadaten korrigieren» (B6). Eigene Entscheide: `Choices` schon in B2 nach `web/src/ui` (der Dialog braucht es);
+Wahl im Dialog im Aussehen von `Choices` (Liste mit Satz) statt der Karten des Mockups; ein nicht lesbarer Speicher
+blendet den Bereich aus wie `unset`; Bruchstelle der zwei Spalten bei 1100 px; nach «Beenden» aus dem Bereich geht
+der Fokus auf «Alle» von «Läuft gerade».
+
+**Korrekturrunde** (20. Dezember 2026, nach Code-Review, Design-Prüfung und QA zu B1/B2):
+
+| Commit | Inhalt |
+|---|---|
+| `85916e6f9` | Code-Review W-1, W-2, H-1 bis H-9, H-12, H-13: feste Baumform auf `/tv` (die Senderliste bleibt dasselbe Element, wenn der Speicher nach den Kanälen antwortet oder der Ordner kommt oder geht; Vitest vor der Korrektur rot: `expect(element).toBeInTheDocument()`), `invalidateAfterChange` ohne `await` nach Bestellen und Beenden, Meldung in einer immer vorhandenen Live-Region, «Aufnahme absagen» bei wartenden, `aria-label` «Beenden: Titel», gescheitertes Neulesen behält den Inhalt, 422 `minutes` `not_allowed` bestellt einmal ohne Dauer, ein Doppelklick ein POST, Fehler nach «Abbrechen» als Meldung, 409 Kontingent liest den Speicher neu, Neulesen zur nächsten Fenstergrenze (mindestens 15 s) und bei Rückkehr ins Fenster, Speicherabfrage nur mit Fernsehrecht, Schritt «Zurück» im Tastaturtest |
+| `2c772e1d5` | Design A3 und H-5: `ChoiceChips variant="tabs"` scrollt in einer Zeile wie `Tabs`, Fokus ins Bild; `StorageMeter` mit `legend={false}`; Stories und Referenzen |
+| `210d45c19` | Design B-1, W-1 bis W-6, H-1 bis H-5, H-7, H-8, A4.3, A5.3, QA A6: Spalten über eine Containerabfrage des Inhalts (57rem), schmale Zeilen, Etikett beim Namen, Fehler der Speicherabfrage sichtbar (404 und `unset` wie bisher), Zeichen `chevronRight` für «Aufnahme öffnen», Ersatzmarke ohne Logo, Dauer senkrecht mit Erklärsatz, drei feste Spalten in «Zuletzt aufgenommen», Wortlaut des Kontingents, Kopf der Blöcke, Ordner nicht verfügbar als Zeile, Hilfesatz bei leer, Dialogkopf ruhiger |
+
+Belege: `task web:check:fast` Ausgang 0 (`Test Files 261 passed`, `Tests 2926 passed`), `vitest run src/features/livetv`
+grün (zuletzt `Tests 197 passed` plus die neuen Tests der Runde), `task storybook:test` `618 passed` nach
+`task web:storybook:update -- -g "ui-choicechips--tabs|ui-storagemeter--without-legend"`, `task e2e:quick` mit
+`E2E_PORT=8497` für `tv-recordings-area`, `tv`, `tv-channel`, `tv-recordings`: `15 passed`, die Tastaturprobe des
+Bereichs zusätzlich `--repeat-each 4`: `4 passed`. Ansicht bei 320, 390, 768, 1100, 1232, 1280 und 1440 px ohne
+waagrechten Überlauf; die Liste ist bei 1100 px 780 px breit (untereinander), bei 1232 und 1280 px 544 px, bei 1440 px
+584 px, der Sendungstitel ab 768 px ungekürzt (222 von 222 px). Überlauf bei 768 px mit 200 % Schrift: `/tv` 194 px
+(QA vorher) auf 114 px, `/tv/recordings` 117 px unverändert; der Rest kommt vom Knopf «Programmführer» und von
+einzelnen Wörtern, die breiter sind als die rund 115 px, die die Seitenleiste (Bestand) übrig lässt.
+Bewusst geblieben: Code-Review H-10, H-11; Design H-6 und die mit «bleibt» beurteilten Abweichungen.
+
+**Nachbesserung der Nachprüfung** (20. Dezember 2026): `4706125cb` behebt N-1 (der Knopf «Beenden» bleibt
+fokussierbar, während sein Aufruf läuft: `aria-disabled` statt `disabled`, das Drücken wird ignoriert; der Fokus
+steht nach der Rückfrage wieder auf dem Knopf der Zeile), H-neu-1 (`OutcomeRegions`: Fehler in einer zweiten, immer
+vorhandenen Region `aria-live="assertive"`, Erfolge höflich) und H-neu-2 (`useRecordingsRefresh` plant mit dem
+Zeitpunkt des Abrufs neu; ein vorbeigegangenes Fensterende fragt nach 15 s, 30 s, 60 s, 120 s nach und hört dann
+auf). Vor der Korrektur rot: `vitest run useRecordingsRefresh.test.tsx RecordingsArea.test.tsx` `Tests 5 failed |
+19 passed (24)`, danach `Tests 24 passed (24)`. Geänderte Prüfung: H-7 erwartet `aria-disabled="true"` statt
+`toBeDisabled()` (es kommt weiterhin genau ein POST an). `3d680fa5f` nimmt den wartenden react-aria-Knopf
+(`data-pending`, setzt selbst `aria-disabled`) wieder aus dem gestrichelten Aussehen aus; gefunden von
+`task storybook:test` an `ui-draftbar--applying`.
+
+#### Bau: Paket 6, Schritt B3 (Web: Programmführer)
+
+Commit `3b9b3792a`. Mit Aufnahmeordner (Speicher nicht `unset`) trägt der Programmführer auf `/tv?view=guide` die
+Kennzeichen «Geplant» (geplant und wartend), «Läuft» und «Serie» als Wort mit Punkt und Akzentkante (Raute für
+«Serie»), im Namen der Zelle mitgelesen; darüber die Legende und der Satz «Sendung wählen, um zu schauen oder
+aufzunehmen.», im Kopf «Aufnahmen». Enter, Leertaste oder Klick öffnen an der Zelle die Auswahl (E-M1, neuer
+Baustein `CellMenu` in `web/src/ui` mit Story und Test, N-4): «Schauen» zuerst und fokussiert, dann je nach Kennzeichen
+und `canEdit` des Servers «Aufnehmen», «Aufnahme öffnen», «Aufnahme beenden» (fragt nach), «Aufnahme absagen» (ohne
+Rückfrage, Meldung «Planung entfernt.», bei einer Folge einer Serienregel mit dem Satz dazu) und «Serienregel
+öffnen». Der Kopf der Auswahl nennt «Wartend» mit Grund und «Erstellt von» aus den Listen des Kontos. Escape, Tab und
+Backspace schliessen nur die Auswahl, nie den Programmführer; der Fokus kehrt zur Zelle zurück. `r` öffnet
+«Aufnahme programmieren» (künftige Sendung: Einzelaufnahme mit `programmeStart` oder Serienregel; Warnung bei
+erreichtem Kontingent, der Knopf bleibt, E-M5) bzw. «Sendung aufnehmen» (laufende, E-M11 wie in B2); an einer
+markierten oder vergangenen Sendung sagt eine Meldung, warum nicht. 409 `programme_changed` liest den Programmführer
+neu. Ohne Aufnahmeordner ist der Programmführer unverändert (E-M9): `e2e/tv.spec.ts` blieb ohne Änderung grün.
+
+Belege: `vitest run src/ui/CellMenu.test.tsx` `4 passed`; `vitest run src/features/livetv` `Tests 217 passed`;
+`task e2e:quick E2E_PORT=8497 -- e2e/tv-guide-recordings.spec.ts` `1 passed` (neu, `@keyboard`), `-- e2e/tv.spec.ts
+e2e/tv-recordings-area.spec.ts` `6 passed`; `task web:storybook:update -- -g "CellMenu" --project chromium` `2 passed`,
+`task storybook:test` `620 passed`; `task web:check:fast` Ausgang 0 (`Tests 1714 passed`). Ansicht bei 320, 390, 768,
+1100, 1280, 1440 px (Raster, Auswahl offen, Dialog; Bilder nur im Scratchpad).
+
+Eigene Entscheide: die Auswahl nur im Programmführer der Seite; die Ebene über dem Bild (`LiveTvChannelPage`) wechselt
+mit Enter weiter den Sender. «Aufnahme öffnen» führt bis B5 auf den Reiter «Läuft gerade» bzw. «Geplant». Bei zu
+wenig Platz unter der Zelle steht die Auswahl darüber (react-aria). `E2EProgramme` kennt die Kennzeichen jetzt; dafür
+trägt `tv-recordings-area.spec.ts` an einer Stelle die Typangabe.
+
+**Korrekturrunde** (21. Dezember 2026, Code-Review `pruefung-6b-b3b4-code.md` und Design-Prüfung
+`pruefung-6b-b3b4-design.md`; Commits `d1b867e6b`, `0a725e650`, `32ce9b7eb`, `ca032a645`). Code-Review: `r` mit
+Strg, Cmd oder Alt bleibt beim Browser (W-1); der Look «gesperrt, weil der Aufruf läuft» hängt an der neuen Eigenschaft
+`isWaiting` von `Button` (`data-waiting`), nicht mehr an jedem `aria-disabled`, die vier fremden Stellen sehen wieder
+aus wie vor `4706125cb`, neue Story `ui-button--waiting` (W-3); verschwindet die gewählte Zelle nach
+`programme_changed`, bekommt die markierte Zelle des Rasters den Fokus (H-1); `r` auf einer geplanten Sendung sagt
+«Diese Sendung ist schon geplant.» (H-8); ohne Aufnahmeordner gezählt keine Abfrage der Aufnahmen und gleich viele
+des Programmführers (H-10). H-2 und H-7 sind Grenzen des Vertrags und stehen als Kommentar an ihrer Stelle (für
+Marco). Design: Ein Klick fokussiert eine Zelle erst beim Loslassen und ohne Scrollen, so öffnet der erste Klick die
+Auswahl auch bei 390 px (W-5; neuer e2e-Test, auf dem alten Stand rot); die offene Zelle trägt `aria-haspopup`
+(`dialog`, weil die Auswahl ein Dialog mit Menü ist) und `aria-expanded` und das Aussehen des gewählten Reiters;
+«Aufnahme öffnen» beschreibt die Aktion («Zu den Aufnahmen» bis B7); die Knöpfe der Dialoge stehen unter 480 px
+gleich breit untereinander, der Hauptknopf oben.
+
+#### Bau: Paket 6, Schritt B4 (Web: Aufnahmen)
+
+Commit `4887d0b07`. `/tv/recordings` hat im Kopf den Pfad «Fernsehen › Aufnahmen» und den Speicher (H7). «Fertig»
+zeigt die Filter «Alle», «Filme», «Serien», «Sendungen» und das Suchfeld «Aufnahmen suchen» (Adresse `media` und `q`,
+verzögert über `useSearchText`, ab zwei Zeichen an den Server) und das Kartenraster (`RecordingCard`, Etikett mit dem
+Zustandswort, Grund in einem Satz, Ersatzkarte). «Läuft gerade» zeigt die Karten des Bereichs mit «Beenden» (Rückfrage),
+«Geplant» die Zeilen mit den wartenden zuerst und dem Menü «…», das «Geplante Aufnahme» bzw. «Wartende Aufnahme»
+öffnet (Sender, Tag, Zeit, Art, «Erstellt von», Wartegrund; mit `canEdit` «Planung entfernen» ohne Rückfrage, sonst
+der Satz zum Recht); derselbe Dialog hängt jetzt am Menü «…» der Zeilen im Bereich auf `/tv`. «Serienregeln» zeigt
+«Sender · Jede Folge einmal · Nur dieser Sender», nächste Folge, Zahl, «Erstellt von», den Zustand und mit `canEdit`
+«Serienregel löschen» mit Rückfrage. Alle Listen laden über den Cursor nach (`useNearEnd`, `PageRetry`). Nach einer
+Änderung: Meldung, Fokus auf die Nachbarzeile (sonst den Reiter), `invalidateAfterChange`. 409 `sandbox` sagt ein
+eigener Satz in der Region für Fehler.
+
+Belege: `vitest run src/features/livetv` `Tests 223 passed` (neu `RecordingsPageContent.test.tsx`, 10 Tests);
+`task e2e:quick E2E_PORT=8497 -- e2e/tv-recordings-content.spec.ts e2e/tv-recordings.spec.ts
+e2e/tv-recordings-area.spec.ts e2e/tv-guide-recordings.spec.ts e2e/tv.spec.ts` `9 passed` (neu
+`tv-recordings-content.spec.ts`, `@keyboard`); `task web:check:fast` Ausgang 0 (`Tests 1622 passed`). Ansicht bei 320,
+390, 768, 1100, 1280, 1440 px; danach korrigiert: Zustand und «Serienregel löschen» stehen auf der Seite unter dem Text
+der Regel (bei 320 px war der Text auf ein Wort je Zeile gedrückt).
+
+Nicht in B4: Löschen einer fertigen Aufnahme. Das Mockup hat es nur in den Einzelheiten und im Menü der Folge (B5);
+eine Karte in «Fertig» hat dort keinen Auslöser. Darum gibt es den Dialog «Aufnahme löschen?» noch nicht; der Satz für
+`#web/loeschen-testbetrieb` («Im Testbetrieb werden keine Aufnahmen gelöscht.») steht schon in den Texten und in
+`recordingProblem`. Eine Karte führt bis B5 nirgends hin (kein Link, keine Attrappe); «Aufnahme öffnen» fehlt im Dialog
+«Geplante Aufnahme» aus demselben Grund. Geänderte Prüfung aus B3: die Meldung nach dem Absagen einer Folge heisst
+«Planung entfernt. Die Serienregel plant diese Folge nicht neu.» (Wortlaut des Mockups).
+
+**Korrekturrunde** (21. Dezember 2026, dieselben Commits). Code-Review: Eine Suche, die nach dem Wechsel des Reiters
+fällig wird, lässt den Reiter stehen (W-2, Test mit gestellter Uhr); ein Zeichen zeigt «Mindestens zwei Zeichen» als
+Beschreibung des Suchfelds (H-5, neue Eigenschaft `description` von `SearchField`); nach «Beenden» in «Läuft gerade»
+geht der Fokus auf die Nachbarkarte (H-6); `useMemo` hängt an den Daten (H-4); neue Tests für die Sperre beim
+Absagen, die Suche mit einem Zeichen und die Art in der Anfrage (H-10). Design: Speicher als eigener Block auf voller
+Breite (W-1); die Live-Regionen stehen mit den Reitern in einem Block und geben leer keinen Abstand (W-2); der Pfad
+ist eine Zeile mit Textlink (`SpatialTextLink`, W-3); eine Regelzeile endet mit dem Papierkorb als Zeichenknopf, das
+Etikett steht rechts wie auf `/tv` (schmal unter dem Text), dazu ein Satz je Zustand `liveTv.recordings.rule.hint.*`
+(W-4); Karten in «Zuletzt aufgenommen» nie schmaler als `--sc-size-poster-sm`, schmal die dritte darunter statt einer
+Reihe mit Scrollen, weil die Karten bis B5 kein Ziel haben und eine scrollende Reihe ohne fokussierbaren Inhalt per
+Tastatur nicht erreichbar wäre (W-6); der gewählte Reiter steht ganz im Bild; Filter und Suche fehlen bei ganz leerer
+Bibliothek; die Ersatzkarte nennt den Sender ohne Logo nur einmal; der Grund einer fehlgeschlagenen Karte ist rot.
+Bleibt: das Suchfeld bleibt gross, `SearchField` kennt keine kompakte Grösse (für Marco als Befund am Baustein);
+die Zustandssätze weichen im Wortlaut vom Vorschlag ab, weil der Vertrag nicht sagt, dass eine Regel erst durch
+Löschen wieder plant. Die Bereiche sind weiter `button[aria-pressed]` statt `tablist` (QA H1, Muster `ChoiceChips`).
+
+Belege: `vitest run src/features/livetv src/ui` `Tests 709 passed` (Teil 1); `task web:check:fast` Ausgang 0
+(`Tests 2967 passed`); `task e2e:quick E2E_PORT=8497 -- e2e/tv-guide-recordings.spec.ts e2e/tv-recordings-content.spec.ts
+e2e/tv-recordings-area.spec.ts e2e/tv-recordings.spec.ts e2e/tv.spec.ts` `10 passed`, A-9 0 Funde;
+`task web:storybook:update -- -g "ui-button--waiting" --project chromium` `1 passed`, `task storybook:test`
+`621 passed`. Ansicht bei 320, 390, 768, 1100, 1280, 1440 px (Bilder nur im Scratchpad).
+
+**Nachbesserungen aus der Nachprüfung** (21. Dezember 2026, Commits `7c93c20d0` und `4e3ea5ae4`): Ausserhalb von
+«Fertig» verwirft das Suchfeld einen Text, der noch nicht in der Adresse steht (N-1); der Programmführer holt den
+Fokus nur zurück, wenn die zuletzt fokussierte Zelle aus dem Dokument verschwunden ist (N-2); `ChoiceChips` rollt
+den gewählten Reiter nur bei einer neuen Wahl ins Bild, nicht bei einer neuen Zahl (N-3); ein Test hält fest, dass
+Filter und Suche stehen bleiben, wenn ein Filter nichts findet (N-4). Belege: `vitest run
+src/features/livetv/RecordingsPageContent.test.tsx` `19 passed`, `GuideRecordings.test.tsx` `17 passed`,
+`src/ui/ChoiceChips.test.tsx` `3 passed` (je mit der Korrektur zurückgenommen rot: `1 failed`); `task
+web:check:fast` Ausgang 0 (`Tests 2971 passed`); `task storybook:test` `621 passed`.
+
+#### Bau: Paket 6, Schritt B5 (Web: Einzelheiten und Serie)
+
+Commit `1e9634b69`. Neu `/tv/recordings/$recordingId` (`RecordingPage.tsx`) und
+`/tv/recordings/series/$seriesKey` (`RecordingSeriesPage.tsx`, auch von einer Serienregel aus, V-2). Die Einzelheiten
+nutzen den Kopf der Detailseiten (`DetailHeader`, neu `coverFallback` für die Ersatzkarte nach E-M8; die Bilder der
+Aufnahme in der Form `ItemRef['images']`, N-10): Wort der Art («Film», «Serie», «Sendung») und Zustand, «Jahr ·
+Sender · Dauer · Grösse · Originalqualität», die Hinweise (Grund, fehlende Minuten, Unterbrechungen, Datei fehlt,
+Programmdaten verloren, anderer Betrieb), die Beschreibung und darunter «Aufnahmeinformationen» mit «Erstellt von»
+(V-1). Keine Altersfreigabe (E-M10). Mit `canEdit` des Servers: «Löschen» mit Rückfrage (`DeleteRecordingDialog`,
+Titel, frei werdende Grösse, «Die Statistik bleibt erhalten»; 409 `sandbox` mit dem Satz aus
+`#web/loeschen-testbetrieb`, 409 `recording_active` mit dem Satz des Fehlercodes; danach eine Meldung mit «Zu den
+Aufnahmen» als festem Fokusziel), «Aufnahme beenden» mit Rückfrage, «Planung entfernen» ohne. Die Serie zeigt die
+Folgen je Staffel; je Folge Link «E01 · Titel», Sender und Dauer, Datum und «Erstellt von», Zustand mit Grund und mit
+`canEdit` das Menü «…» (`EpisodeMenu` auf `CellMenu`), das nur auf diese Folge wirkt (E-M6); nach dem Löschen geht
+der Fokus zum Menü der Nachbarfolge. Eine Karte ist jetzt ein Link (Name aus Titel, Zustand, Sender und Datum,
+Gründe als Beschreibung), zur Serie, wenn der Eintrag für eine steht. «Aufnahme öffnen» (Senderzeile, Auswahl im
+Programmführer, Dialog «Geplante Aufnahme»), der Titel einer laufenden Karte und der einer Regel mit Serie führen auf
+die neuen Seiten.
+
+Belege: `vitest run src/features/livetv src/app src/features/catalog` `Tests 530 passed` vor den neuen Dateien, neu
+`RecordingPage.test.tsx` (8), `RecordingSeriesPage.test.tsx` (4); `task e2e:quick E2E_PORT=8497 --
+tv-recordings-area.spec.ts tv-recordings.spec.ts tv-guide-recordings.spec.ts tv-recordings-content.spec.ts
+tv-recording-detail.spec.ts` `4 passed` und nach der Korrektur von `tv-recordings-content.spec.ts` `2 passed` (neu
+`tv-recording-detail.spec.ts`, `@keyboard`); `task web:check:fast` Ausgang 0 (`Tests 1686 passed`). Ansicht bei 320,
+390, 768, 1100, 1280, 1440 px (Bilder nur im Scratchpad). Kein «Abspielen» bis B7: Die Seiten zeigen alles über die
+Aufnahme und ihre Aktionen; ein Knopf ohne Ziel wäre eine Attrappe.
+
+Korrekturrunde (21. Dezember 2026, Prüfungen `pruefung-6b-b5b6-code.md`, `pruefung-6b-b57-qa.md`,
+`pruefung-6b-b57-design.md`): Commits `f061d82d0` und `11ea1ecb0`. Geht die letzte Folge durch Löschen oder eine
+Korrektur in eine andere Serie, sagt die Seite es («Aufnahme gelöscht.» bzw. «Zuordnung gespeichert. Die Folge
+gehört jetzt nicht mehr zu dieser Serie.») mit dem festen Fokusziel «Zu den Aufnahmen» (W-2); 404 der Liste heisst
+«nicht vorhanden» (W-3); eine leere Liste wartet auf die Regeln; Staffeln nach Wert, «E05» ohne hängenden
+Trenner; Rückkehrfokus auf Link und «Abspielen» einer Folge und auf die Karten von «Zuletzt aufgenommen»
+(`useBackFocus`); Zustandsfarben und Folgennummern gemeinsam (`recordingState.ts`), Lade- und Fehlteile gemeinsam
+(`RecordingMessages.tsx`). Aussehen: ohne Bild im Kopf die 16:9-Ersatzkarte nur mit Logo bzw. Fernsehzeichen und
+Sender, auch unter 900 px über dem Titel (`DetailHeader` neu `fallbackOnNarrow`, `StandIn` `variant="head"`, W-1);
+sehr lange Wörter im Titel brechen um (W-5, auch in der Bibliothek); im Serienkopf «Abspielen: E03» bzw.
+«Fortsetzen: E03» (W-2); laufende Folgen aus `view=running` in ihrer Staffel mit «Aufnahme beenden» im Menü (W-3);
+die Folgenzeile ist ein Link mit ihren Zeilen, die Knöpfe unter `30rem` in eigener Zeile, 44 px bei Touch, ohne
+Bild kein leerer Rahmen, mit fehlenden Minuten (H-1, H-2); «Löschen» `dangerQuiet` (H-3); Sofortaufnahme
+«Ab sofort / 5 Min.» (H-7). Belege: Tests rot vor, grün nach der Korrektur; `vitest run src/features/player
+src/ui src/features/catalog src/features/livetv` `Tests 1331 passed`; `task e2e:quick E2E_PORT=8497 --
+tv-recording-detail.spec.ts tv-recording-play.spec.ts` `5 passed` (neu: Umbruch eines langen Worts bei 390 px,
+Rückkehrfokus nach Backspace); `task web:check:fast` Ausgang 0. Ansicht bei 390, 768, 1440 px (Bilder nur im
+Scratchpad).
+
+#### Bau: Paket 6, Schritt B6 (Web: Dialoge)
+
+Commits `a7ceb553e` (N-12) und `762a735cb`. Der Suchteil von `MatchSearch` steht als `MatchSearchForm` in
+`features/shared` (Text mit dem Titel vorbelegt, Jahr nach Wahl, Felder des Halters, «Abbrechen», «Suchen»); die
+Verwaltung nutzt ihn mit Anbieter und Art. Neu «Metadaten korrigieren» (`MatchRecordingDialog.tsx`) aus den
+Einzelheiten («Zuordnung korrigieren») und aus dem Menü einer Folge, nur mit `canEdit`: oben Aufnahme und Zuordnung,
+die Suche mit dem Titel der Sendung (die erste Suche läuft beim Öffnen), die Treffer als Wahlkarten mit Titel, Jahr
+und Art ohne Bilder, «Programmdaten behalten» entfernt eine Zuordnung, ohne Treffer der Satz aus 14.6, darunter
+«Die Korrektur gilt nur für diese Aufnahme» bzw. «… diese Folge» (E-M6). Ein Serientreffer nimmt Staffel und Folge
+der Aufnahme mit, bei 422 für die Folge einmal die Serie allein. Die Einzelheiten nennen ohne Treffer die Quelle
+«Programmdaten · kein Treffer bei den Metadaten-Diensten». «Sendung aufnehmen»: Die Ablehnung wegen des Kontingents
+schliesst den Dialog und steht als Meldung der Seite mit dem Weg zu «Aufnahmen» (`#web/kontingent-sofort`), ebenso
+der halbe Erfolg von E-M11; der Kopf zeigt die Folgenzeile einer Sendung aus dem Programmführer.
+
+Belege: `vitest run src/features/livetv src/features/admin src/features/shared` `Tests 1212 passed` (neu
+`MatchRecordingDialog.test.tsx`, 7 Tests); `task e2e:quick E2E_PORT=8497 -- tv-recording-detail.spec.ts
+admin-item.spec.ts maintenance.spec.ts` `21 passed` vor und `1 passed` nach der Anpassung der neuen Spec,
+`tv-guide-recordings.spec.ts tv-recordings-area.spec.ts` `3 passed`; `task web:check:fast` Ausgang 0 (`Tests 1662
+passed`). Ansicht bei 320, 390, 768, 1100, 1280, 1440 px (Bilder nur im Scratchpad).
+
+Testzeilen aus Abschnitt 18: E-M5 `RecordDialog.test.tsx` («warns at a reached quota …»), E-M6
+`RecordingSeriesPage.test.tsx` («lists the episodes …», «deletes one episode …») und `MatchRecordingDialog.test.tsx`
+(«corrects one episode …»), E-M8 und DVR-009 `RecordingPage.test.tsx` («shows the stand-in …»), E-M10
+`RecordingPage.test.tsx` und `RecordingSeriesPage.test.tsx`, E-M11 `RecordDialog.test.tsx` («keeps the rule …»),
+DVR-008 `MatchRecordingDialog.test.tsx` («searches with the title …», «removes a match …»).
+
+Korrekturrunde (21. Dezember 2026): Commits `4c35454ff` und `4308cb0d9`. «Metadaten korrigieren» setzt die Wahl
+bei einer neuen Suche zurück und schliesst nie still: Steht die Zuordnung nicht unter den Treffern, fragt der
+Dialog nach einer Wahl (W-1); `ChoiceChips` misst die gewählte Karte, sobald sie da ist. Der Knopf «Speichern»
+bzw. «Aufnehmen» wartet mit `Button isWaiting` statt `isPending` von react-aria, dessen Ansage nach dem Schliessen
+ein namenloses `role="img"` hinterliess (axe `role-img-alt`, W-7, im Browser bestimmt). Die Ablehnung wegen des
+Kontingents spricht die dringende Region. Bleibt: 429 mit der allgemeinen Meldung (H-8, wie die Verwaltung).
+
+#### Bau: Paket 6, Schritt B7 (Web: Player)
+
+Commits `aab342a91` (Quelle im Player), `d58a8d4f9` (Einstiege), `992de0d11` (Live-Player und Programmführer
+über dem Bild), `33d90fa40` (Hinweis unter dem Kopf auf dem Handy). Der Player der Bibliothek nimmt eine
+Quelle an (`playerSource.ts`, N-9): Eine Aufnahme meldet ihren Fortschritt an `reportLiveRecordingProgress`,
+endet mit `endLiveRecordingPlayback` (keepalive, auch beim Schliessen des Fensters), nimmt 404 ihres Streams als
+Ende der Sitzung und zeigt ihren eigenen Kopf. Ohne Quelle läuft der Player der Bibliothek wie bisher (die
+Stellen in `VideoPlayer.tsx`, `useProgressReporter.ts`, `usePlaybackSession.ts`, `PlayerPage.tsx` sind
+Vorgaben, die nur eine Quelle ändert). Neue Seite `/tv/recordings/$recordingId/play` (`RecordingPlayerPage.tsx`):
+Start einmal je geöffnetem Player, Fortsetzen an `positionMs`, `?at=0` für «Von Beginn ansehen», Zurück zur
+Seite der Aufnahme, Fehler 404, 409 `recording_not_playable` und die Grenzen wie in der Bibliothek. Eine laufende
+Aufnahme zeigt «Laufende Aufnahme» mit Satz, die Zeitleiste wächst mit der Uhr bis zum aufgezeichneten Ende
+(begrenzt durch das Ende des Fensters), Spulen bleibt davor, «Zum aufgezeichneten Ende». Einstiege: «Abspielen»
+oder «Fortsetzen» (dazu «Von Beginn ansehen») zuerst auf der Seite der Aufnahme, Knopf und Menüpunkt in der
+Folgenzeile, «Von Beginn ansehen» vor «Beenden» in «Läuft gerade», im Programmführer spielt «Aufnahme öffnen»
+eine laufende Aufnahme von Beginn. Live-Player: mit Aufnahmeordner «Aufnehmen» nach «Programmführer», `r` und
+`MediaRecord`, «● Aufnahme» neben «LIVE», «Aufnahme beenden»/«Aufnahme absagen»/«Aufnahme öffnen» je nach Recht;
+der Programmführer über dem Bild hat die Auswahl an der Zelle wie auf `/tv` (gemeinsame Logik in
+`guideChoice.ts`).
+
+Belege: `vitest run src/features/player` `Tests 329 passed` (unverändert grün); `vitest run src/features/livetv`
+`Tests 283 passed` (neu `RecordingPlayerPage.test.tsx` 12, `recordingPlayback.test.ts` 6,
+`LiveTvChannelRecording.test.tsx` 8 Tests); `task e2e:quick E2E_PORT=8497 -- tv-recording-play.spec.ts` `3
+passed`, `tv-recording-detail.spec.ts` `1 passed`, `tv-channel.spec.ts tv-guide-recordings.spec.ts` `11 passed`,
+`tv-guide-recordings.spec.ts tv-recordings-content.spec.ts tv-recordings.spec.ts` `4 passed`,
+`tv-recordings-area.spec.ts` `1 passed`, `tv.spec.ts` `8 passed`; `task web:check:fast` Ausgang 0 (`Tests 1685
+passed`). Ansicht bei 390, 768, 1280, 1440 px (Bilder nur im Scratchpad).
+
+Testzeilen aus Abschnitt 18: DVR-013 (Web) `RecordingPlayerPage.test.tsx` («reports its progress …», «grows the
+timeline …», «stops growing …») und `tv-recording-play.spec.ts` («a recording plays in the player by keyboard
+…»); DVR-014 (Web) `LiveTvChannelRecording.test.tsx` («shows «● Aufnahme» while the programme records …»,
+«opens a recording the profile may not change …») und `tv-channel.spec.ts` («recording from the live player by
+keyboard …»).
+
+Korrekturrunde (21. Dezember 2026): Commits `e4e19db9d` und `caf9e2342`. Meldepflicht der Aufnahme: Der Player
+meldet auch in der Pause spätestens alle 30 s und nach langer Pause sofort beim Spulen oder Abspielen; ein 409
+`progress_required` führt zu einer Meldung und weiterem Laden statt zu einem Abbruch, eine zweite Ablehnung binnen
+10 s zum Fehler (W-1). Der Titel des Starts bleibt fest, ein neuer Titel baut den Stream nicht neu (W-2). Die
+Zeitleiste einer laufenden Aufnahme reicht bis zum geplanten Ende, der Rest gestrichelt mit Marke am
+aufgezeichneten Ende, Zeit «… / … aufgezeichnet · … geplant», Spulen per Zeiger und Taste bleibt im
+aufgezeichneten Teil, der Hinweis nennt «Aufnahme endet um …» (W-4; `SeekBar`/`PlayerChrome` neu `recordedMs`,
+Stories mit Bildreferenz); «Zum aufgezeichneten Ende» blendet mit den Bedienelementen aus (H-4). Live-Player: die
+Meldung unter 768 px unter dem Kopf, mit Weg zu «Aufnahmen» ohne Zeitgrenze, Kontingent dringend (W-6);
+«● Aufnahme» neben der Überschrift (H-6); unter offener Liste oder offenem Programmführer sind Meldung und Etikett
+unsichtbar, der Kopf bleibt Bestand von Konzept 31 (H-5 eingeschränkt). «Aufnahme beenden» liegt in
+`guideChoice.ts`. Belege: `vitest run src/features/player` ohne geänderte Zeile in bestehenden Tests grün;
+`task e2e:quick E2E_PORT=8497 -- tv-channel.spec.ts` `9 passed`, `tv-recording-play.spec.ts` `3 passed`;
+`task storybook:test` `623 passed`; `task web:check:fast` Ausgang 0.
+
+Nachzug und Nachprüfung (21. Dezember 2026): Der Kopf einer Serie zeigt «S02E03», sobald sie mehr als eine Staffel
+hat (`22a72344d`). Aus der Nachprüfung der Korrekturrunde B5 bis B7, je zuerst mit einem roten Test:
+`afd4a6dc6` (N-1, H-c, H-d: `useProgressReporter` meldet nach dem Ende einer Aufnahme nichts mehr, die Option
+`finished` setzt nur eine Quelle; nach dem Abbau ruft hls.js kein `startLoad` mehr; der native Weg fragt bei
+einem Fehler das erste Stück ab und lädt nur bei `progress_required` neu, sonst Fehler), `c962a512a` (H-a:
+Titel ohne automatische Trennung, `hyphens: manual`), `fac176e8f` (N-2, N-3: unter offener Liste oder
+Programmführer und bei ausgeblendeten Bedienelementen ist die Meldung des Live-Players nicht im Fokus; sie
+gilt nur für ihren Sender), `8cf77fa3a` (H-g: die Serie liest alle laufenden Folgen, hält eine eben beendete
+bis zum neuen Lesen der Liste und zählt sie richtig), `28a79aa1a` (H-h: der wartende Knopf der Dialoge
+«Aufnehmen» und «Aufnahme zuordnen» meldet sich über eine Statusregion und `aria-busy`), dazu `9184994d2`
+(Format) und `3dce0a7e6` (Test wartet auf den Fokus des Dialogs). H-b, H-e und H-f bleiben wie besprochen.
+Belege: `vitest run src/features/player` `Test Files 24 passed`, `Tests 329 passed`; `vitest run
+src/features/player src/features/livetv src/features/catalog` dreimal `68 passed`/`865 passed`;
+`task e2e:quick E2E_PORT=8497 -- tv-channel.spec.ts` `10 passed`, `tv-recording-detail.spec.ts` `2 passed`;
+`task web:check:fast` Ausgang 0. Geändert in einem bestehenden Test: im nativen Fall von
+`RecordingPlayerPage.test.tsx` liefert die Playlist ein Stück und das Stück antwortet 409 `progress_required`,
+weil der native Weg diese Antwort jetzt am Stück prüft.
+
+#### Bau: Paket 6, Schritt B8 (Web: Verwaltung)
+
+Commits `eb5259c34` (Ordnerwahl nur aus eingetragenen Wurzeln, N-13), `3eb4ab9dc` (Reiter «Aufnahmen»),
+`149512818` (E-Mail-Adressen der Tabellen auf dem Handy). Reiter «Aufnahmen» (`?tab=aufnahmen`) nach
+«Einstellungen» in `/admin/tv` (`RecordingsTab.tsx`): «Aufnahmespeicher» mit dem Ordner, gewählt über
+`PathBrowserButton` mit `source="configured"` und sofort gespeichert, dem Satz zum Unterordner je Konto, dem
+Zustand (nicht festgelegt, in Ordnung, nicht erreichbar mit «Erneut prüfen», fremder Ordner, nur lesen), den sechs
+Prüfungen und den Warnungen im Klartext, dem Vorgabe-Kontingent (Vorgabe 50, mit dem Satz zum Überschreiten);
+abgelehnte Ordner nennen die Prüfungen aus der Antwort, Testbetrieb und laufende Aufnahmen je mit eigenem Satz.
+«Physischer Speicher» mit Belegung, Dateisystem, laufenden Aufnahmen und unbekannten Einträgen. «Kontingente je
+Konto»: leer heisst Vorgabe, ein «Speichern» für Vorgabe und geänderte Zeilen (`setLiveRecordingQuota`), Fehler an
+der Zeile, Doppelklick schickt eine Anfrage. «Aktuelle Lage» ohne Titel und ohne Handlungen: «Laufend und wartend»
+offen, «Als Nächstes geplant» und «Probleme» zugeklappt mit Zahl und Zusammenfassung im Kopf. «Statistiken» führt
+zum Reiter der Statistik. Nach dem Festlegen des Ordners liest die App den Speicher des Zuschauers neu, die
+Bereiche erscheinen ohne Neuladen. Die Übersicht zeigt den Grund «Aufnahme» als Etikett mit Aufnahmezeichen;
+«Konto entfernen» nennt Zahl und Grösse der Aufnahmen des Kontos (`AccountRecordings.tsx`).
+
+Belege: `vitest run src/features/admin src/features/shared src/app` `Test Files 78 passed`, `Tests 1060 passed`
+(neu `RecordingsTab.test.tsx` 13, `AccountsPage.test.tsx` 2); `task e2e:quick E2E_PORT=8497 --
+e2e/admin-tv-recordings.spec.ts` `1 passed`, `admin-tv-overview.spec.ts` `2 passed`,
+`admin-folder-browser.spec.ts` `8 passed`; `task web:check:fast` Ausgang 0 (`Tests 1779 passed`). Ansicht bei 390,
+768, 1280 und 1440 px für «in Ordnung», «nicht festgelegt» und «nicht erreichbar», ohne waagrechtes Überlaufen
+(Bilder nur im Scratchpad).
+
+Testzeilen aus Abschnitt 18: DVR-015 (Web) `RecordingsTab.test.tsx` («says «Nicht festgelegt» without a folder …»); DVR-017
+(Verwaltung) `admin-tv-recordings.spec.ts` («… @keyboard»).
+
+#### Bau: Paket 6, Schritt B9 (Web: Statistik und Eingang)
+
+Commits `d949d1318` (`StackedBarChart` in `web/src/ui`, N-14), `77e11b1b9` (Reiter der Statistik), `458cd7196`
+(Eingang). `StackedBarChart` stapelt die Teile eines Balkens nach ihrem Anteil, mit Legende und derselben Tabelle
+für Bildschirmleser wie `BarChart`; «Unvollständig» und «Fehlgeschlagen» tragen Streifen, damit sie nicht nur an
+der Farbe zu unterscheiden sind (Story «Stacked» mit Bildreferenz). `/admin/stats` hat die Reiter «Übersicht»
+und «Aufnahmen» (`?tab=aufnahmen` neben `?days=`, ein Wechsel des Zeitraums behält den Reiter;
+`RecordingsStats.tsx`): «Nutzung im Zeitraum» mit sechs Kacheln, «Aufnahmen im Zeitverlauf» nach Ausgang
+gestapelt, je Tag, bei 90 Tagen je Woche und bei 365 Tagen je Monat (`recordingBuckets.ts`, der Client zählt nur
+zusammen), dieselben Zahlen in einer zugeklappten Tabelle, «Aufnahmeergebnisse» mit den abgebrochenen neben der
+Quote, «Aktueller Bestand» unter eigener Überschrift mit «Laufende Aufnahmen», Speicher je Konto mit E-Mail,
+beliebteste Sender (bis zehn) und der Hinweis zum Verlauf. Ohne Aufnahmeordner sagt der Reiter das und führt zum
+Aufnahmespeicher. Eingang: `recording_failed` und `recording_incomplete` nennen die Art, lesen Titel und Sender der
+Aufnahme und führen zu ihrer Seite; eine gelöschte Aufnahme (404) heisst «gibt es nicht oder nicht mehr», ihre
+Seite ebenso.
+
+Belege: `vitest run src/features/admin/stats/RecordingsStats.test.tsx` `5 passed`, `recordingBuckets.test.ts`
+`4 passed`, `src/ui/BarChart.test.tsx` `4 passed`, `src/features/discover/NotificationsPage.test.tsx` `10
+passed`, `src/features/admin/StatsPage.test.tsx` unverändert grün; `task storybook:test -- -g ui-barchart` `5
+passed`; `task e2e:quick E2E_PORT=8497 -- e2e/admin-stats-recordings.spec.ts` `1 passed`, `admin-stats.spec.ts
+notifications.spec.ts` `4 passed`; `task web:check:fast` Ausgang 0 (`Tests 1855 passed`). Ansicht bei 390, 768,
+1280 und 1440 px, mit Daten und ohne Aufnahmeordner bei 90 Tagen, ohne waagrechtes Überlaufen.
+
+Testzeilen aus Abschnitt 18: DVR-019 (Oberfläche) `RecordingsStats.test.tsx` («shows use in the period …
+(DVR-019)»); DVR-017 (Statistik) `admin-stats-recordings.spec.ts` («… @keyboard»).
+
+#### Bau: Paket 6, Schlussrunde Web (Befunde aus Code-, QA- und Gestaltungsprüfung von B8/B9)
+
+Nur Web, nur lokale Commits auf `02f3d95c8`. Jeder behobene Fehler hat zuerst einen Test bekommen, der vorher rot
+und danach grün ist.
+
+- Teil 1 (Code und QA): `068086f7c` (langer Sendername in den Fakten der Aufnahme bricht um), `2fcb97480`
+  (abgelehnter Ordner als Alarm angesagt, Ordnerwahl bleibt bedienbar, Pfad ohne Schrägstrich am Ende, OK erst mit
+  den Wurzeln), `98f78de66` (unbekannte Aufnahmen eines Kontos, Zeilen der Lage getrennt), `97141ea2a` (Statistik
+  einmal und im gezeigten Zeitraum lesen, Zahlen einmal für Bildschirmleser), `329dbd5eb` (beendete Folge auf der
+  Serienseite nie als laufend), `f78b25c87` (nach Ende der Wiedergabe keine Meldung mehr), `2be690a17` (Antwort auf
+  «Beenden» nur auf dem Sender, auf dem sie gegeben wurde), `59a18f51d` (e2e: Aufnahme aus dem Eingang per Tastatur).
+- Teil 2 (Gestaltung): `166f78969` (W-4: Gefahrfragen der Kontenseite öffnen auf «Abbrechen», Satz zu den Aufnahmen
+  bei gescheitertem Lesen und gesetztem Ordner), `b5c823875` (B-1, W-1 bis W-3, H-1 bis H-10, H-13),
+  `2ad76ac24` (H-12, `StatusStrip`), `c7631b063` und `86ead53ab` (W-5, Grund und fehlende Minuten im Eingang),
+  `b16d40e41` (Formatierung).
+- H-8: Der Server liefert je Kalendertag vom ersten Tag des Zeitraums bis heute einen Tag, bei «30 Tage» also 31.
+  Das ist Vertrag (`StatsRecordingsPeriod.days`); der Kopf nennt jetzt die Spanne («… · 21. November bis 21. Dezember
+  2026»). Bleibt: H-11, die Tastaturfalle «Nochmals» unter der offenen Ebene des Live-Players (Konzept 31, für Marco
+  notiert), A4 und A5 (Bestand), der fokussierbare Rahmen von `DataTable` (eigener Auftrag). A1 (axe
+  `scrollable-region-focusable`) bleibt nach W-1 und H-3 nur bei Tabellen ohne Bedienelement, die in ihrem Rahmen
+  rollen: «Laufend und wartend» (390 px +155, 768 px +97) und «Als Nächstes geplant» (390 px +98, 768 px +40) im
+  Reiter «Aufnahmen» und die zugeklappte Tabelle des Zeitverlaufs bei 390 px (+236); bei 1440 px keine.
+
+Belege (Stufe 1, im Käfig): `task web:check:fast BASE=02f3d95c8` Ausgang 0 (`i18n: 22 language files, no
+errors`); `vitest run src/features/player src/features/admin src/features/shared src/features/livetv
+src/features/discover src/ui/StatusStrip.test.tsx src/ui/BarChart.test.tsx src/ui/DataTable.test.tsx`
+`132 passed`, `1759 passed`; `vitest run src/features/player` `329 passed` ohne geänderte Testzeile;
+`task storybook:test` `624 passed`, keine Bildreferenz geändert; `task e2e:quick E2E_PORT=8497 --
+admin-accounts.spec.ts invitations.spec.ts offline-revocation.spec.ts notifications.spec.ts
+admin-folder-browser.spec.ts admin-tv-recordings.spec.ts admin-stats-recordings.spec.ts admin-stats.spec.ts`
+`31 passed`; `tv-recording-detail.spec.ts` `2 passed`. Rot vor der Änderung: Kontingentfeld bei 390 px (rechter
+Rand 449 statt höchstens 349), Tabelle des Zeitverlaufs bei 1440 px (22 px Überlauf). Ansicht bei 390, 768 und
+1440 px über einen Wegwerf-Spec (angemeldet; Bilder nur lokal im Scratchpad).
+
+Nachtrag nach der Nachprüfung (`pruefung-6b-schluss-code.md`, `pruefung-6b-schluss-qa.md`), auf `7ca6b1594`:
+
+- `84a3dfbce`: `rowKeys` an der Kontingenttabelle zurückgenommen. Damit war nur das Feld der ersten Zeile per
+  Tastatur erreichbar: ↑/↓ bleiben im Textfeld, die übrigen Zeilen fielen aus der Tab-Folge (H-3). Jedes Feld ist
+  wieder ein eigener Tab-Halt (e2e «reach the quota of every account by Tab and save the third @keyboard», vorher
+  rot). Die Tabelle hat keine eigene Mindestbreite mehr (`.quotaTable`), die Spalten geben nach, am Handy brechen
+  die Kopfzeilen an einer weichen Trennstelle. Sie passt bei 390, 768 (mit Seitenleiste) und 1440 px ohne Rollen
+  in ihren Rahmen, Felder und Balken ganz sichtbar (W-1, N-1; vorher 390 px +93, 768 px Felder ausserhalb).
+  `ChannelsTab`, `GuideTab`, `ChannelPane` und `GroupPane` haben `rowKeys`, aber keine Textfelder in den Zeilen
+  (ihre Suchfelder stehen ausserhalb der Tabellen): dort tritt der Fehler nicht auf.
+- `41597b1f6`: Spanne mit `formatRange` («21. Dezember 2025 – 21. Dezember 2026»), Testvorlage mit einem Tag je
+  Kalendertag wie der Vertrag (N-2). `7d14806f3`: Neulesen der Serie ohne `cancelRefetch: false` (N-4).
+  `0325af8fd`: `ProgressBar` mit optionalem `valueText`, ein voller Balken über dem Kontingent sagt «122 % ·
+  überschritten» (N-5). `129bb9c44`: Wechsel zu TB nach dem Runden (N-6). `42154de13`: Lint im e2e-Test.
+- H-12 (200 % Schrift bei 768 px) bleibt: Gemessen im Browser kommt der Überlauf nicht von der Reiterleiste (sie
+  rollt in ihrem eigenen Rahmen), sondern von Wörtern, die in der 224 px schmalen Spalte nicht umbrechen:
+  Werte der `StatusStrip` («0 Wiedergaben»), Titel von `BandPanel` («Meistgesehen»), Knöpfe. Die Übersicht hatte
+  diese Inhalte schon vor B9; die Fernsehverwaltung läuft bei 200 % ebenso über (859 statt 768 px). Bestand, für
+  Marco notiert. N-3, N-7 und `scrollable-region-focusable` an den Tabellen der Lage bleiben.
+
+Belege: `task web:check:fast BASE=7ca6b1594` Ausgang 0; `vitest run src/features/player src/features/admin
+src/features/livetv src/ui/ProgressBar.test.tsx` `118 passed`, `1659 passed`;
+`vitest run src/features/player` `329 passed`; `task e2e:quick E2E_PORT=8497 -- admin-tv-recordings.spec.ts
+admin-stats-recordings.spec.ts` `7 passed`, `tv-recording-detail.spec.ts` `2 passed`. Keine Story geändert, darum
+kein Storybook-Lauf.
+
+Zweiter Nachtrag (zwei eigene Beobachtungen bei 390 px), auf `d18e6d4e1`: Der Platzhalter des Kontingentfelds
+zeigt die geltende Vorgabe als Zahl («50») statt des abgeschnittenen Worts «Vorgabe»; der Hinweis über der Tabelle
+(«Leer heisst Vorgabe (50 GB). …») beschreibt jedes Feld (`aria-describedby`), der Schlüssel `quotaPlaceholder` ist
+aus `de` und `en` entfernt (in den anderen Sprachdateien stand er nicht). Der sichtbare Text «überschritten» trägt
+eine weiche Trennstelle (`über\u00adschritten`, `ex\u00adceeded`), der Vorlesetext `overShare` keine. Belege:
+`vitest run RecordingsTab.test.tsx RecordingsStats.test.tsx` vorher 4 rot, danach `39 passed`;
+`task e2e:quick E2E_PORT=8497 -- admin-tv-recordings.spec.ts` `5 passed`; `task web:check:fast BASE=d18e6d4e1`
+Ausgang 0.
+
+#### Bau: Paket 6, Nachtrag (21. Dezember 2026): Abnahme auf dev: Gruppenwahl im Programmführer
+
+Befund von Marco auf dev: Auf `/tv?view=guide` liess sich die Senderliste (Gruppe) nicht wechseln, nur über
+«Senderliste» zurück. Commit `48cc6e554`: Der Programmführer trägt unter dem Kopf und über dem Raster dieselbe
+Gruppenwahl wie die Senderliste («Favoriten» nur mit Stern oder wenn gewählt, «Alle», dann die Gruppen). Optionen und
+Umrechnung stehen jetzt im gemeinsamen Baustein `web/src/features/livetv/GroupChoice.tsx`, den Liste und Führer
+benutzen; die Liste verhält sich wie vorher. Eine Wahl ersetzt die Adresse (`replace`) und behält `view=guide`; das
+Raster beginnt neu beim ersten Sender der Gruppe, der Fokus bleibt auf dem gewählten Chip (`ProgrammeGuide` hat dafür
+`takeFocus`). Escape, Backspace und `g` auf einem Chip schliessen den Führer wie bisher; nach einer Wahl im Führer
+führen sie in die Liste **der gewählten Gruppe** (Ersatz der Adresse statt Schritt zurück in die alte Gruppe). Weil der
+Führer keine `SpatialPage` ist, bewegen ← und → den Fokus über die Chips (`ChipArrows`), ↑ und ↓ tun dort nichts und
+erreichen das Raster nicht; Tab und Enter bleiben die des Browsers. Eine leere Gruppe zeigt unter den Chips den Satz der
+Liste. Mit und ohne Aufnahmeordner gleich. Geändert sind auch die zwei bestehenden e2e-Schritte «Shift+Tab aus dem
+Raster erreicht «Senderliste»» (`tv.spec.ts`, `tv-guide-recordings.spec.ts`): Dazwischen liegen jetzt die Chips.
+
+Offen für Marco: Bei rund 470 Gruppen sind es ebenso viele Chips über dem Raster, jeder ein Halt von Tab (wie auf der
+Liste). Ein Sprunglink zum Raster oder eine kompaktere Wahl wäre ein eigener Entscheid.
+
+Belege: `vitest run src/features/livetv/LiveTvGuideGroups.test.tsx` vorher `6 failed`, danach `6 passed`;
+`vitest run src/features/livetv` `342 passed`; `vitest related --run` der geänderten Dateien `121` Dateien,
+`1766 passed`; ESLint, Prettier, `tsc` und i18n aus `task web:check:fast` ohne Fehler; `task e2e:quick
+E2E_PORT=8497 -- e2e/tv.spec.ts e2e/tv-guide-recordings.spec.ts` `8 passed` (neu: «the group choice of the guide page
+by keyboard»).
+
+#### Abnahme auf dev: Programmführer (21. Dezember 2026)
+
+Marcos Befunde auf dev und seine Entscheide E-M23 bis E-M26 (Gruppenwahl, Reichweite bis 7 Tage, Tagesleiste und
+Rollen, Web, Handy und TV) stehen in Konzept 32, Abschnitt 14.10, und im Entscheidungsprotokoll. Gebaut in drei
+Teilen: A Server und Vertrag, B Web, C Android.
+
+**Teil A: Server und Vertrag** (Commits `771b38793` Dienst, `4e5d2a5ec` Vertrag und Handler):
+
+- **Fenster:** `getLiveGuide` nimmt `from` bis 168 Stunden (7 Tage) voraus (`guideMaxAhead` in
+  `server/internal/live/guide.go`); `hours` bleibt 1 bis 24. Weiter voraus ist die Antwort 422 `validation_failed` mit
+  dem Feld `from`, Code `invalid_value`. Bisher prüfte der Server `from` gar nicht; die 48 Stunden standen nur im
+  Vertrag. **Nach hinten gibt es keine Grenze:** Ein Fenster weiter zurück liefert, was noch gespeichert ist.
+  Ausgelieferte Clients halten `from` auf der Öffnungszeit des Führers fest und laden später neu; eine Ablehnung ab 3
+  Stunden (kurz gebaut in `771b38793`, nie ausgeliefert) hätte sie gebrochen (`docs/dev/VERTRAEGLICHKEIT.md`).
+- **`dataUntil`** (neu in `LiveGuide`, wahlfrei, `date-time`, UTC): der Beginn der spätesten Sendung der Sender, die
+  das Profil am Ort der Anfrage sieht (die Senderliste von `ListChannels`: Fernsehrecht, ohne ausgeschaltete Sender,
+  unterwegs ohne die Sender «Nur im Heimnetz»), höchstens jetzt plus 7 Tage. Unabhängig von `from` und `hours`, also
+  in jedem Fenster gleich. Fehlt, wenn keiner dieser Sender eine Sendung hat, die nach jetzt beginnt; der Client
+  bleibt dann bei 24 Stunden.
+- **Kosten:** Der Wert kommt aus einer Tabelle im Speicher (Sender → Beginn der spätesten Sendung), die zusammen mit
+  «Jetzt und Danach» gelesen wird: nach jedem Laden der Programmdaten, nach einer geänderten Zuordnung und alle 30
+  Minuten. Eine Anfrage an den Führer liest dafür nichts aus der Datenbank, nur eine Schleife über die schon gelesene
+  Senderliste. Die Abfrage `ListLiveChannelLastStarts` (`server/queries/live/guide.sql`) sucht je zugeordnetem Sender
+  einmal im Primärschlüssel der Sendungen (`source_id`, `epg_channel_id`, `start_ms`); Plan laut Test:
+  `SEARCH c USING INDEX live_channels_epg (epg_source_id>?)`, `CORRELATED SCALAR SUBQUERY 1`,
+  `SEARCH p USING PRIMARY KEY (source_id=? AND epg_channel_id=?)`, kein `SCAN` der Sendungen
+  (`TestGuideDataUntilQueryUsesTheKey`). Neu ist der Wert so aktuell wie «Jetzt und Danach».
+- **Code:** `live.Service.GuideAnswer` (Sendungen und `DataUntil`), `Guide` bleibt als dessen Sendungen;
+  `model.LiveGuide`; `LiveService.GuideAnswer` in `server/internal/api/services.go`; Handler in `live_handlers.go`.
+- **Vertrag 1.60.0** (bleibt unveröffentlicht): Text von `getLiveGuide` mit Änderungsvermerk, `from` und 422
+  beschrieben, Feld `LiveGuide.dataUntil`. `task gen` hat nur `api.gen.go`, `liveq/guide.sql.go` und
+  `packages/api-client/src/generated/schema.d.ts` geändert; den Kotlin-Client erzeugt Teil C.
+- **Speicherfenster 7 Tage** (Commit `e121d2a21`): Programmdaten werden bis 7 Tage voraus gespeichert, vorher 48
+  Stunden. `epg.WindowAhead` ist die eine Konstante; `guideMaxAhead` übernimmt sie.
+  - **Nach dem Update:** Migration `00117` leert einmalig `fetch_etag` und `fetch_last_modified` der Programmquellen
+    (`kind = 'guide'`, auch der abgeleiteten einer Liste oder eines Logins; Listen und Logins setzen die Werte nie).
+    Der nächste planmässige Lauf liest die Datei darum ganz statt 304 (`15da79d39`).
+  - **Serienregeln** planen weiter 48 Stunden voraus (`ruleHorizon`, `TestRulePlansEachEpisodeOnce`). Der Führer
+    kennzeichnet aber auch Sendungen an den Tagen 3 bis 7 mit «Serie wird aufgenommen» (`RuleMarks` kennt diese
+    Grenze nicht).
+  - **Einzelaufnahmen** gehen für jede gespeicherte künftige Sendung, also bis 7 Tage voraus
+    (`TestCreateSingleDaysAhead`).
+- **Nach der unabhängigen Prüfung:** Das Nachführen frischt bei einer geplanten Aufnahme, deren Sendung sicher
+  wiedergefunden ist, auch die Kopie der Programmangaben auf (`bbff5c69a`; Konzept 32, 7.4): Leere Angaben ersetzen
+  nichts, Staffel und Folge gelten als Paar, Treffer und Korrekturen bleiben ausser im Fall R-1 unberührt. Damit plant
+  eine Serienregel die Wiederholung einer Folge nicht doppelt, deren Angaben erst später kamen.
+  **R-1** (`c12afc2c6`): Wird die Aufnahme durch das Auffrischen serienartig und ist ihr Treffer automatisch ein Film,
+  fallen Treffer, Angaben, Bilder und Altersfreigabe in derselben Transaktion weg (`dropFilm`), und der Abgleich läuft
+  einmal neu. Ein Abgleich, der den Film noch zu den alten Angaben fand, speichert ihn nicht (`errMatchStale`) und
+  entscheidet neu. Von Hand Gesetztes oder Gelöstes bleibt. Sonst stösst eine neue Kopie keinen Abgleich an. «Jetzt und Danach» und `dataUntil` gehen sofort mit einer gelöschten
+  Programmquelle (`0e253cdb4`) und werden nie gleichzeitig aufgefrischt (`0fca0f7b3`). Vertrag und Konzept sagen,
+  dass Regeln 48 Stunden voraus planen und das Kennzeichen «Serie wird aufgenommen» nur die Zugehörigkeit meint.
+
+Belege Teil A: vorher rot `go test ./internal/live/ -run 'TestGuideWindowReachesSevenDays|TestGuideDataUntil'`
+(`from 168h1m0s: <nil>, want from invalid_value`, `dataUntil 0001-01-01 …, want 2026-12-23 18:07:00`, `no query
+ListLiveChannelLastStarts in guide.sql`), danach `ok`; `TestLiveGuideReach` (Paket `api`) ohne die Zuweisung im
+Handler rot (`dataUntil <nil>`), danach grün; `TestContractCoversEveryOperation`, `TestXClientsCompatibility` grün;
+`task server:check:fast BASE=HEAD` 30 Pakete `ok`; `golangci-lint` für `live`, `api`, `model`, `store/liveq`
+`0 issues`; `itemsaccess` ohne Befund; `task web:check:fast` Ausgang 0 (`tsc` mit dem neuen Typ).
+Speicherfenster: `TestReaderBasic` mit der Sendung in 49 Stunden vorher rot, danach grün (169 Stunden fällt heraus);
+`task server:check:fast BASE=HEAD` 5 Pakete `ok`; `golangci-lint` `0 issues`; `itemsaccess` ohne Befund.
+Prüfungsbefunde, je zuerst rot, dann grün: `TestMigration00117GuideValidators`, `TestGuideReadAnewAfterTheMigration`,
+`TestGuideGoesWithItsSource`, `TestNowNextRefreshesOneAtATime`, `TestFollowRefreshesTheCopyOfAPlannedRecording`,
+`TestRuleSkipsTheRepeatOfARefreshedEpisode`, für R-1 `TestFollowDropsTheFilmOfAnEpisode` und
+`TestMatchDropsAFilmFoundForOlderData`; `TestFrozenStatesMigrate` grün.
+
+**Teil B: Web** (Commits `e36711468` Bauteile, `4c0829e7f` Programmführer, `930ef96bd` Tests im Browser). Gilt für
+`/tv?view=guide` und den Führer über dem Live-Bild:
+
+- **Reichweite:** Die Achse beginnt bei der laufenden halben Stunde und reicht bis `dataUntil`, ohne den Wert 24
+  Stunden (`web/src/features/livetv/guideAxis.ts`, reine Funktionen mit Tests, auch für die Zeitumstellung). Bleibt der
+  Führer lange offen, rückt die Achse nach; die Zeit am linken Rand bleibt stehen.
+- **Laden:** Fenster von 6 Stunden, und zwar die sichtbaren, das mit dem Fokus und je das nächste. Damit füllt sich
+  auch ein Bildschirm, auf dem 6 Stunden nicht die ganze Breite brauchen (Marcos Befund: nichts zu rollen, also lud
+  nie etwas nach). Beim Rollen lädt, was 150 ms stehen bleibt. Ein Sprung lädt sein Fenster und das nächste, nichts
+  dazwischen; Teile unterwegs zeigen den Ladezustand (`Skeleton`, neue Form `fill`).
+- **Tagesleiste:** «Jetzt», «Heute», «Morgen», dann «Mi 23.12.». Ein Tag zeigt dieselbe Uhrzeit wie am linken Rand,
+  nie vor jetzt und nie hinter dem Ende der Daten. Markiert ist der Tag am linken Rand; nach einem Klick bleibt der
+  gewählte Tag markiert, bis man weiterrollt (der letzte Tag steht auf breiten Bildschirmen rechts vom Rand). Der
+  Fokus bleibt auf dem Tag, markiert ist die erste sichtbare Sendung der Zeile, die Ansage heisst «Programm von …».
+  Die Zeitachse nennt beim Tageswechsel das Datum.
+- **Gruppenwahl:** eine rollende Zeile statt umbrechender Chips. Gruppen und Tage sind je ein Tab-Halt (`ChoiceChips`
+  mit `roving`: ←, →, Pos1, Ende; ↑ und ↓ tun nichts). Eine andere Gruppe behält Tag, Zeit und geladene Fenster.
+  Über dem Live-Bild ändert die Wahl die Gruppe des Senderrings, wie in der Senderliste über dem Bild.
+- **Schliessen** (Escape, Rücktaste, `g`) geht immer im Verlauf zurück. Aus der Senderliste geöffnet, zeigt sie danach
+  die im Führer gewählte Gruppe und steht nur einmal im Verlauf; aus «Aufnahmen» geöffnet, geht es dorthin. Ohne
+  Verlauf (direkte Adresse) führt es zur Senderliste der Gruppe.
+- **Höhe:** Die Seite füllt den Bildschirm, nur das Raster rollt. Unter 640 px Höhe (Telefon quer) rollt die Seite,
+  damit dem Raster Zeilen bleiben; der Führer über dem Bild ebenso, sobald er nicht mehr passt.
+- **Viele Sender:** Sendungen werden nur noch für Zeilen in Bildschirmnähe und nur im angefragten Teil der Achse
+  gezeichnet. Die Zeilen selbst (Nummer, Name) stehen bei «Alle» weiter alle im Dokument, wie bisher.
+
+**Offen aus Teil B** (Entscheid nötig, nicht gebaut): (1) «Alle» mit rund 29 000 Sendern: Die Zeilen sind nicht
+virtualisiert, und jedes Fenster von `getLiveGuide` bringt die Sendungen aller Sender; beim Öffnen kommen jetzt zwei
+Fenster statt eines. Nicht gemessen (Messverbot). (2) Der Titel einer Sendung, die links ausserhalb des Bildes
+beginnt, war nicht sichtbar: in der Korrekturrunde unten behoben.
+
+Belege Teil B: vorher rot `LiveTvGuideDays.test.tsx` (10 von 11, etwa die breite Ansicht: Fenster `[0]` statt
+`[0, 1, 2]`), `LiveTvGuideGroups.test.tsx` gegen den alten Führer (7 von 15), `ChoiceChips.test.tsx` (4 von 10);
+danach grün. `vitest related` 278 von 279 Dateien grün; rot war eine Zeitangabe im Test selbst (zwei Antworten mit
+verschiedenen Millisekunden), nach der Korrektur `src/features/livetv` 383 von 383. `task web:check:fast`: ESLint,
+stylelint, Prettier und `tsc` grün, der Testteil brach am Speicher ab und lief darum einzeln. `task e2e:quick` für
+`tv`, `tv-channel`, `tv-guide-recordings`, `tv-recordings` und `tv-recordings-content`: 22 grün. Storybook für
+`ChoiceChips` und `Skeleton`: 10 grün, 3 neue Bilder, die alten unverändert.
+
+**Teil B, Korrekturrunde** (Commits `416409098` Bauteile, `d3ab04d55` Programmführer, `533762ced` Tests im Browser)
+nach den Prüfungen `.omc/handoffs/k32/pruefung-fuehrer-web-design.md` (D-1 bis D-12) und `pruefung-fuehrer-web-code.md` (M-1 bis
+M-4, L-1 bis L-8). Alle Nummern sind behoben:
+
+- **Zellen:** Titel, Zeit und Zeichen bleiben sichtbar, auch wenn die Sendung links ausserhalb beginnt. Die markierte
+  Zelle ist auch ohne Fokus zu sehen (hellerer Grund, neutraler Rand; Orange bleibt «Auswahl offen»). Hinter der
+  letzten Sendung eines Senders steht «Keine Programmdaten», wenn mindestens 15 Minuten fehlen; ↑ und ↓ behalten damit
+  den Tag. Lücken mitten im Programm bleiben wie bisher.
+- **Niedrige Bildschirme** (unter 640 px Höhe, Telefone unter 768 px Höhe): Beim Öffnen und nach einem Sprung stehen
+  die Tage oben und das Raster ganz darunter; Beschreibung und Legende kommen nach dem Raster. Über dem Bild bleibt der
+  Kopf mit «Schliessen» stehen. Was den Fokus bekommt, hält unter dem festen Kopf an (`adcdfcadc`). Ab 1024 px Breite steht die Legende rechts neben der Beschreibung.
+- **Ruhe:** Die Beschreibung hat eine feste Höhe, die Ecke oben links nennt den Tag am linken Rand, die Uhrzeiten und
+  der Ladegrund stehen auch über Tagen, die noch nicht geladen sind. Die Linie «Jetzt» läuft unter der Senderspalte
+  durch. Am Ende der Achse ist eine Stunde Platz. Unter dem Führer über dem Bild ist die Bedienung ausgeblendet.
+- **Leisten** (`ChoiceChips` mit `roving`): Der Rand läuft aus, wo weitere Chips folgen. Ein Buchstabe springt zum
+  nächsten Chip mit diesem Anfang; `g` bleibt «schliessen», Gruppen mit «G» erreicht man also nur mit den Pfeiltasten.
+  Eine Leiste ist auch in Firefox nur ein Tab-Halt.
+- **Laden:** Ein Fenster, das kommt oder geht, vergleicht die anderen nicht mehr neu. «Erneut versuchen» lädt nur, was
+  fehlschlug, und der Fokus bleibt im Führer. Reichen die Daten weiter oder weniger weit als vorher, folgen Raster und
+  Tagesleiste.
+
+Offen, Frage an Marco: eine Gruppenwahl mit Suche (nicht gebaut). Punkt (1) oben gilt weiter.
+
+Belege: gegen den alten Stand rot 10 von 18 in `LiveTvGuideDays.test.tsx`, dazu 4 in `ChoiceChips.test.tsx`, 2 in
+`guideAxis.test.ts` und 1 in `LiveTvChannelRecording.test.tsx`; in Firefox ohne `tabIndex` an Leiste und Führer rot. Danach
+`src/features/livetv` mit `ChoiceChips` 405 von 405, `vitest related` 3194 von 3194 (279 Dateien), ESLint, stylelint,
+Prettier, `tsc` und i18n ohne Fehler. `tv`, `tv-channel`, `tv-guide-recordings`, `tv-recordings` und
+`tv-recordings-content` im Browser: 45 grün (Chromium und Firefox). Storybook 10 grün; die zwei Bilder `Roving` sind
+neu, weil der Rand jetzt ausläuft.
+
+**Teil B, Schlussrunde** (Befunde der beiden Nachprüfungen, dieselben Berichte):
+
+- **C-1** (`203403838`): «Aufnehmen» und `r` auf einer Zelle «Keine Programmdaten» an einem späteren Tag nahmen sofort
+  auf. Jetzt bietet nur noch die leere Zelle mit der Zeit «jetzt» eine Aufnahme an; sonst bleibt «Schauen», und `r`
+  meldet «Keine Programmdaten». Das gilt auch über dem Live-Bild und für eine Lücke mitten im Programm. Ein Stand mit
+  der leeren Zelle hinter der letzten Sendung, aber ohne `203403838`, hat den Fehler noch.
+- **N-1** (`5ebff6a14`, `5a7ba98ad`): Auch bei Titeln, die so lang sind wie ihre Zelle, bleiben Anfang und Beginnzeit im
+  Bild. Reines CSS, beim Rollen wird nichts gerechnet. Wo der Titel dann an das Ende der Zelle stösst, läuft er aus.
+- **N-2** (`689186f36`): Auf einem Telefon hochkant ab 512 px Höhe stehen Gruppen, Tage und Raster beim Öffnen und nach
+  einem Sprung zusammen im Bild, auch über dem Live-Bild. Quer reicht der Platz nur für Tage und Raster.
+- **Meldung des Players** (`f1e909f2f`): Unter dem offenen Führer ist sie ausgeblendet und mit Tab nicht erreichbar.
+- **Leerraum von 96 px** im Bild `1440x900-7`: kein Fehler. Die Regel greift nur bei gewähltem Radiosender; der
+  Bildertest hatte das Kennzeichen von Hand gesetzt. Mit laufendem Sender endet das Raster über dem Mini-Player.
+
+Belege: C-1 vorher rot (`POST /live/recordings` mit `instant: true`), N-1, N-2 und die Meldung im Browser vorher rot.
+Danach `src/features/livetv` 394 von 394, `vitest related` 1816 von 1816 (123 Dateien), ESLint, stylelint, Prettier,
+`tsc` und i18n ohne Fehler, die fünf Fernseh-Specs 47 grün (Chromium und Firefox).
+
+**Teil B, letzte Runde** (N-3 der Gestaltungsprüfung, R-1 bis R-3 der Code-Prüfung):
+
+- **N-3 mit R-3** (`d9a8d8f91`): Eine Meldung nach «Aufnehmen» oder `r` steht jetzt auch bei offenem Führer über dem
+  Live-Bild, mittig unter seinem Kopf und samt dem Weg «Aufnahmen»; der Fokus bleibt auf der Zelle. Es ist dieselbe
+  Meldung wie im Player, sie wird einmal angesagt. Die Meldung des Players hinter dem Führer («Nochmals») bleibt
+  unsichtbar, aber für Vorleser ansagbar; nur ihre Knöpfe sind ausgeblendet.
+- **R-1** (`c45f93cef`): Auswahl und Dialog ohne Programmdaten sagen jetzt, dass die Aufnahme sofort beginnt (`de` und
+  `en`, gilt auch für Handy und Fernseher).
+- **R-2** (`0e18d3ad3`): Endet die Sendung, während der Dialog offen steht, wird nichts bestellt, auch keine Regel. Der
+  Dialog schliesst mit «Diese Sendung ist vorbei.».
+- **Dauer über dem Führer** (W-6): Eine Meldung mit Weg, also die zum Kontingent, bleibt dort bis zur nächsten Aktion:
+  andere Zelle, anderer Tag, andere Gruppe oder Schliessen des Führers. Umschalt+Tab zum Weg, die Zeit und neue Daten
+  nehmen sie nicht weg. Bei 390×664 und 844×390 verdeckt sie bis dahin Tage; ein Druck auf eine Zelle genügt.
+  Meldungen ohne Weg bleiben so lange wie bisher.
+- **Beginn unter dem offenen Dialog** (Fund der TV-Prüfung, dort `7b760f347`): Begann eine Sendung, während «Aufnahme
+  programmieren» offen stand, legte «Serie aufnehmen» nur die Regel an; die laufende Folge fehlte trotz
+  Erfolgsmeldung. «Nur diese Sendung» bekam vom Server 409 `programme_changed` und meldete zu Unrecht, die Sendung stehe
+  nicht mehr in den Programmdaten. Jetzt gilt dieselbe Regel wie auf TV und Handy (`5079c2421`): War die Sendung beim
+  Öffnen noch nicht dran, bestellt das Web sie zuerst mit ihrem Beginn. Erst wenn der Server mit 409 ablehnt und die Uhr
+  des Geräts sagt, dass sie läuft, wird ab sofort aufgenommen. Eine Uhr, die vorgeht, nimmt so nicht mehr die Sendung
+  davor auf. Bei einer Serie kommt zuerst die Regel, dann die begonnene Folge auf dieselbe Art. Ist die Sendung vorbei,
+  wird nichts bestellt; endet sie erst während der Bestellung, bleibt nur die Regel einer Serie, und die Meldung sagt es.
+  Belege: `recordAtChange.test.tsx`, zuerst neun, für die Regel der Apps elf Fälle vorher rot; danach
+  `src/features/livetv` 428 von 428, `tv-recordings` und `tv-guide-recordings` in Chromium und Firefox grün. Grenze: Geht
+  die Uhr des Geräts nach, legt eine Serie bis zu dieser Abweichung nach Beginn nur die Regel an.
+
+Belege: alle drei Punkte vorher rot. Danach `vitest related` 3198 von 3198 (279 Dateien, darin ganz
+`src/features/livetv`), ESLint, stylelint, Prettier, `tsc` und i18n ohne Fehler, die fünf Fernseh-Specs 47 grün
+(Chromium und Firefox), Android gezielt 62 von 62 (Handy 39, Fernseher 23).
+
+**Teil C: Android, gemeinsamer Kern und Handy** (21. Dezember 2026; Commits `e50e87262` leere Zelle und beendete
+Sendung, `3d603fe9f` Kern, `3ad93440f` Führer der Handy-App, `2d0bb4f43` Meldung über der Systemleiste, `264f2135c` Lint). Der Führer der
+TV-App folgt auf demselben Kern.
+
+- **Kern** (`android/core/player`): `LiveGuideAxis.kt` hat die Achse (`LiveGuideAxis.of` mit `dataUntil`, ohne den Wert
+  24 Stunden), Tage, Sprung (`jump`, auch über Tage von 23 und 25 Stunden), markierten Tag (`shownDay`), Fenster
+  (`LiveGuideWindows`), Zellen (`liveGuideCells` mit `LiveGuideCellKind`), Zeilen (`LiveGuideRows`, erst beim Lesen
+  gebaut und nie verglichen) und die Wörter der Tage (`LiveGuideDays`). `LiveGuideLoader` lädt die gewünschten Fenster
+  nacheinander, erst wenn das Rollen 150 ms ruht, bricht Unerwünschtes ab, fragt mit «Nochmals» nur nach
+  Fehlgeschlagenem und behält sechs Fenster (seit der Korrekturrunde vier).
+- **Handy:** Der Führer hatte keine Gruppenwahl und reichte 24 Stunden. Jetzt stehen Gruppen und Tage je in einer
+  rollenden Zeile über dem Raster, hochkant und quer zusammen mit ihm im Bild. Eine Gruppe aus dem Führer gilt auch für
+  die Senderliste. Sendernamen und Platzhalter stehen sofort; gezeichnet wird nur, was nahe am Bildschirm ist. Titel und
+  Kennzeichen bleiben im sichtbaren Teil der Zelle, die Beschreibung hat eine feste Höhe. Nach einem Sprung ist die
+  markierte Zelle neutral umrandet, nach einem Tipp orange. Auf niedrigen Bildschirmen (unter 600 dp für den Inhalt)
+  steht die Legende am Ende der Beschreibung.
+- **Fehler behoben:** Eine leere Zelle an einem späteren Zeitpunkt bot «Aufnehmen» und nahm sofort auf (C-1). Blieb der
+  Aufnahmedialog über das Ende der laufenden Sendung hinaus offen, nahm die Bestellung die nächste Sendung auf (R-2);
+  jetzt schliesst er mit «beendet». Meldungen stehen über dem offenen Führer; auf Vollbildseiten ragten sie in die
+  Systemleiste. Nach einer Bestellung liest der offene Führer seine Kennzeichen neu.
+- **TV, noch offen:** C-1 (`guideRecordKey` und `GuideChoiceMenu` in `LiveTvGuideChoice.kt`) und R-2 (`onRecord` in
+  `TvRecordings.kt`) stecken auch dort. Meldungen sind im TV sichtbar (`TvToastHost` liegt über allem).
+
+Belege Teil C: vorher rot 3 von 38 (C-1 und R-2) und der Test der Meldung (`the message ends at 880.0, the bar starts at
+867.0`), danach grün. `:app-mobile:testPlayDebugUnitTest` für Fernsehen, Aufnahmen und Navigation 314 von 314, darunter
+neu `LiveTvGuideDaysScreenTest` (Handy hochkant, quer und klein, Tablet, Schrift 200 %). Kern `LiveGuide*` 32 von 32,
+Führertests der TV-App 49 von 49, `app-tv` unverändert. `task android:check:fast BASE=750de5d82` Ausgang 0. Lint: zuerst
+rot mit zwei Fehlern aus früheren Commits des Zweigs (`Navigator.kt`, `LiveTvRecordings.kt`), mit `264f2135c` behoben;
+danach Handy und TV 0 Fehler. Nicht geprüft: auf einem Gerät oder Emulator.
+
+**Korrekturrunde zu Teil C** (21. Dezember 2026, nach Code- und Design-Prüfung; Commits `1f425988f` Kern, `1d2c2dbd3`
+Beschreibung, `38260c5c1` Raster und Leisten, `af06758a0` Meldung, `6748e4f06` Test):
+
+- **Kern:** Die Regeln aus dem ViewModel des Handys (Wahl, Schritt, Tag, Gruppe, Uhr, gewünschte Fenster) stehen als
+  reine Funktionen in `LiveGuideView`; Handy und TV rufen sie auf. Ein verworfenes Fenster wird nach dem Auffrischen
+  einmal gefragt, «Spätere Sendung» überspringt nichts, was noch lädt, während des Rollens lädt nichts, es bleiben vier Fenster.
+- **Beschreibung:** «Diesen Sender schauen» und «Aufnehmen» stehen fest unter dem Text und die Schritte zur Sendung davor und danach neben dem
+  Sendernamen, auch beim Laden und bei Schrift 200 %. «Aufnahme öffnen» steht am Platz von «Aufnehmen»; Beenden,
+  Absagen und Serienregel stehen im rollenden Text. Ein Sender ohne Daten nennt die gewählte Zeit.
+- **Raster und Leisten:** Gebaut werden nur die gezeichneten Zeilen. Schmale Reste zeigen Punkt und Kante ohne Titel,
+  kein Wort wird zerschnitten, die Linie «jetzt» liegt unter dem Text, der gewählte Tag steht frei vom Auslauf,
+  «Jetzt» ist eine Schaltfläche, derselbe Tag wird auch beim zweiten Tippen angesagt.
+- **Meldungen** (ganze Handy-App): Über Leiste und Mini-Player rechneten sie die Systemleiste doppelt und standen zu hoch.
+
+Belege: Tests je Punkt zuerst rot (L-3 und L-5 durch Gegenprobe), danach Handy (Fernsehen, Aufnahmen, Gerüst) 342 von 342, Kern `LiveGuide*` 47 von 47,
+Führertests der TV-App 49 von 49, Lint beider Apps 0 Fehler. `task android:check:fast BASE=0a76afd63`: erster Lauf rot mit
+einem von 456 Tests der TV-App (Name nicht festgehalten), Wiederholung ohne Änderung an App-Code grün. Offen: Quer
+verdeckt eine Meldung für einige Sekunden einen Teil der zwei Schaltflächen. Nicht geprüft: Gerät oder Emulator.
+
+**Schlussrunde zu Teil C** (21. Dezember 2026, nach der Nachprüfung; Commits `c6aa6582e` Kern, `a0cb3a5cd` Handy):
+
+- **Kern:** Wartet ein Schritt auf eine Sendung, die noch lädt, ist der Rückweg frei (K-1). `LiveGuideView` hat die Regel
+  für einen anderen Sender (`toRow`, `move` für Hoch, Runter und Seite, `number` für Ziffern; die Zeit bleibt, K-2) und
+  `canStep`.
+- **Handy:** Was nicht geladen hat, nennt seine Zeit statt «Wird geladen …», auch für TalkBack. Die Schritte zur Sendung
+  davor und danach sind nur aktiv, wo sie etwas ändern. Ein Pfeil im Auslauf der Beschreibung zeigt, dass mehr folgt.
+  Sendernamen im Raster wachsen höchstens auf das Anderthalbfache.
+
+Belege: K-1 und die vier Punkte des Handys zuerst rot, danach Handy (Fernsehen, Aufnahmen) 321 von 321, Kern
+`LiveGuide*` 52 von 52, Lint beider Apps 0 Fehler, `task android:check:fast BASE=08df48da5` im ersten Lauf Ausgang 0.
+Nicht geprüft: Gerät oder Emulator. Als Nächstes: Führer der TV-App auf demselben Kern.
+
+**Teil C: Führer der TV-App** (21. Dezember 2026; Commits `61c08adab` C-1 und R-2, `1e2343832` Kern, `361a61e06`
+Achse und Laden, `e92117e21` Gruppen und Tage, `bc54fd65e` Anzeige). Damit haben Web, Handy und Fernseher denselben
+Führer.
+
+- **Fehler behoben:** Die Aufnahmetaste und die Auswahl bestellen in einer leeren Zelle nur noch, wenn sie «jetzt»
+  enthält (C-1). Endet die Sendung unter der offenen Auswahl, schliesst sie mit «beendet» und bestellt nichts (R-2).
+- **Kern:** Steht die Zeit am Rand zwischen zwei Fenstern, die beide laden, ist der Rückweg frei. Das Handy ändert sich
+  sonst nicht. `LiveGuideTimes.viewport` und `otherDay` sind weg; `LiveGuideData` brauchen nur noch Tests des Handys.
+- **Reichweite:** bis `dataUntil`, höchstens 7 Tage, geladen nach dem, was im Bild steht. Eine gehaltene Taste löst
+  keine Flut von Anfragen aus. Die eigene Ladeseite ist weg: Sender und Platzhalter stehen sofort.
+- **Gruppen und Tage** stehen über dem Raster, auf der Seite und über dem laufenden Bild. Eine Gruppe gilt auch für die
+  Senderliste. Der Tag behält die Uhrzeit, «Jetzt» führt zurück; der Fokus bleibt nach der Wahl auf dem Knopf.
+- **Wege der Fernbedienung:** Vom ersten Sender hoch zu den Tagen, weiter zu den Gruppen und zu «Aufnahmen», runter
+  zurück; in eine Zeile kommt man auf ihrem gewählten Knopf. Gehaltenes Hoch oder Runter bleibt im Raster. Ziffern,
+  Kanal± und die Programmtaste wirken auch aus den Zeilen und führen ins Raster.
+- **Anzeige:** Titel stehen im sichtbaren Teil der Zelle, zu schmale Reste nur mit Kennzeichen, die Linie «jetzt» unter
+  dem Text, der Tag in der Ecke. Auf der hellen Fokuszelle sind die Kennzeichen dunkel, weil Gelb und Orange dort kaum
+  sichtbar waren. Die Beschreibung hat eine feste Höhe. Zeilen sind 40 statt 52 dp hoch, damit fünf Sender Platz haben.
+- **Fehlschlag:** Die Zelle nennt ihre Zeit statt «Wird geladen …». «Nochmals» steht unter dem Raster (Runter vom
+  letzten Sender) und in der Auswahl der Zelle.
+
+Belege: C-1 und R-2 vorher rot (3 von 15), der Rand der Fenster 1 von 17; drei Regeln der Leisten durch Gegenprobe rot.
+Danach alle Tests der TV-App 483 von 483, Kern `LiveGuide*` 52 von 52, `:app-tv:lintDebug` 0 Fehler,
+`task android:check:fast BASE=3e217fa6e` im ersten Lauf Ausgang 0. Bilder aus Robolectric (960×540 und 1280×720 dp,
+Schrift 130 %) angesehen. Nicht geprüft: Gerät oder Emulator.
+
+**Teil C, Korrekturrunde nach Code- und Design-Prüfung** (21. Dezember 2026; Commits `032fd5300` Taste OK,
+`7b760f347` Serie, `7ef5dc773` Verhalten, `406f2ad75` Anzeige):
+
+- **OK im Raster:** Kurzes OK wirkt beim Loslassen. Vorher landete das Loslassen auf «Schauen» in der Auswahl, die sich
+  gerade geöffnet hatte. OK halten und die Menütaste öffnen die Auswahl auf jeder Zelle, auch ohne Aufnahmeordner. Ihr
+  letzter Eintrag «Tag und Gruppe wählen» führt von weit unten zu den Tagen, Runter zurück zur selben Zelle. Auf einer
+  nicht geladenen Zelle öffnet auch kurzes OK ohne Aufnahmeordner die Auswahl, nach einem Fehlschlag mit «Nochmals».
+- **Serie:** Ob eine Sendung läuft, entscheidet die App beim Senden. Beginnt sie unter dem offenen Dialog, wird die
+  laufende Folge mit aufgenommen (TV und Handy; in der Schlussrunde unten geändert).
+- **Aufbau:** Ein Tastendruck im Führer baut nur noch den Führer neu, nicht die Seite oder das Bild darunter. Ein Test
+  zählt das, ohne Zeitmessung.
+- **Fokus:** Verschwindet der fokussierte Tag um Mitternacht oder eine Gruppe, geht der Fokus auf den gewählten Knopf.
+  «Aufnehmen» bleibt stehen, wenn die Sendung unter der Auswahl endet, und sagt dann «beendet». Die Auswahl einer
+  ladenden Zelle folgt der Antwort. Eine gehaltene Taste verlässt eine Leiste nur einmal, die Programmtaste schaltet
+  nur einmal.
+- **Anzeige:** Links steht nach jedem Schritt eine halbe Stunde (nur TV, der Kern ist unverändert). Eine Zeile, die nicht
+  ganz passt, läuft aus; am Ende der Liste beginnt oben eine ganze Zeile. Der Kopf nennt die Kennzeichen der Zelle. Die
+  Zeile unter dem Raster behält immer ihren Platz und sagt, was OK kurz und gehalten tut.
+
+Belege: Je Punkt zuerst rot, wo es Verhalten ist (Taste OK 10 von 12, Serie 2 am TV und 2 am Handy, Verhalten 12, Anzeige
+6). Danach alle Tests der TV-App 519 von 519, Handy `*livetv*` und `*recordings*` 323 von 323, Kern `LiveGuide*` 52 von 52,
+Lint beider Apps 0 Fehler, `task android:check:fast BASE=135872afc` im ersten Lauf Ausgang 0. Bilder aus Robolectric in 34 Zuständen angesehen, auch ohne
+Aufnahmeordner, Englisch und Schrift 130 %. Nicht geprüft: Gerät oder Emulator.
+
+**Teil C, Schlussrunde nach der Nachprüfung** (21. Dezember 2026; Commits `5079c2421` Bestellung, `77ee3c0c4` Fokus,
+`8422515e2` Text, `c5199b6f2` Tests):
+
+- **Beginn unter dem offenen Dialog** (TV und Handy, im gemeinsamen Kern): Ob eine Sendung begonnen hat, sagt der Server.
+  War sie beim Öffnen noch nicht dran, bestellt die App sie immer zuerst mit ihrem Beginn. Erst wenn der Server mit 409
+  `programme_changed` ablehnt und die Uhr des Geräts sagt, dass sie läuft, wird ab sofort aufgenommen. Vorher nahm ein
+  Gerät, dessen Uhr vorgeht, die Sendung davor auf. Bei einer Serie kommt zuerst die Regel, dann die Folge auf dieselbe
+  Art; hat die Regel sie schon geplant, antwortet der Server mit dieser Aufnahme, ohne eine zweite anzulegen (nur
+  gelesen: `byProgramme` in `server/internal/recording/recordings.go`). Endet die Sendung während der Bestellung, wird
+  nichts ab sofort aufgenommen und die Meldung sagt «Diese Sendung ist vorbei.»; eine Serienregel bleibt stehen. Im Web
+  gilt dasselbe.
+- **Fokus:** Scheitert das erste Laden unter der offenen Auswahl, bietet sie «Nochmals» an, und nach dem Schliessen hat
+  die Meldung den Fokus. Verschwindet die Gruppenzeile mit dem Fokus, geht er auf die Tage.
+- **Text:** Kopfzeile und Bildschirmleser sagen bei einer laufenden Aufnahme «Aufnahme läuft». In Zelle und Legende bleibt
+  «Läuft».
+- **Wackliger Test behoben:** Die Seitentests der TV-App fragten ihre Bilder beim erfundenen Server über das echte Netz
+  an (25 Testklassen). Jetzt scheitert dort jedes Bild sofort (`testing/NoImages.kt`).
+
+Belege: zuerst rot: Bestellung 6 am TV und 6 am Handy, Fokus 5, Text 1. Danach alle Tests der TV-App 530 von 530, Handy
+`*livetv*` und `*recordings*` 327 von 327, Kern `core:browse` 185 von 185, Lint beider Apps 0 Fehler,
+`task android:check:fast BASE=53d9f3caf` Ausgang 0. `withoutALogoTheBoxesOfTheSeriesShowTheSignOfTv` zehnmal nacheinander grün.
+Nicht geprüft: Gerät oder Emulator.
+
+Grenzen: Geht die Uhr des Geräts nach, legt eine Serie bis zu dieser Abweichung nach Beginn nur die Regel an. Das Bild für
+die Mediensteuerung (`AudioFeature`) lädt in Tests weiter über den Lader der App, also über das Netz.
+
+#### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
+
+Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
+`64207452a` (Repository), `54c2d9172` (ViewModels), `062d3a038` (Bilder und Symbol), `33a41692b` (Meldungen).
+
+- **Wiedergabe (L-1):** `LiveRecordingPlaybackServer` in `core:player` beantwortet Start, Fortschritt und Ende einer
+  Aufnahme als `PlaybackServer`, wie der Offline-Player; der `PlaybackController` bleibt unverändert. Pflicht zu
+  melden (Nachtrag W-1): Spätestens alle 30 s geht eine Meldung, beim Pausieren `paused` mit `playedMs` 0; ein 409
+  `progress_required` eines Segments ist kein Fehler: `ProgressRequiredPolicy` (Media3) meldet sofort und lädt nach
+  1,5 s, 3 s … wieder. 404 auf eine Meldung beendet die Wiedergabe, 403 `watch_limit_reached` ebenso. Eine wachsende
+  Aufnahme nimmt ihre Dauer vom Player. `LiveRecordingStarter` startet je Aufnahme einmal; ein neuer Titel startet
+  nichts neu (W-2). `Media3Engine` bekommt die Laderegel nur für Aufnahmen (neuer letzter Parameter, Vorgabe `null`).
+- **Daten:** `RecordingsRepository` (`MediaData.recordings`) mit Speicher, drei Ansichten mit Cursor, Suche, Art und
+  Serie, Einzelaufnahme, Regeln, Aufträgen (202 = `RecordingOrder.Hidden`), Beenden, Löschen und Korrektur;
+  `available()` ist ohne Fernsehrecht (404) und ohne Aufnahmeordner (`unset`) falsch (L-2). `CursorPageLoader` blättert
+  mit Cursor.
+- **ViewModels in `core:browse`:** `RecordingsViewModel`, `RecordingViewModel`, `RecordingSeriesViewModel`,
+  `RecordingActionsViewModel` (mit E-M11), `RecordingMatchViewModel`; Texte über `RecordingWords.kt`, auch die
+  Fehlercodes der Aufnahmen. Sichtbarkeit und Rechte entscheidet der Server (`canEdit`, 404).
+- **Meldungen (L-3):** `NotificationTarget.Recording`; beide Eingänge öffnen damit vorerst «Fernsehen». Die
+  Handy-App kennt `/tv/recordings` über `LiveTvFeature.link`; eine Push-Meldung dazu geht in den Kanal «Allgemein».
+- **Bilder und Symbol:** `ServerImages.recordingPosters`, `recordingBackdrops`, `recordingStills` und `liveLogo(channelId)`;
+  Symbol `SlouchcatIcon.Record`. Die Texte `liveTv.recordings.*` kommen an (262 Schlüssel in den erzeugten Ressourcen).
+
+Belege: `./gradlew :core:player:testDebugUnitTest` `BUILD SUCCESSFUL` (201 Tests, davon 15 neu:
+`LiveRecordingPlaybackTest` 13, `ProgressRequiredPolicyTest` 2); `:core:media:testDebugUnitTest` (44, davon 10 neu),
+`:core:browse:testDebugUnitTest` (149, davon 10 neu in `RecordingsViewModelTest`), `:core:design:testDebugUnitTest` (15)
+`BUILD SUCCESSFUL`; `:app-mobile:testPlayDebugUnitTest --tests '*RecordingsAddressTest' --tests '*PushAppTest' --tests
+'*NotificationsScreenTest'` und `:app-tv:testDebugUnitTest --tests '*NotificationsScreenTest'` grün; `task
+android:check:fast BASE=1de329e8f` Ausgang 0 (1602 JVM-Tests, 0 Fehler, 0 übersprungen). Kein bestehender Test ist
+geändert.
+
+#### Bau: Paket 7, Schritt A, Korrekturrunde
+
+Nach der Codeprüfung (`.omc/handoffs/k32/pruefung-7a-code.md`). Commits `9fd8d8993` (Player), `431cd3ad0`
+(ViewModels und Texte), `4dd09d182` (toter Zweig im Push-Kanal). Jeder Befund hat zuerst einen Test bekommen, der rot
+war, dann die Korrektur.
+
+- **W-1:** Ein Fehler des Players, den der Controller nicht selbst behebt (also alles ausser `Network` und `Busy` mit
+  `retrying`), beendet die Meldepflicht und die Sitzung genau einmal. `LiveRecordingStarter` gibt dazu den Zustand
+  des Controllers an den Server (`follow`); der Controller bleibt unverändert. Ein späteres `stop` derselben
+  Sitzung schickt nichts mehr, «Erneut versuchen» startet eine neue Sitzung.
+- **W-2:** `ProgressRequiredPolicy` liest den Code aus dem Körper der Antwort. Nur `progress_required` wartet auf eine
+  Meldung; ein anderes 409 behält die Regel von Media3 und meldet seinen Code in `refusal`. Ein 409 ohne lesbaren
+  Code (leer, kein JSON) zählt als Meldepflicht, weil der Server ein Segment ohne Meldung so ablehnt; ein
+  Irrtum kostet nur die verzögerten Versuche, bis Media3 aufgibt.
+- **W-3:** `recordingErrorRes` kennt `too_many_attempts`, `provider_not_configured`, `tmdb_key_invalid` und
+  `tmdb_unreachable`.
+- **Hinweise 1 bis 3:** Als letzte Meldung zählt nur eine, die der Server angenommen hat; eine gescheiterte geht beim
+  nächsten Blick (5 s) wieder. Fortsetzen und Spulen melden sofort, wenn die letzte Meldung älter als 30 s ist; die
+  Pause meldet die Stelle, an der der Player steht. Prüfung, Nummer und Aufruf liegen in einem Abschnitt.
+- **Hinweis 4:** Ein 404 auf eine Meldung setzt `ended` sofort auf `RecordingSessionEnd.Gone`, auch in der Pause. Es
+  nennt keinen Administrator mehr (`stoppedBy` leer), der Player zeigt beim nächsten Blick «anderswo beendet».
+- **Hinweis 6:** `recordingRead(growing, availableMs)` übernimmt eine neue Lesung der Aufnahme in `playback`.
+- **Hinweise 9, 11 bis 13:** Der tote Zweig in `PushNotifier.kt` ist weg. Ein unbekannter Zustand oder eine unbekannte
+  Art hat keinen Text (`null`) statt des Textes eines anderen. Eine gescheiterte Seite von «Läuft gerade» macht eine
+  Serie nicht mehr zu «nicht da» (`runningRead`). Eine ältere Lesung, die spät antwortet, überschreibt keine neuere.
+- **Bleiben:** die Hinweise 5, 7, 8, 10 und 14.
+
+Belege: `./gradlew :core:player:testDebugUnitTest` vor der Korrektur `11 tests completed, 7 failed` (die neuen
+Tests), danach `BUILD SUCCESSFUL` (211 Tests, davon `LiveRecordingDutyTest` 8 und `ProgressRequiredPolicyTest` 4);
+`:core:browse:testDebugUnitTest` vor der Korrektur `4 tests completed, 4 failed`, danach 153 Tests grün; `task
+android:check:fast BASE=8c1c55a79` Ausgang 0 (neu gelaufen: app-mobile 681, app-tv 297, browse 153, design 15,
+offline 48, player 211; 0 Fehler, 0 übersprungen). Kein vorhandener Test ist geändert;
+`ProgressRequiredPolicyTest` hat zwei Tests dazubekommen.
+
+#### Bau: Paket 7, Schritt B (Handy)
+
+**Schritt 0: Reste im Kern** (aus `.omc/handoffs/k32/pruefung-7a-nachpruefung.md`). Commits `e389b976b` (Player) und
+`2b827ee3d` (ViewModels). Jeder Rest hat zuerst einen Test bekommen, der rot war, dann die Korrektur.
+
+- **N-1:** Ein 409 mit einem anderen Code als `progress_required` (`recording_not_playable`) lädt nicht mehr nach:
+  `ProgressRequiredPolicy` gibt `C.TIME_UNSET` zurück, der Player scheitert sofort, der Code steht in
+  `server.refusal`. Die Seite wertet `refusal` vor dem `PlayerError` aus (kommt mit B5).
+- **N-2:** Die Sofortmeldung beim Fortsetzen nach langer Stille geht höchstens einmal je `CHECK_MS` (5 s).
+- **N-3:** `SignedOut` und `AppTooOld` auf eine Meldung beenden die Meldepflicht (ohne `end`, das ginge auch nicht
+  mehr); ein anderes 403 versucht es erst nach `KEEP_ALIVE_MS` (30 s) wieder.
+- **N-4 bis N-6:** `isProgressRequired` ist weg; die Annahme «einfädig auf Main» steht an `follow`; ein Start ohne
+  `LiveRecordingStarter` schreibt eine Warnung ins Log.
+- **N-7:** `RecordingSeriesViewModel` nummeriert seine Lesungen; eine ältere, späte Antwort ändert nichts.
+- **Hinweis 13, zweiter Teil:** Eine zu kurze Suche wird zum Zustand `RecordingsUiState.tooShort` (die Seite sagt es,
+  Tippen löscht ihn); das Feld nimmt höchstens 100 Zeichen.
+- **Testlücken geschlossen:** `RecordingRefusalTest` (Strecke `engineLoading` → `segmentRefused` → `refusal`),
+  `LiveRecordingRemnantsTest` (Ende von beiden Seiten zugleich, Start, der beim Fehler noch läuft, zweites `open`,
+  Spulen beim Spielen, N-2, N-3), `RecordingsRemnantsTest` (N-7, Grenze 10 Seiten, Hinweis 13). Die Fälschungen
+  `FakeRecordingCalls.startDelayMs` und `FakeRecordings.listQueue` sind dazugekommen.
+- **Geänderte Zeile in einem vorhandenen Test:** `ProgressRequiredPolicyTest.onlyProgressRequiredWaitsForAReport`
+  erwartete für `recording_not_playable` die Wartezeit von Media3; nach dem Entscheid des Koordinators zu N-1 (samt
+  `C.TIME_UNSET`) erwartet sie jetzt `C.TIME_UNSET`. Die übrigen Zeilen des Tests sind unverändert.
+
+Belege: vor der Korrektur `9 tests completed, 5 failed` (player) und Kompilierfehler `tooShort` (browse); danach
+`./gradlew :core:player:testDebugUnitTest :core:browse:testDebugUnitTest` `BUILD SUCCESSFUL` (player 220 Tests,
+browse 157 Tests, 0 Fehler, 0 übersprungen).
+
+**Schritt B1, erster Teil: Fernsehen ohne Live-Bild und Leiste** (Commits `ce4668f91` Baustein, `d5f0e800b` Seite).
+
+- **Baustein Leiste (F-1 a):** Die private `BottomBar` der Shell ist jetzt `TabBar(items: List<TabBarItem>)` in
+  `shell/NavBars.kt`, dazu `TabColumn` in den Zeilen der Seitenspalte für ab 700 dp. Die Shell zeichnet ihre Ziele
+  damit wie bisher.
+- **E-M2:** `LiveTvViewModel.load()` und `onForeground()` starten keinen Sender mehr; der zuletzt gesehene Sender ist
+  in der Liste mit «Zuletzt gesehen» (`liveTv.lastWatched`) markiert und in Sicht. Erst das Antippen einer Zeile
+  startet ihn und zeigt das Bild über der Liste (E-M14). Der Ton von Radio und Hörbuch endet erst beim ersten
+  gestarteten Sender (`stopSound` als Parameter des ViewModels, nicht mehr beim Anlegen). Zurück und «Zurück» im
+  Rahmen schliessen zuerst das Bild (`closePicture`, die Anfrage endet), das nächste Zurück verlässt das Fernsehen.
+  Die Systemleisten blendet nur ein Bild im Querformat aus.
+- **Leiste des Fernsehens:** unten «Fernsehen» und «Programm» (öffnet den Programmführer), ab 700 dp als Seitenspalte
+  (E-M12). **«Aufnahmen» fehlt noch:** Das Ziel kommt mit der Seite aus B3 (ohne Route wäre es ein Knopf ohne
+  Wirkung).
+- **Neue Texte** (`de`, `en`): `liveTv.lastWatched`, `liveTv.areas`, `liveTv.programme`. Die übrigen 21 Sprachen
+  fehlen wie bei allen Texten der Aufnahmen (`task i18n:check`: 452 fehlend je Sprache, 0 Fehler in `de`).
+- **Geänderte vorhandene Tests (20.2, Entscheid E-M2):** In `LiveTvViewModelTest` tippen
+  `theRequestNamesTheDecodersOfThePhone`, `theBackgroundEndsTheRequestAndGivesTheDecodersBack`,
+  `aFinalRefusalIsNotAskedAgainOnTheReturn`, `busySlotsNameTheRunningChannelsAndAMessageWithRetryStartsAgainOnTheReturn`,
+  `aChannelTheServerMarksUnplayableIsNeverAskedFor`, `pauseResumeAndLiveReachThePlayer`,
+  `theBackgroundEndsThePauseAndTheReturnPlaysLive` und `theBackgroundHoldsTheReloadUntilTheReturn` zuerst einen Sender
+  an (`vm.play(3)`), weil das Öffnen nichts mehr startet; sonst prüfen sie dasselbe.
+  `leavingBeforeTheListAnswersStartsNothingUntilTheReturn` prüft zusätzlich, dass auch die Rückkehr zur Liste nichts
+  öffnet. `aRememberedChannelStartsAndTheChosenGroupIsTheRing` heisst jetzt
+  `aRememberedChannelIsMarkedAndTheChosenGroupIsTheRing` und prüft die Markierung ohne Start. In `LiveTvFeatureTest`
+  heisst `theEntryOpensTheFirstChannelAndBackLeaves` jetzt `theEntryOpensTheListAndATapTheChannelAndBackLeaves`
+  (Liste ohne Anfrage, Antippen, Zurück schliesst das Bild, Zurück verlässt), `theOverlayBackLeavesOnAPhone` heisst
+  `theOverlayBackClosesThePictureOnAPhone`, und `theBackgroundEndsTheRequestAndTheReturnStartsAgain` tippt zuerst den
+  Sender an. `LiveTvScreenTest` und `LiveTvListScreenTest` sind unverändert.
+- **Neue Tests:** `LiveTvListPageScreenTest` (Liste allein an zwei Breiten und mit 200 % Schrift, jedes Bedienelement
+  beschriftet und 48 dp, Markierung, Leiste, kein Bild; Bild über der Liste mit Leiste), `LiveTvWithoutPictureTest`
+  (Öffnen ohne Empfang und ohne Ende des Tons, Ton endet einmal beim ersten Sender, Zurück vom Bild beendet die
+  Anfrage und die Rückkehr öffnet keine).
+
+Belege: `./gradlew :app-mobile:testPlayDebugUnitTest --tests '*livetv*' --tests '*shell*' --tests '*RegistryTest'`
+`BUILD SUCCESSFUL`; vor der Anpassung der Bestandstests `130 tests completed, 13 failed` (die am Start beim Öffnen
+hingen); `task web:check:fast BASE=66677075c` Ausgang 0 (`i18n: 22 language files, no errors`); `task
+android:check:fast BASE=66677075c` Ausgang 0 (app-mobile 690, app-tv 297, browse 157, player 220 Tests; 0 Fehler,
+0 übersprungen).
+
+**Zweiter Teil (21. Dezember 2026): Bausteine, Befunde der Prüfung, B1 Rest, B3, B2.** Fünf Commits:
+
+- `f28352c99` Bausteine a, b, e, g (vor dem B1-Rest gebaut, weil er Speicherkarte und Ersatzkarte braucht):
+  `media/CountTabs.kt` (Reiter mit Zahl, auch für «Meine Wünsche»), `common/StorageCard.kt` und `common/Sizes.kt`
+  (Speicherkarte und Grössen, auch für «Downloads»), `MediaCard` mit `note` und `image`,
+  `recordings/RecordingFallback.kt` (Ersatzkarte, E-M8), `recordings/ActionSheet.kt` (Aktionsblatt).
+- `06b44cc18` Befunde der Prüfung des ersten Teils: W-1 (`closePicture()` gibt die Decoder mit `background()`
+  zurück), W-2 (`LiveTvUi.shownChannel` nur bei Bild; «Zuletzt gesehen» erscheint wieder), H-1 (Sprung zum
+  gemerkten Sender nur einmal je Gruppe), H-2 (Reihenfolge `reading` vor `init`), H-5 (`TabBar`, `TabColumn`,
+  `TabBarItem` intern), H-6 (gedrosseltes Spulen nimmt die Stelle mit). Je Fehler ein Test, rot vor der Korrektur.
+- `79290e0fe` B1 Rest: Kurzzeile über der Senderliste (`RecordingsSummary`), Aufnahmebereich als weitere Einträge
+  derselben Liste (`recordingsArea`: Speicher, «Läuft gerade», die nächsten zwei geplanten mit «…», zwei
+  Serienregeln, die drei letzten Aufnahmen), Knopf «Aufnehmen» nach dem Stern (`RecordButton`; ohne Marke das Blatt
+  «Aufnehmen», bei laufender Aufnahme mit `canEdit` «Beenden» nach Rückfrage, sonst «Aufnahme öffnen»), Blatt
+  «Aufnehmen» (`RecordSheet`: Sofort- oder Planaufnahme, «Nur diese Sendung», «Serie aufnehmen», ohne
+  Programmdaten die Länge, Warnung beim Kontingent). Ohne Aufnahmeordner oder Fernsehrecht bleibt die Seite wie
+  bisher (E-M9). Neue Leiste `LiveTvBarFrame` mit drittem Ziel «Aufnahmen»; dazu H-3 (Ränder der breiten Leiste),
+  H-4 (Gruppe ohne eigenen Halt) und H-10 (englisch «Programme»). Neue Texte `liveTv.recordings.area.summary*`
+  in `de` und `en`, `liveTv.areas` entfällt.
+- `93eedf65c` B3: Seite «Aufnahmen» (`RecordingsRoute(tab)`, `RecordingsScreen`): Speicher, vier Reiter mit den
+  Zahlen des Servers, Filter und Suche von «Fertig» (zu kurz: Hinweis), Karten mit Ersatzkarte, laufende Karten,
+  geplante Zeilen, Serienregeln; «Beenden», «Löschen» und «Serienregel löschen» je mit Rückfrage und nur bei
+  `canEdit`; Blättern, Laden, leer, Fehler. `Navigator.swap` ersetzt die Seiten des Fernsehbereichs, die Ziele
+  stapeln sich nicht, Zurück verlässt das Fernsehen; «Programm» von der Seite öffnet `LiveTvGuideRoute`.
+- `bce8c23f6` B2: Marken im Programmführer (Zeichen und Wort), im Beschrieb nach «Diesen Sender schauen» je nach
+  Lage «Aufnehmen», «Aufnahme absagen» oder «Aufnahme beenden» (nur mit `canEdit` der Marke), «Aufnahme öffnen»,
+  «Serienregel öffnen»; vorbei: nichts; ohne Aufnahmeordner wie bisher.
+
+Belege: `task android:check:fast BASE=2339098e0` Ausgang 0; `task web:check:fast BASE=2339098e0` Ausgang 0
+(`i18n: 22 language files, no errors`); `./gradlew :app-mobile:testPlayDebugUnitTest --tests '*livetv*' --tests
+'*recordings*' --tests '*shell*' --tests '*navigation*' --tests '*Wishes*' --tests '*Downloads*' --tests '*SizesTest'
+--tests '*Audio*'` 262 Tests, 0 Fehler. `task i18n:check` (streng) meldet in den 22 übrigen Sprachen je 454 fehlende
+Texte der Aufnahmen; `de`, `de-DE` und `en` ohne Fehler.
+
+**Dritter Teil (21. Dezember 2026): Bausteine c, d, f, B4, B5, B6, Fassung.**
+
+- `825bb5e49` Bausteine c, d, f: Kopfbild, Titelbild, Titel und Faktenzeile der Detailseite stehen in
+  `media/DetailParts.kt` (`DetailHero`, `DetailCover`, `DetailTitle`, `DetailFacts`, `factText`, `DetailSizes`), die
+  Folgenzeile in `media/EpisodeLine.kt` (`EpisodeLine`), `SlouchcatSheet` hat `fullHeight` (Handy: ganze Höhe, ab
+  700 dp der Dialog in der Höhe des Fensters weniger 48 dp; der Inhalt rollt und weicht der Tastatur). Die Titelseite
+  zeichnet sich gleich wie vorher; neu nur zwei Tests in `ComponentsTest` (Blatt in voller Höhe, schmal und breit).
+  Beleg: `./gradlew :core:design:testDebugUnitTest --tests '*ComponentsTest' :app-mobile:testPlayDebugUnitTest
+  --tests '*item*' --tests '*ItemScreen*' --tests '*Detail*' --tests '*person*' --tests '*audio*'` Ausgang 0
+  (design 13, app-mobile 81 Tests, 0 Fehler).
+- `25cecfdc2` `Navigator.swap` (Hinweis aus der Prüfung des zweiten Teils): Ein Ziel der Leiste ersetzt nur die
+  Seiten oben auf dem Stapel, also die Detailseiten (`pages`) und die Seite des Fernsehens darunter; liegt dort
+  schon die Seite des Ziels (Aufnahmen unter den Details), zeigt sie sich wieder. Eine fremde Seite dazwischen
+  (Eingang) bleibt. Test `shell/SwapTest` (4 Fälle).
+- `8ad436df0`, `e2fab0d38` B4: `RecordingRoute(id)` (`recordings/RecordingDetail.kt`, `RecordingScreen`) und
+  `RecordingSeriesRoute(key)` (`recordings/RecordingSeriesScreen.kt`) stehen im Rahmen des Fernsehens mit
+  «Aufnahmen» gewählt (`LiveTvFeature.PAGES`, ganzer Bildschirm, nicht in `AREA`); Zurück über dem Bild. Details:
+  Bild des Treffers, sonst die Ersatzkarte (E-M8), Art und Zustand, Titel, Folge, «Jahr · Sender · Dauer · Grösse ·
+  Originalqualität» (keine Altersfreigabe, E-M10), Herkunft der Angaben, Hinweise, Knöpfe nach `canEdit` und Zustand
+  (Löschen und Beenden nach der Frage, Planung entfernen ohne), Beschreibung, «Aufnahmeinformationen». Serie: Kopf
+  ohne Löschen (E-M6), «Abspielen: E03», Regel, Staffeln mit `EpisodeLine`, «…» je Folge mit Abspielen, Zuordnung
+  korrigieren und Löschen nur für diese Folge. «Metadaten korrigieren» (`recordings/MatchSheet.kt`) als Blatt in
+  voller Höhe; erste Suche mit dem Titel, der jetzige Treffer oder «Programmdaten behalten» vorgewählt (wie das
+  Web). Geöffnet werden die Seiten von den Karten in «Aufnahmen» und im Bereich des Fernsehens (eine Gruppe einer
+  Serie öffnet die Serie, `recordingRoute`), von Regeln mit `seriesKey` und von «Aufnahme öffnen» in Liste und
+  Programmführer (über die Kennung der Markierung). Neu in core: `recordingPlayTarget`,
+  `RecordingActionsViewModel.onDelete`. Abspielen kommt mit B5 (`play = null`). Beleg: `./gradlew
+  :core:browse:testDebugUnitTest --tests '*Recording*' :app-mobile:testPlayDebugUnitTest --tests '*recordings*'
+  --tests '*livetv*' --tests '*RouteAvailability*' --tests '*shell*'` (browse 22, app-mobile 219 Tests; zwei
+  Fehler in neuen Tests behoben, danach `*RecordingScreenTest` 14 und `*SwapTest` 4 Tests, Ausgang 0).
+- `64392e929` B5, Live-Bild: «Aufnehmen» hochkant als runder Knopf am Ende der oberen Zeile, quer als Werkzeug
+  neben «Programmführer» (`RecordAction`), mit derselben Frage wie der Knopf der Zeile (`LiveTvRecordings.onRecord`:
+  Blatt `RecordSheet` wie es ist, «Aufnahme beenden» nach der Frage bei `canEdit`, sonst «Aufnahme öffnen» der
+  Details); «● Aufnahme» (`RecordingLiveMark`) neben «LIVE» oder dem Rückstand.
+- `cb3b53282` B5, Wiedergabe: `RecordingPlayerRoute(id, fromStart)` in `PlayerFeature` mit
+  `RecordingPlayerViewModel` (`player/RecordingPlayer.kt`): eigener `LiveRecordingPlaybackServer` im
+  `viewModelScope`, `SystemClock.elapsedRealtime`, eigene `Media3Engine(recording = server.engineLoading())`, Start
+  nur über `LiveRecordingStarter.open` aus `LaunchedEffect(recordingId, Titel da)`; die Aufnahme wird gelesen
+  (`RecordingViewModel`) und während sie läuft alle 30 s neu, jedes Lesen geht an `server.recordingRead`. Nach dem Ende
+  startet «Abspielen» mit `controller.retry()`. `PlayerScreen` hat den neuen, freien Parameter `recording:
+  RecordingChrome?` (Vorgabe `null`): «Laufende Aufnahme» mit Ende, Satz und «Zum aufgezeichneten Ende», keine
+  Tempowahl während sie wächst, Ton/Untertitel/Qualität nur mit Auswahl; Fehlerbild in der Reihenfolge Ablehnung
+  (`server.refusal`, nur mit `error`), `server.ended` (auch in der Pause), dann der `PlayerError`. Abspielen in den
+  Details, der Serie, den Folgen und «Von Beginn ansehen» der laufenden Karten (`RecordingEvents.play`) öffnen ihn.
+  `PlaybackController`, `PlaybackServer`, `OfflinePlaybackServer` und `Media3Engine` sind unverändert (`git diff
+  b2e217572 -- android/core/player` leer); ohne `recording` zeichnet `PlayerScreen` wie vorher. Beleg: `./gradlew
+  :app-mobile:testPlayDebugUnitTest --tests '*player*' --tests '*livetv*' --tests '*recordings*' --tests '*offline*'
+  --tests '*audio*'` 288 Tests, zwei Fehler im neuen Bildtest (Prüfhelfer für rollende Seiten passt nicht zur Liste),
+  behoben; danach `*LiveTvRecordingsScreenTest` 20 Tests, Ausgang 0.
+- `a04594a6d` B6: `tv/recordings` (Adresse der Push-Meldungen, ohne Kennung der Aufnahme, K32-S-08) öffnet
+  `RecordingsRoute()` unter «Start», `tv` weiter «Fernsehen»; ein Eintrag des Eingangs zu einer Aufnahme
+  (`NotificationTarget.Recording`) öffnet ihre Details über dem Eingang, Titel «Aufnahme fehlgeschlagen» oder
+  «Aufnahme unvollständig», Zusammenhang «Fernsehaufnahme» (ohne Nachlesen der Aufnahme je Eintrag, anders als das
+  Web); `ChannelSettingsScreen` nennt `recording_failed` und `recording_incomplete` mit eigenem Text statt
+  `wish_review`. Push zu Aufnahmen bleibt im Kanal «Allgemein». Geänderte Zeile in einem bestehenden Test:
+  `RecordingsAddressTest` erwartet für `/tv/recordings` jetzt `RecordingsRoute()` (Ziel aus dem Auftrag B6). Neu
+  `notifications/RecordingFromInboxTest` (Eingang › Aufnahme › Leiste «Aufnahmen» › Zurück führt zum Eingang).
+  Beleg: `*notifications*`, `*push*`, `*RecordingsAddressTest`, `*shell*`, `*LiveTvRecordingsFeatureTest` 68 Tests,
+  ein Fehler im neuen Test (Treffer über die Beschreibung der Zeile), danach `*RecordingFromInboxTest` Ausgang 0.
+- `2d0f4f167` Fassung der Handy-App 1.0.6 (versionCode 7), nach dem bisherigen Muster 1.0.x.
+- Schluss: `task android:check:fast BASE=b2e217572` Ausgang 0 (app-mobile 784, app-tv 297, core:browse 161,
+  core:design 17 Tests, 0 Fehler, 0 übersprungen).
+
+**Noch offen in Paket 7, Schritt B:** nichts aus dem Auftrag. Bildschirmfotos der Handy-App fehlen (kein Emulator
+in diesem Auftrag); die Prüfung durch `design-reviewer` und `design-qa` steht aus.
+
+#### Bau: Paket 7, Schritt B (Handy), Korrekturrunde
+
+Ab `5f936e8a0`, nur lokal. Befunde aus `pruefung-7b-teil3-code.md`, `pruefung-7b-teil2-code.md`,
+`pruefung-7b-qa.md` und `pruefung-7b-design.md` (alle unter `.omc/handoffs/k32/`). Jeder Fehler bekam zuerst
+einen Test; wo die Korrektur vor dem Test stand, ist der rote Lauf durch Zurücksetzen der Korrektur nachgeholt.
+
+**Block A (Teil 3, Code):**
+
+- `290a5ca27` Kern (`core:browse`, erbt die TV-App): eine Aufnahme bleibt bei einem vorübergehenden Fehler
+  des Neulesens stehen (W-2); die Korrektur sucht erst ab zwei Zeichen, behält den Fehlercode der Suche und
+  speichert bei abgelehnter Folge die Serie allein (W-3); «Jetzt aufnehmen» mit einer Länge, die der Server
+  ablehnt, versucht es ohne Länge (H-d). Rot: 5 von 5 neuen Tests; grün: `core:browse` 166 Tests, 0 Fehler.
+- `74241c6ec` Abspielen einer Aufnahme: Fehler des ersten Lesens mit «Erneut versuchen» (W-1), Neulesen nur im
+  Vordergrund (H-1), «Ans Ende» nicht nahe am Ende und mit der Länge der Aufnahme (H-3), Seite nach dem
+  Prozesstod setzt beim Server-Stand fort (H-2), gelöschte Aufnahme hält an (H-4). Rot: 5 von 14; grün mit
+  `PlayerScreenTest` und `PlayerBackTest` (Bibliothek unverändert) 48 Tests, 0 Fehler.
+- `3002a9ca5` Korrektur-Blatt: Fehler der Suche benannt, Suche erst ab zwei Zeichen. Rot 1 von 6, grün 15.
+- `6bbe02d98` Zeile und Programmführer wie im Web: nur laufende oder wartende Markierung zählt, «Wartend» in
+  der Zeile, Absagen nach der Frage, Meldung nach dem Beenden benannt, «Serienregel öffnen», Lücke ohne
+  Sendung nimmt ab jetzt auf (W-A, W-B, W-C, H-c).
+- `e54308ba0` Blätter, Serie, Seiten: Blatt ohne Sendung, Seriensatz nur mit `canEdit`, Sätze über Formate
+  (`format.sentences`, `format.dayTime`), Staffel in «Abspielen», «gelöscht» nach der letzten Folge, «Alle
+  Folgen der Serie» kehrt zurück, Meldung «Planung entfernen» bei einer Regel, View-Modelle des
+  Korrektur-Blatts je Aufnahme, Seite «nicht da» ohne Leiste (H-5 bis H-9, H-12, H-14, H-k).
+  Rot (Korrektur zurückgesetzt): `LiveTvRecordingsRoundTest` 3 von 3; `notThereShowsNoBar` rot vor der
+  Korrektur.
+- `6fe047e85` unbekannte Benachrichtigungsart heisst «Weiteres Ereignis» (H-13).
+- `c9e3dc537` «● Aufnahme» im Bild nur mit Aufnahmen (H-15). Rot ohne Korrektur 1 von 2.
+- `5ecdf1cdb` `ProgressBar` nach `media` (H-11), Kopfabstand der Serie lesbar (H-10).
+- `305b7797a` neue Namen `internal` (H-19), `SwapTest` Seite › Seite und `navigateOrReturn` (H-18).
+- Belege: `--tests '*livetv*' '*recordings*' '*notifications*' '*player*'` 285 Tests, 0 Fehler;
+  `*SwapTest` `*item*` `*audio*` dazu, 0 Fehler; `task web:check:fast` «i18n: 22 language files, no errors».
+
+**Block B (Teil 2, Code):**
+
+- Commits `7efcad77b` bis `820df2575`: Speicherbalken der Downloads wirft bei vollem Gerät nicht mehr (H-m; rot
+  `IllegalArgumentException`, grün); «Läuft gerade» mit «Alle», Fehler eines Blocks nur einmal (H-j; rot, grün);
+  Reiter: Linie unter dem gewählten Reiter und Rollen nur der Reiterzeile (H-e und Design B1; rot «Actual width
+  is 0.0.dp» und «expected:<1500> but was:<0>», grün); Prüfhelfer der Lazy-Listen lässt nichts mehr ungeprüft
+  durch (H-f; `ScrollChecksTest` rot mit dem alten Helfer, grün; keine bestehende Seite scheitert); Raster
+  «Fertig» je Zeile ein Lazy-Eintrag (H-l; rot, grün); gemeinsamer `recordingsHost` für Bereich und Seite, nur
+  `LiveTvScreen` blendet ohne Aufnahmen aus (H-h); Programmführer als Ziel «Programm» mit eigener Leiste und
+  einem Zurück hinaus (H-b; rot «Selected = 'true'», grün); Testlücken Kontingent, alle Längen, halbe Serie
+  (H-g); Prozent über das Zahlformat, Importe sortiert (H-n).
+- Block C (QA A1, A2, A3, A5) geht in Teil 2 auf (Design W7, B2, W1, W3); A6 bleibt.
+
+**Teil 2 (Design-Prüfung), erster Teil:**
+
+- B1 Linie unter dem gewählten Reiter (mit H-e, siehe oben; trifft auch «Meine Wünsche»).
+- `09b48d3d8` B2: `Badge` (Kern, beide Apps) und `TagMark` dürfen zweizeilig werden, Zustandswort der
+  Folgenzeile auf eigener Zeile (`EpisodeLine.label`, die Bibliothek gibt keines). Rot vor der Korrektur 2 von 2,
+  grün; `app-tv` 297 und `core:design` 17 Tests unverändert grün. Robolectric misst Text etwa ein Pixel je
+  Buchstabe; der Test prüft darum Zeilenzahl und verfügbare Breite, nicht das Abschneiden selbst.
+- W7: Kurzzeile ab Schriftgrösse über 130 % gestapelt (`summaryStacked`; Test der Schwelle, ohne roten Lauf,
+  weil die Funktion neu ist).
+- `23fe4f841` H10: «Aufnahme läuft» in der Senderzeile und im Listenfeld über dem Bild nur mit Aufnahmen
+  (rot, grün).
+- **Noch offen aus Teil 2:** B3, W1 bis W6, H1 bis H9, H11, H12 (nur bestätigen). Übergabe an den nächsten
+  Bauer.
+- Schluss: `task android:check:fast BASE=5f936e8a0` Ausgang 0 (app-mobile 824, app-tv 297, core:browse 166,
+  core:design 17 Tests, 0 Fehler, 0 übersprungen).
+
+**Teil 2 (Design-Prüfung), zweiter Teil, und Befunde der Nachprüfung** (`pruefung-7b-korr-code.md`, N-1 bis N-7
+ausser N-4), ab `17e62835f`, nur lokal:
+
+- `7727632a6` B3, W1, W2, N-1 (Programmführer): markierte Zelle mit Kante 3 dp in der Farbe des ersten
+  Kennzeichens («Läuft» `danger`, «Geplant» `warn`, «Serie» `tx2`), Fuss mit Punkt und Wort für bis zu zwei
+  Kennzeichen wie Web-`marksOf`; unter 80 dp oder ohne Platz für die dritte Zeile nur Punkt und Kante, das Wort
+  steht in der Ansage; Ring oben rechts entfällt. Legende mit Satz über dem Raster und Knopf «Aufnahmen» im Kopf,
+  beides nur mit Aufnahmen. Die Tafel rollt als eine Spalte: Titel und Zeit zuerst, dann Früher, Später,
+  «Diesen Sender schauen», darunter die Aufnahme-Knöpfe (öffnen bzw. aufnehmen `Secondary`, absagen bzw.
+  beenden `Danger`, Serienregel `Ghost`) mit Satz (`cancelHelp` bzw. `cancelRuleHelp`), die Beschreibung zuletzt.
+  Als Ziel «Programm» polstert der Führer nur oben und seitlich. «Serienregel öffnen» kommt mit und ohne eigene
+  Markierung (Bedingung geprüft).
+- `30e7781a9` W3: `NotificationsViewModel` (Kern) liest mit einem `RecordingsRepository` die Aufnahme jedes
+  geladenen Eintrags mit `recordingId` einmal (`RecordingLookup.Found`, bei 404 `Gone`; ein Fehler lässt den
+  festen Text). Der Eingang zeigt «Titel · Sender», Grund und fehlende Minuten, «nicht mehr da», eine Kachel
+  mit Symbol; die ganze Zeile öffnet mit `onClickLabel`.
+- `f7b152953` W5: ab 700 dp Senderliste und Aufnahmebereich nebeneinander, ohne Kurzzeile.
+- `cf4733596` W6: Folgenzeile gestapelt ab 150 % Schrift oder unter 160 dp neben dem Standbild; bei 100 % und
+  üblicher Breite (ab 360 dp) unverändert.
+- `732594f53` W4: Logo der Ersatzkarte unter dem Zustandswort (Platz für zwei Zeilen des Worts).
+- `ae1e31d93` H1 («Zuletzt gesehen» neutral), H2 (✕ am Knopf der Zeile beim Beenden), H3 (Reiter 4 dp,
+  Verlauf am Rand mit weiteren Reitern), N-3 (gewählter Reiter mit Seitenrand in Sicht).
+- `1df528c08` H4 (Zustand der Regel unter dem Titel, Zeile `choice.ruleHelp`), H5 («60 Min.»), H6 (⚠ bei
+  «Fehlgeschlagen» in den Einzelheiten), H7 (Ersatzkarte der Folge mit Folgencode und -titel), H11 («Aufnahme
+  beenden» als Gefahr).
+- `f8fa9c894` H8 (Wiedergabe der laufenden Aufnahme: «aufgezeichnet bis … · geplant bis …», neuer Text
+  `liveTv.recordings.player.recordedUntil` in `de` und `en`, Länge statt «−0:00»), H9 («Suche löschen»),
+  N-5 (Sprung ans Ende mit `GROWTH_EDGE_MS` Abstand), N-7 (`format.sentences`).
+- `3f8c2612d` N-6 (Wörter der Meldung «beendet» nur von dieser Meldung verbraucht), Test zu N-1 mit 48 px
+  Navigationsleiste (rot mit der alten Polsterung: 48 px Lücke).
+- `959704b92` N-2: Prüfhelfer der Lazy-Listen rollt nie über den Anfang des ersten unten abgeschnittenen
+  Elements, prüft seitlich abgeschnittene Elemente auch ausserhalb der Liste; die Lücke der `LazyRow` steht im
+  Helfer. Keine Seite scheitert am strengeren Helfer.
+- H12 bestätigt: «Alle Folgen der Serie» erscheint in der App nur mit `seriesKey` (`RecordingPages.kt`); das
+  Bild der QA gab dem Test die Verknüpfung fest mit. H13 und N-4 bleiben (Entscheid Koordinator).
+- **Geänderte Zeile in einem vorhandenen Test:** `LiveTvRecordingsScreenTest.checkPage` erwartet die Kurzzeile
+  nur unter 700 dp (`assertEquals(!wide(), …)`), weil W5 sie breit entfernt.
+- Robolectric zeigt keine Farben und keine Art eines Knopfs in der Semantik: H1, H6, H11 sind über benannte
+  Werte (`LAST_WATCHED_TONE`, `detailStateIcon`, `DETAIL_STOP_KIND`) geprüft, H2 und N-6 über reine Funktionen.
+- Belege: `--tests '*livetv*' '*recordings*'` 251 Tests, `*player*` dazu 112, `:app-mobile:testPlayDebugUnitTest`
+  ganz 860 Tests, je 0 Fehler; `task web:check:fast BASE=17e62835f` Ausgang 0 («i18n: 22 language files, no
+  errors», je Sprache 457 fehlend); `task android:check:fast BASE=17e62835f` Ausgang 0 (core:browse 169,
+  app-tv 297, core:offline 48, core:design 17 Tests, 0 Fehler, 0 übersprungen; app-mobile aus dem Lauf davor
+  auf gleichem Stand).
+- **Für die TV-App (7c):** `NotificationsViewModel(…, recordings: RecordingsRepository? = null)` und
+  `NotificationsUiState.recordings: Map<String, RecordingLookup>` (`Found`, `Gone`); die TV-App übergibt bisher
+  nichts und bleibt wie sie ist. `marksOf`, `guideMarkWords`, `toEndMs` mit `GROWTH_EDGE_MS` und
+  `stopWordsAfter` liegen in `app-mobile` und sind dort nachzubauen.
+
+**Schlussrunde nach den Nachprüfungen** (`pruefung-7b-design-2.md` K-1, K-2; `pruefung-7b-korr2-code.md` M-1,
+M-2, H-a, H-b, H-d, H-e, H-g, H-h, H-j), ab `1d0dd31f3`, nur lokal. Jeder Fehler mit Test, rot durch
+vorübergehendes Zurücksetzen der Korrektur im selben Stand, danach grün. Neue Prüfungen von Textbreiten und
+Farben laufen mit nativer Grafik (`@GraphicsMode(NATIVE)`, wie in der TV-App), weil Robolectric sonst Text etwa ein
+Pixel je Buchstabe misst.
+
+- `cf8508bda` K-1: zwei Spalten in «Fernsehen» ab 700 dp **Inhaltsbreite** (`BoxWithConstraints`, `areaBesideList`),
+  also neben der Seitenspalte von 236 dp erst ab 936 dp Fenster; bei 840 dp der Handy-Aufbau mit Kurzzeile. Rot:
+  `at840TheAreaStaysInTheList`, `withRecordings840`.
+- `63c887f90` K-2: Etikett auf der Karte ab 150 % Schrift ohne Symbol (`tagMarkIcon`); es durfte schon die ganze
+  Bildbreite abzüglich 6 dp je Seite nutzen. Rot: «Abgeschlossen» bei 412 dp und 200 % auf zwei Zeilen. Bei 100 %
+  unverändert, auch die Bibliothek.
+- `52bf551e4` M-1: Wörter der Kennzeichen nur, wenn alle in die Zelle passen (`guideMarksFit`, Breiten einmal je
+  Raster mit `rememberTextMeasurer` gemessen), sonst Punkt bzw. Raute und Kante, das Wort bleibt in der Ansage.
+  Rot: 30-Minuten-Folge mit zwei Kennzeichen bei 200 % (de und en) zeigte die Wörter. H-a: die Legende sagt
+  Überschrift, die drei Wörter und den Satz als eine Ansage (wie die TV-App). H-b: `clip` nur an Zellen mit
+  Kennzeichen, eine Zelle ohne Kennzeichen zeichnet den Titel in einer `Box` ohne `Column` (rot: Ebene an «Vorher»).
+  H-j: ohne Aufnahme-Knopf keine leere `FlowRow` (rot: 16 statt 8 px Abstand). Neu: «Diesen Sender schauen» ist
+  bei 200 % auf einem kurzen Handy durch Rollen erreichbar und spielt (ohne roten Lauf, das Verhalten bestand).
+- `2e1843bef` M-2: «aufgezeichnet bis» rechnet ab `startedAt`, ohne Beginn ab `windowStart` (`recordedUntil`).
+  Rot: Beginn 3 Minuten nach dem Fenster ergab 3 Minuten zu früh.
+- `7929abeca` H-h (Kern, erbt die TV-App): ein Eintrag gilt erst als gefragt, wenn gefragt wird; `refresh()` fragt
+  die schon gezeigten Einträge nach, auch wenn die Liste unverändert zurückkommt (sie löst dann kein neues
+  Sammeln aus). Rot: ohne Server nie nachgefragt.
+- `2f973b7ab` H-e: `ToneUseTest` prüft die gezeichneten Pixel: «Zuletzt gesehen» in `tx2` ohne Akzent und ohne
+  `ok`, «Aufnahme beenden» in `danger` (rot mit Akzent bzw. `Secondary` an der Aufrufstelle). H-g: KDoc der
+  Testschlüssel steht wieder über `RecordingDetailKeys`.
+- H-d bleibt: Die Texte der Ersatzkarte sind absichtlich stumm (`clearAndSetSemantics`, Muster der App); ohne den
+  Schlüssel `FallbackTitle` sieht kein Test den gezeichneten Titel. `hideFromAccessibility` würde das Muster ändern
+  und beim Zusammenfassen der Zeile ungewiss vorlesen; eine reine Funktion prüfte nur `episodeName`, nicht den Aufruf.
+- **Geänderte Zeilen in vorhandenen Tests:** `LiveTvRecordingsScreenTest.wide()` rechnet die Inhaltsbreite (Fenster
+  minus 236 dp ab 700 dp Fenster, K-1); `LiveTvGuideRecordingsTest.theLegendAndTheRecordingsButton` erwartet die
+  ganze Ansage statt nur der Überschrift (H-a; die alte Erwartung hielt den Fehler fest). Die alten Prüfungen von
+  `LAST_WATCHED_TONE` und `DETAIL_STOP_KIND` bleiben neben den neuen.
+- Belege (im Käfig, nacheinander): rot vor den Korrekturen 12 von 71 bzw. 1 von 4 (Kern); grün
+  `:app-mobile` mit `--tests '*livetv*' '*recordings*' '*player*' '*media*'` 347 Tests, 0 Fehler; `:core:browse:testDebugUnitTest`
+  170 Tests, 0 Fehler; `task android:check:fast BASE=1d0dd31f3` Ausgang 0 (app-mobile 881, app-tv 324,
+  core:browse 170 Tests, 0 Fehler, 0 übersprungen).
+- Bleiben (Entscheid Koordinator): H-c, H-f, H-i, H-k, die rollende Tafel, «4 ungelesen» im Eingang.
+
+### Bau: Paket 7, Schritt C (TV)
+
+Konzept 32, Paket 7, Schritt C: die Aufnahmen in der Android-TV-App (`android/app-tv`), nur lokal auf
+`claude/aufnahmen`. Dieser Lauf baut C1 bis C3 mit den Bausteinen und den Menüs aus C5, die C1 bis C3 öffnen.
+
+**C1 Fernsehen (E-M2, E-M16 bis E-M18):**
+
+- Zwei Routen: `LiveTvRoute` ist die Seite «Fernsehen» im Rahmen der Leiste (`LiveTvPage.kt`),
+  `LiveTvPictureRoute` das Livebild ohne Leiste. Beide teilen das `LiveTvViewModel` und das
+  Programmführer-Modell am Eintrag der Seite (`TvNavigator.entry`). Ein Empfang startet nur bei offenem Bild
+  (`openPicture`, `closePicture`, `onForeground`); das Schliessen des Bilds beendet die Anfrage, der Player
+  bleibt bis zum Verlassen der Seite. Die Seite startet beim zuletzt gesehenen Sender («Zuletzt gesehen»),
+  zurück aus dem Bild auf der Zeile des Senders, der lief.
+- Senderzeile: OK öffnet das Bild; Rechts führt zum Stern, dann zu «Aufnehmen» (rund, `IconAction`), dann in den
+  Aufnahmebereich; Menütaste oder OK lang öffnen das Menü der Zeile («Schauen», Stern, «Aufnehmen» oder
+  «Aufnahme beenden»/«Aufnahme absagen» in Gefahrfarbe nach Rückfrage, «Programmführer»), eine Zeile sagt es.
+  Programmführer-Taste, Ziffern und Sender ± wie in der Liste über dem Bild. Die Liste über dem Bild bleibt
+  unverändert (Rechts = Programmführer, OK lang = Stern).
+- Aufnahmebereich rechts (`RecordingsArea.kt`): Speicher, «Läuft gerade», «Geplant» (wartende zuerst, zwei),
+  «Serienaufnahmen» (zwei), «Zuletzt aufgenommen» (drei), je mit leerem Satz oder «Erneut versuchen». Jede Kachel
+  öffnet ihr Menü (laufend, geplant, Regel, fertig) mit Beenden, Planung entfernen, Regel löschen, Löschen.
+  «Alle Aufnahmen» erscheint erst, wenn die Seite «Aufnahmen» (C2) eingetragen ist.
+- Ohne Aufnahmeordner oder ohne Recht: kein Knopf, kein Bereich, eine Spalte. Ohne Fernsehrecht: kein Eintrag.
+- Bausteine: `TvRecordings`/`rememberTvRecordings` (Modelle je Sitzungsepoche, Meldungen als Toast, Menüs und
+  Rückfragen), `RecordingTexts.kt`, `RecordingStorage.kt`, `RecordingTiles.kt` (Kachel, Karte über `TvCard`,
+  Ersatzkarte), `RecordingMenus.kt`, `BadgeTone.Bad`, `TvMenuItem(danger = …)`.
+- Neue Texte in `de` und `en`: `tv.liveTv.menuHint`, `tv.liveTv.menu`, `tv.liveTv.recentEmptyBody`.
+- **Angepasste vorhandene Tests:** die Helfer `openTv` in `LiveTvScreenTest`, `LiveTvListScreenTest`,
+  `LiveTvGuideScreenTest` öffnen die Seite und drücken OK auf der Startzeile; die drei Klassen laufen ohne
+  Aufnahmeordner. `theEntrySitsBeforeTheRadioAndPlaysTheFirstChannel`,
+  `aFullPauseStoreSaysSoAndAfterItsKeptPartTheChannelIsLiveAgain` und
+  `everyControlOfTheListIsReachableAndLabelledAndBackLeadsOut` erwarten nach dem Bild die Seite mit beendeter
+  Anfrage (`stop`, `background`), nach einem weiteren Zurück den freigegebenen Player.
+  `noChannelSaysSo`, `aDisturbedStartOffersRetryAndRetryPlays` (OK auf der Zeile nach «Nochmals»),
+  `aProfileWithoutTheRightGetsItsMessageWithoutRetry` prüfen die Meldung auf der Seite, die Erreichbarkeit im
+  Bereich der Seite. `whileTheListLoadsTheHintComesAfterASecondAndBackLeaves` hält die Uhr beim Druck auf OK an
+  und zählt die Sekunde ab dort. `LiveTvViewModelTest`: `vm()` öffnet das Bild. `RegistryTest.theRailIsAsInTheMockup`
+  erwartet `LiveTvPictureRoute` im Vollbild.
+- Neue Tests: `LiveTvPageTest` (8), `LiveTvViewModelTest.onlyTheOpenPicturePlaysAndClosingItEndsTheRequest`,
+  `aLineChosenAfterTheBackgroundPlaysOnTheReturn`.
+
+**C2 Aufnahmen (E-M15, L-2):**
+
+- Leisteneintrag «Aufnahmen» direkt nach «Fernsehen» (`LiveTvFeature.RECORDINGS`, Reihenfolge 999; «Fernsehen»
+  rückt auf 998, das Radio bleibt 1000), nur mit Fernsehrecht und Aufnahmen: eine Frage nach dem Speicher je
+  Sitzungsepoche im Overlay der Funktion. Ohne Fernsehrecht wird nicht gefragt.
+- Seite `RecordingsRoute` (`RecordingsPage.kt`) im Rahmen der Leiste: Kopf mit Anzahl, Speicher mit Hinweisen
+  (fast voll, Kontingent erreicht, Ordner nicht verfügbar), dann die Reihen «Läuft gerade», «Geplant» (wartende
+  zuerst), «Serienregeln» und «Fertig» mit den Chips «Alle», «Filme», «Serien», «Sendungen»; keine Reiter, keine
+  Suche (E-M22). Leere Reihen fallen weg, «Fertig» steht immer mit seinem Satz. Zustände: lädt, Fehler mit
+  «Erneut versuchen» (Fokus darauf, danach auf «Alle»), Reihe nicht geladen mit «Erneut versuchen», ohne Recht
+  oder Ordner ein Satz. Karten mit Bild über `TvCard`, sonst die Ersatzkarte; Regeln als Ersatzkarte. Jede Karte
+  öffnet ihr Menü; eine gelöschte oder beendete Karte gibt den Fokus an die Nachbarin (`neighbourOf`, aus
+  `WishesScreen.kt` nach `ui/TvOverlays.kt` gezogen, generisch). Das Ende einer Reihe holt die nächste Seite.
+- Neue Texte in `de` und `en`: `tv.liveTv.recordingsOff`, `tv.liveTv.recordingsFailed`.
+- Neue Tests: `RecordingsPageTest` (11). Kein vorhandener Test geändert.
+
+**C3 Programmführer (14.4, E-M9, E-M19):**
+
+- Mit Aufnahmen öffnet OK auf einer Zelle die Auswahl als Seitenmenü (`LiveTvGuideChoice.kt`): «Schauen» zuerst
+  mit dem Fokus; «Aufnehmen» für eine Sendung ohne Kennzeichen, die nicht vorbei ist (ohne Programmdaten mit
+  Dauer); «Aufnahme beenden» (nach Rückfrage) oder «Aufnahme absagen» (ohne Rückfrage, Meldung «Planung
+  entfernt» bzw. der Text der Serienregel) nur mit `canEdit` und in Gefahrfarbe; «Serienregel öffnen». Nach
+  jedem Menü hat das Raster den Fokus wieder (`GuideRecordings.focusTick`). Die Taste Aufnahme öffnet
+  «Aufnehmen» oder sagt «Diese Sendung ist vorbei.» / «… wird schon aufgenommen.» / «… ist schon geplant.».
+- Knopf «Aufnahmen» oben rechts, erreichbar mit Hoch aus der ersten Zeile, Runter zurück ins Raster; die übrigen
+  Pfeile bleiben auf ihm. Er öffnet die Seite «Aufnahmen».
+- Kennzeichen je Zelle (höchstens zwei): farbiger Rand, Punkt (läuft, gefüllt), Ring (geplant, wartend), Raute
+  (Serie); die Wörter nur, wenn die Zelle für alle Wörter neben etwas Titel Platz hat (gemessen mit
+  `rememberTextMeasurer`), sonst nur Formen und Rand. Die Ansage der Zelle nennt die Wörter immer. Zellen ohne
+  Kennzeichen bekommen keine eigene Ebene. Legende unter dem Raster mit den drei Wörtern und dem Hinweis, als
+  eine Ansage für TalkBack.
+- Nach einer Bestellung oder Absage liest der Programmführer das Geladene neu (`LiveTvGuideViewModel.refresh`),
+  der Cursor bleibt.
+- Ohne Aufnahmeordner oder Recht: der Programmführer wie bisher, OK schaut (`LiveTvGuideScreenTest` unverändert).
+- Neue Tests: `LiveTvGuideRecordingsTest` (6, darunter die 30-Minuten-Folge mit zwei Kennzeichen).
+
+**Belege (Stufe 1):** `task android:check:fast BASE=eb8e28ce4` Ausgang 0 (app-tv 324, app-mobile 860, core:browse
+169 Tests, 0 Fehler, 0 übersprungen); `:app-tv:lintDebug` Ausgang 0 («0 errors, 7 warnings», alle sieben in
+unveränderten Dateien); `task web:check:fast` Ausgang 0 («i18n: 22 language files, no errors»).
+
+**Offen für den nächsten Lauf:** C4 (Einzelheiten: «Aufnahme öffnen» wird bis dahin nicht angeboten), C6
+(Wiedergabe: fertige Karten öffnen bis dahin nur ihr Menü), C7, der Rest von C5, die Meldungen
+(`NotificationTarget.Recording` führt noch zu `LiveTvRoute`, die Seite «Fernsehen») und die App-Version.
+Vorschlag für Masse statt Vielfacher vorhandener Tokens: Gruppe `tv.size.recordings` (Logo der Kachel, Breite
+des Bereichs, Schlüsselbreite der Fakten, Grösse der Kennzeichen); ohne Ja keine Tokens gebaut.
+
+#### Zweiter Lauf (21. Dezember 2026): Korrekturen nach der Prüfung von 7c
+
+Zwei lokale Commits auf `claude/aufnahmen`, nichts gepusht:
+
+- `9dbd6c6d7` (H-11): Die reinen Regeln beider Apps liegen in `core:browse`
+  (`recordings/RecordingRules.kt`: `recordingTitle`, `rowMark`, `stopOutcome`, `stopWordsAfter`, `stoppedText`,
+  `ruleState`, `recordingNoteRes`, `GuideMark`, `marksOf`), Test `RecordingRulesTest`. Die Handy-App ruft sie
+  von dort auf, ihre Tests sind ohne geänderte Erwartung grün (nur Importe verschoben). Damit faltet auch der
+  Programmführer des Fernsehers «wartet» in «geplant» wie Web und Handy (H-5). Die neuen Namen der TV-App sind
+  `internal`.
+- `6f6b7be3b`: W-1 bis W-4, H-1 bis H-4, H-6 bis H-10, H-12, H-14. Zurück auf «Fernsehen» liest der Bereich
+  und die Kennzeichen neu; OK gehalten auf einer Zeile öffnet das Menü, ohne dass das Loslassen «Schauen»
+  wählt (das tat es vorher: der neue Test zeigte, dass das Menü sofort schaute); Info öffnet den
+  Programmführer; eine Wahl bei offenem Bild zählt nicht; der Platz für die Wörter der Kennzeichen zählt Rand
+  und alle Abstände (`guideMarkWordsFit`); die Taste Aufnehmen nennt zuerst das Kennzeichen; das Neuladen des
+  Programmführers ersetzt das Fenster ganz und lädt das Stück voraus danach; «Aufnahmen» aus dem
+  Programmführer über der Seite schliesst ihn; «Erneut versuchen» einer Reihe liest nur diese Liste
+  (`RecordingsViewModel.retry(tab)`); ein Speicherstand ohne Antwort zeigt den Bereich mit Hinweis
+  (`tv.liveTv.recordingsFailed`, in de-DE mit ß) und «Erneut versuchen»; Ansagen im Listenformat der Sprache
+  (`format_listSeparator`); der Zustand der Ersatzkarte als Badge mit Ton und Zeichen.
+- Neue Tests: `LiveTvPageRoundTest` (8, darunter die zweite Breite), `LiveTvGuideRulesTest` (2),
+  `LiveTvTextsTest` (2), `RecordingsRowRetryTest` (core), je ein neuer Test in `LiveTvViewModelTest`,
+  `LiveTvGuideViewModelTest`, `LiveTvGuideRecordingsTest` (zweite Breite), vier in `RecordingsPageTest`
+  (Reihe neu laden, Nachladen am Reihenende, zweite Breite, Japanisch). Ergänzt: `LiveTvScreenTest`
+  (begrenzte Schleife, Eintrag «Aufnahmen» in `theRailGivesAPlaceOfALibraryToTheEntry`).
+
+**Belege (Stufe 1):** `task android:check:fast BASE=5eba08b02` Ausgang 0; `:app-tv:testDebugUnitTest
+:core:browse:testDebugUnitTest` (app-tv 343, core:browse 175 Tests, 0 Fehler, 0 übersprungen);
+`:app-mobile:testPlayDebugUnitTest` 881 Tests, 0 Fehler; `:app-tv:lintDebug` «0 errors, 7 warnings» (alle in
+unveränderten Dateien); `task web:check:fast` «i18n: 22 language files, no errors». Gegenprobe mit dem alten
+Stand der Hauptdateien: 9 der 13 neuen Verhaltenstests rot.
+
+**Offen:** C4, Rest von C5, C6, C7, Meldungen und App-Version: in diesem Lauf nicht begonnen.
+
+#### Dritter Lauf (21. Dezember 2026): C4 und die Korrekturen der zweiten Prüfung
+
+Lokale Commits auf `claude/aufnahmen`, nichts gepusht.
+
+- `49429299f` (B-1, A-3): Ein Menü, das durch gehaltenes OK aufgeht, schluckt nur noch die Wiederholungen
+  und das Loslassen dieses OK; ein frisches OK wählt. Die Regel sitzt zentral in `TrappedPanel`
+  (`LocalOpenedByHeldOk`), jedes Menü mit langem OK bekommt sie. Eine gescheiterte Suche einer Aufnahme
+  aus einer Meldung wird beim nächsten Neuladen wieder gefragt.
+- `9e538f646`: Die Wörter einer Folge (`recordingMediaRes`, `recordingSeason`, `recordingEpisode`,
+  `recordingEpisodeTitle`, `episodeDigits`) wandern aus der Handy-App nach `RecordingRules.kt` in
+  `core:browse`; die Tests der Handy-App laufen unverändert grün.
+- `7835a4110` (C4): die Seite einer Aufnahme (`RecordingDetailScreen`) und die Seite einer Serie
+  (`RecordingSeriesScreen`), eingehängt über `recordingPages` in «Fernsehen», in der Leiste unter
+  «Aufnahmen». OK auf einer fertigen Karte öffnet ihre Seite, auf einer Serienkarte oder einer Serienregel
+  die Serie; Menütaste oder gehaltenes OK öffnen das Menü, dort steht «Aufnahme öffnen» (bei einer Regel
+  «Alle Folgen der Serie») zuoberst. Jede Aktion eines Menüs ist auf der Seite ein Knopf (E-M21):
+  «Löschen» und «Aufnahme beenden» nach der Frage, «Planung entfernen» ohne; ohne `canEdit` der Satz
+  «gehört einem anderen Profil» und der Fokus auf «Aufnahmeinformationen». 404 heisst «nicht da» mit
+  «Zu den Aufnahmen». Die Folgen der Serie: OK öffnet die Folge, das Menü gilt nur für diese Folge
+  (E-M6). «Aufnahme öffnen» gibt es nun auch in der Zeile der Senderliste (Knopf und Menü) und in der
+  Auswahl des Programmführers, auch ohne `canEdit`. Zurück auf einer Liste liest sie neu (W-1).
+  «Abspielen» und «Zuordnung korrigieren» erscheinen erst mit C6 und C7 (kein Knopf ohne Ziel).
+
+- `f1469c3c1` (B-2): «Erneut versuchen» eines Blocks im Bereich wartet, bis der Block gelesen wird oder
+  sich sein Zustand ändert; der alte Fehler im ersten Bild danach beendet das Warten nicht mehr, der
+  Fokus geht auf den ersten Eintrag. Dabei aufgefallen: Die Fokusprüfungen der Aufnahme-Tests lasen nur,
+  ob `Focused` vorhanden ist (das trägt jedes fokussierbare Element); sie lesen jetzt den Wert.
+- `a4423ef2a` (C6, erste Hälfte, E-M20): In der Senderliste über dem Bild steht im Kopf ein Knopf, der
+  für den laufenden Sender aufnimmt, eine eigene Aufnahme beendet oder absagt oder die eines anderen
+  Profils öffnet; für sein Menü tritt die Liste zur Seite wie für «Tonspur». Die Aufnahmetaste im Bild
+  nimmt auf oder sagt, warum nicht; «● Aufnahme» steht neben «LIVE». Das Tastenmodell der Liste bleibt
+  (Rechts = Programmführer, langes OK = Stern, OK = schauen), Test `LiveTvPictureRecordingsTest`.
+- `682d21276` (C6, zweite Hälfte): die Wiedergabe einer Aufnahme nach dem Muster der Handy-App
+  (`RecordingPlayerViewModel`, eigener Server und eigene Engine, Start einmal über den Starter,
+  `SavedStateHandle`, Neulesen alle 30 s nur im Vordergrund, 404 pausiert, Reihenfolge Ablehnung, Ende
+  der Sitzung, gescheiterte erste Lesung mit «Erneut versuchen», dann der Fehler des Players). Der Player
+  der Bibliothek bekommt nur den nullbaren Zusatz `recording`. «Abspielen» auf der Seite und im Menü,
+  OK auf einer laufenden Kachel spielt. `toEndMs` und `recordedUntil` liegen jetzt im Kern, die
+  Handy-App reicht weiter.
+
+**Offen nach dem dritten Lauf:** C7 (Korrektur der Metadaten als eigene Seite; bis dahin zeigt die TV-App
+keinen Knopf «Zuordnung korrigieren»), Meldungen (`NotificationsFeature.kt` öffnet die Aufnahme, Eingang
+über `RecordingLookup`), App-Fassung `1000003`/`1.0.2`, `:app-tv:lintDebug`.
+
+**Bewusst angepasste Bestandstests:** `RecordingsPageTest.aDeletedCardHandsTheFocusToItsNeighbour`
+öffnet das Menü jetzt mit der Menütaste (OK öffnet die Seite) und geht von «Aufnahme öffnen» eine Zeile
+hinunter zu «Löschen»; `LiveTvGuideRulesTest` baut `TvRecordings` mit dem neuen `show`-Parameter.
+
+#### Vierter Lauf (21. Dezember 2026): C7, Meldungen, Korrekturen der Prüfung von C4 bis C6, App-Fassung
+
+Lokale Commits auf `claude/aufnahmen` über `738c2ee88`, nichts gepusht.
+
+- `5195c971f` (C7, E-M6, E-M7): «Metadaten korrigieren» als eigene Seite (`RecordingMatchScreen`,
+  `RecordingMatchRoute`). Eingabe wie die Suche des Fernsehers (eigene Tasten, Gerätetastatur, Sprache),
+  die erste Suche läuft mit dem Titel, «Suchen» ist unter zwei Zeichen gesperrt (`canSearch`), Fehler über
+  `recordingErrorRes`. Treffer ohne Bilder, vorgewählt der zugeordnete Treffer oder «Programmdaten
+  behalten»; nach dem Speichern zurück auf die Herkunft, die neu liest. Angeboten nur mit `canEdit` auf
+  der Seite einer Aufnahme, im Menü und auf der Seite einer Folge.
+- `5732c921d` (W-1): Eine Aufnahme beendet das Radio; Play/Pause wirkt nur noch auf die Aufnahme.
+- `954ee087e` (H-1, H-8): «● Aufnahme» im Bild nur mit Aufnahmen; Tests für Ziffern, Sendertasten, Info
+  und den Weg nach oben in der Liste über dem Bild.
+- `c37fd588e` (H-2, H-3, H-8): Hinter einem Problem der Aufnahme wirkt nur Stopp; nach «Zum
+  aufgezeichneten Ende» hat die Leiste den Fokus. Dazu die Tests «404 beim Abspielen pausiert und sagt
+  es» und «nach dem Prozesstod nicht bei 0» (`RecordingPlayerRestoreTest`) und `RecordingProblemTest`.
+- `1e4322997` (H-4): Nach «Aufnahme beenden» oder «Planung entfernen» bleibt der Fokus auf der Seite
+  (erster Knopf), weil der Startfokus dem Zustand folgt.
+- `5362252b0` (H-5 bis H-7): Die Löschfrage im Menü einer Liste sagt bei einer Folge, dass die übrigen
+  bleiben (`deleteBody`); der Knopf im Kopf der Liste über dem Bild trägt dasselbe Zeichen wie der der
+  Zeile (`recordIcon`); «Aufnahme öffnen» aus dem Programmführer über dem Bild schliesst den Führer.
+- `9bb821a55` (H-11): Importe statt voller Namen, `nextEpisode` nur noch einmal gefragt.
+- `3d400549b` (Meldungen, Konzept 32, 15): Ein Eintrag über eine Aufnahme öffnet deren Seite (weg oder
+  nicht mehr sichtbar: «nicht mehr da»), einer ohne Aufnahme die Seite «Aufnahmen»; ohne Fernsehrecht
+  keines von beiden. Der Eingang liest die Aufnahme jedes Eintrags einmal (`RecordingLookup`): «Titel ·
+  Sender», Grund, fehlende Minuten, 404 «nicht mehr da»; die Arten «Aufnahme fehlgeschlagen» und «Aufnahme
+  unvollständig» mit eigenem Zeichen statt Poster.
+- `45293dc76` (A-1, Handy-App): Jede Zelle des Programmführers ist wieder auf ihre Form beschnitten. Die
+  Zelle nennt die Form in der Semantik (`GuideCellClip`); der Test `everyCellClipsToItsShape` liest sie und
+  ersetzt `onlyAMarkedCellClips`, der Interna von Compose zählte.
+- `5cf343745`: TV-App 1.0.2 (`versionCode` 1000003).
+
+**Geprüft:** gezielte Robolectric-Läufe je Schritt (rot vor, grün nach der Korrektur, wo es eine
+Korrektur war); `:app-tv:lintDebug` ohne Fehler, 7 Warnungen, alle in unveränderten Dateien;
+`task android:check:fast BASE=738c2ee88` grün (`:app-tv:testDebugUnitTest` 398 Tests,
+`:app-mobile:testPlayDebugUnitTest` 881 Tests, `:core:browse:testDebugUnitTest` 26 Klassen, je 0 Fehler,
+0 übersprungen). Keine neuen Texte, daher kein `task web:check:fast`.
+
+**Bewusst angepasste Bestandstests:** In `RecordingPagesTest` steht «Zuordnung korrigieren» jetzt vor
+«Löschen» (Startfokus und Menüweg); `LiveTvPictureRecordingsTest` prüft nach dem Menü den Fokus auf der
+spielenden Zeile über den Wert von `Focused`. Entfernt: nur `LiveTvGuideCellsTest.onlyAMarkedCellClips`
+(ersetzt, siehe oben).
+
+**Nicht gebaut:** H-9 (Wechsel des Tonausgangs während einer Aufnahme). `AudioOutputWatch` speist nur die
+Tonzeile, die der Player einer Aufnahme nicht zeigt; der eigentliche Neustart bei einem neuen Ausgang sitzt
+in `PlayerViewModel.outputChanged` und bräuchte im `RecordingPlayerViewModel` eine eigene Fassung. H-10
+bleibt wie geprüft.
+
+#### Korrekturrunde (21. Dezember 2026): Befunde aus Design-, Code- und Bildprüfung von 7c
+
+Lokale Commits auf `claude/aufnahmen` über `110c7ae94`, nichts gepusht. Jeder Befund mit einem Test, der
+vor der Korrektur rot war (bei reinen Testlücken: der Test schlägt an, wenn die Stelle kaputt gemacht wird).
+
+- `698ee26e2` (B-1, W-1): Der Programmführer über der Seite «Fernsehen» und «Aufnahmen» steht rechts der
+  Leiste im Rahmen der Shell; die Köpfe halten Abstand zur Uhr (`LocalClockRoom`, `besideClock()`).
+- `eba741f65` (W-2): Die Zustandswörter der Karten bleiben ganz (`TvBadge` bis zwei Zeilen, Ersatzkarte
+  immer breit); die Reihe «Zuletzt» im Bereich rollt waagrecht wie im Mockup.
+- `cbd1d1384` (W-7): Die Seite «Aufnahmen» führt mit «Programmführer» im Kopf und, wenn nichts aufgenommen
+  ist, unter dem leeren Satz zum Programmführer (`LiveTvRoute(guide = true)`).
+- `c4c99d63f` (W-3): Eine Serienregel ohne Folgen hat auf der Serienseite eine eigene Zeile mit Menü
+  (Löschen mit Frage); ist danach nichts mehr da, geht es zurück.
+- `ed8229f6d` (W-4 bis W-6): Fokus zurück aufs Bild nach einem Menü über dem Bild; Kopf der Liste mit
+  Titel allein und den Knöpfen darunter; Wahl der Serie zeigt ihren ganzen Text.
+- `5e4473761` (H-1, H-4, H-6, H-7, H-9, H-10): Info-Block als eine Ansage, ein Zeichen statt zwei bei
+  «● Aufnahme», Startfokus bei vollem Kontingent, Grund der Zeichenbox, die Zeile vor dem Start bleibt ganz
+  sichtbar.
+- `b51690b4e` (N-3): Eine Suche während des Speicherns der Zuordnung wird ignoriert (`core/browse`).
+- `e94dc8243` (N-6, N-8, N-10): «Zuordnung korrigieren» im Menü einer fertigen Karte (nur mit `canEdit`),
+  Meldungen fragen Aufnahmen nur mit Fernsehrecht ab, Importe sortiert.
+- `9071c144d` (N-7): Der Zusammenhang eines Meldungseintrags (`recordingContext`) liegt in `core/browse`;
+  TV und Handy zeigen ihn nur noch an.
+- `26dca8536` (N-1, N-2, Freigabe bei `ON_STOP`): Wechselt der Tonausgang während einer Aufnahme und
+  meldet der Fernseher etwas anderes, startet die Aufnahme an der Stelle neu und der Server entscheidet
+  wieder (`RecordingPlayerViewModel` mit `facts` und `outputChanges` wie `PlayerViewModel`;
+  `core/player` unverändert). Tests: Hörbuch pausiert unter einer Aufnahme, Play/Pause wirkt nur auf die
+  Aufnahme; im Hintergrund endet die Sitzung, vorne startet sie neu. Damit ist H-9 des vierten Laufs gebaut.
+- `6878df651` (N-9): Tests der Korrekturseite: Zurück bei offener Gerätetastatur bleibt auf der Seite,
+  ohne Recht sagt die Seite warum, zweimal OK vor einer langsamen Antwort speichert einmal, nach dem
+  Speichern aus einer Folge liest die Serie neu.
+- `fd2061dd8` (Bildprüfung, Zustände 01d und 01h bei 130 %): Ursache war der Start der Seite, der den
+  zuletzt gesehenen Sender ganz nach oben rollte; bei grosser Schrift passte die Liste nicht mehr, die
+  erste Zeile war nicht zusammengesetzt, und `requestFocus` der Bildprüfung fand sie nicht (die
+  Pfeiltaste nach oben hätte sie erreicht). Behoben mit H-9 in `5e4473761`; der Test
+  `LiveTvPageLargeTextTest` hält es bei `fontScale = 1.3`.
+- `8104a5bb7`: Lint-Warnung im eigenen Test behoben.
+
+**Bleibt:** H-2 und H-8 wie geprüft; H-5 (Pfeil nach rechts) fehlt im Zeichensatz (`Right` ist der
+Winkel der Menüs, `Next` die nächste Folge) und geht an `brand-designer`. N-4 bleibt als Hinweis. N-5: Der
+Knopf heisst «Suchen» wie in der Suche des Fernsehers; das weicht vom Muster ab und geht an Marco.
+
+**Eigene Entscheide:** Uhrabstand aus der breitesten Uhrzeit; Falle des Programmführers nur im Rahmen;
+Reihe «Zuletzt» rollt; ganzer Satz der Liste in eigener Zeile statt doppelter Ansage; nach dem Löschen der
+letzten Regel einer leeren Serie zurück; eine Serienkarte korrigiert je Folge.
+
+**Geprüft:** gezielte Robolectric-Läufe je Punkt; `:app-tv:lintDebug` 0 Fehler, 7 Warnungen in
+unveränderten Dateien; `task android:check:fast BASE=110c7ae94` grün (`:app-tv:testDebugUnitTest` 435,
+`:app-mobile:testPlayDebugUnitTest` 881, `:core:browse:testDebugUnitTest` 183, `:core:player` 221 Tests,
+je 0 Fehler, 0 übersprungen). Keine neuen Texte, daher kein `task web:check:fast`.
+
+#### Schlussrunde (21. Dezember 2026): Nachprüfung von Code, Bildern und Design
+
+Lokale Commits auf `claude/aufnahmen` über `754c651f9`, nichts gepusht. Je Befund ein Test, rot vor der
+Korrektur; wo der Befund nur eine Testlücke war, schlägt der neue Test an, wenn die Stelle absichtlich
+kaputt gemacht wird.
+
+- `fb7ebf220` (beim Bau von M-1 gefunden): Der Programmführer über der Seite «Fernsehen» brach jeden
+  Fokuswechsel aus seiner Gruppe ab, auch den der Auswahl einer Zelle; OK öffnete die Auswahl, der
+  Fokus blieb im Raster. Jetzt bricht er nur Pfeilbewegungen ab. Test
+  `LiveTvPageRoundTest.theChoiceOfTheGuideOverThePageTakesTheFocusAndWatches`.
+- `088f7a1e7` (M-1, L-1): «Programmführer» der Seite «Aufnahmen» springt zur Seite «Fernsehen» im
+  Stapel zurück (ein Bild darüber schliesst sich) und öffnet dort den Führer; nur ohne diese Seite
+  entsteht eine neue mit Führer. Der Wunsch liegt im `SavedStateHandle` der Seite
+  (`LiveTvGuideRequest`) und öffnet den Führer genau einmal, auch nach dem Prozess-Tod. Die Zeile des
+  zuletzt gespielten Senders nimmt den Fokus erst, wenn der Führer zu ist. Tests: beide Stapel
+  (`[Fernsehen, Aufnahmen]`, `[Fernsehen, Bild, Aufnahmen]`) spielen den gewählten Sender, Zurück führt
+  Ebene für Ebene hinaus (`RecordingsGuideWayTest`); `LiveTvGuideRequestTest` (einmal, Prozess-Tod);
+  nach dem Öffnen liegt der Fokus im Führer (L-1).
+- `17346c489` (L-4, K-4, H-f): Der leere Zustand der Seite «Aufnahmen» erscheint erst, wenn alle Reihen
+  und die Regeln gelesen sind; ohne jede Aufnahme startet der Fokus auf «Programmführer» unter dem Satz,
+  der Satz zur Menütaste und die Filter fallen weg (die Überschrift «Fertig» mit ihrem Satz bleibt).
+- `7cf4645f8` (L-3): Der Eingang fragt das Fernsehrecht bei jeder Abfrage einer Aufnahme; kommt das Recht
+  später, liest er die Liste neu.
+- `caab6692d` (L-5, L-6, H-e): Der Test der Ersatzkarte misst jede Karte im sichtbaren Bereich (vorher
+  bewiesen Karten ausserhalb des Fensters nichts), mit und ohne Senderlogo, und prüft «Datum · Dauer» und
+  den Balken. Neuer Bounds-Test der Reihe «Zuletzt aufgenommen». Beide Befunde hielten schon; ein
+  absichtlicher Eingriff in Karte und Reihe macht die Tests rot.
+- `aa7f18bf4` (N1, K-1): Ein Text, der nicht in einen `TvButton` passt, endet mit «…»; der ganze Text
+  bleibt der Name.
+- `22cb7e105` (N6, K-2): Unter dem fokussierten Aufnahmeknopf einer Zeile steht nur das kurze Wort
+  («Aufnehmen», «Aufnahme beenden», «Aufnahme absagen», «Aufnahme öffnen», vorhandene Texte), gesprochen
+  wird der Satz mit dem Sender. `IconAction` bekommt dafür `said`, `labelAlign` und `labelWidth`;
+  die übrigen Nutzer bleiben unverändert. Test `LiveTvRowLabelTest` bei 100 % und 130 %.
+- `1f00bfcc9` (N2, K-3): Ein langes Seitenmenü rollt mit dem Fokus und lässt unten `safeY` frei
+  (`LocalBringIntoViewSpec` in `TvSideMenu`); ein Menü, das passt, bewegt sich nicht.
+- `2cc9efdb0` (H-d): Ohne Senderlogo zeigt der Kasten der Regelzeile und der Folgenzeilen das Zeichen
+  «Fernsehen» (`LiveLogo(sign = …)`).
+
+**Bewusst angepasste Bestandstests:** `RecordingsPageTest.anEmptyPageSaysSoAndTheFocusIsOnTheChips`
+heisst jetzt `anEmptyPageSaysSoAndTheFocusIsOnTheWayToTheGuide` und erwartet den Fokus auf
+«Programmführer» unter dem Satz, ohne Hinweis und ohne Filter (K-4, H-f).
+`RecordingFallbackCardTest.assertWhole` misst jede Karte im sichtbaren Bereich und auch mit Logo.
+`RecordingsGuideWayTest.open` ist in `show` und `open` geteilt. `FakeAuth` kann `getSession` mit
+`sessionGate` zurückhalten.
+
+**Eigene Entscheide:** Im Stapel `[Fernsehen, Bild, Aufnahmen]` schliesst «Programmführer» auch das
+Bild, der Führer öffnet über der Seite (wie ohne Bild); «Aufnahmen» liegt danach nicht mehr im Stapel.
+Für «Absagen» das vorhandene «Aufnahme absagen». Das Wort unter dem Aufnahmeknopf steht am Ende des
+Knopfs und bricht bei 130 % in eine zweite Zeile, weil es sonst über der Zeit der Zeile läge. Die
+Filter fallen weg, solange nichts bekannt ist (auch beim ersten Lesen), statt zu erscheinen und wieder
+zu verschwinden. L-2 bleibt wie entschieden.
+
+**Geprüft:** gezielte Robolectric-Läufe je Punkt (rot vorher, grün nachher); `:app-tv:lintDebug`
+«0 errors, 7 warnings», alle in unveränderten Dateien; `task android:check:fast BASE=754c651f9`
+Ausgang 0 (`:app-tv:testDebugUnitTest` 451 Tests, 0 Fehler, 0 übersprungen; die übrigen Module
+unverändert und aktuell). Keine neuen Texte, daher kein `task web:check:fast`.
+
+**Bleibt:** H-a bis H-c (Design), L-2, N3 bis N5, N7, N8 wie entschieden.
+
+#### Nachtrag zur Schlussrunde (21. Dezember 2026): Befunde N-1 bis N-4 der Code-Schlussprüfung
+
+Lokale Commits über `46b2acc8f`, nichts gepusht. Je Befund ein Test, rot vor der Korrektur.
+
+- `97a3cb100` (N-1): Der Startfokus der Seite «Aufnahmen» bildete die Paare aus Reihe und Liste mit
+  zwei verschieden geordneten Listen; schlug nur «Fertig» oder nur die Regeln fehl, zielte er auf
+  «Erneut versuchen» der anderen Reihe, und die Seite blieb ohne Fokus. Die Paare entstehen jetzt
+  direkt. Tests `RecordingsPageTest.onlyTheFinishedRowFailedFocusesItsRetry` und
+  `onlyTheRulesFailedFocusesTheirRetry`.
+- `1a48e3d29` (N-4): Solange alle Reihen laden, hält «Programmführer» im Kopf den Fokus (wenn der Knopf
+  da ist) statt eines Filters, den es noch nicht gibt; sind die Reihen gelesen, geht der Fokus an den
+  Start der Seite weiter (erste Karte, Weg zum Führer, «Erneut versuchen»), ausser der Kopf hatte ihn
+  schon vorher (zurück aus dem Führer). Test `whileEveryRowLoadsTheFocusIsOnTheGuideInTheHead` mit
+  verzögerten Antworten.
+- `c05f00f7a` (N-2): Unter dem offenen Programmführer fordert die Seite «Fernsehen» keinen Fokus an
+  (`LiveTvPage(active = …)`, der Startfokus läuft nur ohne offenen Führer). Test
+  `LiveTvPageRoundTest.thePageBelowTheOpenGuideTakesNoFocusWhenItsChannelsChange`: Die Senderliste wird
+  bei offenem Führer mit einem Sender mehr neu gelesen, der Fokus bleibt im Führer; nach dem Schliessen
+  hat die Seite wieder einen Fokus.
+- `68047d660` (N-3): `TvSideMenu` ersetzt die Regel der Plattform nicht mehr. Es liest
+  `LocalBringIntoViewSpec` dort, wo das Menü aufgerufen wird (auf Fernsehern die Pivot-Regel), reicht
+  sie weiter und ergänzt ihr Ergebnis nur, wo unter oder über dem fokussierten Element weniger als
+  `safeY` frei bliebe. Neuer Test `ComponentsTest.aSideMenuKeepsTheRuleOfThePlatform` mit einer im Test
+  eingesetzten Pivot-Regel (bei genug Platz genau ihr Ergebnis); `aLongSideMenuKeepsTheSafeRoomBelowTheFocus`
+  und `aSideMenuThatFitsDoesNotMove` bleiben grün. Wie die Menüs am Gerät rollen, zeigen erst Bilder
+  vom Gerät.
+
+**Bestandstests:** keine angepasst. `LiveTvPageRoundTest` bekommt eine einstellbare Wartezeit für das
+Lesen der Sender (`channelWait`, ab Werk 0).
+
+**Geprüft:** gezielte Robolectric-Läufe je Punkt (rot vorher, grün nachher; dazu alle Tests unter
+`recordings` und `livetv`); `:app-tv:lintDebug` «0 errors, 7 warnings», alle in unveränderten Dateien;
+`task android:check:fast BASE=46b2acc8f` Ausgang 0 (`:app-tv:testDebugUnitTest` 456 Tests, 0 Fehler,
+0 übersprungen).
+
+**Offene Frage (notiert, nicht behoben):** `NotificationsFeature.kt:99`, `watches()` liest
+`allowed[graph]?.value`; fehlt der Eintrag beim ersten Lesen, bemerkt `snapshotFlow` ein später
+erteiltes Recht nicht. Praktisch unwahrscheinlich, weil der Eintrag im Overlay der Shell entsteht.
+
+#### Schritt C insgesamt
+
+Die TV-App kann Aufnahmen: den Aufnahmebereich neben den Sendern und die Seite «Aufnahmen», die
+Seiten einer Aufnahme, einer Serie und einer Folge, Aufnehmen aus Senderliste, Bild und Programmführer, die
+Wiedergabe einer Aufnahme (auch während sie läuft), die Korrektur der Metadaten und die Meldungen im
+Eingang. **Offen:** der Token-Vorschlag `tv.size.recordings` (die Masse stehen noch in der App), Bilder vom
+Gerät (kein Emulator und keine Shield in diesem Bau), H-5 (Zeichen), N-5 (Marco), die Prüfung durch
+`design-reviewer` und `design-qa`, `task ci` vor dem Pull Request.
+
+### Ergänzung: Sofortaufnahme nur für die gemeinte Sendung (21. Dezember 2026, Teil 1: Server und Vertrag)
+
+Auf Marcos Wort «Ergänzung bauen». Bisher nahm eine Sofortaufnahme auf, was laut Programmdaten gerade lief.
+Bestellte ein Client «ab sofort» für eine bestimmte Sendung, weil die Uhr des Geräts sagte, sie laufe, und ging
+diese Uhr vor (oder war die Sendung verschoben), nahm der Server die Sendung davor auf.
+
+- **Vertrag 1.60.0** (unveröffentlicht, additiv): `createLiveRecording` nimmt `instant: true` neu auch
+  **zusammen mit** `programmeStart`: «Nimm ab sofort die Sendung auf, die um `programmeStart` begann.» Der
+  Server nimmt nur auf, wenn jetzt genau diese Sendung auf dem Sender läuft; sonst 409 `programme_changed`
+  und nichts gespeichert (die vorherige läuft noch, keine läuft, sie ist vorbei oder unbekannt).
+  `minutes` mit `programmeStart` bleibt 422 `not_allowed`; 422 `invalid_value` am Feld `programmeStart` nur
+  noch, wenn keines von beiden kommt. `instant` allein und `programmeStart` allein wirken wie bisher. Eine
+  zweite Bestellung derselben Sendung gibt die vorhandene Aufnahme zurück (`byProgramme`), auch zwischen
+  `instant` mit und ohne `programmeStart`. Nur Beschreibungen in `api/openapi.yaml`, `task gen`.
+- **Server:** `server/internal/recording/recordings.go`, `Create`: Prüfung der Eingaben und im Zweig der
+  Sofortaufnahme der Vergleich des laufenden Treffers mit `programmeStart`.
+- **Tests:** neu `TestCreateInstantOfAProgramme` (gemeinte Sendung läuft, vorherige läuft noch, keine läuft,
+  schon vorbei, gibt es nicht, Sender ohne Programmdaten, mit `minutes`, keines von beiden, Doppelbestellung).
+  **Zwei Bestandsfälle geändert**, weil der Entscheid ihre Erwartung umkehrt: «a programme and instant» in
+  `TestCreateRefusals` (Dienst) und in `TestRecordingViewers` (Schnittstelle) erwarteten 422; die Sendung
+  dort beginnt erst, darum jetzt 409 `programme_changed`. Dazu je ein Fall `minutes` mit beidem (422) und in
+  `TestRecordingViewers` die Bestellung der laufenden Sendung mit `programmeStart` (200, dieselbe Aufnahme).
+- **Nach der Prüfung (S-1 bis S-3):** Der Server sucht die laufende Sendung mit genau diesem Beginn, so dass von
+  zwei überlappenden die gemeinte aufgenommen wird; `programmeStart` zählt auf die Millisekunde, gleich in welcher
+  Zone, bei der Einzelaufnahme ebenso (`TestCreateSingle`, `TestRecordingViewers`, vorher rot). Belege:
+  `TestCreateInstantOfAProgrammeEdges` (dazu die Grenzen «beginnt jetzt» und «endet jetzt») und ein
+  Fall in `TestRecordingViewers` (Beginn mit `+01:00` und Bruchteil unter einer Millisekunde), vorher rot.
+- **Teil 2, Web** (`web/src/features/livetv/RecordDialog.tsx`, einziger Aufrufer von `instant`): Jede
+  Sofortaufnahme einer bekannten Sendung trägt `programmeStart`. Das gilt für «Sendung aufnehmen» aus Liste,
+  Führer und Player, für den zweiten Schritt nach 409 und für die laufende Folge einer Serie. Nur «Dauer wählen»
+  ohne Sendung bleibt ohne. Lehnt der Server mit 409 `programme_changed` ab, wird nichts weiter bestellt: Der
+  Dialog sagt «Diese Sendung steht nicht mehr in den Programmdaten.», bei einer Serie bleibt die Regel und die
+  Meldung `done.seriesHalf` nennt diesen Grund. Die frühere Frage nach der Dauer nach 422 `minutes` `required`
+  fällt weg, weil der Server sie mit `programmeStart` nicht mehr stellt. Belege: 16 Fälle in
+  `src/features/livetv` vorher rot (die Körper der Bestellungen und die neuen Ablehnungen); danach 430 von 430,
+  e2e `tv-recordings`, `tv-guide-recordings` und `tv-recordings-area` in Chromium und Firefox grün. Nachzug
+  (W-1, W-2 der Prüfung): Nach 409 `programme_changed` lädt das Web auch die Senderliste mit «Jetzt» neu, nicht nur
+  den Führer; sonst gab jeder weitere Versuch wieder 409.
+- **Teil 3, Android** (Kern `core/browse/.../recordings/RecordingActionsViewModel.kt`, Aufrufer `TvRecordings.kt`
+  und Handy `LiveTvRecordings.kt`; der Player beider Apps bestellt über denselben Weg): Jede Sofortaufnahme einer
+  bekannten Sendung trägt `programmeStart`, neu `onRecordRunning` für eine Sendung, die beim Öffnen schon lief, dazu
+  der zweite Schritt nach 409 und die laufende Folge einer Serie. Nur die Dauer ohne Sendung (`onRecordNow`) bleibt
+  ohne. Nach 409 `programme_changed` wird nichts weiter bestellt; die Meldung ist «Diese Sendung steht nicht mehr in
+  den Programmdaten.», bei einer Serie `done.seriesHalf` mit diesem Grund. Danach liest die App wie nach jeder
+  Antwort Senderliste und offenen Führer neu. Der Android-Client erzeugt `LiveRecordingCreate` beim Bau aus
+  `api/openapi.yaml`; die Felder sind unverändert, darum keine Anpassung. Belege: vorher rot 5 am TV und 4 am Handy
+  (die Anfrage trug keinen `programmeStart`); danach `core:browse` 186 von 186, TV 534 von 535 (siehe unten), Handy
+  `*livetv*`, `*recordings*` und `*player*` 383 von 383, Lint beider Apps 0 Fehler, `task android:check:fast
+  BASE=e127bdcd8` Ausgang 0. Einmal rot und danach fünfmal allein grün: `TvNavHostTest.aLostSessionLeadsToTheSetup`
+  («Set up with your phone» sollte den Fokus haben, «Eins» hatte ihn; 21.12.2026 23:53 Uhr), ein Bereich, den
+  diese Änderung nicht berührt; Ursache nicht gefunden.
+- **Nachzug der Prüfung (A-1 bis A-4).** A-1 bis A-3 (`4fdba73d3`): Die Player-Tests beider Apps prüfen
+  `programmeStart`, der Aufnahmeknopf im Bild des Handys hat einen eigenen Test, und eine Ablehnung (409) aus der
+  Senderliste bei geschlossenem Führer bestellt nichts weiter, liest die Liste neu und lädt den Führer beim
+  Öffnen frisch. Die Attrappe `FakeRecordings.create` merkt sich die Bestellung auf eigener Zeile. A-4: Der
+  `SessionManager` (TV und Handy teilen ihn) schrieb zuerst die neue Epoche und dann den Zustand. Lief dazwischen
+  ein Frame, öffnete die neue Epoche auf dem alten Zustand `Ready`, und die NavHosts beider Apps merkten sich die
+  Startseite statt der Einrichtung oder Anmeldung. Belegt mit `TvNavHostTest` und `NavHostShellTest`
+  `aNewEpochOpensOnTheStateThatCameWithIt`: Ein Beobachter hält die Abmeldung auf einem anderen Faden direkt nach
+  der Epoche an, dazwischen laufen Frames. Vorher rot an beiden Stellen, am TV mit derselben Meldung wie der
+  Wackler («Eins» hatte den Fokus); die Gegenprobe ohne Anhalten war grün. Behoben: erst der Zustand, dann die
+  Epoche; die NavHosts nehmen den Start aus `session.state.value`; der Verlust der Sitzung startet auf
+  `Dispatchers.Main.immediate`. Danach `aLostSessionLeadsToTheSetup` zehnmal allein grün, `:app-tv` 536 von 536,
+  `core:session` 30, `core:browse` 186, `core:media` 44, `core:offline` 48, `core:player` 265, Handy `*livetv*`,
+  `*recordings*`, `*player*`, `*navigation*`, `*session*`, `*setup*`, `*signin*`, `*profiles*`, `*common*` und
+  `*notifications*` 1455 von 1455, Lint TV 0 Fehler (7 Warnungen) und Handy 0 Fehler (31 Warnungen) wie vorher.
+  Ob genau diese Reihenfolge den einen roten Lauf auslöste, bleibt offen: Auf dem Weg des Tests läuft die Abmeldung
+  auf dem Hauptfaden.
+
 ## Prüfung «keine Fokusfalle» der e2e-Suite repariert (20. Dezember 2026)
 
 Der Helfer `expectNoFocusTrap` (`web/e2e/keyboard.ts`) nahm den Fokus auf `body` sofort für das Ende der

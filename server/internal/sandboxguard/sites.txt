@@ -3,7 +3,7 @@
 # <kind>  <package>  <function>  <class>  [<guard tests>]  <reason>
 #
 # Kinds: http (non-GET request), smtp, webpush, file (creates, changes or removes in the file
-# system), live (a request, round trip or dial below internal/live, GET included). Classes: blocked (with the TestSandbox… tests that prove it), reads, inside, helper.
+# system), live (a request, round trip or dial below internal/live, GET included). Classes: blocked (with the TestSandbox… tests that prove it), reads, inside, helper, marked (writes only into a folder whose marker belongs to the running mode, with its TestSandbox… tests).
 
 # --- http ------------------------------------------------------------------------------------------
 
@@ -13,7 +13,7 @@ http  internal/notify/telegram  (*Client).call  blocked  TestSandboxSendersRefus
 http  internal/metadata  (*tvdbProvider).bearer  reads  TVDB login: POST /login with the key returns a bearer token and changes nothing (paper 8.1, allowed)
 http  internal/metadata  (*aniListProvider).Media  reads  AniList GraphQL query of one title; the query document holds no mutation (paper 8.1, allowed)
 http  internal/radio  (*Service).wikidataPost  reads  Wikidata SPARQL query sent as a POST form because of its length; the query service only reads (paper 8.1, allowed)
-http  internal/admin  (*Service).callUpdater  inside  the request to the updater companion on the internal Docker network (status, install); stays inside the installation (paper 8.2: update and updater remain)
+http  internal/admin  (*Service).callUpdater  inside  the request to the updater companion on the internal Docker network (status, install, the state of the multicast companion and the two orders that switch it on and off); stays inside the installation, so the orders work in sandbox mode as well (paper 8.2: update and updater remain; concept 33 section 9)
 
 # --- smtp ------------------------------------------------------------------------------------------
 
@@ -48,6 +48,9 @@ file  internal/paths  remove  helper  removes the file rel below the root its ca
 file  internal/paths  Remove  helper  removes the file rel below the root its caller passes (through remove)
 file  internal/paths  RemoveExpected  helper  removes the file rel below the root its caller passes when its identity matches (through remove)
 file  internal/paths  RemoveEmptyDir  helper  removes the empty directory rel below the root its caller passes
+file  internal/paths  unlinkIn  helper  removes the entry name directly in the directory root its caller opened, with unlinkat of a fixed kind (file or empty directory)
+file  internal/paths  RemoveFileIn  helper  removes the regular file name directly in the directory root its caller opened (never a symlink)
+file  internal/paths  RemoveEmptyDirIn  helper  removes the empty directory name directly in the directory root its caller opened (never a symlink, never recursive)
 file  internal/fetch  Fetch  helper  downloads into the part file below the root its caller passes, then renames it into place
 file  internal/fetch  complete  helper  renames the part file to the final name below the caller's root and drops the validator
 
@@ -129,9 +132,23 @@ file  internal/metadata  (*Service).OpenExternalTitleImage  inside  fetches the 
 file  internal/metadata  (*Service).handlePeopleImages  inside  writes and removes people and collection images below the cache root it opens (paths.Open(s.cache))
 file  internal/metadata  (*Service).TrimImageSizesOnce  inside  removes surplus image sizes below the cache root it opens (paths.Open(s.cache))
 file  internal/metadata  (*Service).SweepOrphanImages  inside  removes orphaned image folders below the cache root it opens (paths.Open(s.cache))
+file  internal/metadata  (*Service).fetchRecordingImage  helper  fetches and stores the images of a TV recording below the root its caller opens (root)
+file  internal/metadata  (*Service).OpenRecordingImage  inside  stores the scaled images of a TV recording below the cache root it opens (paths.Open(s.cache))
+file  internal/metadata  (*Service).PruneRecordingImages  inside  removes unused image folders of the TV recordings below the cache root it opens (paths.Open(s.cache))
 file  internal/metadata  (*Service).RemoveItemImages  inside  removes the image folders of removed items below the cache root it opens (paths.Open(s.cache))
 file  internal/metadata  (*Service).ClearItemImage  inside  removes the cleared image of an item below the cache root it opens (paths.Open(s.cache))
 file  internal/metadata  (*Service).OpenGenreBackdrop  inside  fetches a missing genre backdrop below the cache root it opens (paths.Open(s.cache))
+
+# --- file: recordings (concept 32, K32-S-20): class marked ------------------------------------------
+# The recording folder is written only where its marker .slouchcat-recordings belongs to the running
+# mode; an existing marker is never changed. In sandbox mode the folder of production is read-only
+# (K32-S-18), and no folder inside a folder with a marker is ever written (security review S-H1).
+
+file  internal/recording/store  CreateMarkerAfter  marked  TestSandboxRecordingNoMarkerInAFolderOfProduction,TestSandboxRecordingNoStoreInsideAFolderOfProduction  writes a new marker (O_EXCL) only into an empty folder the operator sets (CreateMarker checks first; the service checks before its transaction), with the running mode; never into a folder with an entry, never over a marker, never below a folder with a marker
+file  internal/recording/store  OpenAccount  marked  TestSandboxRecordingNoAccountFolderInAFolderOfProduction,TestSandboxRecordingProductionFolderIsReadonly,TestSandboxRecordingNoStoreInsideAFolderOfProduction  creates accounts/ and the account folder (0700) only in the state ok, after the marker was read again and carries the store id of the setting and the running mode; never below a folder with a marker
+file  internal/recording/store  (*Account).OpenRecording  marked  TestSandboxRecordingWriterKeepsOutOfProduction  creates the folder of a recording (0700) and its file and index (0600, O_NOFOLLOW, regular files only) only inside an account folder that OpenAccount opened (state ok, the marker of the running mode); appends, and cuts only an unfinished packet and index entries the checks of section 6.5 refuse; never a second file
+file  internal/recording/store  (Sweeper).RemoveRecording  marked  TestSandboxRecordingSweeperKeepsOutOfProduction  deletes exactly aufnahme.ts and index of a recording on the delete list (paths.RemoveFileIn, regular files only) and then its empty folder (removeDir), only in the state ok and after reading the marker again before every delete (the store id of the setting, the running mode); never recursive, never through a symlink, never the marker
+file  internal/recording/store  removeDir  marked  TestSandboxRecordingSweeperKeepsOutOfProduction  removes the empty folder name of a parent its callers RemoveRecording and RemoveAccount opened behind the marker check (paths.RemoveEmptyDirIn); a folder with an entry stays
 
 # --- file: other packages that handle no library root for writing ----------------------------------
 
@@ -177,5 +194,7 @@ file  internal/updater  WriteJSONOwned  helper  writes a JSON file atomically at
 file  internal/updater  WriteJSON  helper  writes a JSON file atomically at the path its caller passes (WriteJSONOwned)
 file  internal/updater  (*Recorder).write  inside  writes server.json into the folder shared with the updater companion (the recorder's own path, paper 8.2)
 file  cmd/updater  (*Updater).persist  inside  writes state.json into the updater's own folder (statePath, paper 8.2)
+file  cmd/updater  (*Updater).setCompanion  inside  writes multicast.json, the last order for the multicast companion, into the updater's own folder (cfg.dir(), concept 33 section 4.1)
+file  cmd/updater  (*companionJob).mark  inside  writes .multicast-restarting, the mark of a running order for the multicast companion, into the deploy folder (markPath, concept 33 section 4.2)
 file  cmd/updater  (*Updater).claimSelfUpdate  inside  writes the self-update record into the updater's own folder (cfg.dir(), paper 8.2)
 file  cmd/updater  *  inside  the updater companion: its token, its deploy folder (.env backups and restores) and its own files (paper 8.2)

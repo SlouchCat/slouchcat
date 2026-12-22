@@ -36,6 +36,7 @@ import {
   ownAccountDraftOf,
   type OwnAccountDraft,
 } from './accounts/OwnAccountForm';
+import { AccountRecordings } from './livetv/AccountRecordings';
 import { accountsQuery, invitationsQuery } from './queries';
 import styles from './accounts/Accounts.module.css';
 import { intlLocale } from '@/i18n';
@@ -50,6 +51,8 @@ interface Confirmation {
   confirmLabel: string;
   tone: 'primary' | 'danger';
   onConfirm: () => void;
+  /** «Konto entfernen»: the recordings that go with the account (concept 32, 14.7). */
+  recordingsOf?: number;
 }
 
 /**
@@ -298,6 +301,7 @@ function AccountsContent() {
         confirmLabel: t('admin.accounts.remove.confirm'),
         tone: 'danger',
         onConfirm: () => removeMutate(account),
+        recordingsOf: account.id,
       }),
     [ask, t, removeMutate],
   );
@@ -593,8 +597,14 @@ function AccountsContent() {
           confirmLabel={confirmation.confirmLabel}
           cancelLabel={t('common.cancel')}
           tone={confirmation.tone}
+          // A question that loses something opens on «Abbrechen» (design review W-4).
+          defaultFocus={confirmation.tone === 'danger' ? 'cancel' : 'confirm'}
           onConfirm={confirmation.onConfirm}
-        />
+        >
+          {confirmation.recordingsOf !== undefined && (
+            <AccountRecordings accountId={confirmation.recordingsOf} />
+          )}
+        </ConfirmDialog>
       )}
       <ConfirmDialog {...unsaved.dialog} />
       {inviting && (

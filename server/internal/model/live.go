@@ -696,6 +696,43 @@ type LiveMulticast struct {
 	Interfaces []LiveMulticastInterface
 }
 
+// Whether the multicast companion is part of the compose project of the running server
+// (LiveMulticastControl.Configured, concept 33 section 6.2).
+const (
+	LiveMulticastYes     = "yes"
+	LiveMulticastNo      = "no"
+	LiveMulticastUnknown = "unknown" // without an updater that answers the question
+)
+
+// What the updater companion can do for the multicast companion (LiveMulticastControl.Switch,
+// concept 33 section 6.2).
+const (
+	LiveSwitchReady    = "ready"
+	LiveSwitchRefuses  = "refuses"  // with the reason in Code and Message
+	LiveSwitchOutdated = "outdated" // it does not know the orders
+	LiveSwitchMissing  = "missing"
+)
+
+// LiveMulticastControl is the part of getLiveMulticast that comes from the updater companion
+// (contract LiveMulticast.configured, switch and order).
+type LiveMulticastControl struct {
+	Configured    string
+	Switch        string
+	Code, Message string              // of LiveSwitchRefuses
+	Order         *LiveMulticastOrder // nil = none yet
+}
+
+// LiveMulticastOrder is an order that switches the multicast companion on or off
+// (updater.CompanionOrder; contract LiveMulticastOrder).
+type LiveMulticastOrder struct {
+	Direction  string // on, off
+	Phase      string // checking, preparing, starting, restarting, waiting, removing, done, rolled_back, failed
+	StartedAt  *time.Time
+	FinishedAt *time.Time
+	Code       string
+	Message    string
+}
+
 // LiveMulticastInterface is an interface the companion allows.
 type LiveMulticastInterface struct {
 	Name      string
@@ -776,6 +813,20 @@ type LiveGuideWindow struct {
 	Hours int
 }
 
+// LiveGuide is the answer of getLiveGuide: the programmes per channel in the window and how far the
+// programme data of the channels the profile sees reaches (DataUntil; zero: no programme ahead).
+// Gaps are the stretches before DataUntil in which none of these channels has a programme.
+type LiveGuide struct {
+	Channels  []LiveGuideChannel
+	DataUntil time.Time
+	Gaps      []LiveGuideGap
+}
+
+// LiveGuideGap is a stretch of the guide without a programme on any channel.
+type LiveGuideGap struct {
+	Start, End time.Time
+}
+
 // LiveGuideChannel is the programmes of one channel in the window.
 type LiveGuideChannel struct {
 	ChannelID  int64
@@ -818,8 +869,8 @@ type LiveViewer struct {
 	BehindSeconds int
 }
 
-// LiveWarmChannel is a channel received without a viewer; Reason is "keep_warm", "linger" or
-// "neighbour".
+// LiveWarmChannel is a channel received without a viewer; Reason is "keep_warm", "linger",
+// "neighbour" or, for a channel a recording holds (concept 32), "recording".
 type LiveWarmChannel struct {
 	ChannelID   int64
 	ChannelName string

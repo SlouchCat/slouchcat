@@ -271,7 +271,26 @@ Socket über einen Unix-Socket im Ordner `multicast/` an den Server weiter. Den 
 danach selbst; durch den Begleiter fliesst kein Paket. Ein Neustart des Begleiters unterbricht keinen
 laufenden Sender.
 
-**Einrichten.** Im Ordner von Slouchcat:
+**Einschalten in der Verwaltung.** Hast du den Updater-Begleiter eingerichtet (Abschnitt 8, «Update per
+Knopf»), genügt der Schalter unter Verwaltung → Fernsehen → Einstellungen, Karte «Multicast-Begleiter».
+Slouchcat fragt vor dem Schalten nach. Fügst du eine Quelle mit Multicast-Adressen hinzu, während der
+Begleiter aus ist, bietet dir die Verwaltung das Einschalten gleich dort an («Begleiter einschalten»).
+
+- Slouchcat startet dafür kurz neu. **Laufende Wiedergaben brechen ab.**
+- Der Updater-Begleiter holt `compose.multicast.yaml` aus dem Release, legt den Ordner `multicast/` an,
+  ergänzt `COMPOSE_FILE` in `.env` (Sicherung `.env.bak-vor-multicast-an`), startet den
+  Multicast-Begleiter und erst danach Slouchcat neu. Startet der Begleiter nicht, nimmt er die Änderung an
+  `.env` zurück, und Slouchcat läuft ohne Unterbruch weiter.
+- Er braucht dafür eine Zeile `COMPOSE_FILE=` in `.env`, die genau die Dateien nennt, mit denen Slouchcat
+  gerade läuft, als einfache Namen mit `:` dazwischen. Wer die Dateien mit `-f` aufzählt, richtet den
+  Begleiter von Hand ein. Kann der Updater-Begleiter nicht schalten, nennt die Karte den Grund.
+- Die Schnittstellen stellst du auch mit dem Schalter in `.env` ein (`SLOUCHCAT_MULTICAST_INTERFACES`, siehe
+  unten). Leer gilt die Schnittstelle mit der Standardroute.
+
+Derselbe Schalter macht es rückgängig, mit demselben kurzen Neustart. Die Zusatzdatei und der
+Ordner `multicast/` bleiben liegen.
+
+**Einrichten von Hand.** Ohne Updater-Begleiter, im Ordner von Slouchcat:
 
 ```bash
 curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.multicast.yaml
@@ -289,7 +308,9 @@ Schnittstellen:
 SLOUCHCAT_MULTICAST_INTERFACES=eth0,eth0.20
 ```
 
-Danach `docker compose up -d`. `docker compose ps` zeigt `slouchcat-multicast` als `running`; einen
+Nutzt du auch den Updater-Begleiter, kommt `compose.multicast.yaml` vor `compose.updater.yaml`, die
+die letzte bleibt. Danach `docker compose up -d`. `docker compose ps` zeigt `slouchcat-multicast` als
+`running`; einen
 Zustand `healthy` hat der Begleiter nicht, weil er keinen HTTP-Port hat. Nennt
 `SLOUCHCAT_MULTICAST_INTERFACES` eine Schnittstelle, die es nicht gibt, oder hat der Rechner ohne diese
 Angabe keine Standardroute, startet der Begleiter nicht; `docker compose logs multicast` nennt den Grund.
@@ -354,8 +375,21 @@ du selbst:
 
    Bei einem VLAN wie `eth0.20` schreibst du im Namen der Einstellung `eth0/20`.
 
-**Entfernen.** `compose.multicast.yaml` aus `COMPOSE_FILE` streichen, dann
-`docker compose up -d --remove-orphans`. Der Ordner `multicast/` kann danach weg.
+**Aktualisieren.** Das Update per Knopf erstellt einen eingeschalteten Multicast-Begleiter mit der neuen
+Fassung neu, gleich nach dem gesunden Start von Slouchcat; gelingt das nicht, gilt das Update trotzdem, und
+die Meldung nennt es. Das kann der Updater-Begleiter mit Konzept 33. Das Update auf diese Fassung selbst
+führt noch der alte aus: Hattest du den Multicast-Begleiter schon vorher, ruf danach einmal
+`docker compose up -d` auf. Beim Update von Hand zieht `docker compose up -d` ihn ohnehin mit.
+
+**Entfernen.** Mit dem Schalter auf der Karte, oder von Hand: `compose.multicast.yaml` aus `COMPOSE_FILE`
+streichen, dann
+
+```bash
+docker compose up -d
+docker rm -f slouchcat-multicast
+```
+
+Der Ordner `multicast/` und die Zusatzdatei können danach weg.
 
 ### Pause beim Fernsehen: wo der Server speichert
 
@@ -428,6 +462,104 @@ Das Feld `problem` heisst `config` (zu nahe an `/config`), `library` (zu nahe an
 (kein absoluter Pfad oder `/`), `create` (Ordner nicht anlegbar) oder `writable` (der Server darf nicht
 schreiben, meist falscher Eigentümer). Danach den Ordner oder `SLOUCHCAT_LIVE_PAUSE_DIR` richten und den
 Container neu starten (`docker compose up -d`).
+
+### Aufnahmen von Fernsehen: der Aufnahmeordner (freiwillig)
+
+Aufnahmen von Fernsehen (Konzept 32) speichert Slouchcat in **einem eigenen Ordner**, nie in einer
+Bibliothek und nie unter `/media`, das nur lesbar eingehängt ist. Ohne Aufnahmeordner ist die
+Aufnahmefunktion aus, und in den Apps erscheint nichts davon. Wie man aufnimmt, steht in
+`docs/benutzer/aufnahmen.md`.
+
+**Einrichten.** Den Ordner hängst du mit einer Zusatzdatei schreibbar unter `/recordings` ein. Hol sie im
+Ordner von Slouchcat und leg den Aufnahmeordner an, **bevor** du startest:
+
+```bash
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.recordings.yaml
+sudo mkdir -p /srv/aufnahmen
+sudo chown 1000:1000 /srv/aufnahmen   # deine Werte aus PUID und PGID
+```
+
+Fehlt der Ordner beim Start, legt ihn Docker an, und er gehört `root`: Der Server darf dann nicht darin
+schreiben. Beim ersten Mal muss er ganz leer sein. Auf einer eigenen Platte nimmst du darum einen
+Unterordner, nicht ihre oberste Ebene, wo oft schon `lost+found` liegt.
+
+In `.env` nennst du die Datei in deiner `COMPOSE_FILE`-Zeile, dazu den Ordner auf deinem Rechner.
+`/recordings` gehört zu den freigegebenen Wurzeln:
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.recordings.yaml
+# Der Aufnahmeordner auf deinem Rechner (leer, nur für Aufnahmen) …
+RECORDINGS_DIR=/srv/aufnahmen
+# … und /recordings als freigegebene Wurzel neben den Medien.
+SLOUCHCAT_BROWSE_ROOTS=/media,/recordings
+```
+
+Stehen in der Zeile schon andere Dateien, bleiben sie stehen. Nutzt du den Updater-Begleiter (Abschnitt 8),
+steht `compose.updater.yaml` **am Schluss**, zum Beispiel
+`COMPOSE_FILE=compose.yaml:compose.intel.yaml:compose.recordings.yaml:compose.updater.yaml`. Hast du in
+`SLOUCHCAT_BROWSE_ROOTS` schon eigene Wurzeln, ergänzt du dort nur `,/recordings`.
+
+Danach `docker compose up -d`. Den Ordner legst du als Administrator in der Verwaltung fest: Verwaltung →
+Fernsehen → Aufnahmen, «Ordner wählen». Auf derselben Seite stellst du das Kontingent ein: ab Werk 50 GB je
+Konto, für einzelne Konten ein eigener Wert zwischen 1 und 100 000 GB.
+
+**Bestehende Installation.** Aufnahmen gibt es ab Fassung 1.61.0. Update zuerst Slouchcat wie gewohnt
+(Abschnitt 8). Auch der Updater-Begleiter legt dabei die neue Zusatzdatei **nicht** an: Er ersetzt nur
+Dateien, die schon in deiner `COMPOSE_FILE`-Zeile stehen. Geh danach die Schritte oben einmal von Hand durch
+und ruf `docker compose up -d` auf. Ab dann gehört `compose.recordings.yaml` zu den Dateien, die der
+Updater-Begleiter kennt und bei späteren Updates nachzieht, sofern du sie nicht selbst geändert hast.
+
+**Plätze beim Anbieter.** Jeder Sender, den Slouchcat empfängt, belegt einen Empfangsplatz seiner Quelle,
+beim Schauen wie beim Aufnehmen. Wer denselben Sender schaut, der gerade aufgenommen wird, teilt den Empfang
+und braucht keinen zweiten Platz. Viele Zugänge erlauben nur **einen** Platz. Dann gilt:
+
+- Solange eine Aufnahme läuft, lässt sich kein anderer Sender dieses Zugangs schauen; Slouchcat meldet, dass
+  alle Plätze belegt sind.
+- Schaut beim Beginn einer Aufnahme jemand einen anderen Sender, wird er nicht verdrängt: Die Aufnahme wartet
+  auf den Platz, und der Anfang kann fehlen.
+- Eine laufende Aufnahme behält ihren Platz bis zu ihrem Ende, **auch wenn die Quelle gestört ist** und
+  nichts ankommt. Der Server versucht es so lange weiter. Den Platz frei macht nur, wer die Aufnahme beendet:
+  das Profil, das sie angelegt hat, oder das Hauptprofil des Kontos.
+
+Erlaubt dein Anbieter mehr Plätze, trägst du die Zahl an der Quelle ein (Verwaltung → Fernsehen → Quellen).
+
+**Was der Server prüft.** Bevor er einen Ordner übernimmt, prüft er sechs Dinge, ohne dabei etwas zu
+schreiben: Der Ordner liegt unter einer freigegebenen Wurzel (auch nach Auflösen symbolischer Links), er ist
+nicht `/` und weder gleich, in noch über `/config`, dem Cache oder dem Pause-Speicher, er ist weder gleich,
+in noch über einem Bibliotheksordner, er besteht und ist ein echter Ordner, er ist leer oder trägt schon die
+Marke dieser Installation (und liegt in keinem Ordner, der selbst eine Marke trägt), und der Server darf darin
+schreiben. Fällt eine Prüfung durch, nennt die
+Verwaltung sie, und nichts wird gespeichert. Umgekehrt lehnt
+die Verwaltung eine neue Bibliothek gleich, in oder über dem Aufnahmeordner ab. Zwei Hinweise halten den
+Ordner nicht auf: wenn Gruppe oder andere darin schreiben dürfen (auf einer NAS-Freigabe üblich), und wenn er
+auf demselben Dateisystem wie `/config` oder der Cache liegt. Dann kann ein voller Aufnahmeordner auch den
+Server füllen; der Server lässt immer 2 GiB frei.
+
+**Die Marke.** In einen leeren Ordner legt der Server beim Festlegen die Datei `.slouchcat-recordings`. Sie
+nennt die Installation und ob sie im Testbetrieb läuft. Lösche oder ändere sie nicht: Ohne passende Marke
+schreibt der Server nichts in den Ordner (Zustand «nicht verfügbar» oder «fremd»). Ziehst du den Ordner samt
+Marke um, nimmt der Server den neuen Ort wieder an. Für die Konten legt er darunter `accounts/` mit einem
+Ordner je Konto an (Rechte `0700`).
+
+**Testinstanzen.** Eine Kopie von produktiv im Testbetrieb (`SLOUCHCAT_SANDBOX=on`) hängt den
+Aufnahmeordner von produktiv nie schreibbar ein; `scripts/env/refresh.sh` übernimmt
+`compose.recordings.yaml` nicht, und die Skripte halten an, wenn `/recordings` oder der Ordner von produktiv
+doch schreibbar eingehängt ist. Ist der Ordner von produktiv dort nur lesbar zu sehen, zeigt der Server den
+Zustand «nur lesen» und schreibt nichts hinein. Für eigene Versuche nimmst du einen eigenen, leeren Ordner an
+einem anderen Ort als `/recordings`; er bekommt die Marke des Testbetriebs. Wie du ihn auf test und dev
+einhängst, steht in `docs/dev/UMGEBUNGEN.md`, Abschnitt «Aufnahmen auf dev und test: ein eigener
+Versuchsordner».
+
+**Den Zustand sehen.** Beim Start schreibt der Server den Zustand ins Protokoll:
+
+```bash
+docker compose logs slouchcat | grep "recording folder"
+```
+
+`state` ist `unset` (kein Ordner), `ok`, `unavailable` (Ordner oder Marke fehlt, oder er ist nicht
+beschreibbar), `foreign` (die Marke gehört zu einer anderen Installation, oder der Ordner liegt in einem Ordner mit
+einer Marke) oder `readonly` (Testbetrieb mit dem Ordner der eigenen Installation von produktiv); `failed_checks`
+nennt die Prüfungen, die durchfallen.
 
 ## 5. Einrichten
 
@@ -709,15 +841,20 @@ kleines eigenes Programm im Container `slouchcat-updater`:
   ihn gar nicht erst ein (und verdeckt ihn darum auch nicht); Docker legt dann beim Start des
   Begleiters einen leeren Ordner `config/` oder `cache/` (Eigentümer root) im Slouchcat-Ordner an.
   Slouchcat erreicht es nur im internen Docker-Netz, mit einem geheimen Token aus `updater/token`.
-- Es nimmt genau einen Auftrag an: «installiere die neueste Fassung». Welche das ist, liest es selbst
-  aus dem Release-Manifest; es installiert nur eine neuere Fassung und prüft vor dem Neustart den
-  Fingerabdruck (Digest) des heruntergeladenen Images.
+- Es nimmt nur drei feste Aufträge an: «installiere die neueste Fassung», «Multicast-Begleiter ein» und
+  «Multicast-Begleiter aus» (für Fernsehen, Abschnitt «Fernsehen über Multicast»). Welche Fassung die
+  neueste ist, liest es selbst aus dem Release-Manifest; es installiert nur eine neuere Fassung und prüft
+  vor dem Neustart den Fingerabdruck (Digest) des heruntergeladenen Images.
 - Es ändert in `.env` nur den Wert der Zeile `SLOUCHCAT_VERSION=` (Anführungszeichen und ein
   Kommentar dahinter bleiben) und sichert die Datei vorher als `.env.bak-vor-<Fassung>` (nur für dich
   lesbar). Es löscht nie eine Sicherung und ersetzt keine: Gibt es den Namen schon (etwa von
   Hand angelegt), nimmt es `.env.bak-vor-<Fassung>-2`, `-3`, …; räume ältere von Hand auf.
+  Schaltest du den Multicast-Begleiter ein oder aus, ändert es dazu die Zeile `COMPOSE_FILE=` um genau
+  diesen einen Namen und sichert `.env` als `.env.bak-vor-multicast-an` oder `-aus`; nur von diesen
+  Sicherungen räumt es ältere selbst weg und behält je die drei jüngsten.
 - Es startet nur den Container `slouchcat` neu, mit genau den Compose-Dateien, mit denen er gestartet
-  wurde; Caddy und sich selbst lässt es stehen.
+  wurde, und danach den Multicast-Begleiter, wenn er eingeschaltet ist; Caddy und sich selbst lässt es
+  stehen.
 
 Wer das nicht will, lässt den Begleiter weg; alles andere bleibt gleich.
 
@@ -770,9 +907,10 @@ wo er steht:
    oder endgültig beendet), wartet er nicht länger.
 6. Alte Images aufräumen: Es bleiben die laufende und die vorherige Fassung (Ziel einer Rücknahme).
 
-Während das Update läuft, lehnt der Server «Neu starten», eine Sicherung und eine Wiederherstellung ab
-(und die Karte blendet «Neu starten» aus); das Update selbst startet nicht, solange eine Sicherung,
-eine Wiederherstellung oder ein Neustart ansteht. Bleibt eine Installation länger als 70 Minuten
+Während das Update läuft, lehnt der Server «Neu starten», eine Sicherung, eine Wiederherstellung und das
+Schalten des Multicast-Begleiters ab (und die Karte blendet «Neu starten» aus); das Update selbst startet
+nicht, solange eine Sicherung, eine Wiederherstellung oder ein Neustart ansteht oder der Updater-Begleiter
+den Multicast-Begleiter schaltet. Bleibt eine Installation länger als 70 Minuten
 stehen und der Begleiter antwortet nicht, zeigt die Karte sie als fehlgeschlagen. So lange dauert
 selbst der längste Lauf nicht (Download bis 30 Minuten, zweimal bis 10 Minuten Warten, Rücknahme).
 
@@ -825,6 +963,10 @@ Zu einer ehrlichen Anleitung gehört, was in dieser Fassung **nicht** nachgewies
   weiter; einen echten Beitritt hat erst eine Installation mit Begleiter. Ob der Begleiter ohne
   besondere Rechte beitritt und der übergebene Socket im Server empfängt, auch bei Docker in einem
   LXC-Container, ist nicht geprüft.
+- **Aufnahmen von Fernsehen auf Handy und Fernseher.** Die Seiten der Apps sind mit Tests ohne Gerät
+  geprüft, die Dateien und ihre Umwandlung mit künstlichen Strömen. Ob Handy und Android TV eine Aufnahme
+  abspielen, auch eine laufende, ist an keinem Gerät nachgewiesen. Wie viele Aufnahmen zugleich eine Platte
+  trägt, ist nicht gemessen.
 - **Pause beim Fernsehen über den Server.** Geprüft mit Tests gegen künstliche Ströme. Wie viele Pausen
   zugleich eine Platte oder ein tmpfs trägt und wie sich Browser, Handy und Fernseher dabei verhalten, ist
   nicht gemessen.
@@ -841,11 +983,13 @@ Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis s
 | Neue Dateien erscheinen nicht | Liegen die Medien auf einer SMB-Freigabe? Dann hält der Rechner das Verzeichnis zwischengespeichert; `deploy/README.md`, Abschnitt «Medien auf SMB-Freigaben», zeigt die Abhilfe. Mit dem Webhook von Radarr oder Sonarr (Verwaltung → Integrationen) entfällt das Warten ganz |
 | Titel ohne Poster und Beschreibung | TMDB-Schlüssel fehlt oder ist ungültig; Verwaltung → Integrationen zeigt es |
 | Wiedergabe startet nicht | Verwaltung → Streams zeigt, was läuft; Verwaltung → Übersicht zeigt die letzten Fehler |
-| «Multicast-Begleiter fehlt» | `compose.multicast.yaml` fehlt im `COMPOSE_FILE`, der Ordner `multicast/` gehört nicht dem Benutzer aus `PUID`/`PGID`, oder der Begleiter startet nicht (`docker compose logs multicast`) |
+| «Multicast-Begleiter fehlt» | Der Begleiter ist nicht eingeschaltet (Verwaltung → Fernsehen → Einstellungen, Karte «Multicast-Begleiter»; von Hand: `compose.multicast.yaml` fehlt im `COMPOSE_FILE`), der Ordner `multicast/` gehört nicht dem Benutzer aus `PUID`/`PGID`, oder der Begleiter startet nicht (`docker compose logs multicast`) |
 | «Keine Multicast-Daten» | Schnittstelle, IGMP-Proxy des Routers, Firewall des Rechners, `rp_filter` (Abschnitt «Fernsehen über Multicast») |
 | «Multicast unterbrochen» nach einigen Minuten | IGMP-Snooping ohne Querier an der Bridge oder am Switch (Abschnitt «Fernsehen über Multicast») |
 | Pause beim Fernsehen wird abgelehnt, der Pause-Speicher steht auf «Nicht brauchbar» | Der Ordner aus `SLOUCHCAT_LIVE_PAUSE_DIR` liegt unter `/config` oder in einer Bibliothek, oder er gehört nicht dem Benutzer aus `PUID`/`PGID`; das Protokoll nennt den Grund (Abschnitt «Pause beim Fernsehen») |
 | Pause beim Fernsehen ist schnell «voll» | Budget oder Höchstdauer in der Verwaltung zu klein, zu wenig Platz (der Server lässt 2 GiB frei; ein tmpfs braucht diese 2 GiB zusätzlich), oder der Ordner ist zu langsam |
+| Der Aufnahmeordner lässt sich nicht wählen | Er gehört `root` statt dem Benutzer aus `PUID`/`PGID`, er ist nicht leer, oder `/recordings` fehlt in `SLOUCHCAT_BROWSE_ROOTS` (Abschnitt «Aufnahmen von Fernsehen») |
+| Eine Aufnahme wartet, oder ein Sender meldet belegte Plätze | Der Zugang hat keinen freien Empfangsplatz; auch eine gestörte Aufnahme behält ihren bis zum Ende (Abschnitt «Aufnahmen von Fernsehen») |
 | Sender «Nur im Heimnetz» fehlen zu Hause | Der Reverse Proxy fehlt in `SLOUCHCAT_TRUSTED_PROXIES`, oder die Geräte gehen über einen fremden Proxy (Abschnitt «Fernsehen ‹Nur im Heimnetz›») |
 | Passwort vergessen | Es gibt keinen Zurücksetz-Weg von aussen. Die Sicherung zurückspielen oder die Datenbank in `config/` neu anlegen lassen (dann ist die Sammlung neu einzulesen) |
 

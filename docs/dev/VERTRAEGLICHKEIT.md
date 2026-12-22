@@ -76,6 +76,19 @@ ihren allgemeinen Fehlertext. `getHealth.sandbox` und `getHealth.instanceName` s
 Felder; ein Server vor 1.45.0 schickt sie nicht. Die Apps lesen beide mit ihrer nächsten Version
 (Frage 38, F-10) und dürfen bis dahin nichts davon voraussetzen.
 
+Bei den **Fernsehaufnahmen** (Konzept 32) antworten diese Operationen der Apps im Testbetrieb mit 409
+`sandbox`, aber nur, wenn es um etwas aus dem anderen Betrieb geht:
+
+- `stopLiveRecording`, `deleteLiveRecording`, `setLiveRecordingMatch`, `clearLiveRecordingMatch` und
+  `deleteLiveRecordingRule`, wenn die Aufnahme oder die Regel von produktiv kopiert ist;
+- `createLiveRecording`, nur für eine Sofortaufnahme, wenn der eingestellte Aufnahmeordner der von produktiv
+  ist (Zustand «nur lesen»).
+
+Was im Testbetrieb selbst angelegt wurde, lässt sich dort normal beenden, löschen und korrigieren. Planen
+einer Sendung, `createLiveRecordingRule` und die Wiedergabe antworten nie mit `sandbox`. Diese Operationen
+trugen den Code von Anfang an; für sie ist er kein neuer Fehler. In der Verwaltung kennt ihn auch
+`updateLiveRecordingSettings`, ohne `x-clients`.
+
 ## Die Übergangszeit
 
 Eine brechende Änderung kommt nie auf einmal. Der Server liefert **alt und neu nebeneinander**,

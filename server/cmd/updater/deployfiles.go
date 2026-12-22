@@ -124,8 +124,9 @@ func (u *Updater) deployFiles(ctx context.Context, p plan) (files []deployFile, 
 	return files, kept, nil
 }
 
-// fetchDeployFile reads the release file name of version and checks its size and sha256.
-func (u *Updater) fetchDeployFile(ctx context.Context, version, name, want string) ([]byte, error) {
+// fetchDeployFile reads the release file name of version and checks its size and that its sha256
+// is one of want.
+func (u *Updater) fetchDeployFile(ctx context.Context, version, name string, want ...string) ([]byte, error) {
 	addr, err := updater.ReleaseFileURL(u.cfg.manifestURL, version, name)
 	if err != nil {
 		return nil, err
@@ -139,7 +140,7 @@ func (u *Updater) fetchDeployFile(ctx context.Context, version, name, want strin
 	if len(data) > updater.MaxReleaseFileBytes {
 		return nil, fmt.Errorf("%s is larger than %d bytes", name, updater.MaxReleaseFileBytes)
 	}
-	if hexSum(data) != want {
+	if !slices.Contains(want, hexSum(data)) {
 		return nil, fmt.Errorf("%s does not carry the sha256 of the manifest", name)
 	}
 	return data, nil

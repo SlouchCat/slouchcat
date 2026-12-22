@@ -85,6 +85,9 @@ type Service struct {
 	// browseRoots are the directories a new library root must lie below (WithBrowseRoots, E14);
 	// empty switches the rule off.
 	browseRoots []string
+	// recordingFolder returns the recording folder when one is set (concept 32, K32-S-01 check 3);
+	// nil when the server has no recordings.
+	recordingFolder func(context.Context) (string, bool, error)
 	// deleteCheckFn replaces the check before «Auch die Dateien löschen» (a test seam for a
 	// read-only mount; nil outside tests, then paths.ReadOnlyAt and paths.MayDeleteIn decide).
 	deleteCheckFn func(root paths.Root, dir string) error

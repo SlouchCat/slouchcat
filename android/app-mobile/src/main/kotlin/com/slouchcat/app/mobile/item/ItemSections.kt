@@ -21,17 +21,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slouchcat.app.mobile.common.LoadableContent
 import com.slouchcat.app.mobile.media.ClampedText
+import com.slouchcat.app.mobile.media.EpisodeLine
 import com.slouchcat.app.mobile.media.MediaCard
 import com.slouchcat.app.mobile.media.MediaImage
 import com.slouchcat.app.mobile.media.MediaRow
@@ -263,8 +260,6 @@ private fun Episodes(item: ItemDetail, state: ItemUiState, images: ServerImages,
 
 @Composable
 private fun EpisodeRow(episode: ItemRef, images: ServerImages, onOpen: (() -> Unit)?, play: ((String) -> Unit)?, current: Boolean) {
-    val c = SlouchcatTheme.colors
-    val wide = isWideLayout()
     val title = when {
         episode.episodeNumber != null && episode.title.isNotBlank() -> stringResource(R.string.app_item_episodeTitle, episode.episodeNumber.toString(), episode.title)
         episode.title.isNotBlank() -> episode.title
@@ -279,36 +274,20 @@ private fun EpisodeRow(episode: ItemRef, images: ServerImages, onOpen: (() -> Un
     ).joinToString(stringResource(R.string.format_separator))
     val still = remember(episode, images) { images.backdrops(episode.images).or(images.posters(episode.images)) }
     val open = stringResource(R.string.app_item_episodeOpen, title)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (current) c.s1 else Color.Transparent)
-            .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = open, onClick = onOpen) else Modifier)
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    EpisodeLine(
+        title = title,
+        still = { MediaImage(still, title, Modifier.fillMaxSize()) },
+        meta = meta,
+        overview = episode.overview,
+        progress = started?.let { share(it) },
+        seen = seen,
+        current = current,
+        onOpen = onOpen,
+        openLabel = open,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val shape = RoundedCornerShape(10.dp)
-            Box(Modifier.width(if (wide) 224.dp else 136.dp).aspectRatio(16f / 9f).clip(shape).border(BorderStroke(1.dp, c.line), shape)) {
-                MediaImage(still, title, Modifier.fillMaxSize())
-                if (seen) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(c.ok), contentAlignment = Alignment.Center) {
-                        SlouchcatIconImage(SlouchcatIcon.Check, contentDescription = null, size = 14.dp, tint = c.bg)
-                    }
-                }
-                started?.let { ProgressBar(share(it), Modifier.align(Alignment.BottomStart)) }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, style = SlouchcatType.rowTitle.copy(fontSize = 15.sp, lineHeight = 19.5.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (meta.isNotEmpty()) Text(meta, style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.padding(top = 3.dp))
-                if (wide) episode.overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.caption.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.tx3, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)) }
-            }
-            if (play != null) {
-                SlouchcatIconButton(SlouchcatIcon.Play, contentDescription = stringResource(R.string.item_episodes_playTitle, title), onClick = { play(episode.id) }, tint = c.tx2)
-            }
+        if (play != null) {
+            SlouchcatIconButton(SlouchcatIcon.Play, contentDescription = stringResource(R.string.item_episodes_playTitle, title), onClick = { play(episode.id) }, tint = SlouchcatTheme.colors.tx2)
         }
-        if (!wide) episode.overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.caption.copy(fontSize = 13.5.sp, lineHeight = 19.5.sp), color = c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }
 

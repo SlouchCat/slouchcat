@@ -1,0 +1,840 @@
+/* Ergänzung zu Mockup V3 (Konzept 32). Neue Teile, abgeleitet aus vorhandenen Teilen von V3.
+   Jeder Block nennt, woraus er abgeleitet ist. Werte nur aus der Palette von V3 (:root in v3.css). */
+
+/* ---------- Rahmen der Ergänzung: Ansichtsliste und Notizen (nicht Teil des Produkts) ---------- */
+body{background:#090a0c}
+.demo .demo-title b{color:var(--accent);font-weight:650}
+.demo .viewlist-toggle{display:none}
+.workspace{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:calc(100vh - 51px)}
+.viewlist{position:sticky;top:51px;height:calc(100vh - 51px);overflow:auto;background:#111317;border-right:1px solid #33363f;padding:14px 10px 30px;font-size:12px}
+.viewlist h2{font-size:11px;font-weight:650;color:var(--accent);letter-spacing:.06em;margin:16px 8px 6px}
+.viewlist h2:first-child{margin-top:2px}
+.viewlist h3{font-size:11px;font-weight:600;color:var(--dim);margin:10px 8px 3px}
+.viewlist a{display:block;padding:6px 8px;border-radius:6px;color:#c9cbd3;text-decoration:none;line-height:1.35}
+.viewlist a:hover{background:#232730}
+.viewlist a[aria-current="page"]{background:#303440;box-shadow:inset 2px 0 var(--accent);color:#fff}
+.viewlist a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.viewlist a small{display:block;color:var(--dim);font-size:10.5px}
+.stage{min-width:0;padding:0 0 40px}
+.stage .frame{min-height:calc(100vh - 51px)}
+.stage .preview-phone{min-height:812px}
+.stage .preview-tv{min-height:auto}
+.viewnote{max-width:1100px;margin:14px auto 0;padding:0 22px;font-size:13px;color:var(--muted)}
+.viewnote details{border:1px solid var(--line);border-radius:8px;background:#111317;padding:10px 14px}
+.viewnote summary{cursor:pointer;color:#d3d4d8;font-weight:600}
+.viewnote summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.viewnote p{margin:9px 0 0;line-height:1.55}
+.viewnote .ref{color:var(--dim);font-size:12px}
+.viewtitle{max-width:1100px;margin:14px auto 0;padding:0 22px;display:flex;gap:10px;align-items:baseline;color:#d3d4d8;font-size:13px}
+.viewtitle code{color:var(--dim);font-size:12px}
+.keys{display:flex;flex-wrap:wrap;gap:8px;max-width:1100px;margin:12px auto 0;padding:0 22px;font-size:12px;color:var(--muted)}
+.keys span{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:#111317}
+.keys kbd{font:inherit;font-weight:650;color:var(--text);background:#292d37;border-radius:4px;padding:1px 6px}
+@media(max-width:900px){
+  .workspace{grid-template-columns:1fr}
+  .viewlist{display:none;position:fixed;z-index:60;top:51px;left:0;width:280px;box-shadow:0 20px 80px #000c}
+  .viewlist.open{display:block}
+  .demo .viewlist-toggle{display:inline-flex}
+}
+
+/* ---------- Marke ohne Bild (ersetzt das Logo-Bild von V3) ---------- */
+.wordmark{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;letter-spacing:-.2px;color:var(--text)}
+.wordmark i{width:12px;height:12px;border-radius:3px;background:var(--accent);display:inline-block}
+.preview-tv .brand .wordmark span{display:none}
+
+/* ---------- Senderkürzel statt Logo (abgeleitet aus .channel img, 31×25) ---------- */
+.logo-box{width:31px;height:25px;border-radius:4px;border:1px solid #3b404d;display:inline-grid;place-items:center;font-size:9.5px;font-weight:750;letter-spacing:.02em;color:#e8e9ee;flex:none;background:#262a35}
+.logo-box.c0{background:#3a2a2c}.logo-box.c1{background:#3d3224}.logo-box.c2{background:#262f3d}.logo-box.c3{background:#233d34}
+.logo-box.c4{background:#2c2f45}.logo-box.c5{background:#2f3a2b}.logo-box.c6{background:#3a2f3d}.logo-box.c7{background:#43262c}
+.logo-box.lg{width:44px;height:34px;font-size:12px}
+.logo-box.xl{width:68px;height:52px;font-size:16px;border-radius:6px}
+.preview-phone .channel .logo-box{width:26px;height:21px;font-size:8px}
+.preview-tv .channel .logo-box{width:36px;height:28px;font-size:10.5px}
+
+/* ---------- Bildflächen ohne Foto: Verlauf aus V3-Farben steht für ein echtes Poster ---------- */
+.surf{position:absolute;inset:0;display:flex;align-items:flex-end;padding:10px;font-weight:700;color:#f5f4f3;line-height:1.15;letter-spacing:-.02em;font-size:15px}
+.surf.s0{background:linear-gradient(160deg,#5a3a30,#252933 70%)}
+.surf.s1{background:linear-gradient(160deg,#2f4a40,#1b1e29 72%)}
+.surf.s2{background:linear-gradient(160deg,#4a3d2a,#20232d 72%)}
+.surf.s3{background:linear-gradient(160deg,#3a3550,#181b23 72%)}
+.surf.s4{background:linear-gradient(160deg,#4d2f36,#1e222d 72%)}
+.surf.s5{background:linear-gradient(160deg,#2e4152,#181b23 72%)}
+.surf .surf-label{position:absolute;top:8px;right:8px;font-size:9px;font-weight:600;color:#ffffff70;letter-spacing:0}
+.hero .surf,.record-live .surf{font-size:0;padding:0}
+.player-box .surf{font-size:0}
+.episode .still-surf{width:146px;aspect-ratio:16/9;border-radius:6px;position:relative;overflow:hidden;flex:none}
+.preview-phone .episode .still-surf{width:90px}
+
+/* Ersatzkarte ohne Foto (E-M8), abgeleitet aus der Sportkarte von V3 (.sports-image, .sport-logo, .sport-caption) */
+.subst{position:absolute;inset:0;background:#1b222c;display:block}
+.subst:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#232b36 0%,#1b222c 45%,#131922 100%)}
+.subst .logo-box{position:absolute;top:9px;left:9px;width:46%;max-width:85px;height:auto;aspect-ratio:16/9;font-size:13px;border-color:#ffffff25}
+.subst .sport-caption{z-index:1}
+.subst .sport-caption strong{font-size:clamp(13px,1.3vw,18px)}
+.preview-phone .subst .logo-box{font-size:11px}
+
+/* ---------- Zustandsetiketten: Wort plus Zeichen, nie nur Farbe (abgeleitet aus .tag) ---------- */
+.tag svg{width:12px;height:12px}
+.tag.accent{background:#3d2b25;color:#f5b397}
+.poster-image .tag.state{top:7px;bottom:auto}
+.poster-image .tag.count{bottom:7px}
+.poster .reason{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+.poster-progress{position:absolute;left:0;right:0;bottom:0;height:4px;background:#363a46;z-index:2}
+.poster-progress i{display:block;height:100%;background:var(--accent)}
+.reasonline{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;color:#d9dae0;line-height:1.45}
+.reasonline svg{width:15px;height:15px;margin-top:2px;flex:none}
+.reasonline.gold{color:#f0c887}.reasonline.red{color:#ffa1a4}
+
+/* ---------- Senderzeile: Stern, danach Aufnahme (E-M4); Wort für «nimmt auf» ---------- */
+.channel{position:relative}
+.channel-title .tag{margin-left:6px;vertical-align:1px}
+.channel.recording{box-shadow:inset 2px 0 var(--red)}
+.channel .btn.icon.fav-on{color:var(--red)}
+.channel .btn.icon:focus-visible{outline-offset:1px}
+.anno{position:absolute;top:-9px;z-index:3;background:var(--gold);color:#21140e;font-size:10.5px;font-weight:700;border-radius:10px;padding:2px 7px;white-space:nowrap;pointer-events:none}
+.anno-box{outline:2px dashed var(--gold);outline-offset:2px;border-radius:6px}
+.anno-legend{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:12px;color:var(--muted);border:1px dashed #59462d;background:#30271f40;border-radius:8px;padding:10px 12px;margin:0 0 10px}
+.anno-legend b{color:var(--gold)}
+
+/* ---------- Weiterschauen (Handy) ---------- */
+.resume{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px;width:100%;text-align:left}
+.resume small{display:block}
+
+/* ---------- Speicher des Kontos: Zustände (abgeleitet aus quotaBar) ---------- */
+.meter.gold>i{background:var(--gold)}
+.quota .state-line{display:flex;gap:7px;align-items:center;font-size:12px}
+.quota .state-line svg{width:14px;height:14px}
+.quota .state-line.gold{color:#f0c887}.quota .state-line.red{color:#ffa1a4}
+
+/* Laden (abgeleitet aus .panel und .sched, ruhige Flächen ohne Bewegung bei reduzierter Bewegung) */
+.skel{background:#232733;border-radius:6px;display:block}
+.skel.line{height:12px;margin:6px 0}
+.skel.block{height:58px}
+.skel.poster{aspect-ratio:2/3}
+@media (prefers-reduced-motion:no-preference){.skel{animation:skel 1.4s ease-in-out infinite alternate}@keyframes skel{from{opacity:.55}to{opacity:1}}}
+
+/* ---------- Zeilen Geplant / Wartet (abgeleitet aus .sched) ---------- */
+.sched.rich{grid-template-columns:55px 35px minmax(0,1fr) auto}
+.sched .sched-sub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.sched .note{display:block;font-size:11.5px;color:#d9dae0;margin-top:5px;line-height:1.4}
+.sched .note.gold{color:#f0c887}
+.sched.waiting{border-color:#59462d}
+.sched.rule{grid-template-columns:35px minmax(0,1fr) auto}
+
+/* ---------- Programmführer: Kennzeichen und Auswahl (E-M1) ---------- */
+.cell.marked{box-shadow:inset 2px 0 var(--accent);background:#302a2b}
+.cell.marked.rec{box-shadow:inset 2px 0 var(--red);background:#33282c}
+.cell.marked.wait{box-shadow:inset 2px 0 var(--gold);background:#2f2a24}
+.cell.past{background:#1b1e27;color:var(--muted)}
+.cell.now{outline:1px solid #3b404d;outline-offset:-1px}
+.cell.wide{grid-column:span 4}
+.cell .marks{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mark{display:inline-flex;align-items:center;gap:4px;font-size:10px;border-radius:4px;padding:1px 5px;background:#292d37;color:var(--muted);white-space:nowrap}
+.mark svg{width:10px;height:10px}
+.mark.rec{background:#43262c;color:#ffa1a4}
+.mark.plan{background:#3d2b25;color:#f5b397}
+.mark.wait{background:#3d3224;color:#f0c887}
+.mark.series{background:#292d37;color:#d3d4d8}
+.cell .rec-hint{color:var(--dim)}
+.guide-clock.now-col{color:var(--accent)}
+.legend .mark{font-size:11px}
+.legend{flex-wrap:wrap}
+.preview-tv .cell{min-height:84px;font-size:14px}
+.preview-tv .mark{font-size:11.5px}
+
+/* Auswahl an der Zelle: abgeleitet aus .dialog (Fläche, Rand) und .nav (Zeilen, aktiver Eintrag) */
+.pop{position:absolute;z-index:90;width:300px;background:#20232d;border:1px solid #3b404d;border-radius:10px;box-shadow:0 18px 60px #000a;padding:8px}
+.pop-head{padding:8px 9px 10px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.pop-head b{display:block;font-size:14px}
+.pop-head small{display:block;margin-top:3px}
+.pop-head .marks{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.pop [role="menuitem"]{display:grid;grid-template-columns:20px minmax(0,1fr);gap:9px;width:100%;text-align:left;padding:9px;border-radius:6px;font-size:13px;color:#e8e9ee;align-items:start}
+.pop [role="menuitem"] svg{width:17px;height:17px;margin-top:1px}
+.pop [role="menuitem"] small{display:block;font-size:11.5px;margin-top:2px}
+.pop [role="menuitem"]:hover{background:#2a2e3a;filter:none}
+.pop [role="menuitem"]:focus-visible{outline:none;background:#303440;box-shadow:inset 2px 0 var(--accent);color:#fff}
+.pop [role="menuitem"].danger{color:var(--red)}
+.pop .pop-note{font-size:12px;color:var(--muted);line-height:1.5;padding:8px 9px;border-top:1px solid var(--line);margin-top:4px}
+.pop .pop-note.first{border-top:0;margin-top:0}
+.preview-tv .pop{width:380px;padding:10px}
+.preview-tv .pop [role="menuitem"]{font-size:16px;padding:12px}
+.preview-tv .pop-head b{font-size:17px}
+.preview-tv .pop [role="menuitem"]:focus-visible{outline:3px solid #f5b397;outline-offset:-3px}
+
+/* ---------- Dialoge: Warnung oben (abgeleitet aus .notice.warn) ---------- */
+.dialog .notice{margin:12px 0 4px}
+.notice{display:flex;gap:9px;align-items:flex-start}
+.notice>svg{width:16px;height:16px;margin-top:2px;flex:none}
+.notice.error{background:#3a2226;color:#ffc2c4;border-color:#6a3439}
+.notice.ok{background:#1f3029;color:#b5e6cf;border-color:#2f5a48}
+.notice .btn{margin-top:8px}
+.notice p{margin:0}
+.choice-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0}
+.choice-grid .choice{margin:0;justify-content:center;padding:11px 6px;flex-direction:column;gap:4px;text-align:center}
+.choice-grid .choice b{font-size:14px}
+.choice:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.preview-phone .choice-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* TV-Dialog: gross, wenige Knöpfe, senkrecht (abgeleitet aus .dialog in .preview-tv) */
+.dialog.tv{max-width:620px;padding:30px}
+.dialog.tv h2{font-size:28px}
+.dialog.tv .description{font-size:17px}
+.dialog.tv .dialog-actions{flex-direction:column;align-items:stretch;gap:10px}
+.dialog.tv .dialog-actions .btn{font-size:17px;padding:14px 18px;justify-content:flex-start}
+.dialog.tv .btn:focus-visible{outline:3px solid #f5b397;outline-offset:3px}
+.dialog.tv .tv-list{display:grid;gap:10px;margin-top:18px}
+.dialog.tv .tv-list .btn{font-size:17px;padding:14px 18px;justify-content:flex-start;width:100%}
+
+/* ---------- Tafel von unten (Handy), abgeleitet aus .dialog (Fläche, Rand, Radius oben) ---------- */
+.sheet-overlay{position:absolute;inset:0;z-index:100;background:#000b;display:flex;align-items:flex-end}
+.sheet{width:100%;background:#20232d;border:1px solid #3b404d;border-bottom:0;border-radius:16px 16px 0 0;padding:10px 16px 18px;max-height:85%;overflow:auto;box-shadow:0 -20px 60px #0009}
+.sheet .grip{width:38px;height:4px;border-radius:4px;background:#4a4f5c;margin:2px auto 12px}
+.sheet h2{font-size:19px}
+.sheet .sheet-actions{display:grid;gap:8px;margin-top:14px}
+.sheet .sheet-actions .btn{justify-content:flex-start;padding:13px 14px;font-size:14px;width:100%}
+.sheet .sheet-actions .btn:focus-visible{outline-offset:-2px}
+.sheet .description{margin:8px 0 4px;color:var(--muted);font-size:13px;line-height:1.5}
+.frame{position:relative}
+.snack{position:absolute;left:12px;right:12px;bottom:70px;z-index:110;background:#2d3538;border:1px solid #4b685a;border-radius:8px;padding:12px 14px;font-size:13px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 10px 40px #0008}
+.snack.warn{background:#30271f;border-color:#59462d;color:#efce95}
+.toast{display:flex;gap:12px;align-items:center}
+.toast.warn{background:#30271f;border-color:#59462d;color:#efce95}
+.toast .btn,.snack .btn{padding:5px 9px;font-size:12px}
+
+/* ---------- Folgen mit Menü je Folge (E-M6), abgeleitet aus .episode ---------- */
+.episode{position:relative}
+.episode .ep-actions{display:flex;gap:6px;align-items:center}
+.episode .grow .reasonline{margin-top:4px}
+.menu{position:absolute;z-index:90;min-width:230px;background:#20232d;border:1px solid #3b404d;border-radius:10px;box-shadow:0 18px 60px #000a;padding:6px}
+.menu [role="menuitem"]{display:flex;gap:9px;width:100%;justify-content:flex-start;padding:10px 10px;border-radius:6px;font-size:13px}
+.menu [role="menuitem"]:focus-visible{outline:none;background:#303440;box-shadow:inset 2px 0 var(--accent)}
+.menu [role="menuitem"].danger{color:var(--red)}
+
+/* Einzelheiten: fehlende Zeit in Worten */
+.gaps{display:grid;gap:8px;margin:0}
+.gaps li{list-style:none;display:flex;gap:9px;font-size:13px;color:#d9dae0}
+.gaps li b{min-width:92px;font-variant-numeric:tabular-nums}
+.hero.nophoto{min-height:250px}
+.hero .surf{z-index:0}
+
+/* ---------- Player: wachsende Zeitleiste (abgeleitet aus .player-controls input und .meter) ---------- */
+.track{position:relative;height:18px;display:flex;align-items:center}
+.track .rail{position:absolute;left:0;right:0;height:5px;border-radius:99px;background:repeating-linear-gradient(135deg,#3a3f4c 0 5px,#2a2e38 5px 10px)}
+.track .done{position:absolute;left:0;height:5px;border-radius:99px;background:#6b5248}
+.track input{position:absolute;left:0;margin:0;height:18px;background:transparent}
+.track .edge{position:absolute;top:-3px;width:2px;height:24px;background:var(--red);border-radius:2px}
+.time-legend{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:#d3d4d8;flex-wrap:wrap}
+.time-legend .sw{display:inline-block;width:18px;height:6px;border-radius:3px;vertical-align:1px;margin-right:5px}
+.time-legend .sw.done{background:#6b5248}
+.time-legend .sw.todo{background:repeating-linear-gradient(135deg,#3a3f4c 0 4px,#2a2e38 4px 8px)}
+
+/* ---------- Verwaltung: Ordnerwahl, Zustände, Klappteile ---------- */
+.pathline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 4px}
+.pathline code{font-family:inherit;font-size:14px;background:#11141b;border:1px solid #3b404d;border-radius:7px;padding:10px 12px;flex:1;min-width:180px;color:var(--text)}
+.pathline code.unset{color:var(--muted);font-style:normal}
+.checks{display:grid;gap:6px;margin:10px 0 0;padding:0}
+.checks li{list-style:none;display:flex;gap:8px;font-size:12.5px;color:#d9dae0;align-items:flex-start}
+.checks li svg{width:14px;height:14px;margin-top:2px;flex:none}
+.checks li.ok svg{color:var(--green)}.checks li.bad svg{color:var(--red)}.checks li.skip svg{color:var(--dim)}
+.fold{border:1px solid var(--line);border-radius:9px;background:var(--surface);margin:0 0 12px}
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 15px;border-radius:9px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.fold>summary .chev{transition:transform .15s;color:var(--muted)}
+.fold[open]>summary .chev{transform:rotate(90deg)}
+.fold>summary h3{font-size:15px}
+.fold>summary small{display:block;margin-top:3px}
+.fold>.fold-body{padding:0 15px 15px}
+.table td .btn{padding:6px 9px;font-size:12px}
+.table td.wrap-ok{white-space:normal}
+.table .muted-cell{color:var(--muted)}
+.browser{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:12px 0}
+.browser .crumbs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:9px 11px;background:#1b1e29;border-bottom:1px solid var(--line);font-size:12.5px}
+.browser .crumbs button{padding:3px 6px;border-radius:5px;font-size:12.5px;color:var(--muted)}
+.browser .crumbs button[aria-current="location"]{color:var(--text);font-weight:600}
+.browser ul{margin:0;padding:4px;max-height:230px;overflow:auto}
+.browser li{list-style:none}
+.browser li button{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:9px;width:100%;text-align:left;padding:9px 8px;border-radius:6px;font-size:13px;align-items:center}
+.browser li button:hover{background:#2a2e3a;filter:none}
+.browser li button:focus-visible{outline-offset:-2px}
+.browser li button.sel{background:#322a2a;box-shadow:inset 2px 0 var(--accent)}
+.browser li small{color:var(--muted)}
+.field .hint{font-size:12px;color:var(--muted)}
+.field select:disabled{opacity:.75}
+
+/* ---------- Statistik: Balken nach Ausgang mit Muster (abgeleitet aus .chart und .outcome) ---------- */
+.chart.stacked button{gap:0}
+.chart.stacked .seg{display:block;width:100%}
+.chart.stacked .seg:first-child{border-radius:3px 3px 0 0}
+.pat-ok{background:var(--green)}
+.pat-part{background:repeating-linear-gradient(135deg,var(--gold) 0 3px,#8a6a35 3px 6px)}
+.pat-fail{background:radial-gradient(circle,#4a1f24 1.2px,transparent 1.6px) 0 0/5px 5px,var(--red)}
+.chart.stacked button:hover .seg{filter:brightness(1.15)}
+.chart.stacked button:focus-visible{outline-offset:1px}
+.swatch{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px}
+.stat-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#d3d4d8;margin-top:12px}
+.stat-legend span{display:inline-flex;gap:6px;align-items:center}
+.outcome i.pat-ok,.outcome i.pat-part,.outcome i.pat-fail{display:block}
+.empty .btn{margin-top:12px}
+.empty b{display:block;color:var(--text);margin-bottom:4px;font-size:14px}
+
+/* ---------- Seitenreiter in der Verwaltung (abgeleitet aus .tabs) ---------- */
+.tabs.admin{margin-top:4px}
+
+/* Fokus überall sichtbar (V3 fehlt das bei Links, Zusammenfassungen und Bereichen) */
+a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.preview-tv a:focus-visible,.preview-tv summary:focus-visible{outline:3px solid #f5b397}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip-link{position:absolute;left:-9999px}
+.skip-link:focus{left:auto;position:static;display:inline-block;margin:0 0 8px}
+
+/* =====================================================================================================
+   Zweiter Teil: Bausteine der Ansichten. Herkunft je Block.
+   ===================================================================================================== */
+
+/* ---------- Gestaltungsregeln des Projekts: gedämpfter Text mindestens 8:1, Rahmen von Bedienelementen mindestens 3:1 ----------
+   V3: --muted #a6aab6 erreicht auf den Flächen #181b23 bis #232733 nur 6,4 bis 7,4:1, --dim #7c8292 etwa 4:1;
+   die Rahmen #2b303b und #3b404d erreichen 1,3 bis 1,6:1. Neu: Text #c4c7d0 (mindestens 8,8:1 bis Fläche #232733),
+   schwacher Text #bfc3cc (mindestens 8,4:1), Rahmen #6b7180 (mindestens 3,05:1 auf allen Flächen). Trennlinien in
+   Tabellen und Listen bleiben leiser; sie sind keine Rahmen eines Bedienelements. Bilder haben keinen Rahmen. */
+:root{--muted:#c4c7d0;--dim:#bfc3cc;--frame:#6b7180;--line:#6b7180;--hair:#3b404d}
+.table th,.table td,.rowstat,.episode,.pop-head,.tabs,.browser .crumbs,.viewlist{border-color:var(--hair)}
+.dialog,.pop,.menu,.sheet,.side-menu,.field input,.field select,.table input,.pathline code,.sched,.notice,.choice,.empty,.fold,.record-live,.panel,.btn,.pill{border-color:var(--frame)}
+.btn.primary,.btn.ghost,.channel .btn.icon{border-color:transparent}
+.logo-box{border-color:#ffffff30}
+.pill.active{border-color:var(--text)}
+.sched.waiting{border-color:#8a6a35}
+.notice.error{border-color:#a5525a}.notice.ok{border-color:#4f8f73}
+.poster-image,.hero,.player-box{border:0}
+
+/* ---------- Rahmen der Ergänzung: Kopf der Ansicht, Herkunft, Weichen ---------- */
+.viewtitle .vnum{font-weight:750;color:var(--accent);min-width:34px}
+#origin,#variants{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:1100px;margin:10px auto 0;padding:0 22px;font-size:12px}
+#origin[hidden],#variants[hidden]{display:none}
+.origin-label{color:var(--dim);font-weight:650;margin-right:2px}
+.origin-chip{border:1px solid var(--hair);border-radius:12px;padding:3px 9px;color:#d9dae0;background:#111317}
+.origin-chip.req{border-color:#59462d;color:var(--gold);font-weight:650;min-width:24px;text-align:center}
+#variants a{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--frame);border-radius:8px;padding:6px 10px;color:#e8e9ee;text-decoration:none;background:#111317}
+#variants a[aria-current="true"]{background:var(--text);color:#181a20;border-color:var(--text)}
+#variants a b{font-weight:750}
+.rec-mark{font-size:10.5px;font-weight:700;border-radius:8px;padding:1px 6px;background:#3d3224;color:#f0c887}
+#variants a[aria-current="true"] .rec-mark{background:#181a20;color:#f0c887}
+.viewlist .vn{display:inline-block;min-width:34px;color:var(--dim);font-weight:650}
+.viewlist .ov-link{font-weight:650;color:var(--text);margin-bottom:4px}
+a.demo-title{color:var(--text);text-decoration:none}
+.viewnote .sum{font-weight:400;color:var(--muted)}
+.crumb{font-size:12px;color:var(--muted);margin-bottom:4px}
+.subhead{color:var(--muted);font-size:13px;margin-top:4px}
+.anno-tag{display:inline-block;background:var(--gold);color:#21140e;font-size:10.5px;font-weight:700;border-radius:10px;padding:2px 7px}
+
+/* ---------- Kleinteile ---------- */
+.tag.neutral{background:#2a2e38;color:#e8e9ee}
+.tag.count-plain{background:transparent;color:var(--muted);padding:0 2px}
+.quota-text{display:block;line-height:1.45}
+.tab-count{display:inline-block;min-width:20px;text-align:center;font-size:11px;font-weight:650;border-radius:9px;padding:1px 6px;background:#2a2e38;color:#e8e9ee;margin-left:4px}
+.tab.active .tab-count{background:#3d2b25;color:#f5b397}
+.mi-label{display:block}
+fieldset.plain{border:0;margin:0;padding:0;min-width:0}
+fieldset.plain legend{font-size:13px;font-weight:600;margin:12px 0 4px;padding:0}
+.rec-what{gap:12px;align-items:flex-start;margin-top:12px}
+.rec-what b{display:block;font-size:15px}
+.rec-what small{display:block;margin-top:2px}
+.rec-what .description{margin:4px 0 0}
+.series-note{display:flex;gap:7px;align-items:flex-start}
+.series-note svg{width:15px;height:15px;flex:none;margin-top:2px}
+.panel.kv .rowstat b{text-align:right}
+.description{color:var(--muted);font-size:13px;line-height:1.5}
+.dialog.wide{max-width:720px}
+.toast.tv{font-size:16px;max-width:460px}
+.row-error{color:#ffa1a4;font-size:11.5px;margin-top:4px;white-space:normal;min-height:0}
+.row-error:empty{display:none}
+.table input[aria-invalid="true"]{border-color:var(--red)}
+.table-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 9px 2px}
+.states-legend .flex{gap:6px;margin:10px 0}
+.num-big{font-size:28px;font-weight:660;letter-spacing:-.6px}
+
+/* ---------- Senderliste und Aufnahmebereich ---------- */
+.channel.norec{grid-template-columns:23px 34px minmax(0,1fr) auto}
+.preview-phone .channel.norec{grid-template-columns:18px 28px minmax(0,1fr) auto}
+.channel.last-seen{background:#232631;box-shadow:inset 2px 0 var(--accent)}
+.channel.recording.last-seen{box-shadow:inset 2px 0 var(--red)}
+.channels{display:grid;gap:6px}
+.channels-wrap .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.fav-ind{width:30px;display:grid;place-items:center;color:var(--red)}
+.fav-ind svg{width:20px;height:20px}
+.cols.single{grid-template-columns:minmax(0,1fr);max-width:760px}
+.rec-area{display:grid;gap:10px;min-width:0}
+.rec-area:focus{outline:none}
+.rec-area:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:6px}
+.rec-head h2{font-size:20px}
+.rec-area .section-title{margin:10px 0 0}
+.area-summary{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--frame);border-radius:8px;padding:11px 12px;margin:0 0 12px;color:var(--text);text-decoration:none;font-size:13px}
+.area-summary svg{width:17px;height:17px}
+.area-summary .flex svg{color:var(--red)}
+.long-note{display:flex;gap:8px;align-items:center;border:1px dashed var(--hair);border-radius:8px;padding:10px 12px;margin:10px 0 0}
+.long-note svg{width:16px;height:16px;flex:none}
+
+/* ---------- Programmführer ---------- */
+.guide-bar{margin:0 0 12px;gap:10px}
+.guide-bar b{font-size:14px;margin:0 6px}
+.mark .mdot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.mark.series .mdot{border-radius:1px;transform:rotate(45deg)}
+.cell-title{font-weight:600;font-size:13px;line-height:1.3}
+.cell-foot{margin-top:6px;gap:6px;align-items:flex-end}
+.cell.nodata{background:#191c25;color:var(--muted);text-align:left}
+.cell.nodata small{display:block;margin-top:4px}
+.pop-state{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:8px;font-size:12px;color:#f0c887}
+.pop-by{color:var(--muted)}
+.preview-tv .cell-title{font-size:15px}
+
+/* ---------- Tafel (Handy): Menü und volle Höhe ---------- */
+.sheet-menu{display:grid;gap:2px;margin:6px 0 4px}
+.sheet-menu [role="menuitem"]{display:grid;grid-template-columns:22px minmax(0,1fr);gap:12px;text-align:left;padding:13px 10px;border-radius:8px;font-size:15px;color:#e8e9ee;align-items:start;min-height:48px}
+.sheet-menu [role="menuitem"] svg{width:19px;height:19px}
+.sheet-menu [role="menuitem"] small{display:block;font-size:12px;margin-top:2px}
+.sheet-menu [role="menuitem"]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;background:#303440}
+.sheet-menu [role="menuitem"].danger{color:var(--red)}
+.sheet-marks{display:flex;gap:6px;margin:4px 0}
+.sheet.full{height:100%;max-height:100%;border-radius:0;display:flex;flex-direction:column}
+.sheet.full .grip{display:none}
+.sheet.full .sheet-actions{margin-top:auto;padding-top:12px}
+
+/* ---------- Seitenmenü (TV, wie TvSideMenu) ---------- */
+.side-overlay{position:absolute;inset:0;z-index:100;background:#000a;display:flex;justify-content:flex-end}
+.side-menu{width:min(440px,40%);height:100%;background:#20232d;border-left:1px solid var(--frame);padding:34px 26px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.side-menu h2{font-size:26px;line-height:1.2}
+.side-menu .pop-head{border:0;padding:0 0 8px}
+.side-menu .pop-head small{font-size:15px}
+.side-sub{color:var(--muted);font-size:15px;margin:0 0 6px}
+.side-items{display:grid;gap:6px}
+.side-items [role="menuitem"]{display:grid;grid-template-columns:24px minmax(0,1fr);gap:14px;text-align:left;padding:14px 16px;border-radius:9px;font-size:17px;color:#e8e9ee;align-items:start;background:#262a35}
+.side-items [role="menuitem"] svg{width:22px;height:22px}
+.side-items [role="menuitem"] small{display:block;font-size:13.5px;margin-top:3px}
+.side-items [role="menuitem"]:focus-visible{outline:3px solid #f5b397;outline-offset:2px;background:#353a48}
+.side-items [role="menuitem"].danger{color:#ffa1a4}
+.side-hint{margin-top:auto;color:var(--muted);font-size:14px}
+
+/* ---------- Seite «Aufnahmen» ---------- */
+.filterbar{gap:10px;margin:0 0 14px}
+.filterbar .chips{display:flex;gap:6px;flex-wrap:wrap}
+.searchbox{display:flex;align-items:center;gap:8px;border:1px solid var(--frame);border-radius:8px;background:#11141b;padding:0 10px;min-width:220px}
+.searchbox svg{width:16px;height:16px;color:var(--muted)}
+.searchbox input{border:0;background:transparent;padding:9px 0;font-size:13px;width:100%;color:var(--text)}
+.searchbox:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.searchbox input:focus{outline:none}
+.library-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.live-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.preview-phone .live-grid{grid-template-columns:1fr}
+.tabs.as-chips{border-bottom:0;gap:8px}
+.tabs.as-chips .tab{border:1px solid var(--frame);border-radius:22px;padding:7px 13px;font-size:13px}
+.tabs.as-chips .tab.active{background:var(--text);color:#181a20;border-color:var(--text)}
+.tabs.as-chips .tab.active .tab-count{background:#181a20;color:#f5b397}
+
+/* ---------- Einzelheiten ---------- */
+.hero-desc{color:#d9dae0}
+.hero-note{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--muted);border:1px dashed #59462d;border-radius:8px;padding:9px 11px;margin-top:14px}
+.hero-note svg{width:15px;height:15px;flex:none;margin-top:2px}
+.hero-note b{color:var(--gold)}
+.ep-prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:#363a46;z-index:2}
+.ep-prog i{display:block;height:100%;background:var(--accent)}
+.ep-state{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.episode small{display:block;margin-top:2px}
+.episode h3{font-size:14px}
+.tv-hint{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px;margin:4px 0 6px}
+.tv-hint svg{width:18px;height:18px}
+.subst-hero .subst{position:relative;inset:auto;width:220px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;flex:none;margin:24px 0 24px 24px;align-self:center}
+.subst-hero{align-items:center}
+.subst-hero .subst .logo-box{max-width:none;width:60%;font-size:20px}
+.sport-type.big{font-size:13px;color:var(--muted);margin:10px 0 0}
+.sport-detail-note{display:flex;gap:7px;align-items:center;font-size:12.5px;color:#d9dae0;margin:0 0 14px}
+.sport-detail-note svg{width:15px;height:15px}
+.subst-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+.preview-phone .subst-hero{flex-direction:column;align-items:stretch}
+.preview-phone .subst-hero .subst{margin:16px 16px 0;width:auto}
+
+/* ---------- Player ---------- */
+.rec-ind svg{width:11px;height:11px}
+.pos-label{font-size:12.5px;color:#e8e9ee}
+
+/* ---------- Verwaltung und Statistik ---------- */
+.chart.stacked .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0}
+.chart.stacked .seg:last-child{border-radius:3px 3px 0 0}
+.chart-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
+.stat-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.table-alt{margin-top:14px;background:transparent}
+.rowstat .grow{flex:1}
+.table.quotas td{vertical-align:top}
+
+/* ---------- Handy: Kopf mit Zurück, Unterleisten, «Mehr» ---------- */
+.back-btn{margin-right:4px}
+.head-profile{display:none}
+.phone-nav.app-bar button{min-width:52px}
+.more-list{margin:0 0 12px}
+.more-list h3{font-size:13px;color:var(--muted);margin-bottom:4px}
+.rowbtn{width:100%;text-align:left;border-radius:0;background:transparent;padding:13px 0}
+.rowbtn svg{width:16px;height:16px;color:var(--muted)}
+.tv-tabs{margin-top:0}
+
+/* Breites Handy, Tablet (ab 700 dp): Seitenspalte statt Unterleiste (abgeleitet aus .preview-phone und .side) */
+.preview-tablet{max-width:1024px;min-height:700px;margin:22px auto;border:1px solid #444956;border-radius:22px;box-shadow:0 20px 100px #0009}
+.preview-tablet .shell{grid-template-columns:96px minmax(0,1fr);min-height:700px}
+.preview-tablet .apphead{height:54px;padding:0 18px;justify-content:space-between}
+.preview-tablet .apphead .top-text{display:none}
+.preview-tablet .mob-brand{display:block}
+.preview-tablet .content{padding:18px 20px 24px}
+.preview-tablet .phone-nav{display:flex;flex-direction:column;gap:6px;background:#1b1e28;border-right:1px solid var(--hair);padding:14px 8px}
+.preview-tablet .phone-nav button{display:grid;justify-items:center;gap:4px;font-size:11px;color:var(--muted);padding:9px 4px;border-radius:10px}
+.preview-tablet .phone-nav button.on{color:var(--accent);background:#2a2526}
+.preview-tablet .rail-back{border-bottom:1px solid var(--hair)!important;border-radius:0!important;margin-bottom:6px}
+.preview-tablet .rail-sub{display:grid;gap:2px;margin:-2px 0 6px}
+.preview-tablet .rail-sub button{font-size:10.5px;padding:6px 2px;color:#d9dae0}
+.preview-tablet .channel .logo-box{width:28px;height:22px;font-size:8.5px}
+.preview-tablet .library-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+/* Handy: Live-Bild (Weiche) */
+.live-pic{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;margin:0 0 14px;background:#11141b}
+.live-pic.full{aspect-ratio:9/16;max-height:640px;border-radius:0;margin:-18px -15px 0}
+.live-top{position:absolute;top:8px;left:8px;right:8px;z-index:1;gap:8px}
+.live-bottom{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:12px;background:linear-gradient(0deg,#0d0f14ee,transparent)}
+.live-bottom b{display:block;font-size:15px}
+.live-bottom small{display:block;margin:2px 0 8px}
+.shell.bare{display:block}
+.shell.bare .content{padding:18px 15px}
+.preview-tv .shell.bare .content{padding:0}
+
+/* ---------- Android TV: Rahmen 16:9, Reihen (TvCardRow), Kacheln, Live-Bild ---------- */
+.stage .preview-tv{aspect-ratio:16/9;min-height:0;height:auto;max-width:1190px;overflow:hidden}
+.preview-tv .shell{min-height:0;height:100%}
+.preview-tv .app{height:100%;overflow:auto;min-width:0}
+.preview-tv .apphead{display:none}
+.preview-tv .heading h1{font-size:30px}
+.tv-row{margin:0 0 22px}
+.tv-row h2{font-size:20px;margin-bottom:10px}
+.tv-row .chips{display:flex;gap:8px}
+.row-scroll{display:flex;gap:14px;overflow-x:auto;padding:6px 4px 10px;scroll-padding:8px}
+.row-scroll .poster{flex:0 0 170px}
+.row-scroll .record-live{flex:0 0 420px}
+.tv-tile{flex:0 0 360px;display:flex;gap:14px;align-items:center;text-align:left;background:var(--surface);border:1px solid var(--frame);border-radius:10px;padding:14px 16px;min-height:96px}
+.tv-tile b{display:block;font-size:16px}
+.tv-tile small{display:block;font-size:13px;margin-top:3px}
+.tv-tile .why{color:#d9dae0}
+.tv-tile.live{box-shadow:inset 3px 0 var(--red)}
+.preview-tv .pill{font-size:14px;padding:8px 14px}
+.tv-keyline{display:flex;gap:9px;align-items:center;color:#d9dae0;font-size:14px;border:1px dashed #59462d;border-radius:8px;padding:10px 12px;margin:0 0 14px}
+.tv-keyline svg{width:18px;height:18px;color:var(--gold);flex:none}
+.tv-live{position:relative;aspect-ratio:16/9;background:#11141b;overflow:hidden}
+.tv-live.small{max-width:520px;border-radius:10px;margin:0 0 16px}
+.tv-live.full{height:100%;aspect-ratio:auto}
+.tv-live-tag{position:absolute;top:18px;left:22px;z-index:2}
+.tv-live-surface{position:absolute;inset:0;z-index:1;background:transparent;border:0;border-radius:0}
+.tv-live-surface:focus-visible{outline:3px solid #f5b397;outline-offset:-8px}
+.tv-overlay-list{position:absolute;z-index:3;top:0;bottom:0;left:0;width:34%;background:#14171fe8;padding:60px 18px 18px;display:grid;align-content:start;gap:8px}
+.tv-overlay-list .flex{gap:8px;margin-bottom:8px}
+.ol-row{display:flex;gap:12px;align-items:center;text-align:left;padding:12px;border-radius:8px;font-size:16px;background:#20232d}
+.ol-row.on{box-shadow:inset 3px 0 var(--accent)}
+.tv-osd{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:24px 30px;background:linear-gradient(0deg,#0d0f14f0,transparent)}
+.tv-osd b{display:block;font-size:24px}
+.tv-osd small{display:block;font-size:15px;margin:4px 0 10px}
+.tv-osd .flex{gap:10px}
+.tv-osd-hint{position:absolute;z-index:2;top:18px;right:22px;display:flex;gap:8px;align-items:center;background:#14171fe0;border-radius:8px;padding:9px 12px;font-size:15px;color:#e8e9ee}
+.tv-osd-hint svg{width:18px;height:18px}
+
+/* ---------- Übersicht aller Ansichten (#uebersicht) ---------- */
+.frame.overview{background:transparent;max-width:1180px;padding:24px 24px 60px;min-height:0}
+.ov h1{font-size:30px;letter-spacing:-.5px;margin:0 0 6px}
+.ov .lead{color:var(--muted);max-width:760px;line-height:1.55;margin:0 0 22px}
+.ov-devs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.ov-dev{background:var(--surface);border:1px solid var(--frame);border-radius:10px;padding:14px}
+.ov-dev h2{font-size:17px;display:flex;justify-content:space-between;align-items:baseline}
+.ov-dev h2 small{font-weight:500}
+.ov-dev h3{font-size:11.5px;color:var(--accent);margin:14px 0 4px;font-weight:650}
+.ov-item{display:grid;grid-template-columns:36px minmax(0,1fr);gap:6px;padding:6px 4px;border-radius:6px;color:var(--text);text-decoration:none;font-size:13px;line-height:1.35}
+.ov-item:hover{background:#232730}
+.ov-item small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+.ov-item .n{color:var(--dim);font-weight:650}
+.ov-section{margin:30px 0 0}
+.ov-section h2{font-size:20px;margin:0 0 10px}
+.ov-table{width:100%;border-collapse:collapse;font-size:13px;background:var(--surface);border:1px solid var(--frame);border-radius:10px;overflow:hidden}
+.ov-table th,.ov-table td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--hair);vertical-align:top}
+.ov-table th{color:var(--muted);font-weight:550;font-size:12px}
+.ov-table a{color:#f5b397}
+.ov-table td.n{font-weight:700;color:var(--gold);width:34px}
+@media(max-width:1000px){.ov-devs{grid-template-columns:1fr}}
+@media(max-width:900px){.subst-cols,.live-grid{grid-template-columns:1fr}.library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.stat-grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Karten: Zustand oben links, Zahl der Folgen darunter; das Senderzeichen der Ersatzkarte unter dem Zustand */
+.poster-image .tag.count{top:36px;bottom:auto}
+.poster-image .surf-label{display:none}
+.poster-image .subst .logo-box{top:38px}
+.preview-tv .poster-image .tag.count{top:40px}
+.preview-tv .quota{margin-bottom:18px}
+.preview-tv .shell.bare .app,.preview-tv .shell.bare .content{height:100%}
+.preview-phone .mob-brand.wordmark,.preview-tablet .mob-brand.wordmark{display:inline-flex;width:auto}
+.live-pic.full{aspect-ratio:auto;height:640px;max-height:none}
+.tv-live-tag{left:auto;right:22px}
+.tv-osd-hint{top:62px}
+.ol-row{justify-content:flex-start}
+
+/* =====================================================================================================
+   Korrekturrunde: Befunde der Prüfung (Gestaltung und QA). Herkunft je Block.
+   ===================================================================================================== */
+
+/* ---------- Rahmen der Ergänzung ---------- */
+#variants .changes{flex-basis:100%;margin:6px 0 0;color:#d9dae0;font-size:12.5px;line-height:1.5}
+#variants .changes b{color:var(--gold)}
+@media(max-width:700px){
+  .demo{height:auto;min-height:51px;flex-wrap:wrap;row-gap:6px;padding:6px 8px}
+  .demo>*{min-width:0}
+  .demo .seg{flex-wrap:wrap}
+  .viewlist{top:0}
+}
+
+/* ---------- Web: Fokus, Ziele, Rahmen ---------- */
+.skip-link:focus{min-height:28px;padding:5px 10px;line-height:18px;border:1px solid var(--frame);border-radius:6px;background:var(--surface);color:var(--text)}
+.crumbs button{min-height:24px}
+.cell.now:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.preview-tv .cell.now:focus-visible,.preview-tv .cell:focus-visible{outline:3px solid #f5b397;outline-offset:-3px}
+.notice.error .btn{border-color:#c46f77}
+.notice.warn .btn{border-color:#a8854c}
+/* Karten im Raster oben bündig (Knöpfe zentrieren ihren Inhalt sonst senkrecht) */
+.posters .poster,.library-grid .poster,.row-scroll .poster{align-self:start}
+/* Menü «…» sichtbar: Knopf mit Rand (mindestens 3:1) und kräftigem Zeichen */
+.btn.icon.menu-btn{border:1px solid var(--frame);background:var(--surface2);color:var(--text)}
+.btn.icon.menu-btn:hover{background:#303440}
+/* Klappteile: Zeile Inhalt statt «Zugeklappt»; Pfeil rechts zu, nach unten offen */
+.fold>summary>svg{transition:transform .15s;color:var(--muted);flex:none}
+.fold[open]>summary>svg{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.fold>summary>svg{transition:none}}
+/* Pfad ist Anzeige, kein Feld */
+.pathline code{background:transparent;border:0;padding:0;font-size:15px;font-weight:600;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.pathline code.unset{font-weight:500}
+/* Ersatzkarte: Zeichen oben, Schrift unten, nichts überdeckt sich */
+.subst{display:flex;flex-direction:column;justify-content:space-between;gap:6px;padding:9px}
+.subst:before{z-index:0}
+.subst .logo-box,.poster-image .subst .logo-box{position:relative;top:auto;left:auto;z-index:1;flex:none}
+.poster-image .subst{padding-top:38px}
+.subst .sport-caption{position:relative;left:auto;right:auto;bottom:auto;min-width:0}
+.subst .sport-caption .sport-type{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subst-name{position:relative;z-index:1;display:flex;gap:8px;align-items:center;color:#e8e9ee;font-weight:700;font-size:13px;line-height:1.2}
+.subst-name svg{width:22px;height:22px;flex:none;color:var(--muted)}
+.subst-hero .subst-name{font-size:18px}
+.subst-hero .subst-name svg{width:30px;height:30px}
+.logo-box.nologo{background:#262a35;color:var(--muted)}
+.logo-box.nologo svg{width:60%;height:60%}
+/* Ersatz-Hero: Zeichen deutlich auf der Fläche */
+.subst-hero .subst{background:#2a3340;border:1px solid var(--frame)}
+.subst-hero .subst:before{background:linear-gradient(180deg,#323c4a 0%,#2a3340 60%,#222a35 100%)}
+.subst-hero .subst .logo-box{border-color:#ffffff60;color:#fff}
+.subst-top{margin-top:12px}
+.info-head{margin-bottom:14px}
+.raster-h{margin-bottom:10px}
+.hero-actions{margin-top:4px}
+.probe-row{gap:8px;align-items:center;margin:0 0 12px}
+.new-sentence{border-left:3px solid var(--gold);padding-left:10px;color:#e8e9ee}
+/* Eingang (Konzept 15) */
+.inbox{display:grid;gap:10px;margin:0;padding:0}
+.inbox-item{list-style:none;display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--frame);border-radius:9px;padding:13px 14px}
+.inbox-item>svg{width:20px;height:20px;flex:none;margin-top:2px}
+.inbox-item.bad>svg{color:#ffa1a4}.inbox-item.part>svg{color:#f0c887}
+.inbox-item b,.inbox-item span,.inbox-item small{display:block}
+.inbox-item small{margin-top:3px}
+.inbox-item .btn{flex:none;align-self:center}
+.ext-note{margin-top:16px}
+.ext-note p{margin:8px 0 6px;font-weight:600}
+.sys-note{display:grid;gap:3px;width:100%;text-align:left;background:#262a35;border:1px solid var(--frame);border-radius:14px;padding:12px 14px;margin:0 0 16px;min-height:48px}
+.sys-app{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}
+.sys-app svg{width:14px;height:14px}
+/* Schmale Breiten: Einzelheiten stapeln, Bereich ohne Abschneiden */
+@media(max-width:700px){
+  .stage .hero{flex-direction:column;align-items:stretch;min-height:0}
+  .stage .hero .surf{position:relative;inset:auto;height:180px;display:block}
+  .stage .subst-hero .subst{margin:16px 16px 0;width:auto;align-self:stretch}
+  .stage .hero-info{padding:16px}
+  .stage .hero-info h1{font-size:24px;overflow-wrap:anywhere}
+  .stage .hero-actions .btn{white-space:normal}
+  .subst-cols{grid-template-columns:1fr}
+  .inbox-item{flex-wrap:wrap}
+}
+.rec-area .posters{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.rec-area .poster-title{white-space:normal;overflow-wrap:anywhere}
+.poster .reason,.poster small{overflow-wrap:anywhere}
+
+/* ---------- Handy: jedes Bedienziel mindestens 48 dp (Rahmen 420 px für 412 dp: 49 px) ---------- */
+.preview-phone .btn,.preview-tablet .btn{min-height:49px}
+.preview-phone .btn.icon,.preview-tablet .btn.icon{width:49px;height:49px;min-width:49px}
+.preview-phone .channel{grid-template-columns:18px 28px minmax(0,1fr) auto auto;column-gap:4px;min-height:76px}
+.preview-phone .channel .btn.icon+.btn.icon{margin-left:6px}
+.preview-phone .channel-main{min-height:49px;align-self:stretch}
+.preview-phone .tab,.preview-tablet .tab{min-height:49px;min-width:49px}
+.preview-phone .phone-nav,.preview-phone .phone-nav.app-bar{padding:4px 6px}
+.preview-phone .phone-nav button{min-height:52px;min-width:52px}
+.preview-tablet .phone-nav button,.preview-tablet .rail-sub button{min-height:49px}
+.preview-phone .searchbox input,.preview-tablet .searchbox input{min-height:47px}
+.preview-phone .field input,.preview-phone .field select{min-height:49px}
+.preview-phone .sheet .sheet-actions .btn,.preview-phone .sheet-menu [role="menuitem"]{min-height:50px}
+.preview-phone .area-summary{min-height:50px}
+.preview-phone .rowbtn{min-height:50px}
+.preview-phone .player-center{width:56px;height:56px}
+.preview-phone .track,.preview-phone .track input{height:49px}
+.preview-phone .choice{min-height:49px}
+/* Filter: sichtbar 32 dp, Bedienziel 48 dp; die Fläche zeichnet ::before */
+.preview-phone .pill,.preview-tablet .pill{position:relative;isolation:isolate;min-height:49px;min-width:49px;border-color:transparent!important;background:transparent!important;padding:6px 14px}
+.preview-phone .pill::before,.preview-tablet .pill::before{content:"";position:absolute;inset:8px 0;z-index:-1;border:1px solid var(--frame);border-radius:22px;background:transparent}
+.preview-phone .pill.active::before,.preview-tablet .pill.active::before{background:var(--text);border-color:var(--text)}
+.preview-phone .chips,.preview-phone .filterbar .chips{gap:4px}
+.preview-phone .skip-link:focus{min-height:49px;line-height:37px}
+
+/* ---------- Android TV: kleinste Schrift 13 sp (Rahmen 1190 px für 960 dp: 16,5 px), Dichte der TV-Shell ---------- */
+.preview-tv{font-size:18px}
+.preview-tv :is(small,.tag,.mark,.tab-count,.sport-type,.guide-clock,.legend span,.reasonline,.hero-note,.sport-detail-note,.pos-label,.state-line b,.quota-text,.subhead,.notice,.empty,legend,.description,.side-hint,.tv-hint,.tv-keyline,.pop-by,.dim,.time-legend,.chart-axis,.why,.crumb,.muted,.poster .reason,label,.sched .note,.pop-note,.rowstat span,.side-sub,.tv-osd-hint,.cell small,.cell .rec-note,.rec-mark,.sys-app,.anno-tag,.tv-field label,.legend){font-size:16.5px!important}
+.preview-tv :is(.btn,.btn.sm,.pill,.tab,h3,.cell,.cell-title,.channel-show,.channel-title,.poster-title,.kb-k,.hero-desc,.ol-row,.ol-row span,.tv-hit b,.choice b,.empty b,.rowstat b,.side-items [role="menuitem"],.pop [role="menuitem"],input,.tv-tile b,.subst-name,.num,.quota b,.surf,.description b,p b,.pop-head b,.episode h3,.rec-what b,.state-line b){font-size:18px!important}
+.preview-tv h2{font-size:23px}
+.preview-tv .tv-row h2,.preview-tv .tv-block h3,.preview-tv .rec-head h2{font-size:22px!important}
+.preview-tv .heading h1{font-size:32px}
+.preview-tv .hero-info h1{font-size:34px}
+.preview-tv .tv-osd b{font-size:26px}
+.preview-tv .tag{padding:4px 9px}
+.preview-tv .tag svg,.preview-tv .mark svg{width:16px;height:16px}
+.preview-tv .mark{padding:2px 7px}
+/* Senderzeichen gross genug für 13 sp */
+.preview-tv .logo-box{width:58px;height:44px;font-size:16.5px!important}
+.preview-tv .logo-box.lg{width:64px;height:48px}
+.preview-tv .logo-box.xl{width:96px;height:72px;font-size:22px!important}
+.preview-tv .subst .logo-box{width:58%;max-width:none;height:auto;aspect-ratio:16/9}
+.preview-tv .subst-hero .subst{width:300px}
+.preview-tv .sport-caption strong{font-size:18px!important}
+.preview-tv .sport-caption .sport-meta{font-size:16.5px!important}
+.preview-tv .subst{padding:10px}
+.preview-tv .poster-image .subst{padding-top:44px}
+.preview-tv .poster-image .tag.count{top:46px}
+/* Senderzeile in TV-Dichte: Nummer, Zeichen, Name, laufende Sendung, Fortschritt; «Danach» erst im Menü */
+.preview-tv .channels{gap:8px}
+.preview-tv .channel,.preview-tv .channel.norec{grid-template-columns:44px 58px minmax(0,1fr) auto auto;gap:14px;padding:12px 16px;min-height:92px}
+.preview-tv .channel.norec{grid-template-columns:44px 58px minmax(0,1fr) auto}
+.preview-tv .channel-next{display:none}
+.preview-tv .channel .btn.icon{width:52px;height:52px}
+.preview-tv .channel .btn.icon svg{width:26px;height:26px}
+.preview-tv .channel small.num{font-size:18px!important}
+.preview-tv .channel-main{min-height:60px}
+.preview-tv .fav-ind{width:44px}
+.preview-tv .cols{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px}
+/* Aufnahmebereich als Kacheln und eine Reihe (14.9) */
+.tv-area{gap:14px}
+.tv-block h3{margin:4px 0 8px}
+.tv-stack{display:grid;gap:10px}
+.tv-stack .tv-tile{flex:none;width:100%}
+.preview-tv .tv-tile{gap:16px;padding:14px 18px;min-height:100px}
+.preview-tv .tv-tile small{margin-top:4px}
+.preview-tv .tv-tile .tag{flex:none}
+.preview-tv .tv-tile:focus-visible,.preview-tv .poster:focus-visible .poster-image,.preview-tv .channel-main:focus-visible,.preview-tv .btn:focus-visible,.preview-tv .pill:focus-visible,.preview-tv .tab:focus-visible,.preview-tv .tv-hit:focus-visible,.preview-tv .kb-k:focus-visible{outline:3px solid #f5b397;outline-offset:3px}
+.skel.tile{height:100px;border-radius:10px}
+.preview-tv .row-scroll{gap:18px}
+.preview-tv .row-scroll .poster{flex:0 0 200px}
+.preview-tv .tv-area .row-scroll .poster{flex:0 0 150px}
+.preview-tv .row-scroll .skel.poster{flex:0 0 200px}
+.preview-tv .tv-area .row-scroll .skel.poster{flex:0 0 150px}
+.preview-tv .row-scroll .tv-tile{flex:0 0 420px}
+.preview-tv .poster-title{margin-top:9px}
+/* Programmführer in TV-Grösse */
+.preview-tv .guide-station{gap:12px}
+.preview-tv .cell{min-height:96px;padding:12px}
+.preview-tv .cell .marks{gap:6px}
+/* Dialoge, Seitenmenüs, Meldungen im Bild 16:9 */
+.overlay.in-frame{position:absolute;padding:24px}
+.overlay.in-frame .dialog{max-height:100%;overflow:auto}
+.dialog.tv{max-width:680px;padding:30px 34px}
+.dialog.tv h2{font-size:30px}
+.dialog.tv .description,.dialog.tv small,.dialog.tv .notice,.dialog.tv label,.dialog.tv legend{font-size:17px!important}
+.dialog.tv .choice-grid .choice{padding:14px 8px}
+.dialog.tv .logo-box{width:64px;height:48px}
+.toast.tv{position:absolute;right:28px;bottom:28px;z-index:120;max-width:560px;font-size:18px!important;padding:16px 20px}
+.toast.tv .btn{font-size:17px!important;padding:9px 14px}
+.side-menu{width:min(470px,42%);padding:34px 28px}
+.side-menu h2{font-size:28px}
+.side-items [role="menuitem"]{font-size:19px!important;padding:16px 18px}
+.side-items [role="menuitem"] small,.side-menu .pop-head small{font-size:16.5px!important}
+/* Leiste der TV-Shell */
+.preview-tv .side .nav{font-size:16.5px!important}
+/* Korrektur: Texteingabe der Suche (TvTyping) und Treffer */
+.tv-match{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:30px;align-items:start}
+.tv-typing{display:grid;gap:14px}
+.tv-field{display:grid;gap:6px}
+.tv-field input{font-size:22px!important;padding:14px 16px;border:1px solid var(--frame);border-radius:10px;background:#11141b;color:var(--text)}
+.tv-field input:focus-visible{outline:3px solid #f5b397;outline-offset:3px}
+.tv-typing .flex{gap:10px;flex-wrap:wrap}
+.kb{display:grid;gap:6px}
+.kb-row{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:6px}
+.kb-row.last{grid-template-columns:repeat(11,minmax(0,1fr))}
+.kb-k{min-height:46px;border-radius:8px;background:#262a35;border:1px solid var(--frame);color:var(--text);display:grid;place-items:center;padding:0;gap:4px;grid-auto-flow:column}
+.kb-k svg{width:22px;height:22px}
+.kb-k.wide2{grid-column:span 2}.kb-k.wide6{grid-column:span 6}.kb-k.wide3{grid-column:span 3}
+.tv-hits-col{display:grid;gap:12px}
+.tv-hits{display:grid;gap:8px}
+.tv-hit{display:grid;gap:3px;text-align:left;padding:13px 16px;border-radius:10px;background:var(--surface);border:1px solid var(--frame)}
+.tv-hit.on{background:#322a2a;box-shadow:inset 3px 0 var(--accent);border-color:var(--accent)}
+.tv-hits-col .btn.primary{justify-self:start}
+.preview-tv .guide-station{font-size:18px}
+.dialog.tv b{font-size:18px!important}
+.preview-tv .guide-bar b{font-size:18px}
+.preview-phone .searchbox input,.preview-tablet .searchbox input{min-height:50px}
+.preview-tablet .channel-main{min-height:48px;align-self:stretch}
+.preview-tablet .channel{min-height:64px}
+/* Schmale Breiten: zwei Karten je Reihe; lange Wörter brechen statt abgeschnitten zu werden */
+.surf,.sport-caption strong{overflow-wrap:anywhere;hyphens:auto}
+.subst .sport-caption .sport-type{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.subst-hero .subst{justify-content:center;align-items:center}
+.poster-image .tag{max-width:calc(100% - 14px);overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){
+  .stage .library-grid,.stage .posters{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.preview-phone .library-grid,.preview-phone .posters{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Player: Bedienzeile bricht um; schmal steht sie unter dem Bild statt abgeschnitten im Bild */
+.player-controls{min-width:0}
+.player-controls .between{flex-wrap:wrap;gap:6px}
+.player-controls .between>.flex{flex-wrap:wrap;min-width:0}
+@media(max-width:700px){
+  .stage .player-box{aspect-ratio:auto;min-height:250px;display:flex;flex-direction:column;justify-content:flex-end;padding:52px 8px 8px}
+  .stage .player-controls{position:relative;left:auto;right:auto;bottom:auto}
+}
+.preview-phone .player-box{aspect-ratio:auto;min-height:250px;display:flex;flex-direction:column;justify-content:flex-end;padding:52px 8px 8px}
+.preview-phone .player-controls{position:relative;left:auto;right:auto;bottom:auto}
+@media(max-width:700px){.stage .player-box .player-center{top:30%;left:50%;transform:translate(-50%,-50%)}}
+.preview-phone .player-box .player-center{top:30%;left:50%;transform:translate(-50%,-50%)}
+.rec-area{grid-template-columns:minmax(0,1fr)}
+.preview-tv .tv-tile .grow{min-width:0}
+.preview-tv .tv-tile small{overflow-wrap:anywhere}
+.subst-hero .subst{position:relative;z-index:1}
+
+/* ---------- Reste der Nachprüfung ---------- */
+/* Handy: Reiterzeile der Aufnahmen passt in die Breite; sonst beginnt sie links bündig und rollt waagrecht. */
+.preview-phone .tabs{gap:8px;justify-content:flex-start;scroll-padding-inline:0}
+.preview-phone .tabs .tab{font-size:13px;gap:4px}
+.preview-phone .tabs .tab{flex:0 0 auto}
+/* Lange Wörter in Titeln brechen um, statt über den Rand zu laufen (Web 390 und 768 px). */
+#frame h1,#frame h2,#frame h3,.episode b{overflow-wrap:break-word;hyphens:auto}
+/* Senderzeichen schrumpfen nie (Ersatzkarte im Handy). */
+.logo-box{flex-shrink:0}
+/* Handy: Ersatzkarte im Kopf der Einzelheiten volle Breite, Zeichen in fester Grösse. */
+.preview-phone .subst-hero .subst{align-self:stretch}
+.preview-phone .subst-hero .subst .logo-box{width:96px;min-width:96px;font-size:20px}
+/* Sprunglink: Mass gilt auch ohne Fokus (Web 28 px, Handy 49 px). */
+.skip-link{display:inline-block;min-height:28px;padding:5px 10px;line-height:18px}
+.preview-phone .skip-link{min-height:49px;line-height:37px}
+/* Schieber «Wiedergabeposition»: Ziel mindestens 24 px hoch, im Handy 49 px. */
+#frame input[type="range"]{min-height:24px;height:24px}
+#frame.preview-phone input[type="range"],#frame.preview-tablet input[type="range"]{min-height:49px;height:49px}
+/* Wahlkarten: Die Eingabe deckt die ganze Karte; der Kreis ist ihr Hintergrund. */
+.choice{position:relative;padding-left:44px}
+.choice input[type="radio"]{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:inherit;cursor:pointer;outline:none;
+  background:radial-gradient(circle at 22px 50%,transparent 0 7px,var(--muted) 7.5px 9px,transparent 9.5px)}
+.choice input[type="radio"]:checked{background:radial-gradient(circle at 22px 50%,var(--accent) 0 4.5px,transparent 5px 7px,var(--accent) 7.5px 9px,transparent 9.5px)}
+.choice > :not(input){position:relative;pointer-events:none}
+.choice-grid .choice{padding:11px 6px 11px 6px;padding-top:30px}
+.choice-grid .choice input[type="radio"]{background:radial-gradient(circle at 50% 16px,transparent 0 6px,var(--muted) 6.5px 8px,transparent 8.5px)}
+.choice-grid .choice input[type="radio"]:checked{background:radial-gradient(circle at 50% 16px,var(--accent) 0 3.5px,transparent 4px 6px,var(--accent) 6.5px 8px,transparent 8.5px)}
+.dialog.tv .choice-grid .choice{padding-top:34px}
+/* Handy ab 700 dp (Rahmen wie Tablet): Sprunglink 49 px wie im schmalen Handy. */
+.preview-tablet .skip-link{min-height:49px;line-height:37px}
+/* Entschiedene Weichen: nicht gewählte Möglichkeiten gekennzeichnet. */
+.not-chosen{font-size:10.5px;font-weight:600;border:1px solid var(--frame);border-radius:8px;padding:0 6px;color:var(--muted)}
+.preview-tv .not-chosen{font-size:16.5px}

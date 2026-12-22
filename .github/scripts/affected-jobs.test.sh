@@ -172,9 +172,28 @@ grep_ok() {
   [ "$rc" -le 1 ] || { echo "FAIL git grep $* ended with exit $rc" >&2; return 1; }
 }
 
+# Drops "../server/parts" in web/src/features/admin/livetv/x.tsx: a folder inside the module that is
+# named like a module. Only an import whose file exists in the reader's own module is dropped.
+without_own_folders() {
+  local reader match path ext
+  while IFS= read -r line; do
+    reader=${line%%:*} match=${line#*:}
+    if [[ "$reader" == *.ts || "$reader" == *.tsx ]] && [[ "$match" == ../* ]]; then
+      path=$(realpath -m --relative-to=. "$(dirname "$reader")/$match")
+      if [ "${path%%/*}" = "${reader%%/*}" ]; then
+        for ext in '' .ts .tsx /index.ts /index.tsx; do
+          [ ! -f "$path$ext" ] || continue 2
+        done
+      fi
+    fi
+    printf '%s\n' "$line"
+  done
+}
+
 found() {
   local f helpers
-  grep_ok -oE "$search" -- "${readers[@]}" >"$tmp/raw" || return 1
+  grep_ok -oE "$search" -- "${readers[@]}" >"$tmp/all" || return 1
+  without_own_folders <"$tmp/all" >"$tmp/raw"
   helpers=$(grep_ok -lE "$roothelper" -- "${readers[@]}") || return 1
   while IFS= read -r f; do
     [ -n "$f" ] || continue

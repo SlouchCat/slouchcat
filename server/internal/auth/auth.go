@@ -72,11 +72,13 @@ type Service struct {
 	accountCreated     func(ctx context.Context, accountID int64) error
 	invitationAccepted func(ctx context.Context, inviterAccountID int64, guestEmail string) error
 	// accountDeleting runs before an account is deleted, in the transaction that deletes it (package
-	// wishes, concept 25 K-2), and returns what runs after the commit; nil = none.
-	accountDeleting func(ctx context.Context, accountID int64, tx *sql.Tx) (func(context.Context), error)
+	// wishes, concept 25 K-2; package recording, concept 32 section 9.4), each in the order they were
+	// set, and each returns what runs after the commit (nil = nothing).
+	accountDeleting []func(ctx context.Context, accountID int64, tx *sql.Tx) (func(context.Context), error)
 	// profileDeleting runs before a profile is deleted (package wishes: its wishes go to the primary
-	// profile, concept 25); an error stops the deletion.
-	profileDeleting func(ctx context.Context, accountID, profileID int64, tx *sql.Tx) error
+	// profile, concept 25; package recording: its recordings and rules, concept 32 section 9.4); an
+	// error stops the deletion.
+	profileDeleting []func(ctx context.Context, accountID, profileID int64, tx *sql.Tx) error
 	// passwordSeen gets the password in the three moments the server sees it in clear text (package
 	// wishes, concept 25 architecture 18.3); it must return at once. nil = none.
 	passwordSeen func(ctx context.Context, accountID int64, email, password, moment string)
@@ -158,18 +160,20 @@ func (s *Service) WithInvitationAccepted(fn func(ctx context.Context, inviterAcc
 // and in the same transaction (review Minor 1: a failed deletion leaves the wishes as they were),
 // and the function it returns after the commit (wishes.AccountDeleting: the wishes are handed over
 // or closed, the Seerr user Slouchcat opened loses its rights, concept 25 K-2). An error of fn
-// stops the deletion. It returns the receiver.
+// stops the deletion. Every call adds fn to the ones set before (package recording too, concept 32
+// section 9.4); they run in that order. It returns the receiver.
 func (s *Service) WithAccountDeleting(fn func(ctx context.Context, accountID int64, tx *sql.Tx) (func(context.Context), error)) *Service {
-	s.accountDeleting = fn
+	s.accountDeleting = append(s.accountDeleting, fn)
 	return s
 }
 
 // WithProfileDeleting runs fn before DeleteProfile deletes a profile, while its rows still exist
 // and in the same transaction (review m-6: a failed deletion leaves the wishes as they were;
 // wishes.ProfileDeleting: its wishes go to the primary profile, concept 25). An error of fn stops
-// the deletion. It returns the receiver.
+// the deletion. Every call adds fn to the ones set before, as WithAccountDeleting. It returns the
+// receiver.
 func (s *Service) WithProfileDeleting(fn func(ctx context.Context, accountID, profileID int64, tx *sql.Tx) error) *Service {
-	s.profileDeleting = fn
+	s.profileDeleting = append(s.profileDeleting, fn)
 	return s
 }
 

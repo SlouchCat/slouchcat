@@ -121,3 +121,65 @@ class PageLoader<S, T>(
         const val PAGE_SIZE = 50
     }
 }
+
+/** One page of a list the server sends with a cursor (`LiveRecordingList`): its entries, the size of the whole list, the cursor of the next page. */
+data class CursorPage<T>(val items: List<T>, val total: Int, val next: String?)
+
+/**
+ * [PageLoader] for lists the server pages with a cursor instead of an offset (the recordings,
+ * concept 32 13.1): the same [Paged] state, [refresh] and [loadMore]. There is more while the last
+ * page named a next cursor; an entry the list holds already is left out ([key]).
+ */
+class CursorPageLoader<S, T>(
+    private val scope: CoroutineScope,
+    private val map: (S) -> T,
+    private val key: (T) -> Any? = { it },
+    private val load: suspend (cursor: String?) -> ApiResult<CursorPage<S>>,
+) {
+    private val _state = MutableStateFlow(Paged<T>())
+    val state: StateFlow<Paged<T>> = _state.asStateFlow()
+    private var job: Job? = null
+    private var next: String? = null
+
+    /** Loads the first page again; [keep]: leave the shown entries while it loads. */
+    fun refresh(keep: Boolean = false) {
+        job?.cancel()
+        if (!keep || _state.value.items !is Loadable.Ready) _state.value = Paged()
+        job = scope.launch {
+            val result = load(null)
+            val page = (result as? ApiResult.Ok)?.value
+            if (page != null) {
+                val items = page.items.map(map).distinctBy(key)
+                next = page.next
+                _state.value = Paged(if (items.isEmpty()) Loadable.Empty else Loadable.Ready(items), totalOf(items.size, page))
+            } else if (!(keep && _state.value.items is Loadable.Ready)) {
+                _state.value = Paged(result.toLoadable().let { it as? Loadable.Failed ?: Loadable.Failed(LoadError.Failed) })
+            } else {
+                _state.update { it.copy(more = MoreState.Idle) }
+            }
+        }
+    }
+
+    /** The next page, when the last one named a cursor and none loads. */
+    fun loadMore() {
+        val now = _state.value
+        val cursor = next
+        if (cursor == null || !now.hasMore || now.more == MoreState.Loading || job?.isActive == true) return
+        _state.update { it.copy(more = MoreState.Loading) }
+        job = scope.launch {
+            when (val result = load(cursor)) {
+                is ApiResult.Ok -> _state.update {
+                    val known = it.loaded.mapTo(HashSet(), key)
+                    val fresh = result.value.items.map(map).filter { item -> known.add(key(item)) }
+                    val items = it.loaded + fresh
+                    next = result.value.next.takeIf { fresh.isNotEmpty() }
+                    Paged(Loadable.Ready(items), totalOf(items.size, result.value), MoreState.Idle)
+                }
+                else -> _state.update { it.copy(more = MoreState.Failed) }
+            }
+        }
+    }
+
+    /** The server's total while it names a next page, else what the list holds (a list that shrank meanwhile ends). */
+    private fun totalOf(shown: Int, page: CursorPage<*>): Int = if (next == null) shown else maxOf(page.total, shown + 1)
+}

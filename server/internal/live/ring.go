@@ -14,6 +14,7 @@ import (
 // Bounds of the ring (concept 31 section 5.4, build plan D.2, K31-N-03).
 const (
 	// ringSpan is the stream time the ring holds: the shared start buffer and the write deadline.
+	// At a low rate the ring still holds two blocks at least, even if they span more (trimSpanLocked).
 	ringSpan = 8 * time.Second
 	// ringMaxBytes is the hard upper bound of the ring; it wins over ringSpan.
 	ringMaxBytes = 32 << 20
@@ -61,7 +62,8 @@ type rapEntry struct {
 	open bool
 }
 
-// ring holds the last ringSpan of one reception's stream in fixed blocks. Packets are numbered
+// ring holds the last ringSpan of one reception's stream in fixed blocks, and at a low rate two
+// blocks at least (trimSpanLocked). Packets are numbered
 // across generations, so a number from an older generation is always below tail. The reception
 // writes under mu; viewers read under the read lock and wait on changed, which is closed and
 // replaced after every write (a broadcast without waiting).
@@ -97,6 +99,9 @@ type ring struct {
 	// genReason says why the current generation began (reconnect, format_change, clock_jump; ""
 	// for the first or another), for the log line of a conversion that restarts.
 	genReason string
+	// tablesFrom is the number of the packet with which tables became what they are; the stream
+	// before it followed others. Only the tap of a recording reads it (concept 32, tap.go).
+	tablesFrom uint64
 }
 
 // feedHold is the hold of one starting input: its generation and when it began.
@@ -163,9 +168,13 @@ func (r *ring) appendLocked(pkt []byte, at time.Duration) {
 }
 
 // trimSpanLocked drops the oldest block while the ring spans more than ringSpan, but never the
-// last access point: with a very long GOP only one fits, and it stays (5.4).
+// last access point: with a very long GOP only one fits, and it stays (5.4). It keeps two blocks
+// at least: at a low rate (a block spanning more than ringSpan) the span alone would drop the
+// full block as soon as the next one begins, and with it the packets a reader keeps behind the
+// newest (tapLag of a recording's tap, a viewer a few packets behind), so every block would be an
+// overrun. Two blocks keep a full block behind the read pointer; the byte bound still wins.
 func (r *ring) trimSpanLocked() {
-	for len(r.blocks) > 1 && r.now-r.blocks[0].at > ringSpan {
+	for len(r.blocks) > 2 && r.now-r.blocks[0].at > ringSpan {
 		next := r.blocks[1].first
 		if len(r.raps) > 0 && r.raps[len(r.raps)-1].num < next {
 			return
@@ -241,8 +250,12 @@ func (r *ring) endRAPLocked(back uint64, damaged bool) bool {
 	return false
 }
 
-// setTablesLocked keeps a copy of the table packets.
+// setTablesLocked keeps a copy of the table packets, and from which packet on they hold when they
+// are other tables than before (not a repetition of the same ones, sameTables).
 func (r *ring) setTablesLocked(t []byte) {
+	if !sameTables(r.tables, t) {
+		r.tablesFrom = r.head
+	}
 	r.tables = append(r.tables[:0], t...)
 }
 
@@ -295,9 +308,10 @@ func (r *ring) startLocked() (uint64, bool) {
 }
 
 // feedStartLocked returns the start point of a conversion's input (5.5): the oldest access point
-// the byte bound keeps for at least feedMargin more of stream, else the youngest one; false if the
-// ring holds none. An open access point is none yet. The span does not trim it while the input
-// starts (feeds).
+// at most ringSpan behind the newest packet that the byte bound keeps for at least feedMargin more
+// of stream, else the youngest one; false if the ring holds none. An open access point is none
+// yet. The span does not trim it while the input starts (feeds). The limit to ringSpan matters at
+// a low rate, where the ring keeps two blocks of more than ringSpan.
 func (r *ring) feedStartLocked() (uint64, bool) {
 	raps := r.raps
 	if n := len(raps); n > 0 && raps[n-1].open {
@@ -315,6 +329,9 @@ func (r *ring) feedStartLocked() (uint64, bool) {
 	for _, a := range raps {
 		for a.num >= r.blocks[k].first+r.blocks[k].n {
 			k++
+		}
+		if r.now-a.at > ringSpan {
+			continue
 		}
 		if perBlock <= 0 || (time.Duration(k)+free)*perBlock >= feedMargin {
 			return a.num, true

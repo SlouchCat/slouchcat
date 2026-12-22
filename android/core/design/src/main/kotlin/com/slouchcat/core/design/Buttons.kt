@@ -15,6 +15,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -171,6 +173,20 @@ fun SlouchcatChip(
             borderColor = c.frame,
             selectedBorderColor = c.tx,
         ),
+    )
+}
+
+/** A chip that does something instead of being on or off («Jetzt» of the programme guide): the look of [SlouchcatChip], a button for a screen reader. */
+@Composable
+fun SlouchcatActionChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    SuggestionChip(
+        onClick = onClick,
+        label = { Text(text, style = SlouchcatType.chip) },
+        modifier = modifier.defaultMinSize(minHeight = 36.dp),
+        shape = RoundedCornerShape(10.dp),
+        colors = SuggestionChipDefaults.suggestionChipColors(containerColor = Color.Transparent, labelColor = c.tx2),
+        border = BorderStroke(1.dp, c.frame),
     )
 }
 

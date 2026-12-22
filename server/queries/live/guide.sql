@@ -84,10 +84,15 @@ DELETE FROM live_programmes
 WHERE source_id = @source_id AND epg_channel_id NOT IN (SELECT value FROM json_each(@ids));
 
 -- name: InsertLiveProgramme :exec
-INSERT INTO live_programmes (source_id, epg_channel_id, start_ms, stop_ms, title, subtitle, description)
-VALUES (@source_id, @epg_channel_id, @start_ms, @stop_ms, @title, @subtitle, @description)
+-- With the episode data of concept 32 section 7.7 (K32-T-33); categories is a JSON array or NULL.
+INSERT INTO live_programmes (source_id, epg_channel_id, start_ms, stop_ms, title, subtitle, description,
+                             season, episode, episode_id, series_id, categories, year)
+VALUES (@source_id, @epg_channel_id, @start_ms, @stop_ms, @title, @subtitle, @description,
+        @season, @episode, @episode_id, @series_id, @categories, @year)
 ON CONFLICT (source_id, epg_channel_id, start_ms) DO UPDATE
-SET stop_ms = excluded.stop_ms, title = excluded.title, subtitle = excluded.subtitle, description = excluded.description;
+SET stop_ms = excluded.stop_ms, title = excluded.title, subtitle = excluded.subtitle, description = excluded.description,
+    season = excluded.season, episode = excluded.episode, episode_id = excluded.episode_id, series_id = excluded.series_id,
+    categories = excluded.categories, year = excluded.year;
 
 -- name: DeleteLiveProgrammesBefore :execrows
 DELETE FROM live_programmes WHERE stop_ms <= @before;
@@ -100,6 +105,37 @@ FROM live_channels AS c
 JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
 WHERE c.epg_mode IN ('id', 'name', 'manual') AND p.stop_ms > @from AND p.start_ms < @until
 ORDER BY c.id, p.start_ms;
+
+-- name: ListLiveChannelLastStarts :many
+-- The start of the latest programme of every mapped channel (dataUntil of the guide, read into the
+-- table in memory): one search on the primary key of the programmes per channel, 0 without one. An
+-- entry of @filler_ms or longer is no programme, as in ListLiveChannelSpans.
+SELECT c.id AS channel_id,
+       CAST(COALESCE((SELECT p.start_ms FROM live_programmes AS p
+                      WHERE p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+                        AND p.stop_ms - p.start_ms < CAST(@filler_ms AS INTEGER)
+                      ORDER BY p.start_ms DESC LIMIT 1), 0) AS INTEGER) AS last_start_ms
+FROM live_channels AS c
+WHERE c.epg_mode IN ('id', 'name', 'manual') AND c.epg_source_id IS NOT NULL;
+
+-- name: ListLiveChannelSpans :many
+-- The stretches of every mapped channel with programmes (the gaps of the guide, read into the table
+-- in memory): programmes less than an hour (@gap_ms) apart are one stretch, so a row per hole and
+-- not per programme leaves the database. An entry of @filler_ms or longer (a "Sendepause" over days) is
+-- no programme here: one such channel would hide the hole of all others. Disabled channels are read
+-- too: one enabled later counts at once, and the guide takes only the channels the profile sees.
+SELECT channel_id, CAST(MIN(start_ms) AS INTEGER) AS start_ms, CAST(MAX(stop_ms) AS INTEGER) AS stop_ms
+FROM (SELECT channel_id, start_ms, stop_ms,
+             SUM(CASE WHEN start_ms - before_ms < CAST(@gap_ms AS INTEGER) THEN 0 ELSE 1 END)
+                 OVER (PARTITION BY channel_id ORDER BY start_ms) AS stretch
+      FROM (SELECT c.id AS channel_id, p.start_ms, p.stop_ms,
+                   LAG(p.stop_ms) OVER (PARTITION BY c.id ORDER BY p.start_ms) AS before_ms
+            FROM live_channels AS c
+            JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+            WHERE c.epg_mode IN ('id', 'name', 'manual')
+              AND p.stop_ms - p.start_ms < CAST(@filler_ms AS INTEGER)))
+GROUP BY channel_id, stretch
+ORDER BY channel_id, start_ms;
 
 -- name: CountLiveEpgBySource :many
 -- The channels and programmes each programme source holds (listLiveEpg).
@@ -130,3 +166,29 @@ SELECT CAST(EXISTS (SELECT 1 FROM live_epg_channels WHERE source_id = @source_id
 SELECT title, start_ms, stop_ms FROM live_programmes
 WHERE source_id = @source_id AND epg_channel_id = @epg_channel_id AND start_ms <= @now AND stop_ms > @now
 ORDER BY start_ms DESC LIMIT 1;
+
+-- name: ListLiveChannelEpisodes :many
+-- The programmes of one channel that overlap the window, with their episode data, through the
+-- programme channel the channel is mapped to now (concept 32 sections 7.4 and 7.7, for the
+-- recordings), by start, with the programme channel they were found in (a recording keeps it as the
+-- fallback of section 7.4).
+SELECT p.source_id, p.epg_channel_id, p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+       p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
+FROM live_channels AS c
+JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+WHERE c.id = @channel_id AND c.epg_mode IN ('id', 'name', 'manual') AND p.stop_ms > @from AND p.start_ms < @until
+ORDER BY p.start_ms;
+
+-- name: GetLiveChannelEpgMapping :one
+-- The programme channel a channel is mapped to now (concept 32 section 7.4); no row without a mapping.
+SELECT epg_source_id, epg_channel_id FROM live_channels
+WHERE id = @id AND epg_mode IN ('id', 'name', 'manual') AND epg_source_id IS NOT NULL AND epg_channel_id IS NOT NULL;
+
+-- name: ListLiveEpgEpisodes :many
+-- The programmes of one programme channel that overlap the window, with their episode data, by
+-- start: the fallback of section 7.4 for a recording whose channel has no mapping any more.
+SELECT p.source_id, p.epg_channel_id, p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+       p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
+FROM live_programmes AS p
+WHERE p.source_id = @source_id AND p.epg_channel_id = @epg_channel_id AND p.stop_ms > @from AND p.start_ms < @until
+ORDER BY p.start_ms;

@@ -116,6 +116,24 @@ func (q *Queries) DeleteLiveProgrammesOf(ctx context.Context, arg DeleteLiveProg
 	return err
 }
 
+const getLiveChannelEpgMapping = `-- name: GetLiveChannelEpgMapping :one
+SELECT epg_source_id, epg_channel_id FROM live_channels
+WHERE id = ?1 AND epg_mode IN ('id', 'name', 'manual') AND epg_source_id IS NOT NULL AND epg_channel_id IS NOT NULL
+`
+
+type GetLiveChannelEpgMappingRow struct {
+	EpgSourceID  sql.NullInt64
+	EpgChannelID sql.NullString
+}
+
+// The programme channel a channel is mapped to now (concept 32 section 7.4); no row without a mapping.
+func (q *Queries) GetLiveChannelEpgMapping(ctx context.Context, id int64) (GetLiveChannelEpgMappingRow, error) {
+	row := q.db.QueryRowContext(ctx, getLiveChannelEpgMapping, id)
+	var i GetLiveChannelEpgMappingRow
+	err := row.Scan(&i.EpgSourceID, &i.EpgChannelID)
+	return i, err
+}
+
 const getLiveEpgNow = `-- name: GetLiveEpgNow :one
 SELECT title, start_ms, stop_ms FROM live_programmes
 WHERE source_id = ?1 AND epg_channel_id = ?2 AND start_ms <= ?3 AND stop_ms > ?3
@@ -204,10 +222,14 @@ func (q *Queries) InsertLiveGuideSource(ctx context.Context, arg InsertLiveGuide
 }
 
 const insertLiveProgramme = `-- name: InsertLiveProgramme :exec
-INSERT INTO live_programmes (source_id, epg_channel_id, start_ms, stop_ms, title, subtitle, description)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+INSERT INTO live_programmes (source_id, epg_channel_id, start_ms, stop_ms, title, subtitle, description,
+                             season, episode, episode_id, series_id, categories, year)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
+        ?8, ?9, ?10, ?11, ?12, ?13)
 ON CONFLICT (source_id, epg_channel_id, start_ms) DO UPDATE
-SET stop_ms = excluded.stop_ms, title = excluded.title, subtitle = excluded.subtitle, description = excluded.description
+SET stop_ms = excluded.stop_ms, title = excluded.title, subtitle = excluded.subtitle, description = excluded.description,
+    season = excluded.season, episode = excluded.episode, episode_id = excluded.episode_id, series_id = excluded.series_id,
+    categories = excluded.categories, year = excluded.year
 `
 
 type InsertLiveProgrammeParams struct {
@@ -218,8 +240,15 @@ type InsertLiveProgrammeParams struct {
 	Title        string
 	Subtitle     sql.NullString
 	Description  sql.NullString
+	Season       sql.NullInt64
+	Episode      sql.NullInt64
+	EpisodeID    sql.NullString
+	SeriesID     sql.NullString
+	Categories   sql.NullString
+	Year         sql.NullInt64
 }
 
+// With the episode data of concept 32 section 7.7 (K32-T-33); categories is a JSON array or NULL.
 func (q *Queries) InsertLiveProgramme(ctx context.Context, arg InsertLiveProgrammeParams) error {
 	_, err := q.db.ExecContext(ctx, insertLiveProgramme,
 		arg.SourceID,
@@ -229,8 +258,111 @@ func (q *Queries) InsertLiveProgramme(ctx context.Context, arg InsertLiveProgram
 		arg.Title,
 		arg.Subtitle,
 		arg.Description,
+		arg.Season,
+		arg.Episode,
+		arg.EpisodeID,
+		arg.SeriesID,
+		arg.Categories,
+		arg.Year,
 	)
 	return err
+}
+
+const listLiveChannelEpisodes = `-- name: ListLiveChannelEpisodes :many
+SELECT p.source_id, p.epg_channel_id, p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+       p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
+FROM live_channels AS c
+JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+WHERE c.id = ?1 AND c.epg_mode IN ('id', 'name', 'manual') AND p.stop_ms > ?2 AND p.start_ms < ?3
+ORDER BY p.start_ms
+`
+
+type ListLiveChannelEpisodesParams struct {
+	ChannelID int64
+	From      int64
+	Until     int64
+}
+
+// The programmes of one channel that overlap the window, with their episode data, through the
+// programme channel the channel is mapped to now (concept 32 sections 7.4 and 7.7, for the
+// recordings), by start, with the programme channel they were found in (a recording keeps it as the
+// fallback of section 7.4).
+func (q *Queries) ListLiveChannelEpisodes(ctx context.Context, arg ListLiveChannelEpisodesParams) ([]LiveProgramme, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelEpisodes, arg.ChannelID, arg.From, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveProgramme{}
+	for rows.Next() {
+		var i LiveProgramme
+		if err := rows.Scan(
+			&i.SourceID,
+			&i.EpgChannelID,
+			&i.StartMs,
+			&i.StopMs,
+			&i.Title,
+			&i.Subtitle,
+			&i.Description,
+			&i.Season,
+			&i.Episode,
+			&i.EpisodeID,
+			&i.SeriesID,
+			&i.Categories,
+			&i.Year,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveChannelLastStarts = `-- name: ListLiveChannelLastStarts :many
+SELECT c.id AS channel_id,
+       CAST(COALESCE((SELECT p.start_ms FROM live_programmes AS p
+                      WHERE p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+                        AND p.stop_ms - p.start_ms < CAST(?1 AS INTEGER)
+                      ORDER BY p.start_ms DESC LIMIT 1), 0) AS INTEGER) AS last_start_ms
+FROM live_channels AS c
+WHERE c.epg_mode IN ('id', 'name', 'manual') AND c.epg_source_id IS NOT NULL
+`
+
+type ListLiveChannelLastStartsRow struct {
+	ChannelID   int64
+	LastStartMs int64
+}
+
+// The start of the latest programme of every mapped channel (dataUntil of the guide, read into the
+// table in memory): one search on the primary key of the programmes per channel, 0 without one. An
+// entry of @filler_ms or longer is no programme, as in ListLiveChannelSpans.
+func (q *Queries) ListLiveChannelLastStarts(ctx context.Context, fillerMs int64) ([]ListLiveChannelLastStartsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelLastStarts, fillerMs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveChannelLastStartsRow{}
+	for rows.Next() {
+		var i ListLiveChannelLastStartsRow
+		if err := rows.Scan(&i.ChannelID, &i.LastStartMs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLiveChannelProgrammes = `-- name: ListLiveChannelProgrammes :many
@@ -274,6 +406,60 @@ func (q *Queries) ListLiveChannelProgrammes(ctx context.Context, arg ListLiveCha
 			&i.Subtitle,
 			&i.Description,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveChannelSpans = `-- name: ListLiveChannelSpans :many
+SELECT channel_id, CAST(MIN(start_ms) AS INTEGER) AS start_ms, CAST(MAX(stop_ms) AS INTEGER) AS stop_ms
+FROM (SELECT channel_id, start_ms, stop_ms,
+             SUM(CASE WHEN start_ms - before_ms < CAST(?1 AS INTEGER) THEN 0 ELSE 1 END)
+                 OVER (PARTITION BY channel_id ORDER BY start_ms) AS stretch
+      FROM (SELECT c.id AS channel_id, p.start_ms, p.stop_ms,
+                   LAG(p.stop_ms) OVER (PARTITION BY c.id ORDER BY p.start_ms) AS before_ms
+            FROM live_channels AS c
+            JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+            WHERE c.epg_mode IN ('id', 'name', 'manual')
+              AND p.stop_ms - p.start_ms < CAST(?2 AS INTEGER)))
+GROUP BY channel_id, stretch
+ORDER BY channel_id, start_ms
+`
+
+type ListLiveChannelSpansParams struct {
+	GapMs    int64
+	FillerMs int64
+}
+
+type ListLiveChannelSpansRow struct {
+	ChannelID int64
+	StartMs   int64
+	StopMs    int64
+}
+
+// The stretches of every mapped channel with programmes (the gaps of the guide, read into the table
+// in memory): programmes less than an hour (@gap_ms) apart are one stretch, so a row per hole and
+// not per programme leaves the database. An entry of @filler_ms or longer (a "Sendepause" over days) is
+// no programme here: one such channel would hide the hole of all others. Disabled channels are read
+// too: one enabled later counts at once, and the guide takes only the channels the profile sees.
+func (q *Queries) ListLiveChannelSpans(ctx context.Context, arg ListLiveChannelSpansParams) ([]ListLiveChannelSpansRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelSpans, arg.GapMs, arg.FillerMs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveChannelSpansRow{}
+	for rows.Next() {
+		var i ListLiveChannelSpansRow
+		if err := rows.Scan(&i.ChannelID, &i.StartMs, &i.StopMs); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -401,6 +587,65 @@ func (q *Queries) ListLiveEpgChannels(ctx context.Context, arg ListLiveEpgChanne
 			&i.EpgChannelID,
 			&i.Names,
 			&i.Upcoming,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveEpgEpisodes = `-- name: ListLiveEpgEpisodes :many
+SELECT p.source_id, p.epg_channel_id, p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+       p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
+FROM live_programmes AS p
+WHERE p.source_id = ?1 AND p.epg_channel_id = ?2 AND p.stop_ms > ?3 AND p.start_ms < ?4
+ORDER BY p.start_ms
+`
+
+type ListLiveEpgEpisodesParams struct {
+	SourceID     int64
+	EpgChannelID string
+	From         int64
+	Until        int64
+}
+
+// The programmes of one programme channel that overlap the window, with their episode data, by
+// start: the fallback of section 7.4 for a recording whose channel has no mapping any more.
+func (q *Queries) ListLiveEpgEpisodes(ctx context.Context, arg ListLiveEpgEpisodesParams) ([]LiveProgramme, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveEpgEpisodes,
+		arg.SourceID,
+		arg.EpgChannelID,
+		arg.From,
+		arg.Until,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveProgramme{}
+	for rows.Next() {
+		var i LiveProgramme
+		if err := rows.Scan(
+			&i.SourceID,
+			&i.EpgChannelID,
+			&i.StartMs,
+			&i.StopMs,
+			&i.Title,
+			&i.Subtitle,
+			&i.Description,
+			&i.Season,
+			&i.Episode,
+			&i.EpisodeID,
+			&i.SeriesID,
+			&i.Categories,
+			&i.Year,
 		); err != nil {
 			return nil, err
 		}

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, session, signedIn } from '@/test/api';
 
@@ -70,6 +70,63 @@ describe('the side navigation’s «Meine Medien» (concept 21 P-9)', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/tv', '/radio', '/libraries/1', '/collections', '/picks']);
+  });
+
+  // «Aufnahmen» (concept 32, 14.2): right after «Fernsehen», only with a recording folder.
+  const storage = (state: string) => () =>
+    json({ usedBytes: 0, quotaBytes: 53_687_091_200, availableBytes: 0, level: 'ok', state });
+
+  it('puts «Aufnahmen» right after «Fernsehen» while the account has a recording folder', async () => {
+    mockApi({
+      'GET /auth/session': () => json({ ...session, liveTv: true }),
+      'GET /home': () => json({ rows: [] }),
+      'GET /my-media': () => json(entries),
+      'GET /live/recordings/storage': storage('ok'),
+    });
+    renderApp('/');
+    const media = await within(await navShown()).findByRole('list', { name: 'Meine Medien' });
+    await within(media).findByRole('link', { name: 'Aufnahmen' });
+    expect(
+      within(media)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/tv', '/tv/recordings', '/radio', '/libraries/1', '/collections', '/picks']);
+  });
+
+  it('shows no «Aufnahmen» without a recording folder', async () => {
+    mockApi({
+      'GET /auth/session': () => json({ ...session, liveTv: true }),
+      'GET /home': () => json({ rows: [] }),
+      'GET /my-media': () => json(entries),
+      'GET /live/recordings/storage': storage('unset'),
+    });
+    const { queryClient } = renderApp('/');
+    const media = await within(await navShown()).findByRole('list', { name: 'Meine Medien' });
+    await within(media).findByRole('link', { name: 'Fernsehen' });
+    // The storage arrived (and was drawn inside waitFor's act): still no entry.
+    await waitFor(() =>
+      expect(queryClient.getQueryData(['live', 'recordingStorage'])).toMatchObject({
+        state: 'unset',
+      }),
+    );
+    expect(within(media).queryByRole('link', { name: 'Aufnahmen' })).toBeNull();
+  });
+
+  it('marks only «Aufnahmen» as the current page on /tv/recordings, not «Fernsehen»', async () => {
+    mockApi({
+      'GET /auth/session': () => json({ ...session, liveTv: true }),
+      'GET /my-media': () => json(entries),
+      'GET /live/recordings/storage': storage('unavailable'),
+      'GET /live/recordings': () => json({ items: [], total: 0 }),
+      'GET /live/recordings/rules': () => json({ items: [] }),
+    });
+    renderApp('/tv/recordings');
+    const media = await within(await navShown()).findByRole('list', { name: 'Meine Medien' });
+    const recordings = await within(media).findByRole('link', { name: 'Aufnahmen' });
+    expect(recordings).toHaveAttribute('aria-current', 'page');
+    expect(within(media).getByRole('link', { name: 'Fernsehen' })).not.toHaveAttribute(
+      'aria-current',
+    );
   });
 
   it('shows no «Fernsehen» without the right (the server decides, rule 12)', async () => {

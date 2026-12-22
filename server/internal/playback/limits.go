@@ -202,9 +202,10 @@ func (s *Service) admit(ctx context.Context, session model.Session, itemID strin
 	return watch, &slot{s: s, key: key, profile: session.Profile.ID, account: session.Account.ID}, nil
 }
 
-// OnExtraStreams sets the hook admit adds to the counted streams: f returns the streams outside
-// playback a profile and its account run now (live TV, concept 31 section 14: a TV stream counts
-// as one stream toward «gleichzeitige Ströme», K31-F-61). f runs under the start lock and must not
+// OnExtraStreams sets the hook admit and AdmitStream add to the counted streams: f returns the
+// streams outside playback a profile and its account run now (live TV, concept 31 section 14: a TV
+// stream counts as one stream toward «gleichzeitige Ströme», K31-F-61; since concept 32 K32-S-07 the
+// server hands one function that adds the playback of the recordings). f runs under the start lock and must not
 // block. A setter, not an option, because the live service is built after the playback service.
 // Without a hook, or while f returns zeros, admit counts exactly as before.
 func (s *Service) OnExtraStreams(f func(profileID, accountID int64) (profile, account int)) {
@@ -237,9 +238,31 @@ func (s *Service) extra(profileID, accountID int64) (profile, account int) {
 // take the last stream: whichever counts second sees the other. The hook only reads the live
 // service's memory and never calls back here, so the lock cannot deadlock.
 func (s *Service) CountStreams(ctx context.Context, session model.Session, now time.Time) (profile, account int, err error) {
+	err = s.withStreams(ctx, session, now, false, func(p, a int) error {
+		profile, account = p, a
+		return nil
+	})
+	return profile, account, err
+}
+
+// AdmitStream runs admit under the start lock of admit and CountStreams (same key) with the streams
+// the session's profile and its account run at now: the active playback sessions, the starts being
+// admitted and the streams of the OnExtraStreams hook, every source once (concept 32 K32-S-07: the
+// library, live TV and the recordings count together). A start outside the library that the hook
+// counts (the playback of a recording) checks its limits and registers its stream inside admit, so
+// two such starts, and such a start and a film start, never both take the last stream. As in
+// CountStreams a count whose limit is unset stays 0; without any limit admit runs with zeros, without
+// the lock and without a read. admit must not take the start lock or call back into this service.
+func (s *Service) AdmitStream(ctx context.Context, session model.Session, now time.Time, admit func(profile, account int) error) error {
+	return s.withStreams(ctx, session, now, true, admit)
+}
+
+// withStreams counts the streams of the session under its start lock and runs fn with the counts
+// before it lets the lock go; extra adds the OnExtraStreams hook.
+func (s *Service) withStreams(ctx context.Context, session model.Session, now time.Time, extra bool, fn func(profile, account int) error) error {
 	profileMax, accountMax := session.Profile.Effective.MaxStreams, session.Account.Limits.MaxStreams
 	if profileMax <= 0 && accountMax <= 0 {
-		return 0, 0, nil
+		return fn(0, 0)
 	}
 	key := startKey{id: session.Profile.ID}
 	if accountMax > 0 {
@@ -247,17 +270,22 @@ func (s *Service) CountStreams(ctx context.Context, session model.Session, now t
 	}
 	unlock, err := s.starts.lock(ctx, key)
 	if err != nil {
-		return 0, 0, err
+		return err
 	}
 	defer unlock()
 	resProfile, resAccount := s.starts.reserved(session.Profile.ID, session.Account.ID)
+	if extra {
+		xProfile, xAccount := s.extra(session.Profile.ID, session.Account.ID)
+		resProfile, resAccount = resProfile+xProfile, resAccount+xAccount
+	}
 	activeAfter := now.Add(-ActiveWindow).UnixMilli()
+	var profile, account int
 	if profileMax > 0 {
 		n, err := s.read.CountActivePlaybackSessions(ctx, appq.CountActivePlaybackSessionsParams{
 			ProfileID: session.Profile.ID, Now: now.UnixMilli(), ActiveAfter: activeAfter,
 		})
 		if err != nil {
-			return 0, 0, fmt.Errorf("count active playback sessions: %w", err)
+			return fmt.Errorf("count active playback sessions: %w", err)
 		}
 		profile = int(n) + resProfile
 	}
@@ -266,11 +294,11 @@ func (s *Service) CountStreams(ctx context.Context, session model.Session, now t
 			AccountID: session.Account.ID, Now: now.UnixMilli(), ActiveAfter: activeAfter,
 		})
 		if err != nil {
-			return 0, 0, fmt.Errorf("count active playback sessions of account: %w", err)
+			return fmt.Errorf("count active playback sessions of account: %w", err)
 		}
 		account = int(n) + resAccount
 	}
-	return profile, account, nil
+	return fn(profile, account)
 }
 
 // endReplaced ends the playback sessions a start of the browser session replaces, those of the

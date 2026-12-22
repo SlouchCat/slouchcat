@@ -12,9 +12,12 @@ import {
   addListFile,
   addToGroup,
   groupIdOf,
+  minutesFromNow,
   mockPlaylist,
+  mockProgrammeData,
   placeInGroup,
   removeSources,
+  type E2EProgramme,
 } from './livetv';
 
 // A TV channel in full screen (concept 31, 11.3 to 11.5) by keyboard (rule 8), without a stream
@@ -590,6 +593,296 @@ test('the frame of the library player: every control by Tab, full screen, the li
     await expect(page.locator('[data-overlay="hidden"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/tv$/);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('recording from the live player by keyboard: «Aufnehmen», `r`, «● Aufnahme», the choice in the guide @keyboard', async ({
+  page,
+  owner,
+}) => {
+  // Concept 32, 14.5 (package 6 step B7): with a recording folder (from page.route: the e2e server
+  // has none) «Aufnehmen» follows «Programmführer»; Enter and `r` open «Aufnahme programmieren»,
+  // Escape closes only the dialog and the focus returns. A programme that records shows
+  // «● Aufnahme» beside «LIVE» and the button «Aufnahme beenden». In the guide over the picture
+  // Enter on a cell opens the choice (E-M1); Escape closes only the choice, then the guide.
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const channels = await channelsByName(owner);
+    const eins = channels['E2E Eins'];
+    const zwei = channels['E2E Zwei'];
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    const news: E2EProgramme = {
+      title: 'E2E Abendnachrichten',
+      start: minutesFromNow(-10),
+      end: minutesFromNow(20),
+    };
+    const doku: E2EProgramme = {
+      title: 'E2E Doku',
+      start: minutesFromNow(-15),
+      end: minutesFromNow(30),
+      recording: { id: 'e2e-run', state: 'recording', canEdit: true },
+    };
+    await mockProgrammeData(page, {
+      extras: { 'E2E Eins': { now: news }, 'E2E Zwei': { now: doku } },
+      programmes: { 'E2E Eins': [news], 'E2E Zwei': [doku] },
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/recordings/storage',
+      (route) =>
+        route.fulfill({
+          json: {
+            usedBytes: 2 ** 30,
+            quotaBytes: 50 * 2 ** 30,
+            availableBytes: 49 * 2 ** 30,
+            level: 'ok',
+            state: 'ok',
+          },
+        }),
+    );
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/recordings',
+      (route) => route.fulfill({ json: { items: [], total: 0 } }),
+    );
+
+    await page.goto(`/tv/${eins.id}`);
+    const heading = page.getByRole('heading', { level: 1, name: /E2E Eins/ });
+    await expect(heading).toBeVisible();
+    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+    // Tab: «Programmführer», then «Aufnehmen».
+    const record = page.getByRole('button', { name: 'Aufnehmen', exact: true });
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, page.getByRole('button', { name: 'Programmführer' }));
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, record);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/E2E Abendnachrichten/).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
+    await expectFocusOn(page, record);
+    await expectNoFocusTrap(page);
+
+    // `r` opens it too, wherever the focus is; Ctrl+R stays the browser's (not pressed here).
+    await resetFocus(page);
+    await page.keyboard.press('r');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // A programme that records: «● Aufnahme» beside «LIVE», the button ends it after the question.
+    await page.goto(`/tv/${zwei.id}`);
+    const zweiHeading = page.getByRole('heading', { level: 1, name: /E2E Zwei/ });
+    await expect(zweiHeading).toBeVisible();
+    // Beside the heading, not in it (H-6 of the design review).
+    await expect(zweiHeading.getByText('Aufnahme', { exact: true })).toHaveCount(0);
+    await expect(
+      zweiHeading.locator('xpath=..').getByText('Aufnahme', { exact: true }),
+    ).toBeVisible();
+    const stop = page.getByRole('button', { name: 'Aufnahme beenden' });
+    await stop.focus();
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Enter');
+    const ask = page.getByRole('alertdialog', { name: 'Aufnahme beenden?' });
+    await expect(ask).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(ask).toHaveCount(0);
+    await expectFocusOn(page, stop);
+
+    // The guide over the picture: Enter on a cell opens the choice; Escape closes only it.
+    await resetFocus(page);
+    await page.keyboard.press('g');
+    const guide = page.getByRole('region', { name: 'Programmführer' });
+    await expect(guide).toBeVisible();
+    // Under the open guide the mark is not drawn through it (H-5).
+    await expect(page.getByText('Aufnahme', { exact: true })).toHaveCount(0);
+    const cell = guide.getByRole('gridcell', { name: /^E2E Doku, / });
+    await cell.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('menu', { name: 'Auswahl: E2E Doku' });
+    await expect(menu.getByRole('menuitem', { name: /^Schauen/ })).toBeFocused();
+    await expectVisibleFocus(page);
+    await page.keyboard.press('ArrowDown');
+    // A recording that runs: «Aufnahme öffnen» plays it from its start (B7).
+    await expect(menu.getByRole('menuitem', { name: /^Aufnahme öffnen/ })).toBeFocused();
+    await expect(menu.getByText('Von Beginn ansehen')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(guide).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
+    await expectFocusOn(page, cell);
+    await page.keyboard.press('Escape');
+    await expect(guide).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('a refusal for the quota stands over the guide over the picture, its way in reach of Tab @keyboard', async ({
+  page,
+  owner,
+}) => {
+  // `r` at a cell of the guide over the picture, the quota refuses: the message is seen under the
+  // head of the guide with its way to «Aufnahmen» (N-3 of the design review of the web guide); the
+  // focus stays on the cell, and Tab and Shift+Tab reach nothing unseen. It goes with the next move
+  // to a cell, a day or a group and with the guide (W-6), also on the two low screens where it
+  // lies over the days.
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const eins = (await channelsByName(owner))['E2E Eins'];
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    const news: E2EProgramme = {
+      title: 'E2E Abendnachrichten',
+      start: minutesFromNow(-10),
+      end: minutesFromNow(20),
+    };
+    await mockProgrammeData(page, {
+      extras: { 'E2E Eins': { now: news } },
+      programmes: { 'E2E Eins': [news] },
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/recordings/storage',
+      (route) =>
+        route.fulfill({
+          json: {
+            usedBytes: 50 * 2 ** 30,
+            quotaBytes: 50 * 2 ** 30,
+            availableBytes: 0,
+            level: 'reached',
+            state: 'ok',
+          },
+        }),
+    );
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/recordings',
+      (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 409,
+              contentType: 'application/problem+json',
+              body: JSON.stringify({
+                type: 'about:blank',
+                title: 'recording_quota_reached',
+                status: 409,
+                code: 'recording_quota_reached',
+              }),
+            })
+          : route.fulfill({ json: { items: [], total: 0 } }),
+    );
+
+    await page.goto(`/tv/${eins.id}`);
+    await expect(page.getByRole('heading', { level: 1, name: /E2E Eins/ })).toBeVisible();
+    await resetFocus(page);
+    await page.keyboard.press('g');
+    const guide = page.getByRole('region', { name: 'Programmführer' });
+    await expect(guide).toBeVisible();
+    const cell = guide.getByRole('gridcell', { name: /^E2E Abendnachrichten, / });
+    await cell.focus();
+    await page.keyboard.press('r');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Aufnehmen', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    const way = page.getByRole('link', { name: 'Aufnahmen', exact: true });
+    await expect(way).toBeVisible();
+    await expectFocusOn(page, cell);
+    // Nothing lies over it, and it covers neither the head nor the cell.
+    const message = page.locator('[aria-live]').filter({ hasText: 'Das Aufnahmekontingent' });
+    await message.click({ trial: true });
+    await expect(message).toHaveCount(1);
+    const box = (await message.boundingBox())!;
+    const close = guide.getByRole('button', { name: 'Programmführer schliessen' });
+    const head = (await close.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(head.y + head.height);
+    expect(box.y).toBeLessThanOrEqual(head.y + head.height + 24);
+    expect(box.y + box.height).toBeLessThanOrEqual((await cell.boundingBox())!.y);
+    // The message of the player behind the guide is unseen, but still there to be said (R-3).
+    await expect(page.getByRole('status').filter({ hasText: 'Nochmals' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Nochmals' })).toBeHidden();
+
+    // Every stop of Tab and Shift+Tab is a visible element; the way is one of them.
+    let stops = 0;
+    const isActive = (element: Element) => element === document.activeElement;
+    const unseen = () =>
+      page.evaluate(() => {
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement) || active === document.body) return false;
+        if (active.closest('[data-covered]')) return true;
+        return !active.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      });
+    for (const key of ['Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Tab', 'Tab', 'Tab']) {
+      await page.keyboard.press(key);
+      expect(await unseen(), key).toBe(false);
+      if (key === 'Shift+Tab') stops += (await way.evaluate(isActive)) ? 1 : 0;
+    }
+    // Days, groups, «Schliessen», then the way: one stop.
+    expect(stops).toBe(1);
+
+    // Still there: the way to it and back is no action. The next cell is one.
+    await expect(way).toBeVisible();
+    await cell.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(message).toHaveCount(0);
+    await expect(cell).not.toBeFocused();
+
+    const refuse = async () => {
+      await cell.focus();
+      await page.keyboard.press('r');
+      await dialog.getByRole('button', { name: 'Aufnehmen', exact: true }).press('Enter');
+      await expect(way).toBeVisible();
+      // Its ring is checked above; after the clicks below Firefox draws none.
+      await expect(cell).toBeFocused();
+    };
+    let covered = false;
+    for (const [width, height] of [
+      [390, 664],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await refuse();
+      // The first press on a cell in view takes it away (and opens the choice, as ever).
+      await guide.getByRole('gridcell', { name: /E2E Zwei/ }).click();
+      await expect(dialog).toBeVisible();
+      await expect(message).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await guide.getByRole('button', { name: 'Morgen', exact: true }).click();
+      await guide.getByRole('button', { name: 'Jetzt', exact: true }).click();
+
+      // A message without a way stays for its time, but a press goes through it to the days (H-3).
+      await cell.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('r');
+      const notice = page.locator('[aria-live]').filter({ hasText: 'Keine Programmdaten' });
+      await expect(notice).toBeVisible();
+      const day = guide.getByRole('button', { name: 'Morgen', exact: true });
+      const over = (await notice.boundingBox())!;
+      const under = (await day.boundingBox())!;
+      const middle = { x: under.x + under.width / 2, y: under.y + under.height / 2 };
+      // Where they overlap, the press is one on the message.
+      covered ||=
+        middle.x > over.x &&
+        middle.x < over.x + over.width &&
+        middle.y > over.y &&
+        middle.y < over.y + over.height;
+      await page.mouse.click(middle.x, middle.y);
+      await expect(day).toHaveAttribute('aria-pressed', 'true');
+      await expect(notice).toBeVisible();
+      await guide.getByRole('button', { name: 'Jetzt', exact: true }).click();
+    }
+    expect(covered).toBe(true);
+
+    await refuse();
+    await page.keyboard.press('Escape');
+    await expect(guide).toHaveCount(0);
+    await expect(message).toHaveCount(0);
+    await expectNoFocusTrap(page);
   } finally {
     await removeSources(owner);
   }

@@ -53,6 +53,20 @@ export const Chapters: Story = {
   },
 };
 
+/**
+ * A TV recording that still runs (concept 32, 11.3): the bar spans the planned 65 minutes, the
+ * recorded 30 solid with a mark at their end, the rest dashed.
+ */
+export const Recording: Story = {
+  args: {
+    valueText: '0:12:00 / 0:30:00 aufgezeichnet · 1:05:00 geplant',
+    currentMs: 720_000,
+    durationMs: 3_900_000,
+    buffered: [[720_000, 1_200_000]],
+    recordedMs: 1_800_000,
+  },
+};
+
 /** Focused by keyboard: the track thickens and shows the thumb. */
 export const Focused: Story = { args: { chapters }, tags: ['press:Tab'] };
 

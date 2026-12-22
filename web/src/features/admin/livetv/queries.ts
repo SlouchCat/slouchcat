@@ -256,6 +256,7 @@ export type LiveGrantOverview = components['schemas']['LiveGrantOverview'];
 export type LiveGrantProposal = components['schemas']['LiveGrantProposal'];
 export type LiveGrantTarget = components['schemas']['LiveGrantTarget'];
 export type LiveMulticast = components['schemas']['LiveMulticast'];
+export type LiveMulticastOrder = components['schemas']['LiveMulticastOrder'];
 
 /** The open proposals of every source per kind and every decided grant. */
 export const liveGrantsQuery = queryOptions({
@@ -264,12 +265,29 @@ export const liveGrantsQuery = queryOptions({
     request(api.GET('/admin/live/grants', { signal })),
 });
 
-/** Whether the multicast companion answers, and the interfaces it allows (8.2, 8.3). */
+/**
+ * Whether the multicast companion answers, and the interfaces it allows (8.2, 8.3); whether the
+ * updater can switch it, and the last order (concept 33). Pages read it through `useCompanion`.
+ */
 export const liveMulticastQuery = queryOptions({
   queryKey: [...liveTvKeys.all, 'multicast'],
   queryFn: ({ signal }): Promise<LiveMulticast> =>
     request(api.GET('/admin/live/multicast', { signal })),
 });
+
+/**
+ * Asks the updater to switch the multicast companion on or off (concept 33). It answers after its
+ * checks, up to a minute later, with the order it took; the server restarts during the order.
+ */
+export const switchLiveMulticast = (
+  direction: LiveMulticastOrder['direction'],
+  signal?: AbortSignal,
+): Promise<LiveMulticastOrder> =>
+  request(
+    direction === 'on'
+      ? api.POST('/admin/live/multicast/enable', { signal })
+      : api.POST('/admin/live/multicast/disable', { signal }),
+  );
 
 /** Grants or refuses the open proposal of one kind; `iface` overrides a multicast interface. */
 export const decideLiveGrants = (
@@ -623,3 +641,54 @@ export const liveOutsideQuery = (q: string) =>
   });
 
 // --- end of package 14.6 ---
+
+// Recordings in the administration (concept 32, 13.2 and 14.7; package 6 step B8; contract
+// 1.60.0): the recording folder with its checks, the default quota, the quota of every account
+// and what the recordings do now, never with a title (9.2, O-13).
+
+export type LiveRecordingSettings = components['schemas']['LiveRecordingSettings'];
+export type LiveRecordingSettingsUpdate = components['schemas']['LiveRecordingSettingsUpdate'];
+export type LiveRecordingAccount = components['schemas']['LiveRecordingAccount'];
+export type LiveRecordingActivity = components['schemas']['LiveRecordingActivity'];
+export type LiveRecordingActivityEntry = components['schemas']['LiveRecordingActivityEntry'];
+export type LiveRecordingFolderCheckName = components['schemas']['LiveRecordingFolderCheckName'];
+
+/** Under the administration's key: `invalidateLiveTv` refreshes them with the rest. */
+const recordingsKey = [...liveTvKeys.all, 'recordings'] as const;
+
+export const liveRecordingSettingsQuery = queryOptions({
+  queryKey: [...recordingsKey, 'settings'],
+  queryFn: ({ signal }): Promise<LiveRecordingSettings> =>
+    request(api.GET('/admin/live/recordings/settings', { signal })),
+});
+
+export const liveRecordingAccountsQuery = queryOptions({
+  queryKey: [...recordingsKey, 'accounts'],
+  queryFn: ({ signal }): Promise<LiveRecordingAccount[]> =>
+    request(api.GET('/admin/live/recordings/accounts', { signal })),
+});
+
+export const liveRecordingActivityQuery = queryOptions({
+  queryKey: [...recordingsKey, 'activity'],
+  queryFn: ({ signal }): Promise<LiveRecordingActivity> =>
+    request(api.GET('/admin/live/recordings/activity', { signal })),
+  // What runs changes by itself: read again every minute while the tab is open.
+  refetchInterval: 60_000,
+});
+
+/** Sets the folder (a configured root and a path below it) or the default quota. */
+export const updateLiveRecordingSettings = (
+  body: LiveRecordingSettingsUpdate,
+): Promise<LiveRecordingSettings> => request(api.PUT('/admin/live/recordings/settings', { body }));
+
+/** An own quota in whole GB, or `null` for the default. */
+export const setLiveRecordingQuota = (
+  accountId: number,
+  quotaGb: number | null,
+): Promise<LiveRecordingAccount> =>
+  request(
+    api.PUT('/admin/live/recordings/accounts/{accountId}/quota', {
+      params: { path: { accountId } },
+      body: { quotaGb },
+    }),
+  );

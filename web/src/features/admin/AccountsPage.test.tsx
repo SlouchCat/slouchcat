@@ -1254,3 +1254,135 @@ describe('admin accounts › wishes (concept 25, M-26)', { timeout: 15_000 }, ()
     await waitFor(() => expect(days).toHaveAttribute('aria-invalid', 'true'));
   });
 });
+
+describe('admin accounts › recordings (concept 32, 14.7)', { timeout: 15_000 }, () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const recordingsOf = (recordings: number, usedBytes: number) => () =>
+    json([
+      {
+        accountId: guest.id,
+        email: guest.email,
+        quotaGb: 50,
+        quotaCustom: false,
+        usedBytes,
+        recordings,
+        rules: 0,
+      },
+    ]);
+
+  it('«Konto entfernen» names the recordings that go with the account', async () => {
+    mockApi(routes({ 'GET /admin/live/recordings/accounts': recordingsOf(3, 4 * 2 ** 30) }));
+    renderApp('/admin/accounts');
+    await screen.findByRole('table', { name: 'Konten' });
+    const user = userEvent.setup();
+    await pick(user, 'gast@example.test', 'Konto entfernen');
+    const removal = await screen.findByRole('alertdialog', {
+      name: 'Konto gast@example.test entfernen?',
+    });
+    expect(
+      await within(removal).findByText(
+        /^Dazu werden 3 Aufnahmen des Kontos mit 4.* im Aufnahmeordner gelöscht\. Laufende Aufnahmen enden sofort\.$/,
+      ),
+    ).toBeVisible();
+  });
+
+  it('says that the account has no recordings, and nothing without an answer', async () => {
+    mockApi(routes({ 'GET /admin/live/recordings/accounts': recordingsOf(0, 0) }));
+    const { unmount } = renderApp('/admin/accounts');
+    await screen.findByRole('table', { name: 'Konten' });
+    let user = userEvent.setup();
+    await pick(user, 'gast@example.test', 'Konto entfernen');
+    let removal = await screen.findByRole('alertdialog', {
+      name: 'Konto gast@example.test entfernen?',
+    });
+    expect(await within(removal).findByText('Das Konto hat keine Aufnahmen.')).toBeVisible();
+    unmount();
+
+    // Without recordings in this installation the server answers 404: the dialog says what it
+    // said before.
+    mockApi(routes());
+    renderApp('/admin/accounts');
+    await screen.findByRole('table', { name: 'Konten' });
+    user = userEvent.setup();
+    await pick(user, 'gast@example.test', 'Konto entfernen');
+    removal = await screen.findByRole('alertdialog', {
+      name: 'Konto gast@example.test entfernen?',
+    });
+    expect(removal).toHaveTextContent('enden sofort');
+    expect(within(removal).queryByText(/Aufnahme/)).toBeNull();
+  });
+
+  it('says that its recordings go too when their reading failed and a folder is set (W-4)', async () => {
+    const settings = (folder: boolean) => () =>
+      json({
+        folder: folder
+          ? { rootId: 'srv', rootPath: '/srv', rel: 'Aufnahmen', path: '/srv/Aufnahmen' }
+          : undefined,
+        state: folder ? 'ok' : 'unset',
+        checks: [],
+        warnings: [],
+        quotaDefaultGb: 50,
+        usedBytes: 0,
+      });
+    const failed = () => problem(500, 'internal_error');
+    mockApi(
+      routes({
+        'GET /admin/live/recordings/accounts': failed,
+        'GET /admin/live/recordings/settings': settings(true),
+      }),
+    );
+    const { unmount } = renderApp('/admin/accounts');
+    await screen.findByRole('table', { name: 'Konten' });
+    let user = userEvent.setup();
+    await pick(user, 'gast@example.test', 'Konto entfernen');
+    let removal = await screen.findByRole('alertdialog', {
+      name: 'Konto gast@example.test entfernen?',
+    });
+    expect(
+      await within(removal).findByText(
+        'Aufnahmen des Kontos im Aufnahmeordner werden ebenfalls gelöscht.',
+      ),
+    ).toBeVisible();
+    unmount();
+
+    // Without a folder there are no recordings to lose: the dialog says what it said before.
+    mockApi(
+      routes({
+        'GET /admin/live/recordings/accounts': failed,
+        'GET /admin/live/recordings/settings': settings(false),
+      }),
+    );
+    renderApp('/admin/accounts');
+    await screen.findByRole('table', { name: 'Konten' });
+    user = userEvent.setup();
+    await pick(user, 'gast@example.test', 'Konto entfernen');
+    removal = await screen.findByRole('alertdialog', {
+      name: 'Konto gast@example.test entfernen?',
+    });
+    expect(removal).toHaveTextContent('enden sofort');
+    expect(within(removal).queryByText(/Aufnahme/)).toBeNull();
+  });
+
+  it('opens a question that loses something on «Abbrechen» (W-4)', async () => {
+    mockApi(routes());
+    renderApp('/admin/accounts');
+    await screen.findByRole('table', { name: 'Konten' });
+    const user = userEvent.setup();
+    await pick(user, 'gast@example.test', 'Konto entfernen');
+    const removal = await screen.findByRole('alertdialog', {
+      name: 'Konto gast@example.test entfernen?',
+    });
+    await waitFor(() =>
+      expect(within(removal).getByRole('button', { name: 'Abbrechen' })).toHaveFocus(),
+    );
+    await user.keyboard('{Escape}');
+    await pick(user, 'gast@example.test', 'Zum Administrator ernennen');
+    const raise = await screen.findByRole('alertdialog', {
+      name: 'gast@example.test zum Administrator ernennen?',
+    });
+    await waitFor(() =>
+      expect(within(raise).getByRole('button', { name: 'Ernennen' })).toHaveFocus(),
+    );
+  });
+});

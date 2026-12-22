@@ -5,12 +5,13 @@ import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
 import { Notice, SelectField, Skeleton } from '@/ui';
 import { AriaButton } from '@/ui/aria';
+import { useCompanion } from './companionContext';
+import { CompanionHint } from './CompanionHint';
 import { proposalText, targetText } from './grantText';
 import styles from './LiveTv.module.css';
 import {
   decideLiveGrants,
   liveGrantsQuery,
-  liveMulticastQuery,
   invalidateLiveTv,
   type LiveGrantProposal,
   type LiveMulticast,
@@ -22,6 +23,8 @@ const LOCAL_SHOWN = 5;
 
 interface GrantDecisionsProps {
   source: Pick<LiveSource, 'id' | 'name'>;
+  /** The multicast companion is being switched on (concept 33): the dialog closes for the page. */
+  onSwitching: () => void;
   /**
    * A decision went through: the sentence for the status line, and how many proposals of the
    * source are still open.
@@ -40,26 +43,27 @@ export const proposalsOf = (
  * the home network stand apart, each with its own «Freigeben», «Ablehnen» and «Details», so a
  * single address in the home network cannot hide among hundreds of groups. Each says plainly
  * what it opens before its buttons: the groups with range, port and interface, or every address
- * with scheme, port and path. A multicast proposal says when the companion is missing (8.5).
+ * with scheme, port and path. Above them, multicast groups without a companion that answers ask for
+ * it (concept 33, 7.3): a grant alone brings no picture.
  */
-export function GrantDecisions({ source, onDecided }: GrantDecisionsProps) {
+export function GrantDecisions({ source, onSwitching, onDecided }: GrantDecisionsProps) {
   const { t } = useTranslation();
   const grants = useQuery(liveGrantsQuery);
   const proposals = proposalsOf(grants.data?.proposals, source.id);
-  const multicast = useQuery({
-    ...liveMulticastQuery,
-    enabled: proposals.some((proposal) => proposal.kind === 'multicast'),
-  });
+  const { data: multicast } = useCompanion();
   if (grants.isPending) return <Skeleton shape="block" />;
   if (grants.isError) return <Notice tone="danger">{problemMessage(t, grants.error)}</Notice>;
   return (
     <div className={styles.form}>
+      {proposals.some((proposal) => proposal.kind === 'multicast') && (
+        <CompanionHint place={{ at: 'dialog', sourceId: source.id }} onSwitching={onSwitching} />
+      )}
       {proposals.map((proposal) => (
         <Proposal
           key={proposal.kind}
           source={source}
           proposal={proposal}
-          multicast={multicast.data}
+          multicast={multicast}
           onDecided={onDecided}
         />
       ))}
@@ -122,7 +126,6 @@ function Proposal({ source, proposal, multicast, onDecided }: ProposalProps) {
   const local = kind === 'local';
   const shown = local ? proposal.items.slice(0, LOCAL_SHOWN) : [];
   const rest = local ? proposal.items.slice(LOCAL_SHOWN) : proposal.items;
-  const companionMissing = kind === 'multicast' && multicast?.companion === 'missing';
 
   return (
     <section className={styles.proposal} aria-labelledby={headingId}>
@@ -148,11 +151,6 @@ function Proposal({ source, proposal, multicast, onDecided }: ProposalProps) {
         </p>
       )}
       <p className={styles.problem}>{t(`admin.tv.grants.reason.${kind}`)}</p>
-      {companionMissing && (
-        <Notice tone="warning" title={t('admin.tv.grants.companionMissingTitle')} live={false}>
-          {t('admin.tv.grants.companionMissing')}
-        </Notice>
-      )}
       {interfaces.length > 1 && (
         <SelectField
           label={t('admin.tv.grants.interface')}

@@ -91,7 +91,7 @@ class Pages(private val compose: TvRule) {
             mediaData = { g -> data(MediaData.api(g.api, g.http)) },
         )
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        compose.setContent { TvNavHost(graph, onExit = { exited++ }) }
+        compose.setContent { WithoutImages { TvNavHost(graph, onExit = { exited++ }) } }
         compose.waitUntil(5_000) { graph.session.state.value is SessionState.Ready }
         remote.settle()
         remote.settle()

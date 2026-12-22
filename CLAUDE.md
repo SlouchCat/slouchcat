@@ -35,16 +35,33 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
 2. **Titelabfragen nur über `visibility`.** SQL mit `items`, `media_files` oder `tracks` sowie der Import
    von `store/systemq` sind nur in den Paketen `visibility`, `admin`, `library`, `metadata`, `jobs`,
    `notify`, `offline` erlaubt (Analyzer `itemsaccess`, `depguard`). Abfragen in `queries/scoped/` müssen
-   `visible_items` enthalten. Nicht sichtbar heisst 404, nie 403.
+   `visible_items` enthalten. Nicht sichtbar heisst 404, nie 403. Fernsehaufnahmen (Konzept 32) stehen
+   in eigenen Tabellen, nie in `items`: `store/recordingq` importiert nur das Paket `recording`
+   (`depguard`), die anderen fragen seinen Dienst; Sichtbarkeit und Altersregel einer Aufnahme
+   entscheidet `recording` (Konzept 32, Abschnitt 9), auch dort heisst nicht sichtbar 404.
 3. **`os/exec` nur im Paket `transcode`**, immer `exec.CommandContext` mit Argumentliste, nie Shell
    (`forbidigo`). Einzige benannte Ausnahme: der Updater-Begleiter `server/cmd/updater` ruft
-   `docker compose` auf (ADR 0024), mit denselben Bedingungen. Für Fernsehen (Konzept 31) hat
+   `docker compose` auf (ADR 0024), für das Update und zum Ein- und Ausschalten des
+   Multicast-Begleiters (Konzept 33), mit denselben Bedingungen. Für Fernsehen (Konzept 31) hat
    `transcode` zwei ffmpeg-Aufrufe: die Wandlung «Kompatibel» (`StartLiveCompat` mit `LiveCompatArgs`,
    Bild kopiert, Ton AAC, über `tee` als MPEG-TS auf `pipe:1` und fMP4 auf `pipe:3`) und das Umpacken
    «HLS-fMP4 → TS» (`StartLiveRepack` mit `LiveRepackArgs`). Beide lesen und schreiben nur über Pipes
    (`-protocol_whitelist pipe`, festes Eingabeformat), mit leerer Umgebung, leerem Arbeitsordner unter dem
    Cache und Grenzen für Adressraum und offene Dateien direkt nach dem Start; ffmpeg bekommt nie eine
-   Adresse.
+   Adresse. Für Fernsehaufnahmen (Konzept 32) kommen zwei Aufrufe dazu, mit denselben Bedingungen: die
+   Probe einer Aufnahme (`Runner.ProbeRecording`: ffprobe liest höchstens 2 MiB MPEG-TS von `pipe:0`,
+   Ausgabe höchstens 1 MiB, höchstens 30 s) und die Wandlung für die Wiedergabe (`startRecordingFFmpeg`
+   mit `recordingArgs`, nie die Startfunktion der Bibliothek, K32-S-16: MPEG-TS von `pipe:0`, den der
+   Server aus der Aufnahme speist, fMP4-Segmente unter festen Namen in den leeren Laufordner, Bild
+   kopiert oder kodiert, höchstens 150 Segmente je Lauf). Zwei benannte Abweichungen: Kodiert ein Lauf
+   auf Hardware, enthält die Umgebung die feste Liste der Treibervariablen (`LIBVA_DRIVER_NAME`,
+   `LIBVA_DRIVERS_PATH` oder `CUDA_VISIBLE_DEVICES`, `NVIDIA_VISIBLE_DEVICES`,
+   `NVIDIA_DRIVER_CAPABILITIES`) und die Argumente nennen den Gerätepfad der Beschleunigung, sonst nie
+   einen Pfad; die Grenze für den Adressraum gilt nur, wenn das Bild kopiert wird (Entscheid vom
+   15. Dezember 2026). Ein gescheiterter Start geht nur als Fehlerklasse ins Log, nie mit seinem Text (er
+   kann den Pfad der Aufnahme tragen). Der Mitschnitt selbst startet kein ffmpeg
+   (`TestRecordingStartsNoTranscoder`, `TestRecordingWritePathImportsNoTranscoder`); nur der Empfang einer
+   HLS-Quelle in fMP4 packt wie für Zuschauer vor dem Ring um (`StartLiveRepack`, Konzept 32, Abschnitt 6.3).
 4. **Dateizugriff mit Benutzerdaten nur über `paths`.** Relativ zu registrierten Wurzeln, `..` wird
    verworfen, Symlinks nur innerhalb der Wurzeln.
 5. **Migrationen nur vorwärts, nach Vorlage** (`server/migrations/TEMPLATE.sql.txt`):
@@ -89,8 +106,17 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     (benannte Ausnahme nach Frage 40 und Konzept 31: Live-TV im Umfang des Konzepts,
     `docs/planning/31-live-tv/README.md`; gebaut wird erst auf Marcos Bauauftrag, ohne
     vorgeschaltete Mess-, Versuchs- oder Prototypenphase; Messungen, Benchmarks und Langläufe nur auf Marcos
-    Auftrag (Konzept 31, Abschnitte 17.3 und 18). Aufnahme, Timeshift im Server, Catch-up, Xtream-VOD,
-    eigenes VPN, DRM und weitere Clients bleiben Nicht-Ziele), TV-Apps und native Apps
+    Auftrag (Konzept 31, Abschnitte 17.3 und 18). Zweite benannte Ausnahme nach Frage 41 und Konzept 32:
+    Fernsehaufnahmen im Umfang des Konzepts, `docs/planning/32-aufnahmen/README.md` (Einzel-, Sofort- und
+    Serienaufnahmen je Konto, Abspielen auch laufender Aufnahmen); auch dort ohne Mess-, Versuchs- oder
+    Prototypenphase. Gebaut wird auf einem eigenen Zweig auf Marcos Wort vom 19. Dezember 2026; die
+    Freigabe des Konzepts und seiner Entscheide (Abschnitt 21.2) durch Marco steht aus, und Merge, Tag,
+    Release sowie jede Änderung an produktiv, test oder dev gibt es nur auf sein ausdrückliches Wort. Die
+    Pakete 6 und 7 (Oberflächen) beginnen erst, wenn das Mockup vorliegt. Timeshift im
+    Server ausserhalb tatsächlicher Aufnahmen, rückwirkende Aufnahme, Catch-up, automatische Löschung und
+    Aufbewahrungsregeln, Qualitätsprofile und Komprimierung von Aufnahmen, senderübergreifende
+    Serienaufnahmen, Export von Aufnahmen in Bibliotheken, Xtream-VOD, eigenes VPN, DRM und weitere Clients
+    bleiben Nicht-Ziele), TV-Apps und native Apps
     (zwei benannte Ausnahmen: die Android-Handy-App nach Frage 35
     und Konzept 27 und die Android-TV-App nach Frage 34 und Konzept 26; Apple TV, webOS, Tizen, Fire TV und
     native iOS-Apps bleiben Nicht-Ziele), Plugins,
@@ -121,7 +147,15 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     GET und «lesen nur», es gibt keine Sperre und kein `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, nur die Plätze je
     Quelle. Jeder Abruf unter `internal/live` bleibt eine Stelle der eigenen Art `live` in `sites.txt`
     (GET als «liest nur», der Weg zum Multicast-Begleiter als «bleibt in der Installation»), damit ein
-    neuer beurteilt wird.
+    neuer beurteilt wird. Der Aufnahmeordner (Konzept 32, K32-S-01, K32-S-02, K32-S-18 bis S-20) hat die
+    eigene Klasse `marked`: Jede Stelle, die dort schreibt oder löscht, steht so in `sites.txt` mit ihren
+    Tests `TestSandboxRecording…` (falsches Gegenüber: ein Ordner mit der Marke von produktiv; nichts
+    wird geschrieben, die Marke bleibt Byte für Byte gleich). Geschrieben und gelöscht wird nur über den
+    Typ `store.Account` und nur, wenn die Marke `.slouchcat-recordings` die Kennung aus
+    `recording.store` und den laufenden Betrieb trägt. Eine Marke entsteht nur in einem leeren Ordner,
+    den der Betreiber festlegt, nie in einem Ordner, über dem schon eine Marke liegt; eine vorhandene
+    wird nie geändert, ersetzt oder gelöscht. `refresh.sh` und `dev-deploy.sh` übernehmen
+    `compose.recordings.yaml` nicht, und ihr Riegel (c) hält bei einem beschreibbaren `/recordings` an.
 
 ## Arbeitsweise
 

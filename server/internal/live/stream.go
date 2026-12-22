@@ -56,6 +56,9 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	// No recording takes a slot of the login while this start runs or waits (concept 32, K32-T-52).
+	started := s.viewerStart(ch)
+	defer started()
 	turnDone, cameFrom, err := s.takePlayer(ctx, pk, ch.id, cancel)
 	if err != nil {
 		return ended(r, ctx, err)
@@ -95,6 +98,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		s.forgetLost(pk) // a new stream is live: the device knows its pause is lost
 	}
 	if resume != nil {
+		started() // it takes no slot
 		writeStreamHeader(w, s.pauseBehind(resume))
 		_ = s.serveApp(ctx, w, wt, pk, ch.id, nil)
 		return nil
@@ -117,6 +121,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 
 	v, sc, err := s.attach(ctx, ch, forViewer)
+	started() // the slot is taken, or refused
 	if errors.Is(err, errSlotsBusy) {
 		err = s.busyError(ch)
 	}
@@ -356,7 +361,7 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 		return nil, err
 	}
 	rc.mu.Lock()
-	rc.linger, rc.onIdle = s.lingerLocked(ch), s.balance
+	rc.linger, rc.onIdle = s.lingerLocked(ch), s.wentIdle
 	rc.onFormats = s.learnFormats(ch.id)
 	if isMulticastAddress(ch.address) {
 		rc.groups = &s.groups
@@ -392,6 +397,8 @@ func (s *Service) checkLimits(ctx context.Context, session model.Session) error 
 		return fmt.Errorf("live: count streams: %w", err)
 	}
 	pTV, aTV := s.ActiveStreams(p.ID, session.Account.ID)
+	pX, aX := s.extra(p.ID, session.Account.ID)
+	pTV, aTV = pTV+pX, aTV+aX
 	if pMax > 0 && pPlay+pTV > pMax {
 		return &model.StreamLimitError{MaxStreams: pMax, ActiveStreams: pPlay + pTV - 1}
 	}
@@ -399,6 +406,30 @@ func (s *Service) checkLimits(ctx context.Context, session model.Session) error 
 		return &model.StreamLimitError{MaxStreams: aMax, ActiveStreams: aPlay + aTV - 1}
 	}
 	return nil
+}
+
+// OnExtraStreams sets the hook checkLimits adds to the counted streams, the counterpart of
+// playback.Service.OnExtraStreams: f returns the streams outside live TV and the library a profile
+// and its account run now (the playback of the recordings, concept 32 K32-S-07). It is read after
+// the fetch registered itself, like the fetches of the service: a start of the other kind registers
+// before it counts too, so two starts never both take the last stream. f only reads memory and must
+// not block. A setter, because the recordings are built after the live service. Without a hook, or
+// while f returns zeros, checkLimits counts exactly as before.
+func (s *Service) OnExtraStreams(f func(profileID, accountID int64) (profile, account int)) {
+	s.xmu.Lock()
+	s.extraStreams = f
+	s.xmu.Unlock()
+}
+
+// extra is the count of the OnExtraStreams hook, zero without one.
+func (s *Service) extra(profileID, accountID int64) (profile, account int) {
+	s.xmu.Lock()
+	f := s.extraStreams
+	s.xmu.Unlock()
+	if f == nil {
+		return 0, 0
+	}
+	return f(profileID, accountID)
 }
 
 // checkWatchTime refuses a profile whose daily watch time is used up (403 watch_limit_reached).

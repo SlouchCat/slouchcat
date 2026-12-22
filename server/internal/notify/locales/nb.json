@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} ønsker seg serien. Den venter på godkjenning i Seerr.",
   "device_linked_subject": "Ny enhet koblet til",
   "device_linked_body": "Den {{time}} ble en {{kind}} koblet til kontoen din. Enheten kaller seg «{{name}}» ({{system}}); opplysningene kommer fra enheten selv. Var det ikke deg, logg ut enheten under «Mine enheter» og bytt passord.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "recording_failed_subject": "Opptaket mislyktes",
+  "recording_failed_body": "Et opptak mislyktes. Se detaljer under TV › Opptak.",
+  "recording_incomplete_subject": "Ufullstendig opptak",
+  "recording_incomplete_body": "Et opptak er ufullstendig. Se detaljer under TV › Opptak.",
+  "recording_storage_subject": "Feil: opptak",
+  "recording_storage_storage_unavailable": "Opptaksmappen er ikke tilgjengelig. Opptak venter eller mislykkes til den er klar igjen.",
+  "recording_storage_disk_full": "Disken med opptaksmappen er full. Opptak venter eller ender ufullstendige.",
+  "recording_storage_write_error": "Et opptak kunne ikke skrives."
 }

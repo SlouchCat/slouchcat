@@ -1,18 +1,13 @@
 package com.slouchcat.app.mobile.item
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,17 +24,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,18 +38,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
+import com.slouchcat.app.mobile.media.DetailCover
+import com.slouchcat.app.mobile.media.DetailFacts
+import com.slouchcat.app.mobile.media.DetailHero
+import com.slouchcat.app.mobile.media.DetailSizes
 import com.slouchcat.app.mobile.media.DetailState
+import com.slouchcat.app.mobile.media.DetailTitle
+import com.slouchcat.app.mobile.media.factText
 import com.slouchcat.app.mobile.media.FskBadge
-import com.slouchcat.app.mobile.media.LocalMediaImageLoader
 import com.slouchcat.app.mobile.media.MediaImage
+import com.slouchcat.app.mobile.media.ProgressBar
 import com.slouchcat.app.mobile.media.RoundIcon
 import com.slouchcat.app.mobile.media.kindName
 import com.slouchcat.app.mobile.media.runtimeText
@@ -201,10 +196,10 @@ private fun PhonePage(
     download: (@Composable (ItemDetail) -> Unit)?,
 ) {
     val audio = isAudio(item.kind)
-    val heroHeight = if (audio) 260.dp else 300.dp
+    val heroHeight = if (audio) 260.dp else DetailSizes.HERO_PHONE
     Box(Modifier.fillMaxWidth()) {
         Hero(item, media, Modifier.fillMaxWidth().height(heroHeight), wide = false)
-        Column(Modifier.fillMaxWidth().padding(top = if (audio) 60.dp else heroHeight - 92.dp)) {
+        Column(Modifier.fillMaxWidth().padding(top = if (audio) 60.dp else heroHeight - DetailSizes.HEAD_OVERLAP)) {
             if (audio) {
                 Cover(media, 1f, Modifier.align(Alignment.CenterHorizontally).width(200.dp).padding(bottom = 18.dp))
             }
@@ -231,12 +226,12 @@ private fun WidePage(
     download: (@Composable (ItemDetail) -> Unit)?,
 ) {
     Box(Modifier.fillMaxWidth()) {
-        Hero(item, media, Modifier.fillMaxWidth().height(460.dp), wide = true)
+        Hero(item, media, Modifier.fillMaxWidth().height(DetailSizes.HERO_WIDE), wide = true)
         Row(
-            Modifier.fillMaxWidth().padding(start = 32.dp, end = 40.dp, top = 224.dp),
+            Modifier.fillMaxWidth().padding(start = 32.dp, end = 40.dp, top = DetailSizes.WIDE_TOP),
             horizontalArrangement = Arrangement.spacedBy(44.dp),
         ) {
-            Column(Modifier.width(272.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.width(DetailSizes.COVER_WIDE), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Cover(media, coverShape(item), Modifier.fillMaxWidth())
                 PlayArea(item, links)
                 Actions(item, state, links, events, download, wide = true)
@@ -254,40 +249,14 @@ private fun WidePage(
 /** The picture behind the head: the backdrop, an episode's still, else the blurred cover (`.dt-bg`). */
 @Composable
 private fun Hero(item: ItemDetail, media: MediaItem, modifier: Modifier, wide: Boolean) {
-    val c = SlouchcatTheme.colors
-    val backdrop = !media.backdrop.isEmpty && !isAudio(item.kind)
-    Box(modifier.background(c.s1)) {
-        if (backdrop) {
-            MediaImage(media.backdrop, item.title, Modifier.fillMaxSize(), placeholder = false)
-        } else if (!media.poster.isEmpty) {
-            com.slouchcat.app.mobile.media.BlurredImage(media.poster, Modifier.fillMaxSize())
-        }
-        val bg = c.bg
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to bg.copy(alpha = if (wide) 0.4f else 0.45f),
-                    (if (wide) 0.22f else 0.28f) to Color.Transparent,
-                    (if (wide) 0.5f else 0.62f) to bg.copy(alpha = if (wide) 0f else 0.4f),
-                    1f to bg,
-                ),
-            ),
-        )
-        if (wide) {
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg.copy(alpha = 0.88f), 0.42f to bg.copy(alpha = 0.45f), 0.72f to Color.Transparent)))
-        }
-    }
+    DetailHero(if (isAudio(item.kind)) ImageSet.NONE else media.backdrop, item.title, wide, modifier, blurred = media.poster)
 }
 
 /** The cover in front (`.dt-poster`): 2:3, square for audio, 16:9 for an episode's still. */
 @Composable
 private fun Cover(media: MediaItem, ratio: Float, modifier: Modifier) {
-    val c = SlouchcatTheme.colors
-    val shape = RoundedCornerShape(16.dp)
     val images = if (ratio > 1f) media.backdrop.or(media.poster) else media.poster
-    Box(modifier.aspectRatio(ratio).clip(shape).border(BorderStroke(1.dp, c.line), shape)) {
-        MediaImage(images, media.title, Modifier.fillMaxSize())
-    }
+    DetailCover(ratio, modifier) { MediaImage(images, media.title, Modifier.fillMaxSize()) }
 }
 
 /** «S01E02 · Serie» over an episode's title, the series over a season's. */
@@ -321,7 +290,6 @@ fun episodeCode(season: Int?, episode: Int?, end: Int?): String? {
 }
 
 /** Logo or title, the facts and the tagline (`.dt-head`). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Head(item: ItemDetail, media: MediaItem, centered: Boolean, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
@@ -329,33 +297,21 @@ private fun Head(item: ItemDetail, media: MediaItem, centered: Boolean, modifier
     val align = if (centered) Alignment.CenterHorizontally else Alignment.Start
     Column(modifier.fillMaxWidth(), horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         kicker(item)?.let { Text(it, style = SlouchcatType.label.copy(fontSize = 14.sp), color = c.tx2, textAlign = if (centered) TextAlign.Center else TextAlign.Start) }
-        TitleOrLogo(item.title, media.logo, centered, wide)
+        DetailTitle(item.title, media.logo, centered, wide)
         if (isAudio(item.kind) && !item.author.isNullOrBlank()) {
             Text(stringResource(R.string.item_audio_by, item.author!!), style = SlouchcatType.bodySmall, color = c.tx2)
         }
         item.narrator?.takeIf { isAudio(item.kind) && it.isNotBlank() }?.let {
             Text(stringResource(R.string.item_audio_narratedBy, it), style = SlouchcatType.bodySmall, color = c.tx3)
         }
-        val separator = stringResource(R.string.format_separator).trim()
         val facts = facts(item)
-        if (facts.isNotEmpty() || item.rating != null) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, if (centered) Alignment.CenterHorizontally else Alignment.Start),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                val style = SlouchcatType.bodySmall.copy(fontSize = if (wide) 15.sp else 14.sp)
-                val parts = buildList<@Composable () -> Unit> {
-                    item.year?.let { y -> add { Text(y.toString(), style = style, color = c.tx2) } }
-                    item.rating?.let { r -> add { FskBadge(r) } }
-                    facts.forEach { f -> add { Text(f, style = style, color = c.tx2, textAlign = if (centered) TextAlign.Center else TextAlign.Start) } }
-                }
-                parts.forEachIndexed { i, part ->
-                    if (i > 0) Text(separator, style = style, color = c.tx3)
-                    part()
-                }
-            }
+        val parts = buildList<@Composable (TextStyle) -> Unit> {
+            item.year?.let { y -> add(factText(y.toString())) }
+            item.rating?.let { r -> add { FskBadge(r) } }
+            facts.forEach { f -> add(factText(f, centered)) }
         }
+        // As before: the year alone makes no line.
+        if (facts.isNotEmpty() || item.rating != null) DetailFacts(parts, centered, wide)
         item.tagline?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = SlouchcatType.body.copy(fontSize = if (wide) 17.sp else 15.sp, fontStyle = FontStyle.Italic), color = c.tx2, textAlign = if (centered) TextAlign.Center else TextAlign.Start)
         }
@@ -374,36 +330,6 @@ private fun facts(item: ItemDetail): List<String> = buildList {
         }
     }
     if (item.genres.isNotEmpty()) add(item.genres.joinToString(stringResource(R.string.format_listSeparator)))
-}
-
-/** The title logo, else the title (`.dt-title`); the logo is said as the title, both are the heading. */
-@Composable
-private fun TitleOrLogo(title: String, logo: ImageSet, centered: Boolean, wide: Boolean) {
-    val c = SlouchcatTheme.colors
-    var failed by remember(logo) { mutableStateOf(false) }
-    val url = logo.pick(if (wide) 880 else 640)
-    if (url != null && !failed) {
-        val loader = LocalMediaImageLoader.current
-        val modifier = Modifier
-            .heightIn(max = if (wide) 120.dp else 92.dp)
-            .widthIn(max = if (wide) 440.dp else 320.dp)
-            .semantics { contentDescription = title; heading() }
-        val onState: (AsyncImagePainter.State) -> Unit = { if (it is AsyncImagePainter.State.Error) failed = true }
-        val alignment = if (centered) Alignment.Center else Alignment.CenterStart
-        if (loader != null) {
-            AsyncImage(url, contentDescription = null, imageLoader = loader, contentScale = ContentScale.Fit, alignment = alignment, modifier = modifier, onState = onState)
-        } else {
-            AsyncImage(url, contentDescription = null, contentScale = ContentScale.Fit, alignment = alignment, modifier = modifier, onState = onState)
-        }
-    } else {
-        Text(
-            title,
-            style = SlouchcatType.pageTitle.copy(fontSize = if (wide) 40.sp else 28.sp, lineHeight = if (wide) 46.sp else 32.sp, fontWeight = FontWeight.ExtraBold),
-            color = c.tx,
-            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
 }
 
 /** The big button with the bar and «noch …» (`.dt-cta`); only once the player is there (stage 5). */
@@ -455,14 +381,6 @@ private fun PlayArea(item: ItemDetail, links: ItemLinks) {
 @Composable
 fun episodeShort(season: Int?, episode: Int?): String? =
     if (season != null && episode != null) stringResource(R.string.home_continue_episode, season.toString(), episode.toString()) else null
-
-@Composable
-fun ProgressBar(share: Float, modifier: Modifier = Modifier) {
-    val c = SlouchcatTheme.colors
-    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.s3)) {
-        Box(Modifier.fillMaxWidth(share.coerceAtLeast(0.03f)).height(4.dp).background(c.accent))
-    }
-}
 
 /**
  * The round actions (`.dt-acts`): Merken, Gesehen, the download of stage 6, Empfehlen, Trailer;

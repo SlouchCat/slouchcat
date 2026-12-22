@@ -120,20 +120,27 @@ fun wishStep(state: WishState): WishStep? = when (state) {
     else -> null
 }
 
-/** Where an entry of the inbox leads (web `entryHref`): its title, else «Meine Wünsche» for a wish, else nowhere. */
+/**
+ * Where an entry of the inbox leads (web `entryHref`): its title, else «Meine Wünsche» for a wish,
+ * else the recording of `recording_failed` and `recording_incomplete` (concept 32, 15), else nowhere.
+ */
 sealed interface NotificationTarget {
     data class Item(val id: String) : NotificationTarget
 
     data object Wishes : NotificationTarget
+
+    data class Recording(val id: String) : NotificationTarget
 
     data object None : NotificationTarget
 }
 
 fun Notification.target(): NotificationTarget {
     val item = item
+    val recording = recordingId
     return when {
         item != null -> NotificationTarget.Item(item.id)
         wish != null -> NotificationTarget.Wishes
+        recording != null -> NotificationTarget.Recording(recording)
         else -> NotificationTarget.None
     }
 }

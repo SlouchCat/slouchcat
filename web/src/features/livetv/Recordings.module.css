@@ -1,0 +1,1009 @@
+/* The recordings of the viewer (concept 32, 14.2 and 14.4): the area of «Fernsehen», the card of
+   a recording with its stand-in (E-M8) and the dialog «Sendung aufnehmen». */
+
+/* ---------- the area ---------- */
+
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-6);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* The skip link lands here; the ring of a jump is not the ring of a control. */
+.area:focus {
+  outline: none;
+}
+
+.areaHead,
+.blockHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+}
+
+.areaTitle {
+  font-size: var(--sc-font-size-xl);
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.blockTitleLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
+.blockTitle {
+  margin: 0;
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-semibold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--sc-space-6);
+  min-height: var(--sc-space-6);
+  padding: 0 var(--sc-space-2);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-surface-3);
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.empty {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+}
+
+.emptyWithHelp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+}
+
+.emptyHelp {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* ---------- storage ---------- */
+
+.storage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+.storageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+  margin: 0;
+}
+
+.storageLabel {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.storageAmount {
+  font-size: var(--sc-font-size-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sc-font-weight-bold);
+}
+
+.storageWarning,
+.storageDanger {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.storageWarning {
+  color: var(--sc-color-state-warning);
+}
+
+.storageDanger {
+  color: var(--sc-color-state-danger);
+}
+
+.storageBody {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* ---------- running ---------- */
+
+.runningList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.running {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+.runningImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.25;
+}
+
+.runningBody {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-4);
+}
+
+.runningTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+}
+
+.runningChannel,
+.runningMeta {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.runningTitle {
+  margin: 0;
+  font-size: var(--sc-font-size-xl);
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.runningLine {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.runningNote {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-sm);
+}
+
+.runningActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  padding-block-start: var(--sc-space-1);
+}
+
+/* ---------- rows: planned recordings and series rules ---------- */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+.rowWaiting {
+  border-color: var(--sc-color-state-warning);
+}
+
+.rowWhen {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 4.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowDay {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.rowTime {
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.rowLogo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  color: var(--sc-color-text-secondary);
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.rowTitle {
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowLine {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.rowWait {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
+.rowReason {
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-xs);
+}
+
+.rowState {
+  flex: none;
+}
+
+/* The menu «…» of a planned row (14.4). */
+.rowTool {
+  display: flex;
+  flex: none;
+  gap: var(--sc-space-2);
+}
+
+/* A rule on the page, narrow: its state goes under the text, the sign stays at the row end, so the
+   sentences keep the width (W-4 of the design review). */
+@container (width < 30rem) {
+  .rowRule {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .rowRule > .rowLogo {
+    grid-row: 1 / span 2;
+  }
+
+  .rowRule > .rowText {
+    grid-area: 1 / 2;
+  }
+
+  .rowRule > .rowState {
+    grid-area: 2 / 2;
+    justify-self: start;
+  }
+
+  .rowRule > .rowTool {
+    grid-area: 1 / 3 / span 2;
+  }
+}
+
+/* A very narrow area (large text on a tablet): the text of a row gets the whole width under its
+   time, the mark makes way. */
+@container (width < 16rem) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .rowLogo {
+    display: none;
+  }
+
+  .rowText {
+    flex-basis: 100%;
+  }
+}
+
+/* ---------- the card of a recording (N-3) ---------- */
+
+/* A grid of cards as a list (B5): one item per card, without the list's marks. */
+.cardList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardList > li {
+  min-width: 0;
+}
+
+/* «Zuletzt aufgenommen»: at most three cards (A5.3), none narrower than a phone poster, so their
+   state word is never cut (W-6 of the design review); a narrow area puts the third under the
+   others. Under the list on a wide screen no wider than three posters. */
+.recentGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--sc-size-poster-sm), 1fr));
+  gap: var(--sc-space-3);
+  max-inline-size: calc(3 * var(--sc-size-poster-md) + 2 * var(--sc-space-3));
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+  border-radius: var(--sc-radius-md);
+  color: inherit;
+  text-decoration: none;
+  outline-offset: var(--sc-focus-ring-offset);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cardNotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+}
+
+.cardImage {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-2);
+}
+
+.poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardLabels {
+  position: absolute;
+  inset-block-start: var(--sc-space-2);
+  inset-inline: var(--sc-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1);
+}
+
+.cardLabels > * {
+  max-inline-size: 100%;
+  overflow: hidden;
+}
+
+.cardLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardProgress {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+}
+
+.cardTitle {
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardMeta {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.cardReason {
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-xs);
+}
+
+.cardReason[data-tone='danger'] {
+  color: var(--sc-color-state-danger);
+}
+
+/* The stand-in without a poster (E-M8), on the gradient of PosterFallback: the state words in
+   its flow at the top, its own words at the bottom; on a small card they give way from the
+   bottom, never under the state words. */
+.cardImageStandIn {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  background-image: linear-gradient(
+    160deg,
+    var(--sc-color-surface-3) 0%,
+    var(--sc-color-surface-1) 75%
+  );
+}
+
+.cardImageStandIn .cardLabels {
+  position: static;
+  padding: var(--sc-space-2) var(--sc-space-2) 0;
+}
+
+.standIn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--sc-space-2) var(--sc-space-3) var(--sc-space-3);
+}
+
+/* A small card (three in a row on a phone): without the line above the title. */
+@container (width < 9rem) {
+  .standInOverline {
+    display: none;
+  }
+
+  /* The title keeps its two lines; the date gives way first. */
+  .standInTitle {
+    flex: none;
+    font-size: var(--sc-font-size-sm);
+    -webkit-line-clamp: 2;
+  }
+
+  .standInMeta {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .standIn {
+    padding-inline: var(--sc-space-2);
+  }
+}
+
+.standInLogo {
+  inline-size: 3rem;
+  block-size: 2rem;
+  margin-block-end: var(--sc-space-1);
+  object-fit: contain;
+  object-position: left center;
+}
+
+.standInMark {
+  display: inline-flex;
+  gap: var(--sc-space-1);
+  align-items: center;
+  min-width: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.standInChannel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standInText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.standInOverline {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-semibold);
+  hyphens: manual;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The cover of the page of a recording or series without a picture (16:9): logo or mark in the
+   middle (design review B5–B7, W-1). */
+.standInHead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 100%;
+  padding: var(--sc-space-4);
+}
+
+.standInHead .standInMark {
+  gap: var(--sc-space-2);
+  font-size: var(--sc-font-size-md);
+}
+
+.standInHeadLogo {
+  inline-size: 40%;
+  max-block-size: 50%;
+  object-fit: contain;
+}
+
+.standInTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-tight);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.standInMeta {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the dialog «Sendung aufnehmen» ---------- */
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+.dialogHead {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+}
+
+.dialogLogo {
+  flex: none;
+  inline-size: 3rem;
+  block-size: 2rem;
+  object-fit: contain;
+}
+
+.dialogText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+/* The programme in the head: quieter than the choice below it (H-8). */
+.dialogProgramme {
+  margin: 0;
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sc-space-2);
+}
+
+/* A phone: the two buttons one under the other, equally wide, the main one on top; side by side
+   the main one wrapped alone into a second line (design review). */
+@media (width < 480px) {
+  .dialogActions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+/* The regions of a result (OutcomeRegions): empty they take no room. */
+.outcomeRegion > * {
+  margin-block-end: var(--sc-space-6);
+}
+
+/* The head of the choice at a cell of the guide (GuideSelection). */
+.choiceTitle {
+  margin: 0;
+  font-weight: var(--sc-font-weight-semibold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.choiceLine {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.choiceMarks,
+.choiceWait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* ---------- the page «Aufnahmen» (14.4) ---------- */
+
+.page {
+  container-type: inline-size;
+}
+
+/* «Fernsehen › Aufnahmen» above the title (H7): the first step a link back. */
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  list-style: none;
+}
+
+.path li {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
+/* The storage block of the page: a block of the column, its full width (W-1 of the design review). */
+.pageStorage {
+  inline-size: 100%;
+}
+
+/* The live regions and the tabs in one block, without a gap: empty regions take no room (W-2). */
+.pageTabs {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-3);
+  align-items: center;
+}
+
+.filters > :last-child {
+  flex: 1 1 14rem;
+  max-inline-size: 24rem;
+}
+
+.pageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--sc-size-poster-sm), 1fr));
+  gap: var(--sc-space-4) var(--sc-space-3);
+}
+
+.pageRunning {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--sc-space-3);
+}
+
+.pageRows {
+  max-inline-size: 56rem;
+}
+
+/* One link per card (B5): the ring of the app round the whole card, as on PosterCard. */
+.card:focus-visible .cardTitle {
+  color: var(--sc-color-text-primary);
+}
+
+@media (hover: hover) {
+  .card:hover .cardTitle {
+    text-decoration: underline;
+  }
+}
+
+/* ---------- the page of a recording and of a series (14.4, B5) ---------- */
+
+/* The stand-in as the cover of the head: it fills the frame of the poster (E-M8). */
+.headStandIn {
+  block-size: 100%;
+}
+
+/* A very long channel name or title in a line of facts breaks anywhere rather than widen the
+   page (QA of B8/B9, Teil 3). */
+.detailFacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detailChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  margin: 0;
+}
+
+/* Where the words come from without a match: the programme data (E-M8). */
+.detailSource {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* The notes beside the state: reason, missing time, seams, flags; yellow, red when it failed. */
+.detailNotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-sm);
+  list-style: none;
+}
+
+.detailNotes > li {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: flex-start;
+}
+
+.detailNotes > li > svg {
+  flex: none;
+  margin-block-start: 0.15em;
+}
+
+.detailNotes > li[data-tone='danger'] {
+  color: var(--sc-color-state-danger);
+}
+
+/* Actions, the sentence about the right and the regions of a result in one block: the regions
+   add no room while empty; a message stands below the actions. */
+.detailActions {
+  display: flex;
+  flex-direction: column;
+}
+
+.detailActions > * + * {
+  margin-block-start: var(--sc-space-3);
+}
+
+.detailActions > .detailRegions {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: 0;
+}
+
+.detailRegions .outcomeRegion > * {
+  margin-block: 0;
+}
+
+.detailActions .detailRegions .outcomeRegion > * {
+  margin-block-start: var(--sc-space-3);
+}
+
+/* Without a message the regions stand out of the flow: no gap of the head for nothing. */
+.detailRegions:not(:has(.outcomeRegion > *)) {
+  position: absolute;
+}
+
+/* The seasons of a series page, each a heading over its episode lines. */
+.seriesBody {
+  gap: var(--sc-space-8);
+}
+
+.seasonBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.episodes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+/* One episode: still and text as one link, the buttons at the row end (14.4, design review H-1). */
+.episode {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: flex-start;
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+/* As the link of EpisodeRow: no underline, a quiet surface under the pointer and the focus. */
+.episodeLink {
+  display: flex;
+  flex: 1;
+  gap: var(--sc-space-3);
+  align-items: flex-start;
+  min-width: 0;
+  margin: calc(-1 * var(--sc-space-2));
+  padding: var(--sc-space-2);
+  border-radius: var(--sc-radius-sm);
+  color: inherit;
+  text-decoration: none;
+  outline-offset: var(--sc-focus-ring-offset);
+  transition: background-color var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .episodeLink:hover {
+    background-color: var(--sc-color-surface-2);
+  }
+}
+
+.episodeLink:focus-visible {
+  background-color: var(--sc-color-surface-2);
+}
+
+.episodeDetails {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.episodeDetails .rowLine {
+  overflow-wrap: anywhere;
+}
+
+/* The progress of an episode without a still, under its text. */
+.episodeBar {
+  position: relative;
+  display: block;
+  max-inline-size: 16rem;
+  block-size: var(--sc-space-1);
+  margin-block-start: var(--sc-space-2);
+}
+
+/* A narrow line (a phone): the buttons take a row of their own under the text. */
+@container (width < 30rem) {
+  .episode {
+    flex-wrap: wrap;
+  }
+
+  .episodeTools {
+    justify-content: flex-end;
+    inline-size: 100%;
+  }
+}
+
+/* On touch the buttons of a line are 44 px. */
+@media (pointer: coarse) {
+  .episodeTools > :is(a, button) {
+    min-inline-size: var(--sc-size-control-height);
+    min-block-size: var(--sc-size-control-height);
+  }
+}
+
+.episodeStill {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  inline-size: clamp(6rem, 28%, 12rem);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-color-surface-2);
+  color: var(--sc-color-text-muted);
+}
+
+.episodeStill > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.episodeText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.episodeTitle {
+  font-weight: var(--sc-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.episodeState {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin-block-start: var(--sc-space-1);
+}
+
+/* «Metadaten korrigieren» (14.6): what is assigned, the search, the hits and the actions. */
+.matchBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-5);
+}
+
+.matchNone {
+  margin: 0 0 var(--sc-space-3);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* «● Laufende Aufnahme» and its sentence over the picture of the player (14.5, `#web/player-laufend`). */
+.playerNote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  align-items: flex-start;
+  color: var(--sc-color-text-primary);
+}
+
+.playerNoteEnd {
+  font-weight: var(--sc-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}

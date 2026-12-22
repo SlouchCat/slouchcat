@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -32,6 +33,7 @@ import coil3.compose.LocalPlatformContext
 import com.slouchcat.app.tv.browse.ProgressBar
 import com.slouchcat.app.tv.ui.LocalTvImageLoader
 import com.slouchcat.app.tv.ui.TvDimens
+import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveGuideTimes
@@ -52,6 +54,9 @@ object LiveTvProgrammeKeys {
     const val PROGRESS = "livetv-progress"
     const val NO_GUIDE = "livetv-no-guide"
     const val LOGO = "livetv-logo"
+
+    /** The sign shown where a logo is missing ([LiveLogo] with a sign). */
+    const val LOGO_SIGN = "livetv-logo-sign"
 }
 
 /**
@@ -63,10 +68,12 @@ object LiveTvProgrammeKeys {
  * never a broken image.
  */
 @Composable
-fun LiveLogo(model: Any?, size: Dp, modifier: Modifier = Modifier, maxWidth: Dp = size) {
-    model ?: return
+fun LiveLogo(model: Any?, size: Dp, modifier: Modifier = Modifier, maxWidth: Dp = size, sign: ImageVector? = null) {
+    // Without a logo, or one that did not load: nothing, or [sign] in its place (H-d of the design review of 7c).
+    val missing: @Composable () -> Unit = { sign?.let { TvIcon(it, size, modifier.testTag(LiveTvProgrammeKeys.LOGO_SIGN)) } }
+    if (model == null) return missing()
     var failed by remember(model) { mutableStateOf(false) }
-    if (failed) return
+    if (failed) return missing()
     // The proportion of the loaded picture: a wide logo takes the width it needs, up to maxWidth.
     // A logo seen before starts with its proportion, so a change of channel does not move the line.
     var ratio by remember(model) { mutableFloatStateOf(LiveLogoRatios.shared.get(model) ?: 1f) }

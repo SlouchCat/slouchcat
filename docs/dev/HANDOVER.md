@@ -120,6 +120,23 @@ cd /mnt/Nerdcloud/NerdcloudDaten/06_KI/01_Slouchcat && git fetch origin && W=/tm
   nie ein Zweig-Image.** Der frühere Weg, ein Archiv auf CT 190 zu bauen und dort zu starten, entfällt
   samt den Einmalskripten `.omc/ct190-*.sh`. Schreibend per SSH geht weiter nur über das
   Terminal-Panel.
+- **dev behält seine Daten: immer `--keep-data`.** Ohne die Option ersetzt produktiv alle Daten von dev, also
+  auch dort angelegte Fernsehquellen und Aufnahmen. `--keep-data` gilt für denselben Zweig; zusammen mit
+  `--replace` auch für einen anderen, wenn der Commit auf dev ein Vorfahre des neuen ist
+  (`docs/dev/UMGEBUNGEN.md`, «Einspielen auf dev»).
+- **dev hat einen eigenen Updater-Begleiter** (Entscheid vom 22. Dezember 2026). `dev-deploy.sh` baut ihn aus
+  demselben Commit wie den Server. Er ist nur dazu da, den Multicast-Begleiter zu schalten; Releases
+  installiert er auf dev nicht.
+- **Fernsehaufnahmen** (Konzept 32): Paket `server/internal/recording`, eigener Ordner unter `/recordings`
+  über `deploy/compose.recordings.yaml`. Einrichten: `docs/INSTALLATION.md`, «Aufnahmen von Fernsehen»;
+  Benutzung: `docs/benutzer/aufnahmen.md`; Konzept und Abschlussbericht: `docs/planning/32-aufnahmen/`;
+  Architektur: ADR 0062. Auf test und dev kommt nie der Ordner von produktiv schreibbar dazu, sondern ein
+  eigener Versuchsordner (`docs/dev/UMGEBUNGEN.md`, «Aufnahmen auf dev und test»). Was von produktiv kopiert
+  ist, nimmt dort nie auf.
+- **Multicast-Begleiter** (Konzept 31 und 33): ein Schalter in der Verwaltung, ausgeführt vom
+  Updater-Begleiter; Slouchcat startet dabei kurz neu. Konzept:
+  `docs/planning/33-multicast-begleiter-einschalten.md`, ADR 0024; Betrieb: `docs/INSTALLATION.md`,
+  «Fernsehen über Multicast».
 - **Release:** der Tag `vX.Y.Z` löst `.github/workflows/release.yml` aus (Image auf ghcr.io,
   `manifest.json` für die Update-Prüfung). Seit Konzept 29 Stufe 3 ist ein Tag ein **Kandidat**:
   Vorabversion ohne «latest» und ohne `:latest`; «latest» setzt nur der Freigabe-Lauf

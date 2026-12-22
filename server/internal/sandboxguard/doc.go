@@ -45,6 +45,16 @@
 //     or SPARQL query, a probe).
 //   - inside: the effect stays inside the installation (section 8.2 of the paper: the updater
 //     companion on the internal network, the config, cache and deploy folders).
+//   - marked: the function writes or deletes only in a folder whose marker belongs to the running
+//     mode (concept 32, K32-S-02, K32-S-18 and K32-S-20: the recording folder and its marker
+//     .slouchcat-recordings). It is neither blocked (what sandbox mode created itself runs there)
+//     nor simply inside (it stays in the installation only while the marker fits). The function
+//     reads and compares the marker itself before it writes, and never changes an existing marker;
+//     the one write without a marker is a new marker in an empty folder, which then carries the
+//     running mode. Like blocked, the fifth field names the TestSandbox… tests (several separated
+//     by commas), each of which must exist; their wrong counterpart is a folder with the marker of
+//     production in sandbox mode, and they prove that no write and no new entry arrives there and
+//     that the marker stays the same byte for byte. Only a file site can be marked.
 //   - helper: the function writes at a path or below a root its caller chooses (a path, a
 //     directory, an *os.Root or a paths.Root parameter: paths.Remove, fetch.Fetch, the podcast
 //     download's functions below the root it opens, metadata's functions below the cache root their

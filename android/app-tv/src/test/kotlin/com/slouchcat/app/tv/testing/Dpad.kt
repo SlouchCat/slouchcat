@@ -50,7 +50,7 @@ class Dpad(private val compose: TvRule) {
     /** Sets [content] in the TV theme with its overlay layer, without touch mode. */
     fun show(content: @Composable () -> Unit) {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        compose.setContent { TvTheme { TvScreenHost { content() } } }
+        compose.setContent { TvTheme { TvScreenHost { WithoutImages(content) } } }
         settle()
     }
 

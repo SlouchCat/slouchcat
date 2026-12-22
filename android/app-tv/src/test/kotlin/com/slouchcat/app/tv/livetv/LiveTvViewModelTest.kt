@@ -68,7 +68,8 @@ class LiveTvViewModelTest {
     @After
     fun reset() = Dispatchers.resetMain()
 
-    private fun TestScope.vm() = LiveTvViewModel(
+    /** The ViewModel with the live picture open ([picture], E-M17): only then a reception starts. */
+    private fun TestScope.vm(picture: Boolean = true) = LiveTvViewModel(
         channels = { answer.await() },
         player = player,
         streamUrl = { id -> "https://server.test/api/v1/live/channels/$id/stream" },
@@ -78,7 +79,10 @@ class LiveTvViewModelTest {
         codecs = { "h264,aac" },
         last = remembered,
         favorites = stars,
-    ).also { runCurrent() }
+    ).also {
+        if (picture) it.openPicture()
+        runCurrent()
+    }
 
     private fun channels(vararg list: LiveChannel = arrayOf(channel(3, "Das Erste", 1)), groups: List<LiveGroup> = groupsOf(list.toList())) =
         ApiResult.Ok(LiveChannelList(channels = list.toList(), groups = groups))
@@ -167,8 +171,92 @@ class LiveTvViewModelTest {
         assertEquals(9L, vm().ui.value.live.channelId)
         remembered.id = 42
         val again = LiveTvViewModel({ channels(*news) }, FakeLiveTvPlayer(), { "https://server.test/$it" }, SessionEvents(), { 0L }, { testScheduler.currentTime }, last = remembered, favorites = stars)
+        again.openPicture()
         runCurrent()
         assertEquals(3L, again.ui.value.live.channelId)
+    }
+
+    /**
+     * E-M2, E-M17: the page «Fernsehen» asks for no reception; a line chosen opens the picture with
+     * its channel, closing it ends the request (the player stays for the next line), and the page
+     * starts at the channel that ran ([LiveTvViewModel.lastSeen], [LiveTvViewModel.returned]).
+     */
+    @Test
+    fun onlyTheOpenPicturePlaysAndClosingItEndsTheRequest() = runTest(dispatcher) {
+        remembered.id = 5
+        answer.complete(channels(*news))
+        val vm = vm(picture = false)
+        vm.pageShown(true)
+        runCurrent()
+        assertTrue(player.opens.isEmpty())
+        assertEquals(5L, vm.lastSeen.value)
+        // A return to the front on the page starts nothing either.
+        vm.onForeground()
+        runCurrent()
+        assertTrue(player.opens.isEmpty())
+        vm.choose(7)
+        vm.openPicture()
+        runCurrent()
+        assertEquals(7L, vm.ui.value.live.channelId)
+        player.picture()
+        runCurrent()
+        assertEquals(7L, vm.lastSeen.value)
+        assertEquals(listOf(7L), remembered.written)
+        vm.closePicture()
+        runCurrent()
+        assertEquals(listOf("open", "stop", "background"), player.calls)
+        assertEquals(7L, vm.returned.value)
+        assertTrue(!player.released)
+        vm.returnTaken()
+        assertEquals(null, vm.returned.value)
+        // The next line: the picture opens with it, not with the channel before.
+        vm.choose(9)
+        vm.openPicture()
+        runCurrent()
+        assertEquals(9L, vm.ui.value.live.channelId)
+        vm.closePicture()
+        runCurrent()
+    }
+
+    /**
+     * H-2 of the review of 7c: a second OK that comes after the picture opened is no choice; the
+     * picture zapped on, and the return from the background plays the channel zapped to.
+     */
+    @Test
+    fun aChoiceWhileThePictureIsOpenIsIgnored() = runTest(dispatcher) {
+        answer.complete(channels(*news))
+        val vm = vm()
+        vm.choose(5)
+        vm.play(7)
+        runCurrent()
+        assertEquals(7L, vm.ui.value.live.channelId)
+        vm.onBackground()
+        runCurrent()
+        vm.onForeground()
+        runCurrent()
+        assertEquals(7L, vm.ui.value.live.channelId)
+        vm.closePicture()
+        runCurrent()
+    }
+
+    /** A picture closed by its own lifecycle first (onBackground) opens with the next line on its return to the front. */
+    @Test
+    fun aLineChosenAfterTheBackgroundPlaysOnTheReturn() = runTest(dispatcher) {
+        answer.complete(channels(*news))
+        val vm = vm()
+        vm.onBackground()
+        vm.closePicture()
+        runCurrent()
+        assertEquals(listOf("open", "stop", "background"), player.calls)
+        vm.choose(9)
+        vm.openPicture()
+        runCurrent()
+        assertEquals(1, player.opens.size)
+        vm.onForeground()
+        runCurrent()
+        assertEquals(9L, vm.ui.value.live.channelId)
+        vm.closePicture()
+        runCurrent()
     }
 
     @Test

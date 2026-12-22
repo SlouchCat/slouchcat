@@ -66,8 +66,6 @@ class LiveGuideTest {
         assertEquals("20:00", local(moment, zurich))
         assertEquals("14:00", local(moment, ZoneId.of("America/New_York")))
         assertEquals("2:00 PM", LiveGuideTimes.time(moment, ZoneId.of("America/New_York"), Locale.US).replace(' ', ' '))
-        assertNull(LiveGuideTimes.otherDay(moment, at("2026-12-11T08:00:00Z"), zurich, Locale.GERMAN))
-        assertTrue(LiveGuideTimes.otherDay(at("2026-12-11T23:30:00Z"), moment, zurich, Locale.GERMAN) != null)
     }
 
     @Test
@@ -120,21 +118,6 @@ class LiveGuideTest {
         assertEquals(listOf("Film", null, "News", null, "Krimi", null), more.rows(listOf(channel(1))).single().cells.map { it.programme?.title })
         assertFalse(more.empty)
         assertTrue(LiveGuideData(from, from).plus(LiveGuide(listOf(LiveGuideChannel(1, emptyList()))), at("2026-12-11T19:30:00Z")).empty)
-    }
-
-    @Test
-    fun theColumnsInViewFollowTheCursorOnlyWhenItLeavesThem() {
-        val from = at("2026-12-11T13:30:00Z")
-        val end = from.plusSeconds(24 * 3600)
-        // In view: nothing moves.
-        assertEquals(from, LiveGuideTimes.viewport(from, at("2026-12-11T15:10:00Z"), from, end, 4))
-        // To the right out of view: the cursor's column second from the left.
-        assertEquals(at("2026-12-11T15:00:00Z"), LiveGuideTimes.viewport(from, at("2026-12-11T15:40:00Z"), from, end, 4))
-        // Back to the left: the cursor's column first.
-        assertEquals(at("2026-12-11T14:30:00Z"), LiveGuideTimes.viewport(at("2026-12-11T15:00:00Z"), at("2026-12-11T14:45:00Z"), from, end, 4))
-        // Never before the start nor beyond the end.
-        assertEquals(from, LiveGuideTimes.viewport(from, from, from, end, 4))
-        assertEquals(end.minusSeconds(2 * 3600), LiveGuideTimes.viewport(from, end.minusSeconds(60), from, end, 4))
     }
 
     @Test

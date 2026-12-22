@@ -41,3 +41,12 @@ export const Hero: Story = {
   parameters: { layout: 'fullscreen' },
   args: { shape: 'hero' },
 };
+
+/** As large as its box: a part of the programme guide that is still loading. */
+export const Fill: Story = {
+  render: () => (
+    <div style={{ width: 'var(--sc-size-poster-md)', height: 'var(--sc-size-control-height)' }}>
+      <Skeleton shape="fill" />
+    </div>
+  ),
+};

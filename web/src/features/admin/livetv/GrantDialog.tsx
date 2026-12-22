@@ -12,6 +12,8 @@ interface GrantStepProps {
   intro: string;
   introRef: RefObject<HTMLParagraphElement | null>;
   onDecided: (sentence: string, open: number) => void;
+  /** The multicast companion is being switched on: the dialog closes, the proposals stay open. */
+  onSwitching: () => void;
   /** «Später entscheiden»: the proposals stay open, the source keeps its channels off. */
   onLater: () => void;
 }
@@ -21,7 +23,14 @@ interface GrantStepProps {
  * the channels stay off until then, the proposals, and «Später entscheiden». The step after
  * «Hinzufügen» in the source dialog and the content of the grant dialog.
  */
-export function GrantStep({ source, intro, introRef, onDecided, onLater }: GrantStepProps) {
+export function GrantStep({
+  source,
+  intro,
+  introRef,
+  onDecided,
+  onSwitching,
+  onLater,
+}: GrantStepProps) {
   const { t } = useTranslation();
   // Ends the focus waits with the component, so no timer outlives it.
   const unmounted = useRef<AbortController | null>(null);
@@ -37,6 +46,7 @@ export function GrantStep({ source, intro, introRef, onDecided, onLater }: Grant
       </p>
       <GrantDecisions
         source={source}
+        onSwitching={onSwitching}
         onDecided={(sentence, open) => {
           onDecided(sentence, open);
           // The decided proposal went with its buttons; the sentence above the rest takes over.
@@ -85,6 +95,7 @@ export function GrantDialog({ source, onClose, onDecided }: GrantDialogProps) {
           onDecided(sentence);
           if (open === 0) onClose();
         }}
+        onSwitching={onClose}
         onLater={onClose}
       />
     </FormDialog>

@@ -48,6 +48,14 @@ class Navigator(
         push(route)
     }
 
+    /**
+     * [route] when it is the page right below the shown one: Back to it, no second copy above (Serie ›
+     * Details › Serie, H-8 of the review of 7b); else [navigate].
+     */
+    fun navigateOrReturn(route: Any) {
+        if (shows(nav.previousBackStackEntry, route)) back() else navigate(route)
+    }
+
     /** [route] above the current page unless it is the page shown; for the steps of a jump, no lifecycle check. */
     private fun push(route: Any) {
         if (shows(nav.currentBackStackEntry, route)) return
@@ -100,6 +108,30 @@ class Navigator(
     fun back() {
         nav.popBackStack()
     }
+
+    /**
+     * [route] in the place of the target of one area (the targets of the bar of «Fernsehen», concept
+     * 32 14.8), so the targets do not stack and Back from each leaves the area: the pages of [pages]
+     * on top go (the details of a recording, a series), then the page below them if it belongs to
+     * [area]; is that page of [route]'s kind, it shows again instead. Only pages on top go: a page of
+     * another area between two of this one stays (the inbox below the details of a recording, part 2
+     * of the review of step B). Without a page of the area on top [route] opens above the current
+     * page. A tap while a page comes in is dropped, as in [navigate].
+     */
+    fun swap(route: Any, area: Set<KClass<*>>, pages: Set<KClass<*>> = emptySet()) {
+        val top = nav.currentBackStackEntry
+        if (top != null && !top.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (shows(top, route)) return
+        var dropped = false
+        while (nav.currentBackStackEntry?.isIn(pages) == true && nav.popBackStack()) dropped = true
+        val below = nav.currentBackStackEntry
+        if (dropped && below != null && below.destination.hasRoute(route::class)) return
+        if (below != null && below.isIn(area)) nav.popBackStack()
+        nav.navigate(route)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun NavBackStackEntry.isIn(routes: Set<KClass<*>>): Boolean = routes.any { destination.hasRoute(it as KClass<Any>) }
 
     /**
      * A target of the bar or the side column; each keeps its own pages (saved and restored). Tapping

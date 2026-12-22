@@ -7,7 +7,7 @@ Altersfreigabe, kuratierte Startseite, Transcoding mit GPU, echte Offline-Wieder
 Status: Version 1.0. Die Meilensteine M0 bis M10 sind umgesetzt; der Nachweis je Abnahmezeile steht in
 `docs/dev/ABNAHME-1.0.md`, der laufende Stand in `docs/dev/CURRENT_STATUS.md`.
 
-**Installieren:** `docs/INSTALLATION.md`.
+**Installieren:** `docs/INSTALLATION.md`. **Fernsehen aufnehmen:** `docs/benutzer/aufnahmen.md`.
 
 ## Aufbau
 
@@ -26,6 +26,7 @@ docs/planning/            Vision, Plan V1, Entscheidungsprotokoll, Reviews
 docs/adr/                 Architekturentscheide
 docs/dev/                 Entwicklungs-Setup, aktueller Stand, Abnahmebericht
 docs/INSTALLATION.md      Installationsanleitung für den Betrieb zu Hause
+docs/benutzer/            Anleitungen für die Benutzung (Aufnahmen)
 ```
 
 ## Entwicklung

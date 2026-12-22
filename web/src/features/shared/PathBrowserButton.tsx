@@ -1,12 +1,21 @@
 import { useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AriaButton } from '@/ui/aria';
-import { PathBrowserDialog } from './PathBrowserDialog';
+import type { BrowseRoot } from '@slouchcat/api-client';
+import type { ButtonVariant } from '@/ui';
+import { PathBrowserDialog, type PathPlace } from './PathBrowserDialog';
 
 interface PathBrowserButtonProps {
   /** The folder field's current value; the dialog opens in that folder. */
   path: string;
-  onPathChange: (path: string) => void;
+  /** The chosen path; with `source` also as the root and the path below it. */
+  onPathChange: (path: string, place?: PathPlace) => void;
+  /** Only the roots of this source (see PathBrowserDialog). */
+  source?: BrowseRoot['source'];
+  /** The button's own label and look instead of «Durchsuchen …». */
+  label?: string;
+  variant?: ButtonVariant;
+  isDisabled?: boolean;
   /** The folder field, focused after "Apply" so the path can be corrected right away. */
   fieldRef?: RefObject<HTMLElement | null>;
 }
@@ -17,7 +26,15 @@ interface PathBrowserButtonProps {
  * switched off with `enabled`, which cancels a running request through its signal, and only a
  * mounted dialog can hand the focus on after it closed.
  */
-export function PathBrowserButton({ path, onPathChange, fieldRef }: PathBrowserButtonProps) {
+export function PathBrowserButton({
+  path,
+  onPathChange,
+  fieldRef,
+  source,
+  label,
+  variant,
+  isDisabled,
+}: PathBrowserButtonProps) {
   const { t } = useTranslation();
   const [isOpen, setOpen] = useState(false);
   // Which element takes the focus when the dialog closes: the field after "Apply", and nothing
@@ -27,8 +44,13 @@ export function PathBrowserButton({ path, onPathChange, fieldRef }: PathBrowserB
 
   return (
     <>
-      <AriaButton icon="folder" onPress={() => setOpen(true)}>
-        {t('library.browse.open')}
+      <AriaButton
+        icon="folder"
+        variant={variant}
+        isDisabled={isDisabled}
+        onPress={() => setOpen(true)}
+      >
+        {label ?? t('library.browse.open')}
       </AriaButton>
       <PathBrowserDialog
         isOpen={isOpen}
@@ -39,10 +61,11 @@ export function PathBrowserButton({ path, onPathChange, fieldRef }: PathBrowserB
         }}
         currentPath={path}
         returnFocus={returnFocus}
-        onApply={(chosen) => {
+        source={source}
+        onApply={(chosen, place) => {
           applying.current = true;
           returnFocus.current = fieldRef?.current ?? null;
-          onPathChange(chosen);
+          onPathChange(chosen, place);
         }}
       />
     </>

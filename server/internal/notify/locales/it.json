@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} desidera la serie. In Seerr è in attesa di approvazione.",
   "device_linked_subject": "Nuovo dispositivo collegato",
   "device_linked_body": "Il {{time}} un {{kind}} è stato collegato al tuo account. Il dispositivo si chiama «{{name}}» ({{system}}); questi dati provengono dal dispositivo stesso. Se non eri tu, disconnetti il dispositivo in «I miei dispositivi» e cambia la password.",
-  "device_kind_tv": "televisore"
+  "device_kind_tv": "televisore",
+  "recording_failed_subject": "Registrazione non riuscita",
+  "recording_failed_body": "Una registrazione non è riuscita. Dettagli in TV › Registrazioni.",
+  "recording_incomplete_subject": "Registrazione incompleta",
+  "recording_incomplete_body": "Una registrazione è incompleta. Dettagli in TV › Registrazioni.",
+  "recording_storage_subject": "Errore: registrazioni",
+  "recording_storage_storage_unavailable": "La cartella delle registrazioni non è disponibile. Le registrazioni attendono o falliscono finché non sarà di nuovo pronta.",
+  "recording_storage_disk_full": "Il disco della cartella delle registrazioni è pieno. Le registrazioni attendono o restano incomplete.",
+  "recording_storage_write_error": "Scrittura di una registrazione non riuscita."
 }

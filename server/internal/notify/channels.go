@@ -21,7 +21,8 @@ import (
 var (
 	channelNames = []string{model.ChannelEmail, model.ChannelPush, model.ChannelTelegram}
 	eventNames   = []string{model.EventNewContent, model.EventErrors, model.EventInvitations, model.EventAnnouncements,
-		model.EventWishAvailable, model.EventWishStatus, model.EventWishReview}
+		model.EventWishAvailable, model.EventWishStatus, model.EventWishReview, model.EventRecordingFailed,
+		model.EventRecordingIncomplete}
 )
 
 const maxEmailLen = 254

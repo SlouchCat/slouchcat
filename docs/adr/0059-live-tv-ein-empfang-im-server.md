@@ -178,3 +178,53 @@ senden, an der Grenze des Docker-Netzes vorbei. Das setzt eine Codeausführung i
 sich alles offenlegt, was der Server hält. Ein `shutdown(fd, SHUT_WR)` vor der Übergabe ist für einen nicht
 verbundenen UDP-Socket nicht geprüft und darum nicht gebaut. Das Risiko ist angenommen; der Begleiter läuft
 nur, wer Multicast nutzt (`compose.multicast.yaml`).
+
+## Nachtrag vom 19. Dezember 2026: Aufnahmen als weiterer Leser (Konzept 32)
+
+> **Angenommen** am 22. Dezember 2026 mit Marcos Abnahme von dev (Frage 41 im Entscheidungsprotokoll,
+> [ADR 0062](0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)) und gebaut (Konzept 32, Pakete 2 bis 8).
+
+Marcos Auftrag vom 19. Dezember 2026 hebt den Ausschluss von Aufnahmen für die Funktion aus Konzept 32 auf.
+Der Kern dieses ADR bleibt: ein Empfang je Sender im Server, ein Ring, Leser mit eigenem Lesezeiger. Neu ist
+ein weiterer Leser:
+
+- **Mitschnitt:** `live.Service` stellt eine schmale Schnittstelle bereit, mit der das Paket
+  `internal/recording` einen Empfang hält, seine Pakete mit einer eigenen Lesefunktion über Generationen und
+  Überläufe hinweg liest und das Ende mit einem festen Grund erfährt. Ein Empfang mit Mitschnitt weicht nie,
+  wie ein Empfang mit Zuschauer, läuft nach einer reinen Aufnahme nicht nach und zählt nicht zu den
+  Bereitgehaltenen. Ein Mitschnitt zählt nicht als Zuschauer (keine Schauzeit, kein Strom).
+- **Platz:** Der Mitschnitt belegt einen Platz über den Weg der Zuschauer; in der Platzverwaltung gibt es
+  keinen eigenen Zweck. Für ihn weichen Nachbarn, Nachlauf und bereitgehaltene Sender, nie Zuschauer oder
+  andere Aufnahmen. Eine laufende Aufnahme behält ihren Platz bis zu ihrem Ende, auch während einer Störung
+  (Konzept 32, O-8).
+- **Warten:** Ohne freien Platz wartet eine Aufnahme; `live` meldet dafür, wenn ein Platz verfügbar geworden
+  sein könnte. Eine wartende Aufnahme lässt einem umschaltenden Zuschauer zwei Sekunden Vortritt. Für
+  Zuschauer bleibt es bei der sofortigen Meldung 409 `live_slots_busy`.
+- **Dauerversuch:** Ein Empfang mit Mitschnitt endet nach der Folge der Wiederverbindungen nicht, sondern geht
+  in den ruhigen Dauerversuch, den dieses ADR für bereitgehaltene Sender schon kennt (ein Versuch je 30 s),
+  begrenzt durch das Ende des Aufnahmefensters, nie nach einem endgültigen Fehler. Das ist die benannte
+  Ausnahme von K31-N-05 («keine endlosen Wiederverbindungen»); für Zuschauer ändert sich nichts, sie bekommen
+  nach der Folge wie heute «gestört».
+
+Ring, Verteilung, Formen, Senderwechsel, Bereithalten und Pause bleiben, wie sie sind. Der Satz «kein Timeshift»
+gilt weiter für das Fernsehen: Das Abspielen einer laufenden Aufnahme liest deren Datei und hängt nicht am Ring.
+
+## Nachtrag vom 22. Dezember 2026: Der Begleiter lässt sich in der Verwaltung einschalten (Konzept 33)
+
+Gilt mit dem Merge des Zweigs `claude/multicast-einschalten` (Konzept 33,
+`docs/planning/33-multicast-begleiter-einschalten.md`, Frage 42). Entscheid 9 bleibt: derselbe Begleiter,
+dieselben Rechte, dieselbe Zusatzdatei `compose.multicast.yaml`. Neu ist, wer sie einträgt:
+
+- **Einschalten und Ausschalten** geht über den Updater-Begleiter (ADR 0024, Nachtrag vom 22. Dezember 2026), mit
+  einem Knopf auf der Karte «Multicast-Begleiter» und, nur das Einschalten, an den Stellen, die bisher auf die
+  Zusatzdatei verwiesen: im Quell-Dialog nach dem Speichern, bei den Freigaben einer Quelle und in der Problemzeile
+  `companion_missing`. Beides erstellt den Server-Container neu; laufende Wiedergaben brechen ab. Ohne schaltbaren
+  Updater zeigt die Verwaltung den Grund und die Schritte von Hand, bei einem veralteten Updater den Befehl, der ihn
+  hebt. Der Weg von Hand bleibt gültig.
+- **Ab Werk** bleibt der Begleiter aus, und eine Installation ohne Multicast ändert sich nicht (Abschnitt «Folgen»).
+- **Freigaben (Entscheid 10)** bleiben, wie sie sind: Den Begleiter einzuschalten gibt keine Gruppe frei.
+- **Update:** Der Updater erstellt einen eingeschalteten Begleiter nach dem gesunden Start des Servers neu. Bisher
+  lief er im alten Image weiter, bis jemand `docker compose up -d` ausführte.
+- **Restrisiko** (Nachtrag vom 16. Dezember 2026): Ein übernommener Server konnte den Socket des Begleiters nur
+  missbrauchen, wo ein Administrator ihn eingerichtet hatte. Mit einem Updater kann er den Begleiter jetzt selbst
+  einschalten.

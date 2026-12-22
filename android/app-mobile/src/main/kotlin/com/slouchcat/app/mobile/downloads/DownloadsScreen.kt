@@ -1,5 +1,10 @@
 package com.slouchcat.app.mobile.downloads
 
+import com.slouchcat.app.mobile.common.StorageCard
+import com.slouchcat.app.mobile.common.StorageLegend
+import com.slouchcat.app.mobile.common.StorageShare
+import com.slouchcat.app.mobile.common.fileSize
+import com.slouchcat.app.mobile.common.formatBytes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,8 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
@@ -58,7 +63,6 @@ import com.slouchcat.core.design.SheetHeadIcon
 import com.slouchcat.core.design.SheetText
 import com.slouchcat.core.design.SheetTitle
 import com.slouchcat.core.design.SlouchcatButton
-import com.slouchcat.core.design.SlouchcatCard
 import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconButton
@@ -170,6 +174,19 @@ private fun ViewerRow(state: DownloadsUiState, events: DownloadsEvents) {
     )
 }
 
+/**
+ * The shares of downloads and other data in the bar, each at least a sliver while there is room; a
+ * device nearly full of downloads gives the rest to the other data and never throws (H-m of the review of 7b).
+ */
+internal fun storageShares(downloads: Long, other: Long, total: Long): Pair<Float, Float> {
+    val totalBytes = total.coerceAtLeast(1).toFloat()
+    val a = (downloads / totalBytes).coerceIn(MIN_SHARE, 1f)
+    val o = (other / totalBytes).coerceIn(0f, 1f - a).coerceAtLeast(minOf(MIN_SHARE, 1f - a))
+    return a to o
+}
+
+private const val MIN_SHARE = 0.006f
+
 /** `md-store`: downloads, other data and free space of the device's volume (9.4). */
 @Composable
 private fun StorageCard(storage: Storage) {
@@ -180,35 +197,20 @@ private fun StorageCard(storage: Storage) {
     val other = (storage.total - storage.free - storage.downloads).coerceAtLeast(0)
     val otherText = fileSize(other)
     val bar = stringResource(R.string.app_downloads_storageBarApps, used, otherText, free)
-    SlouchcatCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = bar }) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val (a, o) = storageShares(storage.downloads, other, storage.total)
+    StorageCard(
+        bar,
+        listOf(StorageShare(a, c.accent), StorageShare(o, c.tx3)),
+        top = {
             Text(stringResource(R.string.app_downloads_storageUsed, used), style = SlouchcatType.strong, color = c.tx, modifier = Modifier.weight(1f))
             Text(stringResource(R.string.app_downloads_storageFree, free, total), style = SlouchcatType.caption, color = c.tx2)
-        }
-        Spacer(Modifier.height(10.dp))
-        val totalBytes = storage.total.coerceAtLeast(1).toFloat()
-        Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(c.s3)) {
-            val a = (storage.downloads / totalBytes).coerceIn(0.006f, 1f)
-            val o = (other / totalBytes).coerceIn(0.006f, 1f - a)
-            Box(Modifier.weight(a).height(10.dp).background(c.accent))
-            Box(Modifier.weight(o).height(10.dp).background(c.tx3))
-            if (1f - a - o > 0.001f) Spacer(Modifier.weight(1f - a - o))
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Legend(c.accent, stringResource(R.string.app_downloads_legendDownloads))
-            Legend(c.tx3, stringResource(R.string.app_downloads_legendOtherApps))
-            Legend(c.s3, stringResource(R.string.app_downloads_legendFree))
-        }
-    }
-}
-
-@Composable
-private fun Legend(color: androidx.compose.ui.graphics.Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(color).border(BorderStroke(1.dp, SlouchcatTheme.colors.ctl), RoundedCornerShape(3.dp)))
-        Text(label, style = SlouchcatType.caption, color = SlouchcatTheme.colors.tx2)
-    }
+        },
+        bottom = {
+            StorageLegend(c.accent, stringResource(R.string.app_downloads_legendDownloads))
+            StorageLegend(c.tx3, stringResource(R.string.app_downloads_legendOtherApps))
+            StorageLegend(c.s3, stringResource(R.string.app_downloads_legendFree))
+        },
+    )
 }
 
 @Composable

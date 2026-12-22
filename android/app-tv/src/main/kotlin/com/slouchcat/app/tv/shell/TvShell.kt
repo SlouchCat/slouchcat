@@ -50,12 +50,14 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -72,6 +74,7 @@ import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.session.ActiveProfile
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.delay
+import java.util.Calendar
 import java.util.Date
 
 /**
@@ -83,6 +86,21 @@ val LocalContentStart = staticCompositionLocalOf { TvDimens.contentStart }
 /** The padding of a page (`.page`): the safe margins and the start right of the rail. */
 @Composable
 fun Modifier.tvPage(): Modifier = padding(start = LocalContentStart.current, end = TvDimens.safeX, top = TvDimens.safeY, bottom = TvDimens.safeY)
+
+/**
+ * The room the clock at the top right takes from a head of a page with the rail: the width of the
+ * widest time the clock shows (in the device's format and font size) plus [TvDimens.xl]. `0` on a
+ * page without rail, which has no clock. Read it through [besideClock].
+ */
+val LocalClockRoom = staticCompositionLocalOf { Dp(0f) }
+
+/**
+ * The end of a head that lies on the clock's line (a button or a value on the right of the first
+ * line of a page), inside the padding of [tvPage]: it ends [LocalClockRoom] before the safe margin,
+ * so the clock never covers it (W-1 of the design review of 7c).
+ */
+@Composable
+fun Modifier.besideClock(): Modifier = padding(end = LocalClockRoom.current)
 
 /** Test tags of the shell, for the tests of later stages. */
 object ShellTags {
@@ -121,8 +139,9 @@ fun TvShell(
     // Right out of the rail goes to the page's group, which restores the element focused last. The
     // group lies under the rail as well, so a geometric search from the rail would not choose it.
     val contentFocus = remember { FocusRequester() }
+    val clockRoom = if (showRail) clockWidth() + TvDimens.xl else Dp(0f)
     Box(modifier.fillMaxSize().background(SlouchcatTheme.colors.bg)) {
-        CompositionLocalProvider(LocalContentStart provides if (showRail) TvDimens.contentStart else TvDimens.safeX) {
+        CompositionLocalProvider(LocalContentStart provides if (showRail) TvDimens.contentStart else TvDimens.safeX, LocalClockRoom provides clockRoom) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -360,7 +379,32 @@ private fun Clock(modifier: Modifier) {
             delay(CLOCK_TICK_MS - System.currentTimeMillis() % CLOCK_TICK_MS)
         }
     }
-    Text(time, style = TvType.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = SlouchcatTheme.colors.tx2, modifier = modifier)
+    Text(time, style = clockStyle, color = SlouchcatTheme.colors.tx2, modifier = modifier)
+}
+
+/** The style of the clock. */
+private val clockStyle get() = TvType.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+
+/**
+ * The width of the widest time [Clock] shows, measured once in the device's format and font size:
+ * every hour at two minutes (a head beside the clock does not move when the minute turns).
+ */
+@Composable
+private fun clockWidth(): Dp {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val style = clockStyle
+    return remember(context, density, measurer, style) {
+        val format = DateFormat.getTimeFormat(context)
+        val day = Calendar.getInstance()
+        val widest = (0 until HOURS).flatMap { hour -> SAMPLE_MINUTES.map { minute -> hour to minute } }.maxOf { (hour, minute) ->
+            day.set(Calendar.HOUR_OF_DAY, hour)
+            day.set(Calendar.MINUTE, minute)
+            measurer.measure(format.format(day.time), style).size.width
+        }
+        with(density) { widest.toDp() }
+    }
 }
 
 /** Where the closed rail's gradient starts to fade (`#rail` background, 55 %). */
@@ -368,6 +412,10 @@ private const val RAIL_SOLID = 0.55f
 
 /** The largest number a badge shows in full. */
 private const val MAX_COUNT = 99
+
+/** The hours of a day and the minutes measured per hour for [clockWidth]. */
+private const val HOURS = 24
+private val SAMPLE_MINUTES = listOf(8, 48)
 
 /** The clock turns over at the full minute. */
 private const val CLOCK_TICK_MS = 60_000L

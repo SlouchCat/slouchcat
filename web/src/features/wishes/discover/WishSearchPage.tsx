@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { useBackFocus } from '@/features/catalog/useBackFocus';
@@ -8,6 +8,7 @@ import { PageRetry } from '@/features/discover/ItemGrid';
 import { useBackKeys } from '@/lib/useBackKeys';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
+import { useSearchText } from '@/lib/useSearchText';
 import { Button, Notice, SearchField, SpatialGroup, SpatialPage, useNearEnd } from '@/ui';
 import discover from '@/features/discover/Discover.module.css';
 import { DiscoverCard, GridSkeleton, useWishRequest } from './DiscoverCard';
@@ -39,27 +40,13 @@ export function WishSearchPage() {
   const params = route.useSearch();
   const navigate = route.useNavigate();
 
-  const [text, setText] = useState(params.q ?? '');
-  // The URL changed from elsewhere (a link, history): the field follows it. A value this page
-  // wrote itself is not taken back, so a key typed while the URL catches up stays in the field.
-  const [seenQ, setSeenQ] = useState(params.q);
-  const [sentQ, setSentQ] = useState(params.q);
-  if (params.q !== seenQ) {
-    setSeenQ(params.q);
-    if (params.q !== sentQ) {
-      setSentQ(params.q);
-      setText(params.q ?? '');
-    }
-  }
-  useEffect(() => {
-    if (text === (params.q ?? '')) return;
-    const timer = window.setTimeout(() => {
-      const q = text.trim() === '' ? undefined : text;
-      setSentQ(q);
-      void navigate({ search: () => (q ? { q } : {}), replace: true });
-    }, DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [text, params.q, navigate]);
+  // The field follows the URL when it changes from elsewhere (a link, history); the URL follows
+  // the field with the text as typed.
+  const [text, setText] = useSearchText(
+    params.q,
+    (q) => void navigate({ search: () => (q ? { q } : {}), replace: true }),
+    { delay: DEBOUNCE_MS, trim: false },
+  );
 
   const q = (params.q ?? '').trim();
   // useInfiniteQuery with useNearEnd, not PagedSource with usePagedList: Seerr's pages carry no

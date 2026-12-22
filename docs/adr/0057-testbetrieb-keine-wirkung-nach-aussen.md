@@ -319,3 +319,60 @@ und `TestRejoinWaitAfterNewGeneration`; Xtream nach Zeitplan prüfen neu `TestXt
 **Genannt und in Kauf genommen:** Test und dev sind Kopien von produktiv mit denselben Zugangsdaten. Ein
 Empfang dort belegt beim Anbieter einen Platz des Haushalts; bei einem Anbieter mit ein bis zwei Plätzen
 kann das den Haushalt aussperren.
+
+## Nachtrag vom 19. Dezember 2026: Fernsehaufnahmen (Konzept 32)
+
+> **Angenommen** am 22. Dezember 2026 mit Marcos Abnahme von dev (Frage 41 im Entscheidungsprotokoll,
+> [ADR 0062](0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)) und gebaut (Konzept 32, Pakete 2 bis 8).
+
+**Anlass:** Marcos Auftrag vom 19. Dezember 2026 (`docs/planning/32-aufnahmen/auftrag-2026-12-19.md`,
+Abschnitt 8) verlangt: Eine Kopie der Produktivdatenbank darf auf test oder dev nicht unkontrolliert
+geplante Produktivaufnahmen ausführen, nicht auf Produktivpfade schreiben und keine Anbieterlimits
+belasten. `refresh.sh` kopiert die ganze Datenbank, also auch Pläne, Serienregeln und den Pfad des
+Aufnahmeordners.
+
+**Entscheid** (Konzept 32, Abschnitt 17.2):
+
+- Der Nachtrag vom 14. Dezember 2026 bleibt: Fernsehen **schauen** läuft im Testbetrieb wie produktiv, der
+  Dienst `live` hat keinen Schalter für den Testbetrieb und antwortet nie `model.ErrSandbox`. Der Wächter
+  `TestSandboxLiveAsInProduction` bleibt unverändert.
+- Aufnahmen liegen im eigenen Paket `server/internal/recording`, ausserhalb von `internal/live`. Dort sitzt
+  der Riegel.
+- **Herkunftsmarke:** Jede Aufnahme und jede Serienregel trägt, ob sie im Testbetrieb angelegt wurde. Der
+  Server führt nur aus, was im laufenden Betrieb entstanden ist, und zwar an jeder Stelle, an der etwas
+  beginnen, weiterlaufen oder entstehen könnte: beim Beginn; beim Wiederherstellen nach dem Start, vor allem
+  anderen (eine als «Läuft» kopierte Aufnahme wird nicht fortgesetzt); beim Anwenden von Serienregeln (eine
+  Regel fremder Herkunft plant nichts, und eine Aufnahme erbt die Herkunft ihrer Regel, nicht den Schalter
+  des Augenblicks); bei Löschliste und Abgleich. Auf einer Kopie beginnen Pläne und Regeln von produktiv
+  nie. Solange ihr Fenster offen ist, ändert der Server an ihrer Zeile nichts; danach schliesst er sie in der
+  Datenbank der Kopie als «Abgebrochen» mit dem Grund `sandbox` ab, ohne Meldung, und fasst die Datei einer
+  als «Läuft» kopierten Aufnahme nie an. Was auf test oder dev selbst angelegt wird, läuft wie das Schauen
+  dort.
+- **Serienregeln aus dem Testbetrieb** planen dort nur in den ersten 48 Stunden nach dem Anlegen und ruhen
+  danach (Konzept 32, O-14, nach Empfehlung entschieden): Eine vergessene Regel soll die Plätze des
+  Haushalts beim Anbieter nicht über Wochen belegen.
+- **Ordnermarke:** Der Server schreibt und löscht im Aufnahmeordner nur, wenn dessen Marke
+  (`.slouchcat-recordings`) zur Einstellung und zum laufenden Betrieb passt. Die Prüfung der Marke steht vor
+  jedem Schreiben; keine Prüfung des Ordners schreibt selbst. Eine Marke legt der Server nur in einem leeren
+  Ordner an, den der Betreiber festlegt; eine vorhandene ändert, ersetzt oder löscht er nie. Ein Ordner mit
+  der Marke von produktiv ist auf einer Kopie nur lesbar; ein Aufruf aus der Oberfläche, der dort schreiben
+  oder löschen würde, bekommt 409 `sandbox`.
+- **Skripte:** `scripts/env/refresh.sh` und `scripts/env/dev-deploy.sh` übernehmen `compose.recordings.yaml`
+  nicht von produktiv, und ihr Riegel (c) prüft, dass der Aufnahmeordner von produktiv auf der Kopie nicht
+  beschreibbar eingehängt ist.
+
+**Wie die Stellen eingeordnet werden** (`server/internal/sandboxguard/sites.txt`, mit dem Bau): Die Stellen
+in `internal/recording`, die im Aufnahmeordner schreiben oder löschen, passen in keine der vorhandenen
+Klassen. Sie sind im Testbetrieb nicht einfach gesperrt (selbst Angelegtes läuft), und «bleibt in der
+Installation» trifft nur zu, wenn die Marke stimmt. Sie bekommen eine **eigene Klasse** (`marked`: schreibt
+nur in einen Ordner, dessen Marke zum laufenden Betrieb gehört), jede mit ihrem Test `TestSandboxRecording…`
+(falsches Gegenüber: ein Ordner mit der Marke von produktiv; kein Schreiben und kein Löschen kommt an; dazu
+Tests für die Regel fremder Herkunft und für das Wiederherstellen). Der Wächter
+`TestSandboxCoversEveryOutwardSite` lernt die Klasse im selben Commit, in dem Regel 13 in CLAUDE.md sie
+nennt. Lesestellen stehen als «liest nur». Der Mitschnitt ist kein neuer Abruf: Er liest aus dem Ring eines
+Empfangs, dessen Abrufe unter `internal/live` schon eingeordnet sind.
+
+**Genannt und in Kauf genommen:** Eine Aufnahme, die Marco auf test oder dev selbst anlegt, belegt wie
+jeder Empfang dort einen Platz des Haushalts beim Anbieter (wie im Nachtrag vom 14. Dezember genannt). Die
+Herkunftsmarke unterscheidet produktiv und Testbetrieb, nicht einzelne Installationen: Eine Kopie von einer
+Testinstanz auf eine andere führte deren Aufnahmen aus; die Skripte kopieren nur von produktiv.

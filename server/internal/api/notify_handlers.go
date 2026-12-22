@@ -39,6 +39,24 @@ func (s *server) notifySession(ctx context.Context) (session model.Session, ok b
 	return session, s.opts.Notify != nil, nil
 }
 
+// recordingPlace adds the place of the request to ctx for the entries about recordings (concept 32
+// section 9.5): away from home the inbox leaves out those of a recording that is home only; with a
+// place that cannot be decided, all of them.
+func (s *server) recordingPlace(ctx context.Context, session model.Session) context.Context {
+	unknown := model.RecordingPlace{Unknown: true}
+	if s.opts.Recording == nil {
+		return model.WithRecordingPlace(ctx, unknown)
+	}
+	p, err := s.opts.Recording.Place(ctx, requestFrom(ctx), session)
+	if err != nil {
+		// The place could not be decided: the inbox answers without entries about recordings rather
+		// than not at all (rest 7 of the review of package 4c).
+		s.opts.Logger.WarnContext(ctx, "place of the inbox unknown", "err", err)
+		return model.WithRecordingPlace(ctx, unknown)
+	}
+	return model.WithRecordingPlace(ctx, p)
+}
+
 func (s *server) ListNotifications(ctx context.Context, req gen.ListNotificationsRequestObject) (gen.ListNotificationsResponseObject, error) {
 	session, ok, err := s.notifySession(ctx)
 	if err != nil {
@@ -47,6 +65,7 @@ func (s *server) ListNotifications(ctx context.Context, req gen.ListNotification
 	if !ok {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
+	ctx = s.recordingPlace(ctx, session)
 	offset, limit := max(deref(req.Params.Offset), 0), deref(req.Params.Limit)
 	if limit <= 0 {
 		limit = defaultNotificationPage
@@ -71,6 +90,7 @@ func (s *server) ListNotifications(ctx context.Context, req gen.ListNotification
 			parent := toItemRef(session.Profile.ID, *n.Parent)
 			g.Parent = &parent
 		}
+		g.RecordingId = optString(n.RecordingID)
 		out.Notifications = append(out.Notifications, g)
 	}
 	return gen.ListNotifications200JSONResponse(out), nil
@@ -84,6 +104,7 @@ func (s *server) MarkNotificationRead(ctx context.Context, req gen.MarkNotificat
 	if !ok {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
+	ctx = s.recordingPlace(ctx, session)
 	if err := s.opts.Notify.MarkRead(ctx, session.Profile, req.Id); err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -98,6 +119,7 @@ func (s *server) MarkAllNotificationsRead(ctx context.Context, _ gen.MarkAllNoti
 	if !ok {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
+	ctx = s.recordingPlace(ctx, session)
 	if err := s.opts.Notify.MarkAllRead(ctx, session.Profile); err != nil {
 		return s.problem(ctx, err), nil
 	}

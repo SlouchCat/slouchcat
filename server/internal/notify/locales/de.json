@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} wünscht die Serie. In Seerr wartet sie auf Freigabe.",
   "device_linked_subject": "Neues Gerät verbunden",
   "device_linked_body": "Am {{time}} wurde ein {{kind}} mit deinem Konto verbunden. Das Gerät nennt sich «{{name}}» ({{system}}); diese Angaben stammen vom Gerät selbst. Warst du das nicht, melde das Gerät unter «Meine Geräte» ab und ändere dein Passwort.",
-  "device_kind_tv": "Fernseher"
+  "device_kind_tv": "Fernseher",
+  "recording_failed_subject": "Aufnahme fehlgeschlagen",
+  "recording_failed_body": "Eine Aufnahme ist fehlgeschlagen. Einzelheiten unter Fernsehen › Aufnahmen.",
+  "recording_incomplete_subject": "Aufnahme unvollständig",
+  "recording_incomplete_body": "Eine Aufnahme ist unvollständig. Einzelheiten unter Fernsehen › Aufnahmen.",
+  "recording_storage_subject": "Fehler: Aufnahmen",
+  "recording_storage_storage_unavailable": "Der Aufnahmeordner ist nicht verfügbar. Aufnahmen warten oder schlagen fehl, bis er wieder bereit ist.",
+  "recording_storage_disk_full": "Auf der Platte des Aufnahmeordners ist kein Platz mehr. Aufnahmen warten oder enden unvollständig.",
+  "recording_storage_write_error": "Beim Schreiben einer Aufnahme ist ein Fehler aufgetreten."
 }

@@ -41,9 +41,18 @@ import com.slouchcat.core.browse.testing.HTTPS_SERVER
 import com.slouchcat.core.browse.testing.PRIMARY
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.session.LibrariesRepository
+import com.slouchcat.core.session.SessionState
 import com.slouchcat.core.session.StoredCredentials
 import com.slouchcat.core.strings.R
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -255,6 +264,40 @@ class NavHostShellTest {
         waitForText("startdetail count 0")
         compose.onNode(hasContentDescription(s(R.string.nav_home)) and hasClickAction(), useUnmergedTree = true)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+    }
+
+    /**
+     * A-4: whoever sees the new epoch first, the epoch opens on the state that came with it. The
+     * sign-out runs on another thread and stops right after the new epoch (an observer on that
+     * thread holds it); frames pass in between, then the state follows.
+     */
+    @Test @Config(qualifiers = "w412dp-h915dp")
+    fun aNewEpochOpensOnTheStateThatCameWithIt() {
+        start()
+        val heldAtTheEpoch = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val watcher = CoroutineScope(Dispatchers.Unconfined).launch {
+            graph.session.epoch.drop(1).first()
+            heldAtTheEpoch.countDown()
+            release.await(5, TimeUnit.SECONDS)
+        }
+        val worker = thread { runBlocking { graph.session.signedOut() } }
+        try {
+            assertTrue("the sign-out reaches the new epoch", heldAtTheEpoch.await(5, TimeUnit.SECONDS))
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        } finally {
+            release.countDown()
+            worker.join(5_000)
+            watcher.cancel()
+        }
+        compose.waitUntil(5_000) { graph.session.state.value is SessionState.SignedOut }
+        // The sign-in page: «Ändern» of its server line.
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.app_signIn_change)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("start count 0").assertDoesNotExist()
     }
 
     @Test @Config(qualifiers = "w412dp-h915dp")

@@ -91,3 +91,22 @@ Priorität 1 des Konzepts bleibt: Senderstart und Senderwechsel dürfen sich nic
   `docs/INSTALLATION.md` und `deploy/README.md` beschreiben beides.
 - Nicht gemessen: Plattendurchsatz bei mehreren Pausen, das Verhalten von hls.js und Media3 an echten Geräten,
   alle Werte aus Entscheid 3 und 6. Offene Annahmen stehen im Konzept, 19.3.
+
+## Nachtrag vom 19. Dezember 2026: Aufnahmen (Konzept 32)
+
+> **Angenommen** am 22. Dezember 2026 mit Marcos Abnahme von dev (Frage 41 im Entscheidungsprotokoll,
+> [ADR 0062](0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)) und gebaut (Konzept 32, Pakete 2 bis 8).
+
+Der Satz im Kontext «Aufnahmen, Aufnahmeplanung, Catch-up und Spulen bleiben ausgeschlossen» gilt für
+**Aufnahmen und Aufnahmeplanung** nicht mehr: Marcos Auftrag vom 19. Dezember 2026 hebt den Ausschluss für die
+Funktion aus Konzept 32 auf. Catch-up bleibt ausgeschlossen, ebenso das Spulen im laufenden Fernsehen.
+
+Am Pause-Speicher ändert sich nichts. Er bleibt, was dieses ADR beschreibt: Er gehört einem Player und einer
+Pause, ist flüchtig, steht nicht in der Datenbank, kommt aus `SLOUCHCAT_LIVE_PAUSE_DIR` und wird beim Start
+geleert. Aufnahmen nutzen ihn nicht und bauen ihn nicht um; sie haben einen eigenen Ordner, den der Betreiber in
+der Verwaltung festlegt und der nicht gleich, in oder über dem Pause-Ordner liegen darf (Konzept 32, 6.1). Das
+Verfahren des Pause-Speichers (Programmtabellen vor dem Einstiegspunkt, Index der Einstiegspunkte, feste Reserve
+von 2 GiB, Zugriff über `os.Root`) ist die Vorlage für die Aufnahmedatei.
+
+Das Abspielen einer laufenden Aufnahme (Konzept 32, 11.3) ist kein Ausbau der Pause: Es liest die Datei der
+Aufnahme, nie den Pause-Speicher und nie den Ring, und gibt es nur für eine tatsächlich begonnene Aufnahme.

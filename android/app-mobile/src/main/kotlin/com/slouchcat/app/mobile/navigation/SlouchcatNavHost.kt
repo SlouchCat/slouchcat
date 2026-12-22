@@ -46,6 +46,7 @@ import com.slouchcat.app.mobile.signin.SignInViewModel
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.session.SessionState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -83,11 +84,13 @@ fun SlouchcatNavHost(graph: AppGraph) {
         SessionEventHandler(
             graph.sessionEvents,
             // A 401 of a request of an earlier epoch (another account, another profile) changes nothing.
-            onSignedOut = { at -> if (at == graph.session.epoch.value) scope.launch { graph.sessionActions.sessionLost() } },
+            // On the main thread, also after the writes on IO inside (A-4).
+            onSignedOut = { at -> if (at == graph.session.epoch.value) scope.launch(Dispatchers.Main.immediate) { graph.sessionActions.sessionLost() } },
         )
         key(epoch) {
             val nav = rememberNavController()
-            val start = remember { startOf(state, graph) }
+            // The state as the session holds it now: the collected one may still be the old one (A-4).
+            val start = remember { startOf(graph.session.state.value, graph) }
             val selected = rememberSaveable { mutableStateOf<String?>(null) }
             val navigator = remember(nav) { Navigator(nav, graph.registry, selected) }
             val app = remember(navigator) { AppScope(graph, navigator) }

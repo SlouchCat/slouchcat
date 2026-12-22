@@ -278,6 +278,30 @@
   transform: translateX(-50%);
 }
 
+/* A recording that still runs (concept 32, 14.5): «● Laufende Aufnahme» and what it means, under
+   the head where V-18 stands; it fades with the controls. */
+.growing {
+  position: absolute;
+  top: calc(var(--sc-space-16) + var(--sc-space-8));
+  left: 50%;
+  width: max-content;
+  max-width: min(40rem, calc(100% - 2 * var(--page-gutter)));
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-overlay);
+  transform: translateX(-50%);
+  transition: opacity var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard);
+}
+
+/* On a phone the head has two rows (options, then title and line): the note stands under both. */
+.growing[data-layout='phone'] {
+  top: calc(2 * var(--sc-space-16) + var(--sc-space-8));
+}
+
+.player[data-controls='hidden'] .growing {
+  opacity: 0;
+}
+
 @keyframes fade {
   from {
     opacity: 0;

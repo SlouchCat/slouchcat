@@ -46,6 +46,17 @@ interface DetailHeaderProps {
    * on the first section under the cover.
    */
   belowBack?: string;
+  /**
+   * What the cover shows without an image, instead of the Slouchcat mark: the stand-in of a TV
+   * recording without a match (concept 32, E-M8). Drawn in the frame of `cover`.
+   */
+  coverFallback?: ReactNode;
+  /**
+   * The cover from `coverFallback` stays below 900 px too, above the title (the page of a TV
+   * recording without a picture, `#web/ersatzkarte`). Without it, or with a picture, the cover is
+   * left out there as on every page of the library.
+   */
+  fallbackOnNarrow?: boolean;
   /** Over the top right of the cover: the pen of the metadata editor (concept 15 7.4). */
   coverTool?: ReactNode;
   /**
@@ -85,6 +96,8 @@ export function DetailHeader({
   stack = false,
   onBack,
   belowBack,
+  coverFallback,
+  fallbackOnNarrow = false,
   coverTool,
   coverMark,
   kicker,
@@ -108,6 +121,7 @@ export function DetailHeader({
   );
 
   let coverImage: ReactNode;
+  let fallbackShown = false;
   if (own) {
     coverImage = (
       <img
@@ -146,6 +160,7 @@ export function DetailHeader({
       />
     );
   } else {
+    fallbackShown = coverFallback !== undefined;
     coverImage = (
       <span
         className={
@@ -156,7 +171,7 @@ export function DetailHeader({
               : styles.posterFallback
         }
       >
-        <PosterFallback />
+        {coverFallback ?? <PosterFallback />}
       </span>
     );
   }
@@ -191,7 +206,14 @@ export function DetailHeader({
       </div>
 
       <div className={hasArt ? styles.layout : `${styles.layout} ${styles.noArt}`}>
-        <div className={styles.poster} style={itemAccentStyle(accent)}>
+        <div
+          className={
+            fallbackOnNarrow && fallbackShown
+              ? `${styles.poster} ${styles.posterNarrow}`
+              : styles.poster
+          }
+          style={itemAccentStyle(accent)}
+        >
           {stack ? <span className={styles.stack}>{coverImage}</span> : coverImage}
           {coverTool && <div className={styles.posterTool}>{coverTool}</div>}
           {coverMark && <div className={styles.posterMark}>{coverMark}</div>}

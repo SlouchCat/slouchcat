@@ -11,6 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -29,8 +31,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,7 +48,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -52,6 +56,12 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -161,6 +171,16 @@ fun FocusMemory.StartFocus(fallback: String, vararg keys: Any?) {
     }
 }
 
+/**
+ * Where the focus goes when the element [id] left a list (a wish withdrawn, a recording deleted):
+ * the first of [before] after [id], else before it, that is still in [now].
+ */
+fun <T> neighbourOf(id: T, before: List<T>, now: List<T>): T? {
+    val at = before.indexOf(id)
+    if (at < 0) return null
+    return (before.drop(at + 1) + before.take(at).reversed()).firstOrNull { it in now }
+}
+
 /** How many frames [StartFocus] tries before it gives up (the page has no such element). */
 private const val START_FOCUS_FRAMES = 10
 
@@ -210,6 +230,15 @@ fun TvScreenHost(modifier: Modifier = Modifier, content: @Composable BoxScope.()
     }
 }
 
+/**
+ * `true` where a menu or dialog is opened by OK held (the menu of a card or an episode, E-M21):
+ * the panel swallows that OK until it is let go (as the menu of a channel line, W-4 of the review of 7c).
+ */
+val LocalOpenedByHeldOk = compositionLocalOf { false }
+
+/** The keys that choose like OK. */
+private val HELD_OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+
 /** The frame of a menu or dialog: the focus stays inside (BAUKASTEN «Menüs und Dialoge»), Back closes. */
 @Composable
 private fun TrappedPanel(
@@ -219,9 +248,21 @@ private fun TrappedPanel(
     panel: @Composable BoxScope.(Modifier) -> Unit,
 ) {
     val c = SlouchcatTheme.colors
+    // Opened by OK held: that OK's repeats and its release would reach the first element of the
+    // panel, which has the focus by then, and choose it. Only those are swallowed: a fresh press
+    // (no repeat) or any other key ends it and goes through (B-1 of the second review of 7c).
+    val held = LocalOpenedByHeldOk.current
+    var swallow by remember { mutableStateOf(held) }
     TvOverlay {
         BackHandler(onBack = onDismiss)
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                if (!swallow) return@onPreviewKeyEvent false
+                val heldOk = event.key in HELD_OK_KEYS && (event.type == KeyEventType.KeyUp || event.nativeKeyEvent.repeatCount > 0)
+                if (!heldOk || event.type == KeyEventType.KeyUp) swallow = false
+                heldOk
+            },
+        ) {
             Box(Modifier.fillMaxSize().background(c.scrim))
             panel(
                 Modifier
@@ -249,20 +290,47 @@ fun TvSideMenu(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = SlouchcatTheme.colors
+    val safe = with(LocalDensity.current) { TvDimens.safeY.toPx() }
+    // The rule of the platform (on a TV the pivot), read where the menu is called: the overlay
+    // layer draws the panel elsewhere (N-3 of the closing review of 7c).
+    val platform = LocalBringIntoViewSpec.current
+    val keepSafe = remember(platform, safe) { SafeBringIntoView(platform, safe) }
     TrappedPanel(title, onDismiss, initialFocus) { trap ->
-        Column(
-            trap
-                .align(Alignment.CenterEnd)
-                .width(TvDimens.Menu.Width)
-                .fillMaxHeight()
-                .background(c.elev)
-                .border(BorderStroke(TvDimens.borderThin, c.line))
-                .verticalScroll(rememberScrollState())
-                .padding(start = TvDimens.Menu.PadStart, end = TvDimens.safeX, top = TvDimens.safeY, bottom = TvDimens.safeY),
-        ) {
-            Text(title, style = TvType.h2, modifier = Modifier.padding(bottom = TvDimens.Menu.TitleGap).semantics { heading() })
-            content()
+        // Scrolled to the focus as the platform does it; only where that leaves less than the safe
+        // room above or below the element, a little more (K-3 of the design review of 7c).
+        CompositionLocalProvider(LocalBringIntoViewSpec provides keepSafe) {
+            Column(
+                trap
+                    .align(Alignment.CenterEnd)
+                    .width(TvDimens.Menu.Width)
+                    .fillMaxHeight()
+                    .background(c.elev)
+                    .border(BorderStroke(TvDimens.borderThin, c.line))
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = TvDimens.Menu.PadStart, end = TvDimens.safeX, top = TvDimens.safeY, bottom = TvDimens.safeY),
+            ) {
+                Text(title, style = TvType.h2, modifier = Modifier.padding(bottom = TvDimens.Menu.TitleGap).semantics { heading() })
+                content()
+            }
         }
+    }
+}
+
+/**
+ * The rule [platform] (on a TV the pivot, else the default: as little as needed), completed: where
+ * the element would end with less than [room] (px) free after it, it scrolls further, and where it
+ * would start with less than [room] free before it, back; an element taller than the view minus
+ * the room shows from its start. Everywhere else the result is the platform's own.
+ */
+private class SafeBringIntoView(private val platform: BringIntoViewSpec, private val room: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        var distance = platform.calculateScrollDistance(offset, size, containerSize)
+        // Where the element lands after the platform's scroll.
+        val end = offset - distance + size + room
+        if (end > containerSize) distance += minOf(end - containerSize, offset - distance - room).coerceAtLeast(0f)
+        val start = offset - distance - room
+        if (start < 0f) distance += start
+        return distance
     }
 }
 

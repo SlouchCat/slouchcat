@@ -1,12 +1,12 @@
 import type { AdminItem, MetadataCandidate, MetadataProvider } from '@slouchcat/api-client';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, request } from '@/api/client';
 import { problemMessage } from '@/api/errors';
-import { formText } from '@/lib/form';
+import { MatchSearchForm, type MatchSearchInput } from '@/features/shared/MatchSearchForm';
 import { CandidateCard, Notice } from '@/ui';
-import { AriaButton, Form, FormDialog, RadioGroup, TextField } from '@/ui/aria';
+import { FormDialog, RadioGroup } from '@/ui/aria';
 import styles from './maintenance/Maintenance.module.css';
 
 type MatchKind = 'movie' | 'series';
@@ -27,12 +27,6 @@ interface MatchDialogProps {
   onClose: () => void;
   /** After the assignment was stored (202). */
   onMatched: (item: AdminItem) => void;
-}
-
-function parseYear(value: string): number | undefined | null {
-  if (!value) return undefined;
-  const year = Number(value);
-  return Number.isInteger(year) && year >= 1800 && year <= 2100 ? year : null;
 }
 
 /**
@@ -109,17 +103,13 @@ export function MatchSearch({ itemId, title, year, kind, onCancel, onMatched }: 
     onSuccess: (item) => onMatched(item),
   });
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const parsedYear = parseYear(formText(data, 'year'));
-    if (parsedYear === null) return;
+  const onSearch = ({ query, year: chosenYear }: MatchSearchInput) => {
     const next: Search = {
       provider,
       // TVDB knows series only.
       kind: provider === 'tvdb' ? 'series' : searchKind,
-      query: formText(data, 'query'),
-      year: parsedYear,
+      query,
+      year: chosenYear,
     };
     // The same search again (after "TMDB nicht erreichbar"): same query key, so ask anew.
     if (search !== null && JSON.stringify(next) === JSON.stringify(search)) void results.refetch();
@@ -128,23 +118,21 @@ export function MatchSearch({ itemId, title, year, kind, onCancel, onMatched }: 
 
   return (
     <>
-      <Form className={styles.form} onSubmit={onSubmit}>
-        <TextField
-          name="query"
-          label={t('admin.match.query')}
-          defaultValue={title}
-          isRequired
-          validate={(value) => (value.trim() ? null : t('errors.field.required'))}
-        />
-        <TextField
-          name="year"
-          label={t('admin.match.year')}
-          defaultValue={year !== undefined ? String(year) : ''}
-          inputMode="numeric"
-          validate={(value) =>
-            parseYear(value.trim()) === null ? t('admin.match.yearInvalid') : null
-          }
-        />
+      {/* The search part shared with the correction of a TV recording (N-12). */}
+      <MatchSearchForm
+        query={title}
+        queryLabel={t('admin.match.query')}
+        year={{
+          ...(year !== undefined ? { defaultValue: year } : {}),
+          label: t('admin.match.year'),
+          invalid: t('admin.match.yearInvalid'),
+        }}
+        searchLabel={t('admin.match.search')}
+        searchingLabel={t('admin.match.searching')}
+        searching={results.isFetching}
+        {...(onCancel ? { onCancel } : {})}
+        onSearch={onSearch}
+      >
         <RadioGroup
           label={t('admin.match.provider')}
           value={provider}
@@ -163,17 +151,7 @@ export function MatchSearch({ itemId, title, year, kind, onCancel, onMatched }: 
             { value: 'series', label: t('kind.series') },
           ]}
         />
-        <div className={styles.dialogActions}>
-          {onCancel && (
-            <AriaButton variant="ghost" onPress={onCancel}>
-              {t('common.cancel')}
-            </AriaButton>
-          )}
-          <AriaButton type="submit" variant="primary" isPending={results.isFetching}>
-            {results.isFetching ? t('admin.match.searching') : t('admin.match.search')}
-          </AriaButton>
-        </div>
-      </Form>
+      </MatchSearchForm>
 
       {results.isError && <Notice tone="danger">{problemMessage(t, results.error)}</Notice>}
       {match.isError && <Notice tone="danger">{problemMessage(t, match.error)}</Notice>}

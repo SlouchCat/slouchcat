@@ -55,3 +55,10 @@ output-options:
     - getLiveHlsSegment
     - getLiveChannelLogo
     - getAdminLiveChannelLogo
+    # TV recordings (concept 32 package 5a, contract 1.60.0): the images of a recording.
+    - getLiveRecordingImage
+    # Package 5b: the playlist and the segments of a recording's playback.
+    - getLiveRecordingPlaylist
+    - getLiveRecordingSegment
+    # Package 5c: the head of a section of the form conversion.
+    - getLiveRecordingInit

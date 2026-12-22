@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { BarChart, type BarDatum } from './BarChart';
+import { BarChart, StackedBarChart, type BarDatum } from './BarChart';
 
 // Thirty days of watch time (K-5) with a fixed pattern, so the screenshot stays stable.
 const minutes = [
@@ -88,3 +88,47 @@ export const TickEvery: Story = {
 };
 
 // No compact story: nothing here reads a component token, both densities look the same (ADR 0020).
+
+// The outcomes of the recordings per day (concept 32, 16, N-14), a fixed pattern.
+const outcomes = [
+  [3, 0, 0, 0],
+  [2, 1, 0, 0],
+  [4, 0, 1, 0],
+  [0, 0, 0, 0],
+  [1, 0, 0, 1],
+  [5, 1, 0, 0],
+  [2, 0, 2, 0],
+  [3, 1, 0, 1],
+  [6, 0, 0, 0],
+  [2, 2, 1, 0],
+  [1, 0, 0, 0],
+  [4, 1, 0, 0],
+  [3, 0, 1, 1],
+  [2, 0, 0, 0],
+] as const;
+
+/** Stacked bars with a legend: every bar is the sum of its parts. */
+export const Stacked: StoryObj<typeof StackedBarChart> = {
+  render: () => (
+    <StackedBarChart
+      title="Aufnahmen pro Tag"
+      label="Tag"
+      series={[
+        { key: 'completed', label: 'Abgeschlossen', tone: 'success' },
+        { key: 'incomplete', label: 'Unvollständig', tone: 'warning' },
+        { key: 'failed', label: 'Fehlgeschlagen', tone: 'danger' },
+        { key: 'cancelled', label: 'Abgebrochen', tone: 'neutral' },
+      ]}
+      bars={outcomes.map((values, index) => {
+        const day = String(index + 1).padStart(2, '0');
+        return {
+          key: `2026-12-${day}`,
+          label: `${day}.12.2026`,
+          tick: `${day}.12.`,
+          values,
+          tooltip: `${day}.12.2026`,
+        };
+      })}
+    />
+  ),
+};

@@ -3,6 +3,7 @@ package com.slouchcat.core.browse.notifications
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.Notification
 import com.slouchcat.core.api.generated.models.ProfileAnnouncement
 import com.slouchcat.core.api.map
@@ -13,6 +14,7 @@ import com.slouchcat.core.media.Page
 import com.slouchcat.core.media.PageLoader
 import com.slouchcat.core.media.Paged
 import com.slouchcat.core.media.data.NotificationsRepository
+import com.slouchcat.core.media.data.RecordingsRepository
 import com.slouchcat.core.media.target
 import com.slouchcat.core.session.SessionManager
 import kotlinx.coroutines.channels.Channel
@@ -37,8 +39,22 @@ data class NotificationsUiState(
     /** Announcements whose «Verstanden» is on its way. */
     val acknowledging: Set<Long> = emptySet(),
     val markingAll: Boolean = false,
+    /**
+     * The recordings of the entries `recording_failed` and `recording_incomplete`, by `recordingId`,
+     * as the server answers them now (W3 of the design review of 7b, like the web). An id that is
+     * missing was not read yet or its reading failed: the entry keeps its fixed text.
+     */
+    val recordings: Map<String, RecordingLookup> = emptyMap(),
 ) {
     fun isUnread(entry: Notification): Boolean = entry.readAt == null && entry.id !in read
+}
+
+/** What the server answered for the recording of an entry. */
+sealed interface RecordingLookup {
+    data class Found(val recording: LiveRecording) : RecordingLookup
+
+    /** 404: the recording is gone or the profile may no longer see it. */
+    data object Gone : RecordingLookup
 }
 
 sealed interface NotificationsMessage {
@@ -64,6 +80,8 @@ class NotificationsViewModel(
     private val session: SessionManager,
     private val repository: NotificationsRepository,
     private val badge: LiveCount,
+    /** With it, the recording of each loaded entry that names one is read once (W3); without it the entries keep their fixed text. */
+    private val recordings: RecordingsRepository? = null,
 ) : ViewModel() {
     private val local = MutableStateFlow(NotificationsUiState())
     private val pager = PageLoader(viewModelScope, map = { it: Notification -> it }, key = { it.id }) { offset, limit ->
@@ -86,8 +104,14 @@ class NotificationsViewModel(
     /** The first page has arrived; before that the bell's number says nothing about this list. */
     private var loaded = false
 
+    /** The recordings asked for already: each once for the life of the page, never on drawing. */
+    private val asked = mutableSetOf<String>()
+
     init {
         refresh()
+        if (recordings != null) {
+            viewModelScope.launch { pager.state.collect { paged -> paged.loaded.forEach { lookUp(recordings, it) } } }
+        }
         // The bell reads a higher number than this list shows (a push came while the page is open,
         // the start page read the bell again): the list is old, read it again. The web app does the
         // same on focus and with its 30 s poll of the bell.
@@ -98,9 +122,30 @@ class NotificationsViewModel(
         }
     }
 
+    private fun lookUp(repository: RecordingsRepository, entry: Notification) {
+        val id = entry.recordingId ?: return
+        // Counted as asked only once it is asked: without a server the next reading of the list asks (H-h of the review of 7b).
+        val server = session.server ?: return
+        if (!asked.add(id)) return
+        viewModelScope.launch {
+            val found = when (val result = repository.recording(server, id)) {
+                is ApiResult.Ok -> RecordingLookup.Found(result.value)
+                ApiResult.NotFound -> RecordingLookup.Gone
+                // No answer, 5xx: asked again with the next reading of the list (A-3 of the second review of 7c).
+                else -> {
+                    asked.remove(id)
+                    return@launch
+                }
+            }
+            local.update { it.copy(recordings = it.recordings + (id to found)) }
+        }
+    }
+
     fun refresh() {
         pager.refresh(keep = true)
         val server = session.server ?: return
+        // An entry shown while there was no server is asked now; the list itself may come back unchanged (H-h of the review of 7b).
+        recordings?.let { lookups -> pager.state.value.loaded.forEach { lookUp(lookups, it) } }
         viewModelScope.launch {
             (repository.announcements(server) as? ApiResult.Ok)?.let { result ->
                 local.update { it.copy(announcements = result.value) }

@@ -1,0 +1,18 @@
+# TV recordings (optional; concept 32, section 6.1).
+# compose.yaml mounts every medium read-only below /media. This file mounts the recording folder
+# writable at /recordings, outside /media, so the server can store recordings there. Switch it on
+# in .env:
+#   COMPOSE_FILE=compose.yaml:compose.recordings.yaml
+#   RECORDINGS_DIR=/srv/recordings                      (the folder on the host)
+#   SLOUCHCAT_BROWSE_ROOTS=/media,/recordings           (/recordings must be a browsable root)
+# With the updater companion, compose.updater.yaml stays last in COMPOSE_FILE. Create the folder on
+# the host before the first start and give it to PUID:PGID; Docker would create it for root.
+# Then choose the folder as an administrator: Verwaltung › Fernsehen › Aufnahmen. It must be
+# empty the first time; the server leaves its marker .slouchcat-recordings there. Never mount a folder of a library
+# here, and never the recording folder of another installation: a test copy of production mounts
+# none (scripts/env/refresh.sh leaves this file out).
+services:
+  slouchcat:
+    volumes:
+      # Recording folder only: writable, outside the read-only /media (concept 32, K32-S-01).
+      - ${RECORDINGS_DIR:?}:/recordings

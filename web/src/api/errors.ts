@@ -16,6 +16,11 @@ const problemKeys = {
   backup_busy: 'errors.code.backup_busy',
   // Concept 15 P-8: an install of an update runs.
   update_running: 'errors.code.update_running',
+  // Concept 33 (contract 1.61.0): an order for the multicast companion runs or just ended; the
+  // updater companion does not answer, or is from a release that does not know the orders.
+  companion_switching: 'errors.code.companion_switching',
+  updater_unavailable: 'errors.code.updater_unavailable',
+  updater_outdated: 'errors.code.updater_outdated',
   announcement_published: 'errors.code.announcement_published',
   library_path_invalid: 'errors.code.library_path_invalid',
   // The folder browser of the library form (idea 02).
@@ -142,6 +147,18 @@ const problemKeys = {
   // channel has, more channels kept warm than the login has slots minus one.
   number_taken: 'admin.tv.channels.errors.number_taken',
   keep_warm_exceeds_slots: 'admin.tv.channels.errors.keep_warm_exceeds_slots',
+  // TV recordings (concept 32, 13.1 and 13.2, contract 1.60.0): the quota, the recording folder,
+  // a recording still running, one without playable data, a programme gone from the programme
+  // data, a change by a profile without the right, a window over twelve hours, a folder that
+  // fails a check of K32-S-01.
+  recording_quota_reached: 'errors.code.recording_quota_reached',
+  recording_storage_unavailable: 'errors.code.recording_storage_unavailable',
+  recording_active: 'errors.code.recording_active',
+  recording_not_playable: 'errors.code.recording_not_playable',
+  programme_changed: 'errors.code.programme_changed',
+  recording_not_yours: 'errors.code.recording_not_yours',
+  programme_too_long: 'errors.code.programme_too_long',
+  recording_folder_invalid: 'errors.code.recording_folder_invalid',
 } as const;
 
 /** The reasons of `wish_not_allowed` (createWish, withdrawWish), each with its own sentence. */
@@ -162,6 +179,42 @@ const WISH_REASONS = [
 
 const isWishReason = (reason: unknown): reason is (typeof WISH_REASONS)[number] =>
   WISH_REASONS.some((known) => known === reason);
+
+/**
+ * The updater's reasons around the multicast companion (concept 33 section 3.2): why it refuses an
+ * order (`LiveMulticastSwitch.code`, the 422 of enable and disable) and why one failed
+ * (`LiveMulticastOrder.code`). Apart from `problemKeys`: `busy` or `unhealthy` mean this only here.
+ */
+const COMPANION_REASONS = [
+  'already_on',
+  'already_off',
+  'busy',
+  'no_compose_labels',
+  'outside_deploy_dir',
+  'compose_file_not_in_env',
+  'compose_file_unsupported',
+  'compose_file_mismatch',
+  'env_drift',
+  'container_name_taken',
+  'deploy_files',
+  'companion_refused',
+  'probe_failed',
+  'companion_not_running',
+  'command_failed',
+  'unhealthy',
+  'rollback_failed',
+  'interrupted',
+] as const;
+
+const isCompanionReason = (code: unknown): code is (typeof COMPANION_REASONS)[number] =>
+  COMPANION_REASONS.some((known) => known === code);
+
+/**
+ * The sentence of an updater's reason around the multicast companion. A code this client does not
+ * know (a newer updater) and a missing one show the updater's own message (English).
+ */
+export const companionReason = (t: TFunction, code?: string, message?: string): string =>
+  isCompanionReason(code) ? t(`errors.companion.${code}`) : message || t('errors.companion.other');
 
 // Field error codes (`Problem.errors[].code`); unknown codes read as "invalid value".
 const fieldKeys = {
@@ -225,6 +278,10 @@ const fieldKeys = {
   local_not_allowed: 'admin.tv.addressErrors.local_not_allowed',
   // «Bereithalten» of a TV channel beyond the slots of its login minus one (concept 31, 7.2).
   keep_warm_exceeds_slots: 'admin.tv.channels.errors.keep_warm_exceeds_slots',
+  // The limits of an account's recordings (concept 32, 17.1): 500 planned recordings, 100 series
+  // rules (field `programmeStart` of createLiveRecording and createLiveRecordingRule).
+  planned_limit_reached: 'errors.field.planned_limit_reached',
+  rule_limit_reached: 'errors.field.rule_limit_reached',
 } as const;
 
 const has = <K extends string>(map: Record<K, string>, key: string): key is K =>

@@ -10,6 +10,7 @@ import { useBackKeys } from '@/lib/useBackKeys';
 import { rangeBySize, usePagedList, type PlaceRange } from '@/lib/pagedList';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
+import { useSearchText } from '@/lib/useSearchText';
 import {
   CastCard,
   ChoiceChips,
@@ -64,18 +65,6 @@ export function SearchPage() {
   useBackKeys(goBack);
   const field = useRef<HTMLInputElement>(null);
 
-  const [text, setText] = useState(params.q ?? '');
-  // The URL changed from elsewhere (the "Suche" link, history): the field follows it. A value this
-  // page wrote itself is not taken back, so a key typed while the URL catches up stays in the field.
-  const [seenQ, setSeenQ] = useState(params.q);
-  const [sentQ, setSentQ] = useState(params.q);
-  if (params.q !== seenQ) {
-    setSeenQ(params.q);
-    if (params.q !== sentQ) {
-      setSentQ(params.q);
-      setText(params.q ?? '');
-    }
-  }
   const update = (change: Partial<SearchParams>) =>
     void navigate({
       search: (previous) => {
@@ -88,16 +77,12 @@ export function SearchPage() {
       replace: true,
     });
 
-  // The URL (and the request) follows the field 200 ms after the last key.
-  useEffect(() => {
-    if (text === (params.q ?? '')) return;
-    const timer = window.setTimeout(() => {
-      setSentQ(text || undefined);
-      update({ q: text || undefined });
-    }, DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `update` is recreated every render
-  }, [text, params.q]);
+  // The field follows the URL when it changes from elsewhere (the "Suche" link, history); the URL
+  // (and the request) follows the field 200 ms after the last key, with the text as typed.
+  const [text, setText] = useSearchText(params.q, (q) => update({ q }), {
+    delay: DEBOUNCE_MS,
+    trim: false,
+  });
 
   // "/" focuses the field (as in the header elsewhere); typed into a field it stays a character.
   useEffect(() => {

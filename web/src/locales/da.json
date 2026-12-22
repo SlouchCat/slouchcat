@@ -781,7 +781,8 @@
     "wishes": "Ønsker",
     "wishesLabel_one": "{{name}}, {{count}} åbent ønske",
     "wishesLabel_other": "{{name}}, {{count}} åbne ønsker",
-    "liveTv": "TV"
+    "liveTv": "TV",
+    "liveTvRecordings": "Optagelser"
   },
   "system": {
     "server": {
@@ -1000,7 +1001,39 @@
       "account_expired": "Adgangen hos udbyderen er udløbet.",
       "not_syncable": "Denne kilde kan ikke synkroniseres.",
       "number_taken": "En anden kanal har allerede dette nummer.",
-      "keep_warm_exceeds_slots": "Så mange kanaler kan ikke holdes klar: Der er ikke modtagerpladser nok."
+      "keep_warm_exceeds_slots": "Så mange kanaler kan ikke holdes klar: Der er ikke modtagerpladser nok.",
+      "recording_quota_reached": "Kontoens optagelseskvote er nået. Der optages først igen, når der er plads.",
+      "recording_storage_unavailable": "Optagelsesmappen er ikke tilgængelig lige nu. Der kan ikke optages.",
+      "recording_active": "Optagelsen kører stadig. Stop den, før du sletter den.",
+      "recording_not_playable": "Denne optagelse kan ikke afspilles.",
+      "programme_changed": "Dette program findes ikke længere i programdataene.",
+      "recording_not_yours": "Kun den profil, der har oprettet optagelsen, og hovedprofilen må ændre den.",
+      "programme_too_long": "En optagelse varer højst 12 timer.",
+      "recording_folder_invalid": "Denne mappe kan ikke bruges som optagelsesmappe.",
+      "companion_switching": "Multicast-hjælperen bliver eller er lige blevet slået til eller fra. Prøv igen om lidt.",
+      "updater_unavailable": "Updateren svarer ikke.",
+      "updater_outdated": "Updateren er forældet og kender endnu ikke denne opgave."
+    },
+    "companion": {
+      "already_on": "Multicast-hjælperen er allerede slået til.",
+      "already_off": "Multicast-hjælperen er allerede slået fra.",
+      "busy": "Updateren er stadig optaget. Om cirka et minut kan du slå hjælperen til eller fra her igen.",
+      "no_compose_labels": "Slouchcat blev ikke startet med Docker Compose, så updateren kan ikke slå multicast-hjælperen til eller fra. Vejledningen beskriver, hvordan du sætter den op.",
+      "outside_deploy_dir": "En Compose-fil eller .env til Slouchcat ligger uden for SLOUCHCAT_DEPLOY_DIR.",
+      "compose_file_not_in_env": "Linjen COMPOSE_FILE mangler i .env. Uden den ville næste docker compose up fjerne multicast-hjælperen igen.",
+      "compose_file_unsupported": "Linjen COMPOSE_FILE i .env er ikke en almindelig liste over filnavne adskilt af koloner, så updateren ændrer den ikke.",
+      "compose_file_mismatch": "Linjen COMPOSE_FILE i .env nævner andre filer end dem, Slouchcat kører med nu. Skriv præcis de kørende filer der. Derefter kan du slå hjælperen til eller fra her.",
+      "env_drift": "Med oplysningerne i .env og Compose-filerne ville en genstart starte en anden version af Slouchcat. Skriv den kørende version ved SLOUCHCAT_VERSION i .env. Derefter kan du slå hjælperen til eller fra her.",
+      "container_name_taken": "En anden container hedder allerede slouchcat-multicast. Fjern den, eller omdøb den. Derefter kan du slå hjælperen til eller fra her.",
+      "deploy_files": "compose.multicast.yaml eller mappen multicast kunne ikke stilles til rådighed.",
+      "companion_refused": "Updateren nægtede og angav en grund, som Slouchcat ikke kan læse.",
+      "probe_failed": "Docker Compose accepterer ikke de ændrede Compose-filer.",
+      "companion_not_running": "Multicast-hjælperen stoppede igen med det samme. Ofte er grænsefladen i SLOUCHCAT_MULTICAST_INTERFACES forkert.",
+      "command_failed": "En Docker-kommando mislykkedes.",
+      "unhealthy": "Slouchcat blev ikke sund efter genstarten.",
+      "rollback_failed": "Vejen tilbage mislykkedes også. Tjek på værten med docker compose ps, hvad der kører.",
+      "interrupted": "Updateren blev afbrudt midt i opgaven.",
+      "other": "Updateren angav ingen grund."
     },
     "field": {
       "required": "Skal udfyldes.",
@@ -1033,7 +1066,9 @@
       "not_own": "Det kan kun ændres på egne stationer.",
       "not_matched": "Denne lydbog er ikke knyttet til en kilde.",
       "not_found": "Kilden har ingen sådan post.",
-      "seerr_url_invalid": "Angiv en adresse med http:// eller https://, uden bruger, adgangskode, forespørgsel eller anker."
+      "seerr_url_invalid": "Angiv en adresse med http:// eller https://, uden bruger, adgangskode, forespørgsel eller anker.",
+      "planned_limit_reached": "Kontoen har allerede 500 planlagte optagelser. Der kan ikke være flere.",
+      "rule_limit_reached": "Kontoen har allerede 100 serieregler. Der kan ikke være flere."
     }
   },
   "setup": {
@@ -1278,7 +1313,8 @@
       "inLibrary": "Hører til biblioteket {{name}}",
       "folder": "Mappe",
       "goTo": "Gå til",
-      "notUnderRoot": "Stien ligger under ingen af de mapper, der kan gennemses, så listen bliver stående. »OK« bruger den alligevel; serveren afgør, om den dur, når formularen sendes. {{name}} bestemmer, hvilke mapper der kan gennemses."
+      "notUnderRoot": "Stien ligger under ingen af de mapper, der kan gennemses, så listen bliver stående. »OK« bruger den alligevel; serveren afgør, om den dur, når formularen sendes. {{name}} bestemmer, hvilke mapper der kan gennemses.",
+      "notUnderSource": "Stien ligger ikke under nogen delt mappe. Vælg en mappe under en af rodmapperne i {{name}}."
     },
     "provider": {
       "tmdb": "TMDB",
@@ -1688,7 +1724,9 @@
     "seconds": "{{seconds}} sek.",
     "or": " eller ",
     "listSeparator": ", ",
-    "bookLength": "{{hours}} t {{minutes}} min"
+    "bookLength": "{{hours}} t {{minutes}} min",
+    "sentences": "{{first}} {{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "Videoafspiller",
@@ -1934,6 +1972,7 @@
       "exitPictureInPicture": "Afslut billede i billede",
       "help": "Tastaturgenveje",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / {{recorded}} optaget · {{planned}} planlagt",
       "timeRemaining": "−{{remaining}} · slutter kl. {{end}}",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -5232,7 +5271,11 @@
         "title": "Fjerne kontoen {{email}}?",
         "body": "Kontoen, dens profiler og dens fremskridt slettes. Sessioner og afspilninger i gang slutter med det samme. Downloads på kontoens enheder forsvinder ved næste kontakt med serveren. En enhed, der aldrig kommer online igen, beholder dem.",
         "confirm": "Fjern konto",
-        "done": "Kontoen {{email}} er fjernet."
+        "done": "Kontoen {{email}} er fjernet.",
+        "recordings_one": "Samtidig slettes {{count}} optagelse for kontoen, {{size}}, i optagelsesmappen. Igangværende optagelser stopper straks.",
+        "recordings_other": "Samtidig slettes {{count}} optagelser for kontoen, {{size}}, i optagelsesmappen. Igangværende optagelser stopper straks.",
+        "recordingsNone": "Kontoen har ingen optagelser.",
+        "recordingsUnread": "Kontoens optagelser i optagelsesmappen slettes også."
       },
       "invitations": {
         "intro": "Et link gælder én gang og i syv dage. Den, der åbner det, opretter sin egen konto.",
@@ -5530,6 +5573,93 @@
         "grid": "Uge og time",
         "gridChart": "Visningstid efter ugedag og time",
         "peak": "Spids: {{day}}, {{hour}}"
+      },
+      "tabs": {
+        "label": "Områder i statistikken",
+        "overview": "Overblik",
+        "recordings": "Optagelser"
+      },
+      "recordings": {
+        "storageLink": "Optagelseslager",
+        "unset": "Uden en optagelsesmappe er der ingen optagelser. Du angiver mappen under Administration › TV › Optagelser.",
+        "none": "Der er ingen tal om optagelser.",
+        "usage": "Brug i perioden",
+        "tiles": {
+          "total": "Optagelser",
+          "totalNote": "Fuldførte, ufuldstændige og mislykkede",
+          "activeAccounts": "Aktive konti",
+          "activeAccountsNote": "Optagelse eller afspilning",
+          "recorded": "Optagetid",
+          "recordedNote": "Faktisk optaget",
+          "played": "Afspilningstid",
+          "playedNote": "Afspillet, alle profiler",
+          "watchedShare": "Andel sete",
+          "watchedShareNote": "{{watched}} af {{withData}} optagelser med data er set",
+          "completedShare": "Succesrate",
+          "completedShareNote": "{{completed}} af {{total}} fuldført"
+        },
+        "history": "Optagelser over tid",
+        "per": {
+          "day": "{{period}}, pr. dag",
+          "week": "{{period}}, pr. uge",
+          "month": "{{period}}, pr. måned"
+        },
+        "chart": {
+          "day": "Optagelser pr. dag, stablet efter resultat",
+          "week": "Optagelser pr. uge, stablet efter resultat",
+          "month": "Optagelser pr. måned, stablet efter resultat"
+        },
+        "unit": {
+          "day": "Dag",
+          "week": "Uge",
+          "month": "Måned"
+        },
+        "weekLabel": "Ugen fra {{date}}",
+        "tooltip": "{{label}}: {{completed}} fuldført, {{incomplete}} ufuldstændige, {{failed}} mislykkede",
+        "tableFold": "De samme tal som tabel",
+        "tableRows_one": "{{count}} række",
+        "tableRows_other": "{{count}} rækker",
+        "outcomes": "Optagelsernes resultater",
+        "outcome": {
+          "completed": "Fuldført",
+          "incomplete": "Ufuldstændig",
+          "failed": "Mislykket",
+          "cancelled": "Annulleret (tæller ikke med i succesraten)"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "Nuværende bestand",
+        "stockHelp": "Uafhængigt af perioden",
+        "stored": "Gemte optagelser",
+        "storedNote": "Med data, alle konti",
+        "bytes": "Brugt lagerplads",
+        "bytesNote": "{{free}} ledigt af {{total}}",
+        "bytesNoteFree": "{{free}} ledigt",
+        "bytesNoteUnknown": "Ledig plads ukendt",
+        "rules": "Serieregler",
+        "rulesNote": "Alle konti",
+        "running": "Igangværende optagelser",
+        "runningNote": "Lige nu, alle konti",
+        "accounts": "Lagerforbrug pr. konto",
+        "columns": {
+          "account": "Konto",
+          "used": "Brugt / kvote",
+          "share": "Udnyttelse",
+          "channel": "Kanal",
+          "recordings": "Optagelser"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "Udnyttelse for {{email}}",
+        "accountsEmpty": "Der er ingen konti endnu.",
+        "channels": "Kanaler med flest optagelser",
+        "channelsMeta": "Op til ti, {{period}}",
+        "channelsEmpty": "Ingen optagelse med data sluttede i perioden.",
+        "note": "Historikken bevares, når en optagelse slettes. Optagetid er ikke seertid.",
+        "noneEnded": "Ingen optagelse sluttede i perioden.",
+        "tableHead": {
+          "completed": "Fuld­ført",
+          "incomplete": "Ufuld­stændig",
+          "failed": "Mis­lykket"
+        }
       }
     },
     "announcements": {
@@ -6119,6 +6249,16 @@
           "name": "Hent kanallogoer",
           "description": "Henter logoerne til de tv-kanaler, der ikke har et endnu, og gemmer dem i cachen.",
           "trigger": "dagligt og efter hver synkronisering af tv-kilderne"
+        },
+        "recording_maintain": {
+          "name": "Vedligehold optagelser",
+          "description": "Gennemgår sletningslisten for optagelser, tjekker optagelsesmappen, sammenholder den med databasen og fjerner gamle poster i historikken. Sletter aldrig en optagelse af sig selv.",
+          "trigger": "dagligt og kort efter start"
+        },
+        "recording_match": {
+          "name": "Match optagelser",
+          "description": "Slår titel, beskrivelse, billeder og aldersgrænse for optagelser op hos metadatatjenesterne og overtager kun entydige resultater. En manuel tilknytning bevares. Skriver intet i biblioteket.",
+          "trigger": "ved bestilling, når en optagelse uden resultat slutter, og dagligt i op til syv dage efter"
         }
       },
       "tabs": {
@@ -7109,7 +7249,8 @@
         "settings": "Indstillinger",
         "guide": "Programdata",
         "overview": "Overblik",
-        "groups": "Grupper"
+        "groups": "Grupper",
+        "recordings": "Optagelser"
       },
       "kinds": {
         "stream": "Stream",
@@ -7372,8 +7513,6 @@
           "multicast": "Tilladelsen gør det kun muligt at tilmelde sig netop disse grupper med denne port på denne grænseflade. At modtage en gruppe påvirker ingen enhed på hjemmenetværket.",
           "local": "Tilladelsen gør det kun muligt at hente netop disse adresser med port og sti til kanalerne fra denne kilde. Andre stier og porte på de samme enheder forbliver blokeret."
         },
-        "companionMissingTitle": "Hjælper mangler",
-        "companionMissing": "Uden multicast-hjælperen kommer der intet frem, heller ikke med tilladelse: Opsæt tillægsfilen compose.multicast.yaml.",
         "interface": "Grænseflade",
         "interfaceDefault": "{{name}} (standardrute)",
         "grant": "Tillad",
@@ -7426,11 +7565,131 @@
         "revoked": "Tilladelsen {{target}} er tilbagekaldt.",
         "lifted": "Afvisningen {{target}} er ophævet. Målet foreslås igen."
       },
+      "companion": {
+        "title": "Multicast-hjælper",
+        "help": "Kun til kanaler, som din udbyder leverer til hjemmenetværket via multicast. Deres adresser begynder med udp:// eller rtp://. Til alle andre kanaler har du ikke brug for hjælperen.",
+        "switchHelp": "Slouchcat genstarter kort, når hjælperen slås til eller fra. Igangværende afspilninger stopper.",
+        "interfaces": "Grænseflader",
+        "states": {
+          "off": "Fra",
+          "silent": "Svarer ikke",
+          "running": "Kører",
+          "byHand": "Kører (styres manuelt)",
+          "outside": "Kører, ikke sat op af Slouchcat",
+          "stuck": "Slået til, svarer ikke"
+        },
+        "switching": {
+          "on": "Slås til",
+          "off": "Slås fra"
+        },
+        "is": {
+          "unread": "Slouchcat har endnu ikke meldt, om multicast-hjælperen kører. Siden bliver ved med at spørge.",
+          "unknown": "Multicast-hjælperen svarer ikke.",
+          "unclear": "Slouchcat kan ikke slå multicast-hjælperen til eller fra, fordi updateren ikke melder, om den står i Compose-filerne.",
+          "off": "Multicast-hjælperen er slået fra.",
+          "silent": "Multicast-hjælperen svarer ikke. Uden updateren sætter du den op manuelt. Hvis du allerede har gjort det, viser docker compose logs multicast årsagen.",
+          "running": "Multicast-hjælperen kører.",
+          "byHand": "Multicast-hjælperen kører. Slouchcat kan ikke selv slå den til eller fra, fordi updateren mangler.",
+          "outside": "Multicast-hjælperen kører, men står ikke i Slouchcats Compose-filer, så Slouchcat kan ikke slå den fra.",
+          "stuck": "Multicast-hjælperen er slået til, men svarer ikke. Dens log viser årsagen; ofte er grænsefladen i SLOUCHCAT_MULTICAST_INTERFACES forkert."
+        },
+        "outdated": "Updateren er forældet og kender endnu ikke multicast-hjælperen.",
+        "cannot": {
+          "on": "Updateren kan ikke slå multicast-hjælperen til",
+          "off": "Updateren kan ikke slå multicast-hjælperen fra"
+        },
+        "enable": "Slå til",
+        "disable": "Slå fra",
+        "pending": {
+          "action": "Updateren tjekker…",
+          "status": "Updateren tjekker… Det kan tage op til et minut.",
+          "body": "Updateren tjekker, om det kan lade sig gøre. Det kan tage op til et minut."
+        },
+        "confirm": {
+          "onTitle": "Slå multicast-hjælperen til?",
+          "offTitle": "Slå multicast-hjælperen fra?",
+          "body": "Slouchcat genstarter kort i den forbindelse. Igangværende afspilninger stopper.",
+          "someSources": "Kilder med multicast-kanaler modtager derefter intet.",
+          "sources_one": "{{count}} kilde modtager derefter intet.",
+          "sources_other": "{{count}} kilder modtager derefter intet."
+        },
+        "ask": {
+          "title": "Denne kilde kræver multicast-hjælperen",
+          "titleGranted": "Tilladte kanaler kræver multicast-hjælperen",
+          "body": "Kildens kanaler kommer via multicast. Hjælperen modtager dem i værtens netværk. Slouchcat genstarter kort i den forbindelse. Igangværende afspilninger stopper.",
+          "bodyGranted": "De kommer via multicast. Hjælperen modtager dem i værtens netværk. Slouchcat genstarter kort i den forbindelse. Igangværende afspilninger stopper.",
+          "grantLater": "Du kan give tilladelsen bagefter.",
+          "action": "Slå hjælperen til",
+          "show": "Vis hjælperen"
+        },
+        "manual": {
+          "title": "Manuelle trin",
+          "titleOff": "Slå fra manuelt",
+          "intro": "På værten, i mappen med compose.yaml og .env:",
+          "files": "Opret ekstrafilen og mappen",
+          "filesHelp": "1000:1000 står for PUID og PGID. Har .env andre værdier, så brug dem.",
+          "env": "Linjen COMPOSE_FILE i .env",
+          "envHelp": "Linjen skal nævne alle Compose-filer, du starter Slouchcat med, også dem, der hidtil er angivet med -f, for eksempel compose.intel.yaml. Det, der mangler her, forsvinder ved start. Føj compose.multicast.yaml til, før compose.updater.yaml, hvis den står der. Uden andre filer ser linjen sådan ud:",
+          "up": "Start hjælperen",
+          "upHelp": "Med denne linje behøver du ikke længere -f.",
+          "envOff": "Fjern compose.multicast.yaml fra linjen COMPOSE_FILE i .env. Starter du Slouchcat med -f, findes der ikke en sådan linje; spring så dette trin over.",
+          "upOff": "Start Slouchcat uden hjælperen",
+          "upOffHelp": "Starter du med -f, så brug din sædvanlige kommando med alle andre filer, og udelad kun -f compose.multicast.yaml.",
+          "remove": "Fjern hjælperen",
+          "logs": "Hjælperens log",
+          "docs": "Vejledning: tv via multicast"
+        },
+        "progress": {
+          "on": "Multicast-hjælperen slås til",
+          "off": "Multicast-hjælperen slås fra",
+          "above": "Forløbet vises øverst på siden.",
+          "stepsLabel": "Trin i omskiftningen",
+          "steps": {
+            "prepare": "Forberedelse",
+            "companion": "Start hjælperen",
+            "restart": "Genstart",
+            "health": "Sundhedstjek",
+            "remove": "Fjern hjælperen"
+          },
+          "phase": {
+            "checking": "Updateren tjekker, om det kan lade sig gøre.",
+            "preparing": "Updateren skriver ændringen i .env.",
+            "starting": "Updateren starter hjælperen og tjekker, at den kører.",
+            "restarting": "Slouchcat genstarter; igangværende afspilninger stopper.",
+            "waiting": "Updateren venter, indtil Slouchcat er sund igen.",
+            "removing": "Updateren fjerner hjælperen."
+          },
+          "silent": {
+            "title": "Slouchcat har ikke svaret i over {{minutes}} minutter",
+            "body": "Så længe tager det ikke. Tjek på værten med docker compose ps og docker compose logs, om Slouchcat og updateren kører."
+          }
+        },
+        "done": {
+          "on": "Multicast-hjælperen er slået til.",
+          "off": "Multicast-hjælperen er slået fra.",
+          "note": "Besked fra updateren"
+        },
+        "failed": {
+          "on": "Multicast-hjælperen kunne ikke slås til",
+          "off": "Multicast-hjælperen kunne ikke slås fra",
+          "more": "Læs mere på kortet »Multicast-hjælper« under »Indstillinger«.",
+          "rolledBack": "Slouchcat kører igen som før."
+        },
+        "refused": {
+          "on": "Updateren slog ikke multicast-hjælperen til",
+          "off": "Updateren slog ikke multicast-hjælperen fra"
+        },
+        "unanswered": {
+          "title": "Intet svar på opgaven",
+          "asking": "Opgaven kan godt køre alligevel. Siden bliver ved med at spørge, indtil Slouchcat svarer.",
+          "none": "Slouchcat melder ingen ny opgave.",
+          "retry": "Prøv igen."
+        }
+      },
       "networkTitle": "{{name}}: {{problem}}",
       "networkProblems": {
         "grant_missing": "Netværkstilladelsen mangler: De berørte kanaler forbliver slået fra, til du giver tilladelsen eller ophæver en afvisning under Indstillinger.",
         "address_changed": "Et tilladt navn peger nu på en anden adresse: De berørte kanaler forbliver slået fra, til du tillader den nye adresse.",
-        "companion_missing": "Multicast-hjælperen svarer ikke: Opsæt tillægsfilen compose.multicast.yaml, eller genstart hjælperen.",
         "no_multicast_data": "Ikke en eneste gruppe leverer data: Tjek grænsefladen, routerens IGMP-proxy og firewallen.",
         "multicast_stopped": "Modtagelsen ender efter nogle minutter: Slå en IGMP-querier til på switchen eller værtens bridge, eller slå IGMP-snooping fra dér.",
         "some_groups_silent": "Nogle grupper leverer ikke: Kanalen er slukket, eller dens adresse er ændret. Synkroniser kilden."
@@ -7559,7 +7818,8 @@
         "reasons": {
           "keep_warm": "Hold klar er slået til",
           "linger": "Efterløb efter den sidste seer",
-          "neighbour": "Nabo til en kanal, der ses"
+          "neighbour": "Nabo til en kanal, der ses",
+          "recording": "Optagelse"
         },
         "end": "Afslut",
         "endLabel": "Afslut tv for {{profile}} på {{channel}}",
@@ -8473,7 +8733,109 @@
         "position": "Denne position findes ikke. Vælg en position fra 1 til {{max, number}}.",
         "q": "Denne søgning virker ikke: højst 200 tegn og 10 ord.",
         "selection": "Dette valg virker ikke. Vælg igen, og prøv en gang til."
+      },
+      "recordings": {
+        "stats": "Statistik",
+        "storage": "Optagelseslager",
+        "folder": "Optagelsesmappe",
+        "folderUnset": "Ikke angivet",
+        "choose": "Vælg mappe",
+        "chooseOther": "Vælg en anden mappe",
+        "folderHelp": "Hver konto får sin egen undermappe deri. Stien vises kun; du vælger den blandt de delte rodmapper.",
+        "states": {
+          "ok": "I orden",
+          "unset": "Ikke angivet",
+          "unavailable": "Ikke tilgængelig",
+          "readonly": "Skrivebeskyttet",
+          "foreign": "Anden installation"
+        },
+        "unsetNotice": "Uden en optagelsesmappe er optagelse slået fra: webappen og apps viser intet om optagelser, før der er angivet en mappe.",
+        "unavailableNotice": "Optagelsesmappen kan ikke nås. Planlagte optagelser venter; igangværende slutter med årsagen »Optagelsesmappe«. Eksisterende kan afspilles, så vidt de kan læses.",
+        "recheck": "Tjek igen",
+        "readonlyTitle": "Produktionens mappe (testtilstand)",
+        "readonlyNotice": "Samme installation, anden tilstand: her læses mappen kun, intet skrives eller slettes. Eksisterende optagelser kan afspilles; nye optagelser starter ikke.",
+        "foreignTitle": "Mappe fra en anden installation",
+        "foreignNotice": "Mærket i denne mappe hører ikke til denne server. Nye optagelser starter ikke; eksisterende kan afspilles, så vidt filerne kan læses. Vælg en egen, tom mappe.",
+        "checksLabel": "Kontroller",
+        "checks": {
+          "below_root": "Ligger under en delt rodmappe (symbolske links opløst)",
+          "not_reserved": "Ikke konfigurations-, cache- eller pausemappen og ikke over dem",
+          "not_library": "Ikke i, lig med eller over et bibliotek",
+          "directory": "Findes og er en rigtig mappe",
+          "empty_or_marked": "Tom eller med passende mærke; intet lager over den",
+          "writable": "Skrivbar ud fra rettigheder og montering"
+        },
+        "checkResult": {
+          "passed": "{{check}}: bestået",
+          "failed": "{{check}}: ikke bestået",
+          "skipped": "{{check}}: ikke tjekket"
+        },
+        "warningTitle": "Advarsel",
+        "warnings": {
+          "shared_writable": "Gruppen eller andre må skrive i mappen. Det er normalt på en NAS-deling; andre programmer kunne ændre filer i den.",
+          "same_filesystem": "Mappen ligger på samme filsystem som konfigurations- eller cachemappen. Hvis optagelserne fylder disken, kan det ramme serveren; reserven på 2 GB beskytter den kun så langt."
+        },
+        "quotaDefault": "Standardkvote pr. konto (GB)",
+        "quotaDefaultHelp": "50 GB fra start. Igangværende optagelser må overskride kvoten; nye starter først, når der er plads.",
+        "quotaRange": "Et helt tal fra 1 til 100.000.",
+        "folderSet": "Optagelsesmappen er angivet.",
+        "folderInvalid": "Mappen egner sig ikke som optagelsesmappe. Ikke bestået: {{checks}}.",
+        "folderSandbox": "I testtilstand kan produktionens mappe ikke bruges: en kopi skriver aldrig dertil.",
+        "folderActive": "Optagelsesmappen kan ikke skiftes, mens en optagelse kører. Vent, til den er færdig.",
+        "physical": "Fysisk lager",
+        "physicalUnset": "Vises, når der er angivet en optagelsesmappe.",
+        "used": "Brugt af optagelser",
+        "filesystem": "Filsystem",
+        "filesystemValue": "{{total}}, heraf {{free}} ledigt",
+        "filesystemFree": "{{free}} ledigt",
+        "filesystemUnknown": "Kan ikke nås",
+        "running": "Igangværende optagelser",
+        "unknown": "Ukendte filer",
+        "unknownValue_one": "{{count}} post, {{size}}",
+        "unknownValue_other": "{{count}} poster, {{size}}",
+        "unknownNone": "Ingen",
+        "unknownHelp": "Poster i optagelsesmappen, som serveren ikke kender. Intet af det slettes.",
+        "folderState": "Mappens tilstand",
+        "quotas": "Kvote pr. konto",
+        "quotasHelp": "Tomt betyder standardværdien ({{gb}} GB). »Gem« gemmer kun ændrede rækker; fejl vises ved rækken.",
+        "columns": {
+          "account": "Konto",
+          "used": "Brugt",
+          "quota": "Kvote (GB)",
+          "load": "Udnyt­telse",
+          "channel": "Kanal",
+          "time": "Tid",
+          "state": "Tilstand"
+        },
+        "quotaOf": "Kvote for {{email}} i GB",
+        "quotaRowRange": "Et helt tal fra 1 til 100.000, eller tomt for standardværdien.",
+        "loadOf": "Udnyttelse for {{email}}",
+        "quotasEmpty": "Der er ingen konti endnu.",
+        "saved": "Gemt.",
+        "savedPartly": "Ikke alt blev gemt: fejlene vises ved rækken.",
+        "situation": "Aktuel status",
+        "situationHelp": "Uden titler. Kun kontiene selv kan afslutte og slette deres optagelser.",
+        "active": "Igangværende og ventende",
+        "planned": "Næste planlagte",
+        "problems": "Problemer",
+        "activeEmpty": "Ingen optagelse kører eller venter lige nu.",
+        "plannedEmpty": "Ingen optagelse er planlagt.",
+        "problemsEmpty": "Ingen problemer de seneste 24 timer.",
+        "plannedSummary": "Næste: {{when}} på {{channel}}",
+        "problemsSummary": "{{channel}}, {{when}}: {{state}}",
+        "notRunHere": "Kører ikke på denne server",
+        "activeRunning_one": "{{number}} kører",
+        "activeRunning_other": "{{number}} kører",
+        "activeWaiting": "{{number}} venter",
+        "savedPartlyFirst": "Ikke gemt: {{first}}.",
+        "savedPartlyMore_one": "Ikke gemt: {{first}} og {{count}} række mere.",
+        "savedPartlyMore_other": "Ikke gemt: {{first}} og {{count}} rækker mere."
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · over­skredet",
+      "overShare": "{{percent}} · overskredet"
     }
   },
   "language": {
@@ -9017,7 +9379,16 @@
     "wish_season_available": "En sæson af dit ønske er her",
     "wish_approved": "Dit ønske er godkendt",
     "wish_declined": "Dit ønske blev afvist",
-    "wish_failed": "Dit ønske mislykkedes"
+    "wish_failed": "Dit ønske mislykkedes",
+    "recording_failed": "Optagelsen mislykkedes",
+    "recording_incomplete": "Ufuldstændig optagelse",
+    "recordingAlone": "Tv-optagelse",
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{line}} · {{reason}}",
+    "recordingMissing_one": "{{line}} · {{count, number}} minut mangler.",
+    "recordingMissing_other": "{{line}} · {{count, number}} minutter mangler.",
+    "recordingReasonMissing_one": "{{line}} · {{reason}} {{count, number}} minut mangler.",
+    "recordingReasonMissing_other": "{{line}} · {{reason}} {{count, number}} minutter mangler."
   },
   "settings": {
     "devices": {
@@ -9138,6 +9509,9 @@
         "wish_available": "Ønsker: tilgængelige",
         "wish_status": "Ønsker: godkendt, afvist, mislykkedes",
         "wish_review": "Ønsker: godkendelse påkrævet",
+        "recording_failed": "Optagelser: mislykkede",
+        "recording_incomplete": "Optagelser: ufuldstændige",
+        "other": "Anden hændelse",
         "help": "Hvad der udløser en besked.",
         "helpAdmin": "Hvad der udløser en besked. »Fejl« findes kun for administratorer."
       },
@@ -9819,6 +10193,16 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "Menuknap eller hold OK nede: flere handlinger",
+      "guideDays": "Vælg dag og gruppe",
+      "guideHint": "OK: se · Hold OK: dag og gruppe",
+      "guideHintRecord": "OK: se eller optag · Hold OK: dag og gruppe",
+      "menu": "Menu: {{name}}",
+      "recentEmptyBody": "Du planlægger optagelser i programoversigten eller i menuen på en kanallinje.",
+      "recordingsOff": "Der er ikke sat tv-optagelser op for denne profil.",
+      "recordingsFailed": "Optagelserne kunne ikke indlæses."
+    },
     "shell": {
       "media": "Medier",
       "switchProfile": "Skift profil",
@@ -10089,9 +10473,12 @@
     "nextChannel": "Næste kanal",
     "guide": "Programoversigt",
     "guideClose": "Luk programoversigten",
+    "lastWatched": "Senest set",
+    "programme": "Program",
     "guideNow": "Nu",
     "guideEarlier": "Tidligere program",
     "guideLater": "Senere program",
+    "guideDayShown": "Programmer for {{day}}",
     "watchChannel": "Se denne kanal",
     "slotsBusyWatch": "Alle modtagerpladser er optaget. Disse kanaler kører allerede, og du kan se med:",
     "notPlayableHere": "Kan ikke afspilles her",
@@ -10116,6 +10503,363 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "Ingen kanal er tilgængelig her lige nu. Nogle kanaler findes kun på hjemmenetværket.",
     "favoriteLabel": "{{name}}: favorit",
-    "favoriteFailed": "Stjernen for »{{name}}« kunne ikke ændres. Prøv igen."
+    "favoriteFailed": "Stjernen for »{{name}}« kunne ikke ændres. Prøv igen.",
+    "recordings": {
+      "title": "Optagelser",
+      "overview": "Alle optagelser på din konto",
+      "tabs": {
+        "label": "Dele af optagelserne",
+        "library": "Færdige",
+        "running": "Optager nu",
+        "upcoming": "Planlagte",
+        "rules": "Serieregler"
+      },
+      "empty": {
+        "library": {
+          "title": "Ingen optagelser endnu",
+          "body": "Planlæg optagelser i programoversigten eller med knappen »Optag« på kanallisten."
+        },
+        "running": {
+          "title": "Intet optages"
+        },
+        "upcoming": {
+          "title": "Ingen planlagte optagelser"
+        },
+        "rules": {
+          "title": "Ingen serieregler",
+          "body": "En serieregel oprettes i programoversigten med »Optag serien«."
+        }
+      },
+      "emptyFilter": "Ingen optagelse passer til dette valg.",
+      "area": {
+        "all": "Alle optagelser",
+        "skip": "Spring til optagelserne",
+        "showAll": "Alle",
+        "showAllLabel": "Vis alle: {{section}}",
+        "running": "Optager nu",
+        "runningCount_one": "{{count, number}} aktiv",
+        "runningCount_other": "{{count, number}} aktive",
+        "upcoming": "Planlagte",
+        "rules": "Serieoptagelser",
+        "recent": "Senest optaget",
+        "recentEmpty": "Ingen færdige optagelser endnu",
+        "failed": "»{{section}}« kunne ikke indlæses.",
+        "summaryRunning_one": "{{count, number}} kører",
+        "summaryRunning_other": "{{count, number}} kører",
+        "summaryUpcoming_one": "{{count, number}} planlagt",
+        "summaryUpcoming_other": "{{count, number}} planlagte",
+        "summaryUsed": "{{percent}} % brugt"
+      },
+      "storage": {
+        "title": "Kontoens lager",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "{{used}} af {{quota}} brugt",
+        "used": "Brugt: {{used}}",
+        "free": "{{free}} ledigt",
+        "allProfiles": "Alle profiler",
+        "near": "Lageret er næsten fuldt",
+        "reached": "Kvoten er nået: nye optagelser starter først, når der er plads.",
+        "unavailable": {
+          "title": "Optagelsesmappen er ikke tilgængelig",
+          "body": "Planlagte optagelser bevares og venter, til mappen kan nås igen. Eksisterende optagelser kan afspilles, så vidt de kan læses."
+        }
+      },
+      "state": {
+        "planned": "Planlagt",
+        "waiting": "Venter",
+        "recording": "Optager",
+        "completed": "Fuldført",
+        "incomplete": "Ufuldstændig",
+        "failed": "Mislykket",
+        "cancelled": "Annulleret"
+      },
+      "kind": {
+        "single": "Enkeltoptagelse",
+        "series": "Serieoptagelse",
+        "instant": "Straksoptagelse"
+      },
+      "waitReason": {
+        "no_slot": "Venter på en ledig plads hos udbyderen.",
+        "quota": "Venter, til der er plads i kvoten.",
+        "storage_unavailable": "Venter på optagelsesmappen.",
+        "disk_full": "Venter på ledig plads på disken."
+      },
+      "reason": {
+        "stopped_by_user": "Stoppet manuelt.",
+        "sandbox": "Blev ikke optaget i testtilstand.",
+        "no_right": "Kontoen måtte ikke længere modtage kanalen.",
+        "channel_gone": "Kanalen findes ikke længere.",
+        "source_refused": "Udbyderen nægtede modtagelsen.",
+        "disk_full": "Disken var fuld.",
+        "write_error": "Filen kunne ikke skrives.",
+        "storage_unavailable": "Optagelsesmappen var ikke tilgængelig.",
+        "quota": "Kvoten var nået.",
+        "no_slot": "Der var ingen ledig plads hos udbyderen.",
+        "missed": "Serveren kørte ikke på sendetidspunktet.",
+        "source_failed": "Kanalen leverede intet billede.",
+        "gap": "Modtagelsen blev afbrudt.",
+        "late_start": "Optagelsen begyndte for sent; starten mangler."
+      },
+      "hint": {
+        "fileMissing": "Filen mangler",
+        "programmeLost": "Programmet findes ikke længere i programdataene",
+        "notRunHere": "Kører ikke på denne server"
+      },
+      "createdBy": "Oprettet af {{name}}",
+      "minutesOf": "{{done, number}} af {{total, number}} min. · indtil {{end}}",
+      "lateBy_one": "Begyndte {{count, number}} min. for sent. Starten mangler.",
+      "lateBy_other": "Begyndte {{count, number}} min. for sent. Starten mangler.",
+      "since": "Siden",
+      "today": "I dag",
+      "tomorrow": "I morgen",
+      "episodes_one": "{{count, number}} afsnit",
+      "episodes_other": "{{count, number}} afsnit",
+      "rule": {
+        "state": {
+          "active": "Aktiv",
+          "resting": "Hviler",
+          "channelMissing": "Kanal mangler",
+          "limitReached": "Grænsen nået",
+          "notRunHere": "Kører ikke på denne server"
+        },
+        "next": "Næste afsnit {{when}}",
+        "noNext": "Intet afsnit planlagt",
+        "recorded_one": "{{count, number}} afsnit optaget",
+        "recorded_other": "{{count, number}} afsnit optaget",
+        "hint": {
+          "active": "Planlægger selv hvert nyt afsnit.",
+          "resting": "Hviler i testtilstand og planlægger ikke mere.",
+          "channelMissing": "Kanalen er væk eller slået fra. Reglen planlægger intet.",
+          "limitReached": "Grænsen for planlagte optagelser er nået. Der planlægges ikke flere afsnit.",
+          "notRunHere": "Oprettet i den anden tilstand. Denne server anvender den aldrig."
+        }
+      },
+      "row": {
+        "record": "Optag {{name}}",
+        "stop": "Stop optagelsen: {{name}}",
+        "open": "Åbn optagelsen: {{name}}",
+        "cancel": "Annuller optagelsen: {{name}}"
+      },
+      "dialog": {
+        "title": "Optag program",
+        "untilEnd": "Fra nu og indtil 5 min. efter programmets slutning",
+        "noGuide": "Ingen programdata",
+        "what": "Hvad skal optages?",
+        "once": "Kun dette program",
+        "onceHelp": "Optagelsen starter straks",
+        "series": "Optag serien",
+        "seriesHelp": "Hvert afsnit én gang · kun {{channel}}. Dette afsnit optages fra nu; en senere udsendelse af samme afsnit optages igen.",
+        "duration": "Varighed",
+        "minutes_one": "{{count, number}} min.",
+        "minutes_other": "{{count, number}} min.",
+        "quality": "Originalkvalitet · kontoens fælles kvote",
+        "quotaReached": "Ingen optagelse kan starte lige nu. Slet en optagelse for at gøre plads.",
+        "submit": "Optag",
+        "submitting": "Bestiller…",
+        "quotaReachedTitle": "Kvoten er nået",
+        "durationHelp": "Optagelsen starter nu og slutter efter den valgte varighed.",
+        "planTitle": "Planlæg optagelse",
+        "onceHelpPlan": "5 min. før og efter",
+        "seriesHelpPlan": "Hvert afsnit én gang · kun {{channel}}",
+        "quotaReachedPlan": "Optagelsen starter først, når der er plads.",
+        "plan": "Planlæg"
+      },
+      "done": {
+        "started": "»{{title}}« optages.",
+        "hidden": "Optagelsen er bestilt; denne profil må ikke se den.",
+        "series": "Serieregel oprettet; det aktuelle afsnit optages.",
+        "seriesHalf": "Serieregel oprettet, men det aktuelle afsnit optages ikke: {{reason}}",
+        "stopped": "Optagelsen er stoppet.",
+        "cancelled": "Optagelsen er annulleret.",
+        "planned": "»{{title}}« er planlagt.",
+        "rule": "Serieregel oprettet: »{{title}}« bliver optaget.",
+        "cancelledRule": "Fjernet fra planen. Seriereglen planlægger ikke dette afsnit igen.",
+        "removed": "Fjernet fra planen.",
+        "ruleDeleted": "Seriereglen er slettet.",
+        "deleted": "Optagelsen er slettet."
+      },
+      "stop": {
+        "title": "Stop optagelsen?",
+        "body": "»{{title}}«: det, der er optaget indtil nu, kan stadig afspilles som »Annulleret«.",
+        "confirm": "Stop",
+        "cancelTitle": "Annuller optagelsen?",
+        "cancelBody": "»{{title}}« bliver ikke optaget.",
+        "cancelConfirm": "Annuller optagelsen",
+        "confirmFor": "Stop: {{title}}"
+      },
+      "mark": {
+        "planned": "Planlagt",
+        "running": "Optager",
+        "series": "Serie"
+      },
+      "guide": {
+        "legend": "Optagelsesmærker",
+        "hint": "Vælg et program for at se eller optage det."
+      },
+      "choice": {
+        "label": "Valg: {{title}}",
+        "watch": "Se",
+        "watchHelp": "{{channel}} live",
+        "record": "Optag",
+        "recordHelp": "Kun dette program eller serien",
+        "recordNow": "Fra nu: kun dette program eller serien",
+        "recordNoGuide": "Fra nu, uden programdata: vælg varighed",
+        "open": "Åbn optagelsen",
+        "stop": "Stop optagelsen",
+        "stopHelp": "Det hidtil optagede bevares",
+        "cancel": "Annuller optagelsen",
+        "cancelHelp": "Uden yderligere spørgsmål",
+        "cancelRuleHelp": "Seriereglen planlægger ikke dette afsnit igen",
+        "rule": "Åbn seriereglen",
+        "ruleHelp": "Hvert afsnit én gang · kun {{channel}}",
+        "alreadyRecorded": "Dette program optages allerede.",
+        "ended": "Dette program er slut.",
+        "alreadyPlanned": "Dette program er allerede planlagt.",
+        "openHelp": "Detaljer om optagelsen"
+      },
+      "sandbox": {
+        "recording": "Denne optagelse stammer fra den anden tilstand. Denne server ændrer den ikke.",
+        "rule": "Denne serieregel stammer fra den anden tilstand. Denne server ændrer den ikke.",
+        "delete": "I testtilstand slettes der ingen optagelser."
+      },
+      "planned": {
+        "title": "Planlagt optagelse",
+        "titleWaiting": "Ventende optagelse",
+        "channel": "Kanal",
+        "day": "Dag",
+        "time": "Tid",
+        "kind": "Type",
+        "createdBy": "Oprettet af",
+        "seriesNote": "Hvis du annullerer dette afsnit, planlægger seriereglen det ikke igen. Selve reglen bevares.",
+        "notYours": "Kun opretteren og hovedprofilen må ændre planlægningen.",
+        "remove": "Fjern fra planen",
+        "menu": "Muligheder: {{name}}"
+      },
+      "kindLong": {
+        "single": "Enkeltoptagelse",
+        "series": "Serieoptagelse",
+        "instant": "Straksoptagelse"
+      },
+      "ruleDelete": {
+        "title": "Slet seriereglen?",
+        "body": "De planlagte afsnit af »{{title}}« falder væk. Igangværende og eksisterende optagelser bevares.",
+        "confirm": "Slet",
+        "button": "Slet seriereglen",
+        "buttonFor": "Slet seriereglen: {{title}}"
+      },
+      "page": {
+        "path": "Sti",
+        "filters": "Filtre for optagelserne",
+        "filterLabel": "Vis",
+        "search": "Søg i optagelser",
+        "searchHint": "Mindst to tegn",
+        "media": {
+          "all": "Alle",
+          "movie": "Film",
+          "show": "Serier",
+          "programme": "Programmer"
+        },
+        "everyEpisode": "Hvert afsnit én gang · Kun denne kanal"
+      },
+      "delete": {
+        "button": "Slet",
+        "title": "Slet optagelsen?",
+        "body": "»{{title}}« slettes for hele kontoen. {{size}} frigøres. Statistikken bevares.",
+        "episodeNote": "Seriens øvrige afsnit bevares.",
+        "confirm": "Slet permanent"
+      },
+      "detail": {
+        "notFound": "Denne optagelse findes ikke her, eller ikke længere.",
+        "toRecordings": "Til optagelserne",
+        "allEpisodes": "Alle afsnit i serien",
+        "quality": "Originalkvalitet",
+        "notYours": "Kun opretteren og hovedprofilen må ændre denne optagelse.",
+        "missingNote_one": "{{count, number}} minut mangler",
+        "missingNote_other": "{{count, number}} minutter mangler",
+        "seamsNote_one": "{{count, number}} afbrydelse",
+        "seamsNote_other": "{{count, number}} afbrydelser",
+        "since": "siden {{time}}",
+        "info": "Oplysninger om optagelsen",
+        "date": "Optagelsesdato",
+        "size": "Lager",
+        "margins": "Før / efter",
+        "marginsValue": "{{before}} / {{after}} min.",
+        "marginsInstant": "Fra nu / {{after}} min.",
+        "recorded": "Optagetid",
+        "broadcast": "Sendetid",
+        "missing": "Manglende tid",
+        "missingNone": "ingen",
+        "seams": "Afbrydelser",
+        "media": {
+          "movie": "Film",
+          "show": "Serie",
+          "programme": "Program"
+        },
+        "metadata": {
+          "label": "Metadata",
+          "matched": "Tilknyttet",
+          "programme": "Programdata",
+          "removed": "Tilknytning fjernet"
+        },
+        "recordedNone": "–"
+      },
+      "series": {
+        "episode": "E{{number}} · {{title}}",
+        "season": "Sæson {{number}}",
+        "otherEpisodes": "Flere afsnit",
+        "empty": "Intet afsnit af denne serie er færdigoptaget.",
+        "notFound": "Denne serie findes ikke her, eller ikke længere.",
+        "rule": "Serieregel · kun {{channel}}",
+        "ruleBy": "Serieregel af {{name}} · kun {{channel}}",
+        "moved": "Tilknytningen er gemt. Afsnittet hører ikke længere til denne serie.",
+        "episodeNumber": "E{{number}}"
+      },
+      "episodeMenu": {
+        "scope": "Gælder kun dette afsnit",
+        "deleteHelp": "De øvrige afsnit bevares"
+      },
+      "match": {
+        "button": "Ret tilknytning",
+        "title": "Ret metadata",
+        "recording": "Optagelse",
+        "assigned": "Tilknyttet",
+        "assignedNone": "Ingen tilknytning (programdata)",
+        "assignedRemoved": "Tilknytning fjernet (programdata)",
+        "query": "Søgeord",
+        "search": "Søg",
+        "searching": "Søger…",
+        "hits": "Resultater",
+        "none": "Ingen resultater for »{{query}}«. Uden tilknytning beholder optagelsen sine programdata.",
+        "keep": "Behold programdata",
+        "keepRemoves": "Fjerner den nuværende tilknytning",
+        "keepNone": "Ingen tilknytning",
+        "required": "Vælg et resultat eller »Behold programdata«.",
+        "scopeRecording": "Rettelsen gælder kun denne optagelse.",
+        "scopeEpisode": "Rettelsen gælder kun dette afsnit.",
+        "save": "Gem",
+        "saving": "Gemmer…",
+        "done": {
+          "matched": "Tilknytningen er gemt.",
+          "unmatched": "Tilknytningen er fjernet."
+        },
+        "noMatchNote": "Programdata · intet resultat hos metadatatjenesterne",
+        "removedNote": "Programdata · tilknytning fjernet manuelt"
+      },
+      "play": {
+        "play": "Afspil",
+        "resume": "Fortsæt",
+        "fromStart": "Se fra begyndelsen",
+        "fromStartFor": "Se fra begyndelsen: {{title}}",
+        "labelFor": "{{label}}: {{name}}"
+      },
+      "player": {
+        "running": "Optagelse i gang",
+        "runningNote": "Du kan spole frem til det, der er optaget indtil nu. Der bruges ingen ekstra plads hos udbyderen.",
+        "endsAt": "Optagelsen slutter kl. {{time}}",
+        "recordedUntil": "optaget til {{recorded}} · planlagt til {{planned}}",
+        "toEnd": "Til slutningen af det optagede",
+        "liveMark": "Optagelse"
+      }
+    }
   }
 }

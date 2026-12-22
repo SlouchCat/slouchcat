@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -44,7 +45,7 @@ import org.robolectric.annotation.Config
 /**
  * «Fernsehen» through the real NavHost (concept 31, 11.5; rule 8 «Zurück führt hinaus»): the
  * entry of the media choice only when `getSession` says `liveTv`; it opens the page without the
- * shell and plays the first channel over the stream of the own server with its neighbours and the
+ * shell and the channel list without a picture (concept 32, E-M2); a tapped channel plays over the stream of the own server with its neighbours and the
  * `X-Slouchcat-Player` of the page and the decoders of the phone; Back leaves, ends the request and
  * releases the player; leaving the screen ends the request, the return starts it again.
  */
@@ -106,10 +107,14 @@ class LiveTvFeatureTest {
     }
 
     @Test @Config(qualifiers = TABLET)
-    fun theEntryOpensTheFirstChannelAndBackLeaves() {
+    fun theEntryOpensTheListAndATapTheChannelAndBackLeaves() {
         compose.setContent { SlouchcatNavHost(graph(liveTv = true)) }
         waitFor(hasText(s(R.string.nav_liveTv)))
         compose.onNodeWithText(s(R.string.nav_liveTv)).performClick()
+        // E-M2 (concept 32): the list without a picture; nothing is asked for until a line is tapped.
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+        assertTrue(player.opens.isEmpty())
+        compose.onNodeWithTag(LiveTvListKeys.row(3)).performClick()
         waitFor(hasTestTag(LiveTvKeys.PICTURE))
         // The first channel by number, its neighbours in the ring, one player value for the page.
         // The decoders of the phone name the form the server sends (package 4, 11.4).
@@ -117,6 +122,11 @@ class LiveTvFeatureTest {
         assertTrue(player.headers.single()[LiveTvController.PLAYER_HEADER].orEmpty().isNotEmpty())
         // The page has no shell: the media choice is gone.
         assertTrue(!shown(s(R.string.nav_liveTv)))
+        // Back closes the picture first (E-M2), the next one leaves «Fernsehen».
+        back()
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+        compose.waitForIdle()
+        assertEquals(1, player.stops)
         back()
         waitFor(hasText("start page"))
         compose.waitForIdle()
@@ -125,18 +135,24 @@ class LiveTvFeatureTest {
     }
 
     @Test @Config(qualifiers = PHONE)
-    fun theOverlayBackLeavesOnAPhone() {
+    fun theOverlayBackClosesThePictureOnAPhone() {
         val graph = graph(liveTv = true)
         compose.setContent { SlouchcatNavHost(graph) }
         waitFor(hasText("start page"))
         graph.links.request(AppLink("start", listOf(LiveTvRoute)))
+        // E-M2 (concept 32): the list first, a tap starts the channel.
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+        compose.onNodeWithTag(LiveTvListKeys.row(3)).performClick()
         waitFor(hasTestTag(LiveTvKeys.PICTURE))
         assertEquals(1, player.opens.size)
         // A swipe-free way to the next channel: the overlay's button.
         compose.onNode(androidx.compose.ui.test.hasContentDescription(s(R.string.liveTv_nextChannel))).performClick()
         compose.waitForIdle()
         assertEquals("https://media.example.test/api/v1/live/channels/5/stream?prev=3&next=7&codecs=h264%2Caac", player.opens.last())
+        // The overlay's «Zurück» closes the picture (E-M2); Back from the list leaves.
         compose.onNode(androidx.compose.ui.test.hasContentDescription(s(R.string.common_back))).performClick()
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+        back()
         waitFor(hasText("start page"))
         compose.waitForIdle()
         assertTrue(player.released)
@@ -149,6 +165,9 @@ class LiveTvFeatureTest {
         compose.setContent { SlouchcatNavHost(graph) }
         waitFor(hasText("start page"))
         graph.links.request(AppLink("start", listOf(LiveTvRoute)))
+        // E-M2 (concept 32): the list first, a tap starts the channel.
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+        compose.onNodeWithTag(LiveTvListKeys.row(3)).performClick()
         waitFor(hasTestTag(LiveTvKeys.PICTURE))
         assertEquals(listOf("open"), player.calls)
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)

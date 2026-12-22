@@ -287,6 +287,21 @@ const paths = {
       <path d="M8 3l4 4 4-4" fill="none" />
     </>
   ),
+  // TV recordings (concept 32, 14.2 to 14.5): «Aufnahme» as a filled dot in its ring, as on a
+  // recorder's button, and «Geplant» as a clock.
+  record: (
+    <>
+      <circle cx="12" cy="12" r="8.5" fill="none" />
+      <circle cx="12" cy="12" r="4.25" stroke="none" />
+    </>
+  ),
+  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="none" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" fill="none" />
+      <path d="M12 7.5V12l3 2" fill="none" />
+    </>
+  ),
   book: (
     <path
       d="M12 7c-1.8-1.3-4.5-2-7.5-2v13c3 0 5.7.7 7.5 2 1.8-1.3 4.5-2 7.5-2V5c-3 0-5.7.7-7.5 2ZM12 7v13"

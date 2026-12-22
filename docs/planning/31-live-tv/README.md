@@ -64,6 +64,15 @@ Nichts davon wird vorbereitet: keine Tabellen, Schnittstellen oder Module auf Vo
 beim Timeshift im Server: der Pause-Speicher je pausierendem Player (Marcos Entscheid vom 15. Dezember 2026,
 Abschnitt 12). Er kennt nur Pause, Fortsetzen und «Live»; Spulen, Aufnahmen und Catch-up bleiben ausgeschlossen.
 
+**Nachtrag vom 19. Dezember 2026:** Marcos Auftrag vom 19. Dezember 2026 hebt den Ausschluss von Aufnahmen,
+Aufnahmeplanung und Serienaufnahmen für genau die Funktion aus
+[Konzept 32](../32-aufnahmen/README.md) auf (Frage 41 im Entscheidungsprotokoll,
+[ADR 0062](../../adr/0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)). Für **dieses** Konzept bleibt der
+Satz oben wahr: Fernsehen selbst nimmt nichts auf, und sein Pause-Speicher wird keine Aufnahmefunktion. Alle
+anderen Nicht-Ziele dieses Abschnitts bleiben, auch Timeshift im Server ausserhalb tatsächlicher Aufnahmen und
+Catch-up. Was Konzept 32 am Empfang ergänzt (Mitschnitt, Warten auf einen Platz, der ruhige Dauerversuch bis zum Ende des
+Aufnahmefensters als benannte Ausnahme von K31-N-05), steht dort in Abschnitt 5.
+
 Zusätzlich lässt dieses Konzept bewusst weg [E]: Vorschau beim Blättern, Bild-in-Bild, Mini-Player, Spulen im
 Pause-Speicher, Erinnerungen, Suche im Programm, Sendergruppen je Profil, Altersfreigaben je Sendung,
 Ersatzquelle je Sender, Hochladen eigener Logos, eine anpassbare Bitrate je Zuschauer, weitere Clients (Apple TV,
@@ -508,7 +517,8 @@ Acht Tabellen und drei Spalten. Migrationen nach Vorlage (Regel 5).
 | Spalten `accounts.live_tv`, `profiles.live_tv`, `invitations.live_tv` | Recht je Konto, Schalter je Profil, Vorgabe einer Einladung (Abschnitt 14). Ohne Trigger an der Altersgrenze |
 
 Nicht gespeichert, nur im Arbeitsspeicher: wer schaut, welche Sender warm sind, Jetzt/Danach als Nachschlagetabelle.
-Für Aufnahmen, Timeshift oder Catch-up gibt es keine Spalte und keine Tabelle. Der Pause-Speicher (Abschnitt 12)
+Für Aufnahmen, Timeshift oder Catch-up gibt es keine Spalte und keine Tabelle (Aufnahmen bekommen ihre eigenen
+Tabellen mit Konzept 32, Abschnitt 12, nicht hier). Der Pause-Speicher (Abschnitt 12)
 liegt nur in Dateien im Ordner `SLOUCHCAT_LIVE_PAUSE_DIR`, nicht in der Datenbank; Höchstdauer und Budget sind
 zwei Einstellungen `live.*` ohne Migration.
 
@@ -781,7 +791,7 @@ Verwaltung das Fehlerbild und was zu tun ist. SlouchCat ändert davon nichts sel
 
 | Fehlerbild | Wahrscheinliche Ursache | Hinweis |
 |---|---|---|
-| Keine einzige Gruppe liefert | Begleiter fehlt, falsche Schnittstelle, Router ohne IGMP-Proxy, Firewall | Zusatzdatei einrichten; Schnittstelle wählen; Anleitung des Anbieters für den Router |
+| Keine einzige Gruppe liefert | Begleiter fehlt, falsche Schnittstelle, Router ohne IGMP-Proxy, Firewall | Begleiter in der Verwaltung einschalten, ohne schaltbaren Updater von Hand (Konzept 33); Schnittstelle wählen; Anleitung des Anbieters für den Router |
 | Einzelne Gruppen liefern nicht | Sender abgeschaltet oder Adresse geändert | Quelle abgleichen |
 | Empfang endet nach einigen Minuten | IGMP-Snooping ohne Querier am Schalter oder an der Bridge des Hosts (Mitgliedschaft läuft ab) [D Q16] | Querier einschalten oder Snooping für diese Bridge ausschalten |
 | Pakete kommen am Host an, nicht beim Server | `rp_filter` streng bei mehreren Schnittstellen [D Q16] | `rp_filter` für diese Schnittstelle lockern |
@@ -1033,6 +1043,11 @@ der Server für das aktive Profil Fernsehen meldet. Es gibt drei Ansichten, übe
   keine Pausenansicht.
 - **Programmführer:** Zeilen sind Sender, Spalten Zeit in halben Stunden, eine Linie «jetzt», oben die
   Beschreibung der markierten Sendung. OK auf irgendeiner Zelle heisst «diesen Sender schauen». Höchstens 24 Stunden.
+  **Nachtrag 21. Dezember 2026 (Konzept 32, 14.10, E-M23 bis E-M26):** Der Programmführer hat dieselbe Gruppenwahl
+  wie die Senderliste (E-M23) und reicht so weit, wie die Programmdaten reichen, höchstens 7 Tage (E-M24), mit einer
+  Tagesleiste über dem Raster und Nachladen beim Rollen (E-M25), in Web, Handy und TV (E-M26). `getLiveGuide` nimmt
+  dafür `from` bis 168 Stunden voraus und nennt in `dataUntil`, wie weit die Daten der sichtbaren Sender reichen
+  (Vertrag 1.60.0). Die «24 Stunden» oben gelten nur noch, wenn die Antwort kein `dataUntil` trägt.
 
 | Taste (TV-App) | Im Vollbild | In der Senderliste | Im Programmführer |
 |---|---|---|---|
@@ -1109,6 +1124,10 @@ Architekturentscheid: [ADR 0060](../../adr/0060-pause-im-live-tv-ueber-den-serve
 **Umfang [M, 15. Dezember 2026]:** Es gibt weiter nur **Pause, Fortsetzen und «Live»**. Spulen, Aufnahmen,
 Aufnahmeplanung und Catch-up bleiben ausgeschlossen (1.2). Der Pause-Speicher gehört einem Player und einer
 Pause, nicht einer Sendung, und überlebt weder das Ende der Pause noch einen Neustart des Servers.
+
+Nachtrag vom 19. Dezember 2026: Aufnahmen und Aufnahmeplanung gibt es seit Marcos Auftrag vom 19. Dezember 2026
+als eigene Funktion in [Konzept 32](../32-aufnahmen/README.md). Am Pause-Speicher ändert das nichts: Er bleibt
+flüchtig und an einen Player gebunden; Aufnahmen nutzen ihn nicht (Nachtrag in ADR 0060).
 
 ### 12.1 Ein Verfahren für alle Geräte
 
@@ -1245,7 +1264,8 @@ XMLTV aus einer eigenen Adresse, aus dem Verweis im Kopf einer M3U-Liste (`url-t
   Ortszeit ohne Zone, stellt der Administrator für diese Quelle eine Ersatzzone ein. Gespeichert wird immer UTC;
   das Gerät zeigt in seiner Zeitzone. Damit stimmen Sommer- und Winterzeit ohne Sonderfall (K31-F-43).
 - Gespeichert werden nur Sendungen von Kanälen, die einem eingeschalteten Sender zugeordnet sind, von 3 Stunden
-  zurück bis 48 Stunden voraus [E]. Geschrieben wird in kleinen Transaktionen, je Kanal ausgetauscht.
+  zurück bis 7 Tage voraus (seit dem 21. Dezember 2026, E-M24 in Konzept 32, 14.10; vorher 48 Stunden [E]).
+  Geschrieben wird in kleinen Transaktionen, je Kanal ausgetauscht.
 - Unsaubere Daten: fehlendes Ende ist der nächste Beginn; Überschneidung wird am nächsten Beginn gekappt; Ende vor
   Beginn wird verworfen; bei gleichem Beginn gilt der letzte Eintrag. Lücken bleiben Lücken («keine Angabe»);
   erfunden wird nichts.
@@ -1270,7 +1290,8 @@ Jetzt/Danach für alle Sender liegt als Tabelle im Arbeitsspeicher; sie wird nac
 Sendungsgrenzen erneuert. Senderliste und Wechsel lesen nur diese Tabelle. Der Import läuft als Job in eigenen
 kleinen Transaktionen und berührt keinen Strom (K31-N-07). Programmdaten werden nie beim Wechsel geholt (K31-F-44).
 
-Nicht gebaut: Erinnerungen, Aufnahmeplanung, Suche im Programm, Serienerkennung, Bilder zu Sendungen.
+Nicht gebaut: Erinnerungen, Aufnahmeplanung, Suche im Programm, Serienerkennung, Bilder zu Sendungen. (Nachtrag vom
+19. Dezember 2026: Aufnahmeplanung und das Behalten der Folgenangaben kommen mit Konzept 32, Abschnitte 7.4 bis 7.7.)
 
 ## 14. Benutzer und Berechtigungen
 
@@ -1586,9 +1607,9 @@ dem, was dort stand.
 | Nie freigebbar | Loopback, Link-local samt `169.254.169.254`, unbestimmte Adressen, IPv4 in IPv6 vereinheitlicht; dazu die Netze jeder eigenen Schnittstelle des Server-Containers, beim Start einmal gelesen | 8.4; die eigenen Netze sind das Docker-Netz samt Updater-Begleiter |
 | Adresse im Heimnetz vor der Freigabe | wird nicht abgerufen. Prüfen und Anlegen antworten mit der Art «einzelner Strom» und dem Vorschlag für das Heimnetz. Eine Senderliste auf einem Gerät im Heimnetz lädt der Administrator als Datei hoch | ein Abruf vor der Freigabe wäre genau der Zugriff, den erst die Freigabe erlaubt |
 | Prüfung nach der Freigabe | Nach einer Multicast-Freigabe empfängt der Server den ersten Sender ohne Zuschauer kurz über einen Platz, damit die Verwaltung ein Fehlerbild aus 8.5 nennen kann, seit dem 14. Dezember 2026 auch im Testbetrieb | 8.5; 5.11 aufgehoben |
-| Fehlerbilder | Probleme `companion_missing`, `no_multicast_data`, `multicast_stopped`, `some_groups_silent`; ohne Freigabe `grant_missing`, nach einer neuen Auflösung des Namens `address_changed` | 8.4, 8.5; SlouchCat ändert am Netz nichts |
+| Fehlerbilder | Probleme `companion_missing`, `no_multicast_data`, `multicast_stopped`, `some_groups_silent`; ohne Freigabe `grant_missing`, nach einer neuen Auflösung des Namens `address_changed`. **Geändert mit [Konzept 33](../33-multicast-begleiter-einschalten.md):** Der Hinweis zu `companion_missing` heisst nicht mehr «Zusatzdatei einrichten», sondern «Begleiter einschalten» in der Verwaltung, sonst von Hand | 8.4, 8.5; SlouchCat ändert am Netz nichts |
 | Globale IPv6 des Heimnetzes | Der Begleiter meldet auf Anfrage die globalen IPv6-Präfixe seiner Schnittstellen; der Server zählt sie zum Heimnetz, beim Schutz wie bei «Nur im Heimnetz». Ohne Begleiter bleibt es beim Stand von 20.1 | löst den Punkt aus 20.1 |
-| Update | Der Updater-Begleiter startet wie bisher nur den Dienst `slouchcat` neu (`--no-deps`). Der Multicast-Begleiter läuft im alten Container weiter, bis jemand `docker compose up -d` ausführt | der Updater bleibt unverändert; die Anleitung sagt es |
+| Update | Der Updater-Begleiter startet wie bisher nur den Dienst `slouchcat` neu (`--no-deps`). Der Multicast-Begleiter läuft im alten Container weiter, bis jemand `docker compose up -d` ausführt. **Geändert mit [Konzept 33](../33-multicast-begleiter-einschalten.md), Abschnitt 3.5:** Das Update erstellt einen eingeschalteten Multicast-Begleiter nach dem gesunden Start des Servers neu | damals: der Updater bleibt unverändert; die Anleitung sagt es. Seit Konzept 33 kennt er den Dienst `multicast` (Nachtrag zu ADR 0024) |
 
 **Paket 3: Verwaltung und Zappen**
 
@@ -1645,7 +1666,7 @@ dem, was dort stand.
 | `xmltv.php` im Testbetrieb | Gebaut am 14. Dezember 2026: wie produktiv, auch im Job `live.epg.load` nach Zeitplan. Bis dahin nur auf Knopf | 5.11 aufgehoben (Marcos Entscheid vom 14. Dezember 2026) |
 | Fehlergrund | Ein misslungenes Laden hält seine Klasse (`LiveGuideProblem`: nicht erreichbar, Zeitüberschreitung, Heimnetz ohne Freigabe, Anmeldung, Fehlerantwort, zu gross, unvollständig, keine Programmdaten) und meldet `guide_failed` in der Übersicht. Nur im Speicher: Nach einem Neustart fehlt der Grund bis zum nächsten Laden | gebaut über den Plan hinaus, damit der Reiter «Programmdaten» sagt, was fehlt |
 | «Anderer …» | Operation `searchLiveEpgChannels` sucht in allen Kanälen der Programmquellen (Kennung und Anzeigename, ohne Gross/Klein, Satzzeichen, Leerraum), höchstens 50 Treffer | 13.3 Punkt 3; die Kandidaten der Vorschläge allein reichten nicht |
-| Programmführer | `getLiveGuide` mit `from` (Vorgabe jetzt) und `hours` (1 bis 24, Vorgabe 4); Beschreibung in der Antwort auf 1 000 Zeichen gekürzt, gespeichert bis 64 KiB | 11.5, 13.2 |
+| Programmführer | `getLiveGuide` mit `from` (Vorgabe jetzt; höchstens 168 Stunden voraus seit E-M24, vorher 48) und `hours` (1 bis 24, Vorgabe 4); Beschreibung in der Antwort auf 1 000 Zeichen gekürzt, gespeichert bis 64 KiB; seit Vertrag 1.60.0 `dataUntil` (Beginn der spätesten Sendung der sichtbaren Sender, höchstens jetzt plus 7 Tage) | 11.5, 13.2 |
 | Logos | Job `live.logos.fetch` täglich und nach jedem Abgleich: nur Rasterbilder, Masse vor dem Dekodieren geprüft, über `transcode` neu als WebP in der eigenen Form des Logos (längere Seite 256 px, ohne Auffüllen zum Quadrat; seit Paket 13, Nachtrag «Senderlogos in eigener Form») unter `<cacheDir>/images/live/<Sender>/`, versioniert über `logo_hash`. Ohne Freigaben, ohne Platz, ohne Zugangsdaten. Ist der Zwischenspeicher leer, antwortet der Abruf 404, nie mit einem Aufruf nach aussen. Seit dem 16. Dezember 2026 (Marcos Test mit einer Quelle von rund 25 000 Sendern): Der Job arbeitet in Portionen von 100 Logos und stellt den Rest neu an, damit wartende Jobs dazwischen drankommen; vor jedem Logo prüft er, ob der Sender noch eingeschaltet und gelistet ist und noch diese Logo-Adresse hat, sonst überspringt er ihn; Einschalten eines Senders (einzeln und in der Sammelaktion) stellt den Job an | K31-S-05, 10.3 |
 | Jetzt und Danach in den Clients | Die Clients führen die Senderliste an Sendungsgrenzen nach; die Android-Apps höchstens einmal je 60 s mit einer Streuung von 0 bis 20 s, nie während eines Wechsels | 11.1 |
 
@@ -2470,7 +2491,7 @@ Entscheid B am 14. Dezember 2026 aufgehoben: wie produktiv (5.11).
 - Vorgaben, alle einstellbar und ohne Messung gewählt: Ring 8 s, Startpuffer 300 ms, Nachlauf 60 s, Zapp-Ruhe
   0,4 s (nur knappe Zugänge), Sperrzeit 0 (gelernt), 8 warme Sender ohne Zuschauer, 4 Wandlungen.
 
-Ideen ausserhalb dieses Konzepts, nur genannt: Aufnahmen, Untertitel und Teletext, «Übernehmen» eines belegten
+Ideen ausserhalb dieses Konzepts, nur genannt: Aufnahmen (seit 19. Dezember 2026 Konzept 32), Untertitel und Teletext, «Übernehmen» eines belegten
 Platzes, Bild-in-Bild, eine sparsamere Fassung für unterwegs (kleinere Bitrate), lange Pause im Browser (seit
 Paket 11 über den Server gebaut), Abschottung aller ffmpeg-Aufrufe.
 

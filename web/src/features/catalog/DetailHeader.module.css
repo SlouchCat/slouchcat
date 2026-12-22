@@ -64,6 +64,16 @@
     top: calc(var(--sc-size-header-height) + var(--sc-space-4));
     right: var(--page-gutter);
   }
+
+  /* A stand-in cover that stays (fallbackOnNarrow): above the title, as wide as a card. */
+  .poster.posterNarrow {
+    display: block;
+    max-inline-size: 22rem;
+  }
+
+  .poster.posterNarrow > :not(.posterTool) {
+    display: block;
+  }
 }
 
 /* Ambient glow in the title's accent behind the cover (the card's focus glow, at rest). */
@@ -142,11 +152,13 @@
 }
 
 .title {
+  overflow-wrap: anywhere;
   font-size: clamp(var(--sc-font-size-2xl), 4.5vw, var(--sc-font-size-display));
   font-weight: var(--sc-font-weight-bold);
   line-height: var(--sc-font-line-height-tight);
   letter-spacing: var(--sc-font-letter-spacing-display);
   text-wrap: balance;
+  hyphens: manual;
 }
 
 .line {

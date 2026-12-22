@@ -82,14 +82,14 @@ export function playbackEngine(info: PlaybackInfo, platform: MediaPlatform): Pla
 }
 
 /** Retries of the start request while the server answers 503 `transcode_busy`. */
-const BUSY_RETRIES = 3;
+export const BUSY_RETRIES = 3;
 /** Wait between those retries when the answer carries no `Retry-After`. */
-const BUSY_RETRY_FALLBACK_MS = 1000;
+export const BUSY_RETRY_FALLBACK_MS = 1000;
 
 /** How long a switch waits for the old session to end before it starts the next one. */
 const STOP_WAIT_MS = 2000;
 
-const isTranscodeBusy = (error: unknown) =>
+export const isTranscodeBusy = (error: unknown) =>
   isApiError(error, 503) && error.code === 'transcode_busy';
 
 /**
@@ -229,6 +229,19 @@ let autoNextTarget: string | null = null;
  */
 let nextTitleCarry: { itemId: string; carry: PlayerCarry } | null = null;
 
+/**
+ * A navigation to another page (a person, another episode, back) keeps the player on screen until
+ * the next page has loaded; meanwhile its keys belong to that page (usePlayerKeys). Also the
+ * player of a TV recording (concept 32, 14.5).
+ */
+export function usePlayerLeaving(): () => boolean {
+  const router = useRouter();
+  return useCallback(() => {
+    const { status, location, resolvedLocation } = router.state;
+    return status === 'pending' && location.pathname !== resolvedLocation?.pathname;
+  }, [router]);
+}
+
 /** Counts the players opened, so each one starts its own session (see the playback query). */
 let playerMounts = 0;
 
@@ -302,13 +315,7 @@ function PlayerView({
   // Start of the measurement "navigation → first frame playing" (data-start-ms).
   const [openedAt] = useState(() => performance.now());
   const goBack = useGoBack(paths.item(itemId));
-  // A navigation to another page (a person, another episode, back) keeps this player on screen
-  // until the next page has loaded; meanwhile its keys belong to that page (usePlayerKeys).
-  const router = useRouter();
-  const leaving = useCallback(() => {
-    const { status, location, resolvedLocation } = router.state;
-    return status === 'pending' && location.pathname !== resolvedLocation?.pathname;
-  }, [router]);
+  const leaving = usePlayerLeaving();
 
   const tracks: Omit<TrackChoice, 'file'> =
     trackChoice.file === (file ?? null)
@@ -550,7 +557,7 @@ function PlayerView({
  * Why the server did not start the playback. The limits (K-5 watch time, W-8 streams) carry
  * their numbers in the problem's extensions; the client only shows them.
  */
-function StartError({ error }: { error: Error }) {
+export function StartError({ error }: { error: Error }) {
   const { t } = useTranslation();
   if (isApiError(error, 403) && error.code === 'watch_limit_reached') {
     const limit = problemExtension(error, 'limitMinutes');
@@ -587,7 +594,7 @@ function StartError({ error }: { error: Error }) {
   );
 }
 
-function PlayerMessage({
+export function PlayerMessage({
   children,
   onBack,
   errorCode,

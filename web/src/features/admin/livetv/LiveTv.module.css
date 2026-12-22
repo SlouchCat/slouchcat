@@ -45,6 +45,27 @@
   gap: var(--sc-space-4);
 }
 
+/* What stands below the switch of the companion. */
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+/* Steps in their order; the number stands beside the first line of each. */
+.numbered {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  margin: 0;
+  padding-inline-start: var(--sc-space-5);
+  font-size: var(--sc-font-size-sm);
+}
+
+.numbered > li {
+  padding-inline-start: var(--sc-space-1);
+}
+
 .dialogActions {
   display: flex;
   justify-content: flex-end;
@@ -228,4 +249,114 @@
   color: var(--sc-color-text-secondary);
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+/* «Aufnahmen» (concept 32, 14.7): the way to the statistics at the start of the tab. */
+.recordingsHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sc-space-3);
+}
+
+/* The recording folder: its path (shown, never typed; rule 4) and the button of the picker. */
+.folderLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-3);
+  min-width: 0;
+}
+
+.folderPath {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--sc-color-text-primary);
+  font-family: var(--sc-font-family-mono);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* The six checks of the folder, each with its result in words beside a mark. */
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-2);
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.checkIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--sc-color-text-secondary);
+}
+
+.check[data-result='passed'] .checkIcon {
+  color: var(--sc-color-state-success);
+}
+
+.check[data-result='failed'] .checkIcon {
+  color: var(--sc-color-state-danger);
+}
+
+/* What the recordings use, as the figure of «Physischer Speicher». */
+.bigFigure {
+  margin: 0;
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-2xl);
+  font-weight: var(--sc-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The state word of a recording and its reason below it; the word is never cut. */
+.stateCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sc-space-1);
+}
+
+.situation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+/* The quota table fits its frame at every width (check of W-1): no least width of a fixed table,
+   and on a phone, where the table sizes its columns from their content, narrower cell padding,
+   headers that wrap and fields that give way. */
+.quotaTable {
+  --sc-table-fixed-min-width: 0;
+}
+
+.quotaEmail {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width < 768px) {
+  .quotaTable th,
+  .quotaTable td {
+    padding-inline: var(--sc-space-2);
+  }
+
+  .quotaTable th {
+    white-space: normal;
+  }
+
+  .quotaTable input {
+    width: 100%;
+    min-width: 0;
+  }
 }

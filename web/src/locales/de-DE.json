@@ -987,6 +987,15 @@
         "steps": "Der Entwurf ließ sich nicht anwenden: Ein Schritt ist ungültig, oder es sind zu viele. Verwirf ihn und versuch es noch einmal.",
         "numberFrom": "„Nummern ab“ muss eine ganze Zahl von 1 bis 99999 sein.",
         "numbers_exceed_max": "Die letzte Nummer wäre größer als 99999. Wähle eine kleinere erste Nummer."
+      },
+      "recordings": {
+        "unavailableNotice": "Der Aufnahmeordner ist nicht erreichbar. Geplante Aufnahmen warten; laufende enden mit dem Grund „Aufnahmeordner“. Vorhandene bleiben, soweit lesbar, abspielbar.",
+        "quotasHelp": "Leer heißt Vorgabe ({{gb}} GB). „Speichern“ speichert nur geänderte Zeilen; Fehler stehen an der Zeile."
+      },
+      "companion": {
+        "failed": {
+          "more": "Mehr dazu steht unter „Einstellungen“ auf der Karte „Multicast-Begleiter“."
+        }
       }
     }
   },
@@ -1071,6 +1080,11 @@
   "errors": {
     "code": {
       "provision_disabled": "„Neue Konten in Seerr eröffnen“ ist ausgeschaltet. Schalte es unter Wünsche › Einstellungen ein."
+    },
+    "companion": {
+      "outside_deploy_dir": "Eine Compose-Datei oder .env von Slouchcat liegt außerhalb von SLOUCHCAT_DEPLOY_DIR.",
+      "container_name_taken": "Ein anderer Container heißt schon slouchcat-multicast. Entferne ihn oder benenne ihn um. Danach kannst du den Begleiter hier schalten.",
+      "deploy_files": "compose.multicast.yaml oder der Ordner multicast ließ sich nicht bereitstellen."
     }
   },
   "titles": {
@@ -1117,10 +1131,48 @@
     },
     "search": {
       "hitsFor": "{{hits}} für „{{query}}“"
+    },
+    "liveTv": {
+      "recordingsFailed": "Die Aufnahmen ließen sich nicht laden."
     }
   },
   "liveTv": {
     "guideClose": "Programmführer schließen",
-    "favoriteFailed": "Der Stern von „{{name}}“ ließ sich nicht ändern. Versuch es nochmals."
+    "favoriteFailed": "Der Stern von „{{name}}“ ließ sich nicht ändern. Versuch es nochmals.",
+    "recordings": {
+      "empty": {
+        "library": {
+          "body": "Aufnahmen programmierst du im Programmführer oder mit dem Knopf „Aufnehmen“ in der Senderliste."
+        },
+        "rules": {
+          "body": "Eine Serienregel entsteht im Programmführer mit „Serie aufnehmen“."
+        }
+      },
+      "area": {
+        "failed": "„{{section}}“ ließ sich nicht laden."
+      },
+      "reason": {
+        "write_error": "Die Datei ließ sich nicht schreiben."
+      },
+      "done": {
+        "started": "„{{title}}“ wird aufgenommen.",
+        "planned": "„{{title}}“ ist programmiert.",
+        "rule": "Serienregel angelegt: „{{title}}“ wird aufgenommen."
+      },
+      "stop": {
+        "body": "„{{title}}“: Was bisher aufgezeichnet ist, bleibt als „Abgebrochen“ abspielbar.",
+        "cancelBody": "„{{title}}“ wird nicht aufgenommen."
+      },
+      "ruleDelete": {
+        "body": "Die geplanten Folgen von „{{title}}“ fallen weg. Laufende und vorhandene Aufnahmen bleiben."
+      },
+      "delete": {
+        "body": "„{{title}}“ wird für das ganze Konto gelöscht. {{size}} werden frei. Die Statistik bleibt erhalten."
+      },
+      "match": {
+        "none": "Kein Treffer für „{{query}}“. Ohne Zuordnung bleibt die Aufnahme mit den Programmdaten.",
+        "required": "Wähle einen Treffer oder „Programmdaten behalten“."
+      }
+    }
   }
 }

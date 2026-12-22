@@ -24,12 +24,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,8 +40,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
@@ -59,10 +62,10 @@ import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.ItemKind
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.media.CardShape as MediaShape
 import com.slouchcat.core.media.MediaItem
 import com.slouchcat.core.strings.R
 import java.text.NumberFormat
-import com.slouchcat.core.media.CardShape as MediaShape
 
 /*
  * The building blocks the browsing pages of stage 2b share (mockup `card`, `.br-head`, `.br-cb`,
@@ -284,10 +287,19 @@ fun ControlChip(
     }
 }
 
+/** The keys of [IconAction] for tests. */
+internal object IconActionKeys {
+    /** The word shown below the focused button. */
+    const val LABEL = "icon-action-label"
+}
+
 /**
  * `.br-ib`: a round button with only an icon; in focus its [label] shows below it (`.br-ibl`).
- * [pressed]: a state that is on («Gemerkt»), a frame and icon of the accent. [label] is also what a
- * screen reader says; [state] the second part («an», «aus»).
+ * [pressed]: a state that is on («Gemerkt»), a frame and icon of the accent. [said] is what a
+ * screen reader says, [label] unless given (a short word shown, the whole sentence said: K-2 of
+ * the design review of 7c). [labelAlign]: where the word stands below the button; the last button
+ * before a column aligns it to its end, so the word does not reach into the column; [labelWidth]
+ * the room it has beside the texts it must not cover: a longer word breaks into a second line.
  */
 @Composable
 fun IconAction(
@@ -297,6 +309,9 @@ fun IconAction(
     modifier: Modifier = Modifier,
     pressed: Boolean = false,
     enabled: Boolean = true,
+    said: String = label,
+    labelAlign: Alignment.Horizontal = Alignment.CenterHorizontally,
+    labelWidth: Dp? = null,
 ) {
     val c = SlouchcatTheme.colors
     var focused by remember { mutableStateOf(false) }
@@ -309,8 +324,8 @@ fun IconAction(
                 .size(size)
                 .onFocusChanged { focused = it.isFocused }
                 .semantics {
-                    contentDescription = label
-                    if (pressed) stateDescription = label
+                    contentDescription = said
+                    if (pressed) stateDescription = said
                 },
             shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
             colors = ClickableSurfaceDefaults.colors(
@@ -333,12 +348,17 @@ fun IconAction(
             label,
             style = TvType.small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
             color = c.tx,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = if (labelWidth != null) 2 else 1,
+            softWrap = labelWidth != null,
+            textAlign = when (labelAlign) {
+                Alignment.End -> TextAlign.End
+                Alignment.Start -> TextAlign.Start
+                else -> TextAlign.Center
+            },
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .belowWithoutSize(size + TvDimens.s)
-                .clearAndSetSemantics { }
+                .align(BiasAlignment(horizontalBias = labelBias(labelAlign), verticalBias = -1f))
+                .belowWithoutSize(size + TvDimens.s, labelAlign, labelWidth)
+                .clearAndSetSemantics { testTag = IconActionKeys.LABEL }
                 .alpha(if (focused) 1f else 0f),
         )
     }
@@ -348,9 +368,22 @@ fun IconAction(
  * Places the label [gap] below the top of its box, centred, at its own width, and takes no room:
  * a label wider than its round button must not widen the row of buttons.
  */
-private fun Modifier.belowWithoutSize(gap: Dp): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-    layout(0, 0) { placeable.place(-placeable.width / 2, gap.roundToPx()) }
+private fun Modifier.belowWithoutSize(gap: Dp, align: Alignment.Horizontal = Alignment.CenterHorizontally, width: Dp? = null): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = width?.roundToPx() ?: Constraints.Infinity))
+    // Placed from a point of no size: on the button's centre, start or end edge.
+    val x = when (align) {
+        Alignment.End -> -placeable.width
+        Alignment.Start -> 0
+        else -> -placeable.width / 2
+    }
+    layout(0, 0) { placeable.place(x, gap.roundToPx()) }
+}
+
+/** The horizontal bias of [align] for the point the word below a button hangs from. */
+private fun labelBias(align: Alignment.Horizontal): Float = when (align) {
+    Alignment.End -> 1f
+    Alignment.Start -> -1f
+    else -> 0f
 }
 
 /**

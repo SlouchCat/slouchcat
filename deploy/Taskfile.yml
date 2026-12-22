@@ -129,6 +129,7 @@ tasks:
         PODCAST_DIR=/srv/media/Podcast PODCAST_TARGET=/media/Podcast
         docker compose -f compose.yaml -f compose.podcasts.yaml config --quiet
       - docker compose -f compose.yaml -f compose.multicast.yaml config --quiet
+      - RECORDINGS_DIR=/srv/recordings docker compose -f compose.yaml -f compose.recordings.yaml config --quiet
       - >-
         SLOUCHCAT_DEPLOY_DIR="$PWD" docker compose -f compose.yaml -f compose.https-only.yaml
         -f compose.intel.yaml -f compose.updater.yaml --profile https config --quiet

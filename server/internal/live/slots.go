@@ -45,6 +45,9 @@ type slots struct {
 	// learned, if not nil, stores a lock time the login learned (in the sources of the login).
 	learned func(key loginKey, lock time.Duration)
 	storeMu sync.Mutex // one store of a learned lock at a time (store)
+	// freed, if not nil, is told outside the lock that a slot was given back or that the number of
+	// slots of a login changed (concept 32, K32-T-05: the hint «Platz verfügbar»). It must not block.
+	freed func()
 
 	mu     sync.Mutex
 	logins map[loginKey]*loginSlots
@@ -59,6 +62,13 @@ type loginSlots struct {
 	inUse    int
 	lastFree time.Time
 	queue    []chan struct{} // connection setups in the order of arrival; queue[0] runs
+	// freedAt is when a slot was given back last, opened or not (settled).
+	freedAt time.Time
+	// yield, if not nil, ends the attempt of a reception that holds on for a recording and has the
+	// queue now (openHeld): no other setup of the login waits for it. heldRefused is when the
+	// provider last refused such an attempt for its limit: only the next of them waits after it.
+	yield       func()
+	heldRefused time.Time
 }
 
 func newSlots() *slots {
@@ -68,10 +78,17 @@ func newSlots() *slots {
 // configure brings the logins in line with the catalog. A login that is gone stays while slots
 // of it are in use.
 func (s *slots) configure(specs map[loginKey]*loginSpec) {
+	changed := false
+	defer func() { // runs after the unlock below
+		if changed && s.freed != nil {
+			s.freed()
+		}
+	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for k, sp := range specs {
 		l := s.loginLocked(k)
+		changed = changed || l.capacity != sp.capacity || l.pool != sp.pool
 		l.capacity, l.limited, l.lock = sp.capacity, sp.limited, time.Duration(sp.lockMS)*time.Millisecond
 		l.pool = sp.pool
 	}
@@ -144,6 +161,9 @@ func (s *slots) boundUseLocked(k loginKey) int {
 // (a viewer that left while it waited for the lock) leaves the lock where it was, or every retry
 // inside the lock would push it on and the channel would never start.
 func (s *slots) release(k loginKey, opened bool) {
+	if s.freed != nil {
+		defer s.freed() // runs after the unlock below
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l := s.logins[k]
@@ -151,6 +171,7 @@ func (s *slots) release(k loginKey, opened bool) {
 		return
 	}
 	l.inUse--
+	l.freedAt = time.Now()
 	if opened {
 		l.lastFree = time.Now()
 	}
@@ -184,6 +205,9 @@ func (s *slots) setup(ctx context.Context, k loginKey) (func(refusedByLimit bool
 	l.queue = append(l.queue, turn)
 	if len(l.queue) == 1 {
 		close(turn)
+	}
+	if l.yield != nil {
+		l.yield() // the attempt of a held reception gives the queue up (concept 32, openHeld)
 	}
 	s.mu.Unlock()
 
@@ -238,6 +262,11 @@ func (s *slots) setup(ctx context.Context, k loginKey) (func(refusedByLimit bool
 func (s *slots) learn(l *loginSlots) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.learnLocked(l)
+}
+
+// learnLocked is learn under the lock of the slots.
+func (s *slots) learnLocked(l *loginSlots) {
 	switch {
 	case l.lock <= 0:
 		l.lock = lockFirst

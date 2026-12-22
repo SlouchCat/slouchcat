@@ -123,6 +123,13 @@ class LiveTvGuideScreenTest {
 
     private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
 
+    /** A profile without a recording folder (concept 32, E-M9): the TV as before, no area, no record button. */
+    private val noRecordings = com.slouchcat.core.browse.testing.FakeRecordings(
+        storageAnswer = com.slouchcat.core.api.ApiResult.Ok(
+            com.slouchcat.core.browse.testing.recordingStorage(com.slouchcat.core.api.generated.models.LiveRecordingFolderState.LiveRecordingFolderStateUnset),
+        ),
+    )
+
     /** A time as the device shows it: on the clock of Zurich, in the language of the device. */
     private fun time(utc: String) = LiveGuideTimes.time(Instant.parse(utc), zurich, pages.context.resources.configuration.locales[0])
 
@@ -135,9 +142,13 @@ class LiveTvGuideScreenTest {
     private fun openTv() {
         val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
         val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
-        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio()) }, features = features, auth = auth)
+        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio(), recordings = noRecordings) }, features = features, auth = auth)
         pages.waitFor(s(R.string.nav_liveTv))
         pages.openRail(s(R.string.nav_liveTv))
+        idle(FRAME)
+        // The page «Fernsehen» (E-M2, E-M17): OK on its start line opens the live picture.
+        compose.onNode(hasTestTag(LiveTvPageKeys.PAGE)).assertExists()
+        remote.ok()
         idle(FRAME)
         player.picture()
         idle(FRAME)
@@ -356,6 +367,21 @@ class LiveTvGuideLogoTest {
 
     private data class Broken(val id: Long)
 
+    /** A loader whose fetcher fails once [gate] opens. */
+    private fun brokenLogos(gate: CompletableDeferred<Unit>) = ImageLoader.Builder(compose.activity)
+        .components {
+            add(
+                Fetcher.Factory<Broken> { _, _, _ ->
+                    Fetcher {
+                        gate.await()
+                        throw IOException("gone")
+                    }
+                },
+                Broken::class,
+            )
+        }
+        .build()
+
     /** In the frame the logo is [height] high and as wide as its proportion, up to the maximum; elsewhere square (16 December 2026). */
     @Test
     fun theFrameLogoKeepsItsProportion() {
@@ -388,19 +414,7 @@ class LiveTvGuideLogoTest {
     @Test
     fun aLogoThatFailsDisappearsAndNoneDrawsNothing() {
         val gate = CompletableDeferred<Unit>()
-        val loader = ImageLoader.Builder(compose.activity)
-            .components {
-                add(
-                    Fetcher.Factory<Broken> { _, _, _ ->
-                        Fetcher {
-                            gate.await()
-                            throw IOException("gone")
-                        }
-                    },
-                    Broken::class,
-                )
-            }
-            .build()
+        val loader = brokenLogos(gate)
         compose.setContent {
             TvTheme {
                 CompositionLocalProvider(LocalTvImageLoader provides loader) {
@@ -418,6 +432,32 @@ class LiveTvGuideLogoTest {
             compose.onAllNodes(hasTestTag(LiveTvProgrammeKeys.LOGO), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
     }
+
+    /** With a sign of its own (the boxes of the recorded series) a logo that does not load leaves that in its place. */
+    @Test
+    fun aLogoThatFailsLeavesItsSign() {
+        val gate = CompletableDeferred<Unit>()
+        val loader = brokenLogos(gate)
+        fun count(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().size
+        compose.setContent {
+            TvTheme {
+                CompositionLocalProvider(LocalTvImageLoader provides loader) {
+                    LiveLogo(Broken(7), TvDimens.Menu.IconBox, sign = com.slouchcat.core.design.SlouchcatIcon.Tv.vector)
+                }
+            }
+        }
+        // On its way it is the logo's place, without the sign …
+        assertEquals(1, count(LiveTvProgrammeKeys.LOGO))
+        assertEquals(0, count(LiveTvProgrammeKeys.LOGO_SIGN))
+        gate.complete(Unit)
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            count(LiveTvProgrammeKeys.LOGO) == 0
+        }
+        // … and the sign's once it failed.
+        assertEquals(1, count(LiveTvProgrammeKeys.LOGO_SIGN))
+    }
+
     /** N3: a logo seen once comes back on a change of channel with its width at once, also while it loads again. */
     @Test
     fun aLogoSeenOnceComesBackWithItsWidthAtOnce() {

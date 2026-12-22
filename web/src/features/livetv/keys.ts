@@ -1,6 +1,7 @@
 // The keys of the full screen in the browser (concept 31, 11.5): the arrows as on the TV, digits,
 // Enter, Escape, Space (pause and resume), `l` (live, 12.1), `g` (the programme guide), `m`
-// (mute) and `f` (full screen), the last two as in the library player.
+// (mute) and `f` (full screen), the last two as in the library player, and `r` (record, concept
+// 32, 14.5).
 
 export type LiveTvKeyAction =
   /** Up, Down, Channel +/−: the next or the previous channel in the group. */
@@ -24,7 +25,9 @@ export type LiveTvKeyAction =
   /** `m`: sound off or on, as in the library player. */
   | { kind: 'mute' }
   /** `f`: full screen on or off, as in the library player. */
-  | { kind: 'fullscreen' };
+  | { kind: 'fullscreen' }
+  /** `r`, the remote's Record key: record the programme now (with a recording folder). */
+  | { kind: 'record' };
 
 type KeyInput = Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey'>;
 
@@ -50,6 +53,8 @@ const named: Record<string, LiveTvKeyAction> = {
   Guide: { kind: 'guide' },
   m: { kind: 'mute' },
   f: { kind: 'fullscreen' },
+  r: { kind: 'record' },
+  MediaRecord: { kind: 'record' },
 };
 
 /** The action of a key, or null for one the page leaves to the browser (and every shortcut). */

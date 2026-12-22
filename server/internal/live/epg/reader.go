@@ -52,14 +52,26 @@ const (
 	maxName = 256
 	// maxNames is the most display names kept per channel.
 	maxNames = 16
-	// Window: programmes from 3 hours back to 48 hours ahead are kept (section 13.2).
-	windowBack  = 3 * time.Hour
-	windowAhead = 48 * time.Hour
+	// Episode data of a programme (concept 32 section 7.7, K32-T-33): maxCategory bounds a category in
+	// characters, maxCategories how many are kept; maxProgID bounds a dd_progid; maxEpisodeNum is the
+	// longest episode-num read at all; maxSeason and maxEpisode bound the numbers (one-based).
+	maxCategory   = 128
+	maxCategories = 16
+	maxProgID     = 128
+	maxEpisodeNum = 64
+	maxSeason     = 9999
+	maxEpisode    = 99999
+	// Window: programmes from 3 hours back to WindowAhead are kept (section 13.2).
+	windowBack = 3 * time.Hour
 	// upcoming is the span of rule 1 of section 13.3: a programme in the next 24 hours.
 	upcoming = 24 * time.Hour
 	// tvEnd is the end tag the file must end with.
 	tvEnd = "</tv>"
 )
+
+// WindowAhead is how far ahead programmes are kept: 7 days (decision E-M24 of 21 December 2026,
+// before 48 hours). The programme guide takes the same reach (live.guideMaxAhead).
+const WindowAhead = 7 * 24 * time.Hour
 
 // Errors of the reader. None carries text of the file.
 var (
@@ -148,7 +160,7 @@ func (f *File) open(ctx context.Context) (io.ReadCloser, bool, error) {
 
 // Options of a read.
 type Options struct {
-	// Now places the window (3 hours back to 48 hours ahead) and the current programme.
+	// Now places the window (3 hours back to WindowAhead) and the current programme.
 	Now time.Time
 	// Zone is the substitute zone of times without a zone; nil is UTC (the DTD).
 	Zone *time.Location
@@ -180,6 +192,14 @@ type Channel struct {
 type Programme struct {
 	Start, Stop                  time.Time
 	Title, Subtitle, Description string
+	// Episode data (concept 32 section 7.7, K32-T-33); each is empty (0, "", nil) when the file has
+	// none that reads safely. Season and Episode are one-based, from episode-num xmltv_ns or, without
+	// it, onscreen. SeriesID and EpisodeID come from episode-num dd_progid. Categories are in the order
+	// of the file, Year comes from date. Ratings and pictures of the file are not kept (9.3, 10.4).
+	Season, Episode     int
+	EpisodeID, SeriesID string
+	Categories          []string
+	Year                int
 }
 
 // raw is a programme as read: Stop zero when the file names none.
@@ -215,7 +235,7 @@ func (f *File) Read(ctx context.Context, opts Options) (*Guide, error) {
 		loc = time.UTC
 	}
 	now := opts.Now.UTC()
-	from, to := now.Add(-windowBack), now.Add(windowAhead)
+	from, to := now.Add(-windowBack), now.Add(WindowAhead)
 	g := &Guide{}
 	index := map[string]int{}
 	progs := map[string][]raw{}
@@ -269,9 +289,12 @@ func (f *File) Read(ctx context.Context, opts Options) (*Guide, error) {
 			}
 		case "programme":
 			var p struct {
-				Titles    []string `xml:"title"`
-				Subtitles []string `xml:"sub-title"`
-				Descs     []string `xml:"desc"`
+				Titles     []string     `xml:"title"`
+				Subtitles  []string     `xml:"sub-title"`
+				Descs      []string     `xml:"desc"`
+				Episodes   []episodeNum `xml:"episode-num"`
+				Categories []string     `xml:"category"`
+				Dates      []string     `xml:"date"`
 			}
 			if err := d.DecodeElement(&p, &se); err != nil {
 				return nil, readErr(ctx, err)
@@ -304,6 +327,12 @@ func (f *File) Read(ctx context.Context, opts Options) (*Guide, error) {
 			// up to a day before.
 			if start.Before(to) && (stop.After(from) || (stop.IsZero() && start.After(from.Add(-upcoming)))) &&
 				len(progs[id]) < 2*f.limits.Programmes {
+				// The episode data only of a programme that is kept: the mapping run (Want nil) and
+				// the programmes dropped above never pay for it.
+				r.Season, r.Episode = episodeNumbers(p.Episodes)
+				r.SeriesID, r.EpisodeID = progID(p.Episodes)
+				r.Categories = categories(p.Categories)
+				r.Year = year(p.Dates)
 				progs[id] = append(progs[id], r)
 			}
 		}

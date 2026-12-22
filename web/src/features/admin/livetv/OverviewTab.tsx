@@ -17,6 +17,9 @@ import {
   type StatusMessage,
 } from '@/ui/aria';
 import { CleanupNotices } from './CleanupNotices';
+import { useCompanion } from './companionContext';
+import { CompanionTodo } from './CompanionHint';
+import { CompanionRefusalNotice } from './companionParts';
 import styles from './LiveTv.module.css';
 import {
   LIVE_STATUS_POLL_MS,
@@ -65,6 +68,7 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
   const locale = intlLocale(i18n.language);
   const count = new Intl.NumberFormat(locale);
   const queryClient = useQueryClient();
+  const { refusal } = useCompanion();
   const [ending, setEnding] = useState<LiveViewer | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Ends the waits for a closed dialog with the tab, so no timer outlives it.
@@ -212,7 +216,16 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
       key: 'reason',
       width: '40%',
       header: t('admin.tv.overview.columns.reason'),
-      cell: (channel) => t(`admin.tv.overview.reasons.${channel.reason}`),
+      // A channel received for a recording carries the mark of the recordings (Ergänzung,
+      // `#web/verwaltung-uebersicht`): no title, no account (13.2).
+      cell: (channel) =>
+        channel.reason === 'recording' ? (
+          <Chip tone="danger" icon="record">
+            {t('admin.tv.overview.reasons.recording')}
+          </Chip>
+        ) : (
+          t(`admin.tv.overview.reasons.${channel.reason}`)
+        ),
     },
   ];
 
@@ -254,7 +267,12 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
     {
       key: 'todo',
       header: t('admin.tv.overview.columns.todo'),
-      cell: (problem) => problemHint(t, i18n, problem) ?? '–',
+      cell: (problem) =>
+        problem.kind === 'companion_missing' ? (
+          <CompanionTodo sourceId={problem.sourceId} />
+        ) : (
+          (problemHint(t, i18n, problem) ?? '–')
+        ),
     },
   ];
 
@@ -286,6 +304,7 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
         ]}
       />
       {end.error && <Notice tone="danger">{problemMessage(t, end.error)}</Notice>}
+      {refusal?.place.at === 'overview' && <CompanionRefusalNotice refusal={refusal} />}
       {openGrants > 0 && (
         <Notice
           tone="warning"

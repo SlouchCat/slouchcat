@@ -625,12 +625,32 @@ func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	var verr *model.ValidationError
+	var folder *model.RecordingFolderError
 	switch {
 	// First: a refusal of sandbox mode may wrap a Seerr or wish error and must never read as one.
 	case errors.Is(err, model.ErrSandbox):
 		p.write(w, r, http.StatusConflict, "sandbox", "The server runs in sandbox mode: this action is switched off.")
 	case errors.Is(err, model.ErrNotFound):
 		p.write(w, r, http.StatusNotFound, "not_found", "")
+	case errors.As(err, &folder):
+		p.writeRecordingFolder(w, r, folder)
+	// The recordings of the viewers (concept 32 section 13.1).
+	case errors.Is(err, model.ErrRecordingNotYours):
+		p.write(w, r, http.StatusForbidden, "recording_not_yours", "Only the profile that ordered the recording and the primary profile may change it.")
+	case errors.Is(err, model.ErrProgrammeChanged):
+		p.write(w, r, http.StatusConflict, "programme_changed", "No future programme of the channel starts at this time; load the guide again.")
+	case errors.Is(err, model.ErrRecordingQuota):
+		p.write(w, r, http.StatusConflict, "recording_quota_reached", "The account has reached its recording quota.")
+	case errors.Is(err, model.ErrRecordingStorage):
+		p.write(w, r, http.StatusConflict, "recording_storage_unavailable", "The recording folder is not set or cannot take a recording now.")
+	case errors.Is(err, model.ErrRecordingNotPlayable):
+		p.write(w, r, http.StatusConflict, "recording_not_playable", "The recording has no playable data yet, or its file cannot be read here.")
+	case errors.Is(err, model.ErrProgressRequired):
+		p.write(w, r, http.StatusConflict, "progress_required", "Report the progress of the playback first.")
+	case errors.Is(err, model.ErrRecordingActive):
+		p.write(w, r, http.StatusConflict, "recording_active", "A recording is planned or runs: this does not change now.")
+	case errors.Is(err, model.ErrProgrammeTooLong):
+		p.write(w, r, http.StatusUnprocessableEntity, "programme_too_long", "A recording is at most 12 hours long.")
 	case errors.Is(err, model.ErrWebhookToken):
 		p.write(w, r, http.StatusUnauthorized, "invalid_webhook_token", "No integration uses this address.")
 	case errors.Is(err, model.ErrWebhookPathOutside):
@@ -863,9 +883,13 @@ func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
 		p.write(w, r, http.StatusConflict, "update_running", "An update is already being installed.")
 	case errors.Is(err, model.ErrUpdaterUnavailable):
 		p.write(w, r, http.StatusServiceUnavailable, "updater_unavailable", "The updater companion is not set up, does not answer or refused the server's token.")
+	case errors.Is(err, model.ErrUpdaterOutdated):
+		p.write(w, r, http.StatusServiceUnavailable, "updater_outdated", "The updater companion is from an older release and cannot switch the multicast companion.")
+	case errors.Is(err, model.ErrCompanionSwitching):
+		p.write(w, r, http.StatusConflict, "companion_switching", "The multicast companion is being switched on or off, or was less than a minute ago.")
 	case errors.Is(err, model.ErrUpdateRefused):
 		var refused *model.UpdateRefusedError
-		code, detail := "update_refused", "The updater refused the install."
+		code, detail := "update_refused", "The updater refused the order."
 		if errors.As(err, &refused) {
 			code = refused.Code
 			if refused.Message != "" {

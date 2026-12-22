@@ -319,7 +319,20 @@ func TestMulticastState(t *testing.T) {
 		t.Fatalf("running: %+v %v", m, err)
 	}
 	fc.err = companion.ErrMissing
-	if m, err := e.s.Multicast(t.Context()); err != nil || m.Running {
-		t.Fatalf("not answering: %+v %v", m, err)
+	var logs strings.Builder
+	e.s.log = slog.New(slog.NewTextHandler(&logs, nil))
+	for range 3 { // the page asks again and again: one line per change
+		if m, err := e.s.Multicast(t.Context()); err != nil || m.Running {
+			t.Fatalf("not answering: %+v %v", m, err)
+		}
+	}
+	fc.err = nil
+	for range 2 {
+		if m, err := e.s.Multicast(t.Context()); err != nil || !m.Running {
+			t.Fatalf("answering again: %+v %v", m, err)
+		}
+	}
+	if got := logs.String(); strings.Count(got, "companion not answering") != 1 || strings.Count(got, "companion answers again") != 1 {
+		t.Fatalf("want one line per change, log:\n%s", got)
 	}
 }

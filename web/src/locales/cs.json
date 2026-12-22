@@ -847,7 +847,8 @@
     "wishesLabel_few": "{{name}}, {{count}} otevřená přání",
     "wishesLabel_many": "{{name}}, {{count}} otevřeného přání",
     "wishesLabel_other": "{{name}}, {{count}} otevřených přání",
-    "liveTv": "TV"
+    "liveTv": "TV",
+    "liveTvRecordings": "Nahrávky"
   },
   "system": {
     "server": {
@@ -1066,7 +1067,39 @@
       "account_expired": "Přístup u poskytovatele vypršel.",
       "not_syncable": "Tento zdroj nelze synchronizovat.",
       "number_taken": "Toto číslo už má jiný kanál.",
-      "keep_warm_exceeds_slots": "Tolik kanálů nelze držet v pohotovosti: místa příjmu nestačí."
+      "keep_warm_exceeds_slots": "Tolik kanálů nelze držet v pohotovosti: místa příjmu nestačí.",
+      "recording_quota_reached": "Kvóta nahrávek účtu je vyčerpána. Nahrávat se začne znovu, až bude místo.",
+      "recording_storage_unavailable": "Složka nahrávek teď není dostupná. Nahrávat nelze.",
+      "recording_active": "Nahrávání ještě běží. Před smazáním ho ukončete.",
+      "recording_not_playable": "Tuto nahrávku nelze přehrát.",
+      "programme_changed": "Tento pořad už v programových datech není.",
+      "recording_not_yours": "Měnit ji smí jen profil, který nahrávku vytvořil, a hlavní profil.",
+      "programme_too_long": "Nahrávka trvá nejvýše 12 hodin.",
+      "recording_folder_invalid": "Tuto složku nelze použít jako složku nahrávek.",
+      "companion_switching": "Pomocný modul Multicast se právě přepíná nebo byl právě přepnut. Za chvíli to půjde znovu.",
+      "updater_unavailable": "Updater neodpovídá.",
+      "updater_outdated": "Updater je zastaralý a tento příkaz ještě nezná."
+    },
+    "companion": {
+      "already_on": "Pomocný modul Multicast je už zapnutý.",
+      "already_off": "Pomocný modul Multicast je už vypnutý.",
+      "busy": "Updater má ještě práci. Asi za minutu zde můžete pomocný modul znovu přepnout.",
+      "no_compose_labels": "Slouchcat nebyl spuštěn přes Docker Compose, proto updater nemůže pomocný modul Multicast přepnout. Jak ho nastavit, popisuje návod.",
+      "outside_deploy_dir": "Soubor Compose nebo .env aplikace Slouchcat leží mimo SLOUCHCAT_DEPLOY_DIR.",
+      "compose_file_not_in_env": "V .env chybí řádek COMPOSE_FILE. Bez něj by příští docker compose up pomocný modul Multicast zase zrušil.",
+      "compose_file_unsupported": "Řádek COMPOSE_FILE v .env není jednoduchý seznam názvů souborů oddělených dvojtečkou, proto ho updater nemění.",
+      "compose_file_mismatch": "Řádek COMPOSE_FILE v .env uvádí jiné soubory, než s jakými Slouchcat právě běží. Zapište tam přesně běžící soubory. Pak zde můžete pomocný modul přepnout.",
+      "env_drift": "S tím, co je v .env a v souborech Compose, by restart spustil jinou verzi aplikace Slouchcat. Zapište do .env u SLOUCHCAT_VERSION běžící verzi. Pak zde můžete pomocný modul přepnout.",
+      "container_name_taken": "Jiný kontejner se už jmenuje slouchcat-multicast. Odstraňte ho nebo přejmenujte. Pak zde můžete pomocný modul přepnout.",
+      "deploy_files": "Soubor compose.multicast.yaml nebo složku multicast se nepodařilo připravit.",
+      "companion_refused": "Updater odmítl a uvedl důvod, který Slouchcat neumí přečíst.",
+      "probe_failed": "Docker Compose změněné soubory Compose nepřijímá.",
+      "companion_not_running": "Pomocný modul Multicast se hned zase zastavil. Často je špatně rozhraní v SLOUCHCAT_MULTICAST_INTERFACES.",
+      "command_failed": "Příkaz Docker selhal.",
+      "unhealthy": "Slouchcat se po restartu nedostal do zdravého stavu.",
+      "rollback_failed": "Selhal i návrat zpět. Zkontrolujte na hostiteli pomocí docker compose ps, co běží.",
+      "interrupted": "Updater byl uprostřed příkazu přerušen.",
+      "other": "Updater neuvedl důvod."
     },
     "field": {
       "required": "Povinné.",
@@ -1099,7 +1132,9 @@
       "not_own": "To může změnit jen vlastní stanice.",
       "not_matched": "Tato audiokniha není přiřazena ke zdroji.",
       "not_found": "Zdroj takovou položku nemá.",
-      "seerr_url_invalid": "Zadejte adresu s http:// nebo https://, bez uživatele, hesla, dotazu a fragmentu."
+      "seerr_url_invalid": "Zadejte adresu s http:// nebo https://, bez uživatele, hesla, dotazu a fragmentu.",
+      "planned_limit_reached": "Účet už má 500 naplánovaných nahrávek. Další nelze přidat.",
+      "rule_limit_reached": "Účet už má 100 pravidel seriálů. Další nelze přidat."
     }
   },
   "setup": {
@@ -1360,7 +1395,8 @@
       "inLibrary": "Patří do knihovny {{name}}",
       "folder": "Složka",
       "goTo": "Přejít",
-      "notUnderRoot": "Tato cesta neleží pod žádnou procházenou složkou, proto seznam zůstává, kde je. Tlačítko „OK“ ji přesto předá dál, o jejím přijetí rozhodne server při odeslání formuláře. {{name}} určuje, které složky lze procházet."
+      "notUnderRoot": "Tato cesta neleží pod žádnou procházenou složkou, proto seznam zůstává, kde je. Tlačítko „OK“ ji přesto předá dál, o jejím přijetí rozhodne server při odeslání formuláře. {{name}} určuje, které složky lze procházet.",
+      "notUnderSource": "Tato cesta neleží pod žádnou sdílenou složkou. Vyberte složku pod některým z kořenů: {{name}}."
     },
     "provider": {
       "tmdb": "TMDB",
@@ -1796,7 +1832,9 @@
     "seconds": "{{seconds}} s",
     "or": " nebo ",
     "listSeparator": ", ",
-    "bookLength": "{{hours}} h {{minutes}} min"
+    "bookLength": "{{hours}} h {{minutes}} min",
+    "sentences": "{{first}} {{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "Přehrávač videa",
@@ -2056,6 +2094,7 @@
       "exitPictureInPicture": "Ukončit obraz v obraze",
       "help": "Klávesové zkratky",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / {{recorded}} nahráno · {{planned}} naplánováno",
       "timeRemaining": "−{{remaining}} · konec v {{end}}",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -5624,7 +5663,13 @@
         "title": "Odebrat účet {{email}}?",
         "body": "Účet, jeho profily a průběh sledování budou smazány. Běžící relace a přehrávání okamžitě skončí. Stažené položky na zařízeních účtu zmizí při příštím připojení k serveru. Zařízení, které se už nikdy nepřipojí, je si ponechá.",
         "confirm": "Odebrat účet",
-        "done": "Účet {{email}} odebrán."
+        "done": "Účet {{email}} odebrán.",
+        "recordings_one": "Zároveň se ve složce nahrávek smaže {{count}} nahrávka účtu o velikosti {{size}}. Běžící nahrávání okamžitě skončí.",
+        "recordings_few": "Zároveň se ve složce nahrávek smažou {{count}} nahrávky účtu o velikosti {{size}}. Běžící nahrávání okamžitě skončí.",
+        "recordings_many": "Zároveň se ve složce nahrávek smaže {{count}} nahrávky účtu o velikosti {{size}}. Běžící nahrávání okamžitě skončí.",
+        "recordings_other": "Zároveň se ve složce nahrávek smaže {{count}} nahrávek účtu o velikosti {{size}}. Běžící nahrávání okamžitě skončí.",
+        "recordingsNone": "Účet nemá žádné nahrávky.",
+        "recordingsUnread": "Smažou se i nahrávky účtu ve složce nahrávek."
       },
       "invitations": {
         "intro": "Odkaz funguje jednou a sedm dní. Kdo ho otevře, vytvoří si vlastní účet.",
@@ -5944,6 +5989,95 @@
         "grid": "Týden a hodina",
         "gridChart": "Doba sledování podle dne v týdnu a hodiny",
         "peak": "Špička: {{day}}, {{hour}}"
+      },
+      "tabs": {
+        "label": "Oblasti statistik",
+        "overview": "Přehled",
+        "recordings": "Nahrávky"
+      },
+      "recordings": {
+        "storageLink": "Úložiště nahrávek",
+        "unset": "Bez složky nahrávek žádné nahrávky nejsou. Složku nastavíte v: Správa › TV › Nahrávky.",
+        "none": "O nahrávkách nejsou žádná čísla.",
+        "usage": "Využití v období",
+        "tiles": {
+          "total": "Nahrávky",
+          "totalNote": "Dokončené, neúplné a neúspěšné",
+          "activeAccounts": "Aktivní účty",
+          "activeAccountsNote": "Nahrávání nebo přehrávání",
+          "recorded": "Doba nahrávání",
+          "recordedNote": "Skutečně nahráno",
+          "played": "Doba přehrávání",
+          "playedNote": "Přehráno, všechny profily",
+          "watchedShare": "Míra zhlédnutí",
+          "watchedShareNote": "Zhlédnuto {{watched}} z {{withData}} nahrávek s daty",
+          "completedShare": "Úspěšnost",
+          "completedShareNote": "Dokončeno {{completed}} z {{total}}"
+        },
+        "history": "Nahrávky v čase",
+        "per": {
+          "day": "{{period}}, po dnech",
+          "week": "{{period}}, po týdnech",
+          "month": "{{period}}, po měsících"
+        },
+        "chart": {
+          "day": "Nahrávky za den, skládané podle výsledku",
+          "week": "Nahrávky za týden, skládané podle výsledku",
+          "month": "Nahrávky za měsíc, skládané podle výsledku"
+        },
+        "unit": {
+          "day": "Den",
+          "week": "Týden",
+          "month": "Měsíc"
+        },
+        "weekLabel": "Týden od {{date}}",
+        "tooltip": "{{label}}: dokončeno: {{completed}}, neúplné: {{incomplete}}, neúspěšné: {{failed}}",
+        "tableFold": "Stejná čísla v tabulce",
+        "tableRows_one": "{{count}} řádek",
+        "tableRows_few": "{{count}} řádky",
+        "tableRows_many": "{{count}} řádku",
+        "tableRows_other": "{{count}} řádků",
+        "outcomes": "Výsledky nahrávání",
+        "outcome": {
+          "completed": "Dokončené",
+          "incomplete": "Neúplné",
+          "failed": "Neúspěšné",
+          "cancelled": "Zrušené (mimo úspěšnost)"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "Aktuální stav",
+        "stockHelp": "Nezávisle na období",
+        "stored": "Uložené nahrávky",
+        "storedNote": "S daty, všechny účty",
+        "bytes": "Využité úložiště",
+        "bytesNote": "{{free}} volných z {{total}}",
+        "bytesNoteFree": "{{free}} volných",
+        "bytesNoteUnknown": "Volné místo není známo",
+        "rules": "Pravidla seriálů",
+        "rulesNote": "Všechny účty",
+        "running": "Běžící nahrávání",
+        "runningNote": "Teď, všechny účty",
+        "accounts": "Využití úložiště podle účtů",
+        "columns": {
+          "account": "Účet",
+          "used": "Obsazeno / kvóta",
+          "share": "Využití",
+          "channel": "Kanál",
+          "recordings": "Nahrávky"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "Využití: {{email}}",
+        "accountsEmpty": "Zatím žádné účty nejsou.",
+        "channels": "Nejčastěji nahrávané kanály",
+        "channelsMeta": "Až deset, {{period}}",
+        "channelsEmpty": "V tomto období neskončila žádná nahrávka s daty.",
+        "note": "Historie zůstává i po smazání nahrávky. Doba nahrávání není doba sledování.",
+        "noneEnded": "V tomto období neskončila žádná nahrávka.",
+        "tableHead": {
+          "completed": "Dokon­čené",
+          "incomplete": "Neúpl­né",
+          "failed": "Neúspěš­né"
+        }
       }
     },
     "announcements": {
@@ -6559,6 +6693,16 @@
           "name": "Stažení log kanálů",
           "description": "Stáhne loga televizních kanálů, která ještě žádné nemají, a uloží je do mezipaměti.",
           "trigger": "denně a po každé synchronizaci zdrojů TV"
+        },
+        "recording_maintain": {
+          "name": "Údržba nahrávek",
+          "description": "Zpracuje seznam nahrávek ke smazání, zkontroluje složku nahrávek, porovná ji s databází a odstraní staré záznamy historie. Sám nikdy žádnou nahrávku nesmaže.",
+          "trigger": "denně a krátce po spuštění"
+        },
+        "recording_match": {
+          "name": "Párování nahrávek",
+          "description": "Vyhledá k nahrávkám název, popis, obrázky a věkové hodnocení ve službách metadat a převezme jen jednoznačné shody. Ruční přiřazení zůstává. Do knihovny nic nezapisuje.",
+          "trigger": "při objednání, na konci nahrávky bez shody a denně po sedm dní poté"
         }
       },
       "tabs": {
@@ -7613,7 +7757,8 @@
         "settings": "Nastavení",
         "guide": "Programová data",
         "overview": "Přehled",
-        "groups": "Skupiny"
+        "groups": "Skupiny",
+        "recordings": "Nahrávky"
       },
       "kinds": {
         "stream": "Stream",
@@ -7908,8 +8053,6 @@
           "multicast": "Povolení dovoluje jen vstoupit přesně do těchto skupin s tímto portem na tomto rozhraní. Příjem skupiny nepůsobí na žádné zařízení v domácí síti.",
           "local": "Povolení dovoluje jen stahování přesně z těchto adres s portem a cestou, pro kanály tohoto zdroje. Jiné cesty a porty týchž zařízení zůstávají blokované."
         },
-        "companionMissingTitle": "Chybí pomocný modul",
-        "companionMissing": "Bez pomocného modulu Multicast nepřijde nic, ani s povolením: nastavte doplňkový soubor compose.multicast.yaml.",
         "interface": "Rozhraní",
         "interfaceDefault": "{{name}} (výchozí trasa)",
         "grant": "Povolit",
@@ -7968,11 +8111,133 @@
         "revoked": "Povolení {{target}} bylo odvoláno.",
         "lifted": "Zamítnutí {{target}} bylo zrušeno; cíl je opět v návrhu."
       },
+      "companion": {
+        "title": "Pomocný modul Multicast",
+        "help": "Jen pro kanály, které poskytovatel posílá do domácí sítě přes Multicast. Jejich adresy začínají udp:// nebo rtp://. Pro žádný jiný kanál pomocný modul nepotřebujete.",
+        "switchHelp": "Při zapnutí a vypnutí se Slouchcat krátce restartuje. Běžící přehrávání se přeruší.",
+        "interfaces": "Rozhraní",
+        "states": {
+          "off": "Vypnuto",
+          "silent": "Neodpovídá",
+          "running": "Běží",
+          "byHand": "Běží (spravováno ručně)",
+          "outside": "Běží, nenastavil ho Slouchcat",
+          "stuck": "Zapnuto, neodpovídá"
+        },
+        "switching": {
+          "on": "Zapíná se",
+          "off": "Vypíná se"
+        },
+        "is": {
+          "unread": "Slouchcat ještě neohlásil, zda pomocný modul Multicast běží. Stránka se ptá dál.",
+          "unknown": "Pomocný modul Multicast neodpovídá.",
+          "unclear": "Slouchcat nemůže pomocný modul Multicast přepnout, protože updater nehlásí, zda je v souborech Compose.",
+          "off": "Pomocný modul Multicast je vypnutý.",
+          "silent": "Pomocný modul Multicast neodpovídá. Bez updateru ho nastavíte ručně. Pokud už to máte hotové, důvod uvede docker compose logs multicast.",
+          "running": "Pomocný modul Multicast běží.",
+          "byHand": "Pomocný modul Multicast běží. Slouchcat ho sám přepnout nemůže, protože chybí updater.",
+          "outside": "Pomocný modul Multicast běží, ale není v souborech Compose aplikace Slouchcat, proto ho Slouchcat nemůže vypnout.",
+          "stuck": "Pomocný modul Multicast je zapnutý, ale neodpovídá. Důvod uvádí jeho protokol; často je špatně rozhraní v SLOUCHCAT_MULTICAST_INTERFACES."
+        },
+        "outdated": "Updater je zastaralý a pomocný modul Multicast ještě nezná.",
+        "cannot": {
+          "on": "Updater nemůže pomocný modul Multicast zapnout",
+          "off": "Updater nemůže pomocný modul Multicast vypnout"
+        },
+        "enable": "Zapnout",
+        "disable": "Vypnout",
+        "pending": {
+          "action": "Updater kontroluje…",
+          "status": "Updater kontroluje… Může to trvat až minutu.",
+          "body": "Updater právě ověřuje, zda to jde. Může to trvat až minutu."
+        },
+        "confirm": {
+          "onTitle": "Zapnout pomocný modul Multicast?",
+          "offTitle": "Vypnout pomocný modul Multicast?",
+          "body": "Slouchcat se přitom krátce restartuje. Běžící přehrávání se přeruší.",
+          "someSources": "Zdroje s kanály Multicast pak nic nepřijmou.",
+          "sources_one": "{{count}} zdroj pak nic nepřijme.",
+          "sources_few": "{{count}} zdroje pak nic nepřijmou.",
+          "sources_many": "{{count}} zdroje pak nic nepřijme.",
+          "sources_other": "{{count}} zdrojů pak nic nepřijme."
+        },
+        "ask": {
+          "title": "Tento zdroj potřebuje pomocný modul Multicast",
+          "titleGranted": "Povolené kanály potřebují pomocný modul Multicast",
+          "body": "Jeho kanály chodí přes Multicast. Pomocný modul je přijímá v síti vašeho hostitele. Slouchcat se přitom krátce restartuje. Běžící přehrávání se přeruší.",
+          "bodyGranted": "Chodí přes Multicast. Pomocný modul je přijímá v síti vašeho hostitele. Slouchcat se přitom krátce restartuje. Běžící přehrávání se přeruší.",
+          "grantLater": "Povolení můžete udělit potom.",
+          "action": "Zapnout modul",
+          "show": "Zobrazit modul"
+        },
+        "manual": {
+          "title": "Ruční kroky",
+          "titleOff": "Ruční vypnutí",
+          "intro": "Na hostiteli ve složce s compose.yaml a .env:",
+          "files": "Vytvořte doplňkový soubor a složku",
+          "filesHelp": "1000:1000 znamená PUID a PGID. Pokud máte v .env jiné hodnoty, použijte je.",
+          "env": "Řádek COMPOSE_FILE v .env",
+          "envHelp": "Řádek musí uvádět všechny soubory Compose, se kterými Slouchcat spouštíte, i ty dosud zadávané přes -f, například compose.intel.yaml. Co tu chybí, po spuštění zmizí. Přidejte compose.multicast.yaml, před compose.updater.yaml, pokud tam je. Bez dalších souborů zní takto:",
+          "up": "Spusťte pomocný modul",
+          "upHelp": "S tímto řádkem už -f nepotřebujete.",
+          "envOff": "Odstraňte compose.multicast.yaml z řádku COMPOSE_FILE v .env. Pokud Slouchcat spouštíte s -f, žádný takový řádek tam není; tento krok pak vynechte.",
+          "upOff": "Spusťte Slouchcat bez pomocného modulu",
+          "upOffHelp": "Pokud spouštíte s -f, použijte obvyklý příkaz se všemi ostatními soubory a vynechte jen -f compose.multicast.yaml.",
+          "remove": "Odstraňte pomocný modul",
+          "logs": "Protokol pomocného modulu",
+          "docs": "Návod: TV přes Multicast"
+        },
+        "progress": {
+          "on": "Pomocný modul Multicast se zapíná",
+          "off": "Pomocný modul Multicast se vypíná",
+          "above": "Průběh je vidět nahoře na stránce.",
+          "stepsLabel": "Kroky přepnutí",
+          "steps": {
+            "prepare": "Příprava",
+            "companion": "Spustit modul",
+            "restart": "Restart",
+            "health": "Kontrola stavu",
+            "remove": "Odstranit modul"
+          },
+          "phase": {
+            "checking": "Updater ověřuje, zda to jde.",
+            "preparing": "Updater zapisuje změnu do .env.",
+            "starting": "Updater spouští pomocný modul a ověřuje, že běží.",
+            "restarting": "Slouchcat se restartuje; běžící přehrávání se přeruší.",
+            "waiting": "Updater čeká, až bude Slouchcat znovu v pořádku.",
+            "removing": "Updater odstraňuje pomocný modul."
+          },
+          "silent": {
+            "title": "Slouchcat neodpovídá déle než {{minutes}} min",
+            "body": "Tak dlouho to netrvá. Zkontrolujte na hostiteli pomocí docker compose ps a docker compose logs, zda Slouchcat a updater běží."
+          }
+        },
+        "done": {
+          "on": "Pomocný modul Multicast je zapnutý.",
+          "off": "Pomocný modul Multicast je vypnutý.",
+          "note": "Upozornění od updateru"
+        },
+        "failed": {
+          "on": "Zapnutí pomocného modulu Multicast selhalo",
+          "off": "Vypnutí pomocného modulu Multicast selhalo",
+          "more": "Víc uvádí karta „Pomocný modul Multicast“ v „Nastavení“.",
+          "rolledBack": "Slouchcat běží zase jako předtím."
+        },
+        "refused": {
+          "on": "Updater pomocný modul Multicast nezapnul",
+          "off": "Updater pomocný modul Multicast nevypnul"
+        },
+        "unanswered": {
+          "title": "Na příkaz nepřišla odpověď",
+          "asking": "Příkaz přesto může běžet. Stránka se ptá dál, dokud Slouchcat neodpoví.",
+          "none": "Slouchcat nehlásí žádný nový příkaz.",
+          "retry": "Zkuste to znovu."
+        }
+      },
       "networkTitle": "{{name}}: {{problem}}",
       "networkProblems": {
         "grant_missing": "Chybí síťové povolení: dotčené kanály zůstanou vypnuté, dokud povolení neudělíte nebo v Nastavení nezrušíte zamítnutí.",
         "address_changed": "Povolený název nyní míří na jinou adresu: dotčené kanály zůstanou vypnuté, dokud novou adresu nepovolíte.",
-        "companion_missing": "Pomocný modul Multicast neodpovídá: nastavte doplňkový soubor compose.multicast.yaml nebo modul restartujte.",
         "no_multicast_data": "Ani jedna skupina nedodává data: zkontrolujte rozhraní, proxy IGMP routeru a firewall.",
         "multicast_stopped": "Příjem po několika minutách skončí: zapněte na switchi nebo na bridgi hostitele dotazovač IGMP (IGMP querier) nebo tam vypněte IGMP snooping.",
         "some_groups_silent": "Některé skupiny nedodávají: kanál je vypnutý nebo se změnila jeho adresa; synchronizujte zdroj."
@@ -8105,7 +8370,8 @@
         "reasons": {
           "keep_warm": "Pohotovost je zapnuta",
           "linger": "Doběh po posledním divákovi",
-          "neighbour": "Soused sledovaného kanálu"
+          "neighbour": "Soused sledovaného kanálu",
+          "recording": "Nahrávání"
         },
         "end": "Ukončit",
         "endLabel": "Ukončit TV profilu {{profile}} na kanálu {{channel}}",
@@ -9273,7 +9539,115 @@
         "position": "Tato pozice neexistuje. Zvolte pozici od 1 do {{max, number}}.",
         "q": "Toto hledání nefunguje: nejvýše 200 znaků a 10 slov.",
         "selection": "Tento výběr nefunguje. Vyberte znovu a zkuste to ještě jednou."
+      },
+      "recordings": {
+        "stats": "Statistiky",
+        "storage": "Úložiště nahrávek",
+        "folder": "Složka nahrávek",
+        "folderUnset": "Nenastavena",
+        "choose": "Vybrat složku",
+        "chooseOther": "Vybrat jinou složku",
+        "folderHelp": "Každý účet v ní dostane vlastní podsložku. Cesta se jen zobrazuje; vybírá se ze sdílených kořenů.",
+        "states": {
+          "ok": "V pořádku",
+          "unset": "Nenastavena",
+          "unavailable": "Nedostupná",
+          "readonly": "Jen pro čtení",
+          "foreign": "Jiná instalace"
+        },
+        "unsetNotice": "Bez složky nahrávek je nahrávání vypnuté: webová aplikace ani aplikace neukazují o nahrávkách nic, dokud není složka nastavena.",
+        "unavailableNotice": "Složka nahrávek není dosažitelná. Naplánované nahrávky čekají; běžící končí s důvodem „Složka nahrávek“. Stávající lze přehrávat, pokud je lze číst.",
+        "recheck": "Zkontrolovat znovu",
+        "readonlyTitle": "Složka produkce (testovací režim)",
+        "readonlyNotice": "Stejná instalace, jiný režim: zde se jen čte, nikdy nezapisuje ani nemaže. Stávající nahrávky se přehrávají; nové se nezahajují.",
+        "foreignTitle": "Složka jiné instalace",
+        "foreignNotice": "Značka v této složce nepatří tomuto serveru. Nové nahrávky se nezahajují; stávající lze přehrávat, pokud jsou jejich soubory čitelné. Vyberte vlastní prázdnou složku.",
+        "checksLabel": "Kontroly",
+        "checks": {
+          "below_root": "Leží pod sdíleným kořenem (symbolické odkazy vyhodnoceny)",
+          "not_reserved": "Není to složka konfigurace, mezipaměti ani pauzy a neleží nad nimi",
+          "not_library": "Neleží v knihovně, není jí ani není nad ní",
+          "directory": "Existuje a je to skutečná složka",
+          "empty_or_marked": "Prázdná nebo s odpovídající značkou; nad ní není žádné úložiště",
+          "writable": "Zapisovatelná podle práv a připojení"
+        },
+        "checkResult": {
+          "passed": "{{check}}: splněno",
+          "failed": "{{check}}: nesplněno",
+          "skipped": "{{check}}: nekontrolováno"
+        },
+        "warningTitle": "Upozornění",
+        "warnings": {
+          "shared_writable": "Do složky může zapisovat skupina nebo ostatní. Na sdílených složkách NAS je to obvyklé; jiné programy by v ní mohly měnit soubory.",
+          "same_filesystem": "Složka leží na souborovém systému složky konfigurace nebo mezipaměti. Plné nahrávky se mohou dotknout serveru; rezerva 2 GB ho chrání jen po tuto mez."
+        },
+        "quotaDefault": "Výchozí kvóta na účet (GB)",
+        "quotaDefaultHelp": "Ve výchozím nastavení 50 GB. Běžící nahrávky mohou kvótu překročit; nové začnou, až když je místo.",
+        "quotaRange": "Celé číslo od 1 do 100 000.",
+        "folderSet": "Složka nahrávek nastavena.",
+        "folderInvalid": "Tato složka se jako složka nahrávek nehodí. Nesplněno: {{checks}}.",
+        "folderSandbox": "V testovacím režimu nelze převzít složku produkce: kopie do ní nikdy nezapisuje.",
+        "folderActive": "Během nahrávání nelze složku nahrávek změnit. Počkejte, až skončí.",
+        "physical": "Fyzické úložiště",
+        "physicalUnset": "Zobrazí se po nastavení složky nahrávek.",
+        "used": "Obsazeno nahrávkami",
+        "filesystem": "Souborový systém",
+        "filesystemValue": "{{total}}, z toho {{free}} volných",
+        "filesystemFree": "{{free}} volných",
+        "filesystemUnknown": "Nedosažitelný",
+        "running": "Běžící nahrávání",
+        "unknown": "Neznámé soubory",
+        "unknownValue_one": "{{count}} položka, {{size}}",
+        "unknownValue_few": "{{count}} položky, {{size}}",
+        "unknownValue_many": "{{count}} položky, {{size}}",
+        "unknownValue_other": "{{count}} položek, {{size}}",
+        "unknownNone": "Žádné",
+        "unknownHelp": "Položky ve složce nahrávek, které server nezná. Žádná z nich se nemaže.",
+        "folderState": "Stav složky",
+        "quotas": "Kvóty účtů",
+        "quotasHelp": "Prázdné pole znamená výchozí hodnotu ({{gb}} GB). „Uložit“ uloží jen změněné řádky; chyby se zobrazí u řádku.",
+        "columns": {
+          "account": "Účet",
+          "used": "Obsazeno",
+          "quota": "Kvóta (GB)",
+          "load": "Vyu­žití",
+          "channel": "Kanál",
+          "time": "Čas",
+          "state": "Stav"
+        },
+        "quotaOf": "Kvóta pro {{email}} v GB",
+        "quotaRowRange": "Celé číslo od 1 do 100 000, nebo prázdné pole pro výchozí hodnotu.",
+        "loadOf": "Využití: {{email}}",
+        "quotasEmpty": "Zatím žádné účty nejsou.",
+        "saved": "Uloženo.",
+        "savedPartly": "Ne vše bylo uloženo: chyby jsou u řádků.",
+        "situation": "Aktuální situace",
+        "situationHelp": "Bez názvů. Ukončovat a mazat nahrávky mohou jen jejich účty.",
+        "active": "Běžící a čekající",
+        "planned": "Nejbližší naplánované",
+        "problems": "Problémy",
+        "activeEmpty": "Právě neběží ani nečeká žádné nahrávání.",
+        "plannedEmpty": "Není naplánována žádná nahrávka.",
+        "problemsEmpty": "Za posledních 24 hodin žádné problémy.",
+        "plannedSummary": "Další: {{when}}, kanál {{channel}}",
+        "problemsSummary": "{{channel}}, {{when}}: {{state}}",
+        "notRunHere": "Na tomto serveru neběží",
+        "activeRunning_one": "{{number}} běží",
+        "activeRunning_few": "{{number}} běží",
+        "activeRunning_many": "{{number}} běží",
+        "activeRunning_other": "{{number}} běží",
+        "activeWaiting": "čekající: {{number}}",
+        "savedPartlyFirst": "Neuloženo: {{first}}.",
+        "savedPartlyMore_one": "Neuloženo: {{first}} a ještě {{count}} řádek.",
+        "savedPartlyMore_few": "Neuloženo: {{first}} a ještě {{count}} řádky.",
+        "savedPartlyMore_many": "Neuloženo: {{first}} a ještě {{count}} řádku.",
+        "savedPartlyMore_other": "Neuloženo: {{first}} a ještě {{count}} řádků."
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · pře­kročeno",
+      "overShare": "{{percent}} · překročeno"
     }
   },
   "language": {
@@ -9847,7 +10221,20 @@
     "wish_season_available": "Řada z vašeho přání je k dispozici",
     "wish_approved": "Vaše přání je schváleno",
     "wish_declined": "Vaše přání bylo zamítnuto",
-    "wish_failed": "Vaše přání selhalo"
+    "wish_failed": "Vaše přání selhalo",
+    "recording_failed": "Nahrávání selhalo",
+    "recording_incomplete": "Neúplná nahrávka",
+    "recordingAlone": "Televizní nahrávka",
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{line}} · {{reason}}",
+    "recordingMissing_one": "{{line}} · chybí {{count, number}} minuta.",
+    "recordingMissing_few": "{{line}} · chybí {{count, number}} minuty.",
+    "recordingMissing_many": "{{line}} · chybí {{count, number}} minuty.",
+    "recordingMissing_other": "{{line}} · chybí {{count, number}} minut.",
+    "recordingReasonMissing_one": "{{line}} · {{reason}} Chybí {{count, number}} minuta.",
+    "recordingReasonMissing_few": "{{line}} · {{reason}} Chybí {{count, number}} minuty.",
+    "recordingReasonMissing_many": "{{line}} · {{reason}} Chybí {{count, number}} minuty.",
+    "recordingReasonMissing_other": "{{line}} · {{reason}} Chybí {{count, number}} minut."
   },
   "settings": {
     "devices": {
@@ -9972,6 +10359,9 @@
         "wish_available": "Přání: k dispozici",
         "wish_status": "Přání: schválena, zamítnuta, selhala",
         "wish_review": "Přání: nutné schválení",
+        "recording_failed": "Nahrávky: neúspěšné",
+        "recording_incomplete": "Nahrávky: neúplné",
+        "other": "Jiná událost",
         "help": "Pro které události se zpráva posílá.",
         "helpAdmin": "Pro které události se zpráva posílá. „Chyby“ jsou jen pro správce."
       },
@@ -10717,6 +11107,16 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "Tlačítko nabídky nebo podržení OK: další akce",
+      "guideDays": "Vybrat den a skupinu",
+      "guideHint": "OK: sledovat · Podržet OK: den a skupina",
+      "guideHintRecord": "OK: sledovat nebo nahrát · Podržet OK: den a skupina",
+      "menu": "Nabídka: {{name}}",
+      "recentEmptyBody": "Nahrávky plánujete v programovém průvodci nebo v nabídce řádku kanálu.",
+      "recordingsOff": "Pro tento profil není nahrávání TV nastaveno.",
+      "recordingsFailed": "Nahrávky se nepodařilo načíst."
+    },
     "shell": {
       "media": "Média",
       "switchProfile": "Přepnout profil",
@@ -10989,9 +11389,12 @@
     "nextChannel": "Další kanál",
     "guide": "Programový průvodce",
     "guideClose": "Zavřít programového průvodce",
+    "lastWatched": "Naposledy sledované",
+    "programme": "Program",
     "guideNow": "Teď",
     "guideEarlier": "Dřívější pořad",
     "guideLater": "Pozdější pořad",
+    "guideDayShown": "Program na {{day}}",
     "watchChannel": "Sledovat tento kanál",
     "slotsBusyWatch": "Všechna místa příjmu jsou obsazená. Tyto kanály už běží a můžete je sledovat:",
     "notPlayableHere": "Zde nelze přehrát",
@@ -11016,6 +11419,381 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "Právě tu není dostupný žádný kanál; některé kanály jsou jen v domácí síti.",
     "favoriteLabel": "{{name}}: oblíbený",
-    "favoriteFailed": "Hvězdičku kanálu „{{name}}“ se nepodařilo změnit. Zkuste to znovu."
+    "favoriteFailed": "Hvězdičku kanálu „{{name}}“ se nepodařilo změnit. Zkuste to znovu.",
+    "recordings": {
+      "title": "Nahrávky",
+      "overview": "Všechny nahrávky vašeho účtu",
+      "tabs": {
+        "label": "Části nahrávek",
+        "library": "Hotové",
+        "running": "Právě se nahrává",
+        "upcoming": "Naplánované",
+        "rules": "Pravidla seriálů"
+      },
+      "empty": {
+        "library": {
+          "title": "Zatím žádné nahrávky",
+          "body": "Nahrávky plánujete v programovém průvodci nebo tlačítkem „Nahrát“ v seznamu kanálů."
+        },
+        "running": {
+          "title": "Nic se nenahrává"
+        },
+        "upcoming": {
+          "title": "Žádné naplánované nahrávky"
+        },
+        "rules": {
+          "title": "Žádná pravidla seriálů",
+          "body": "Pravidlo seriálu vytvoříte v programovém průvodci volbou „Nahrát seriál“."
+        }
+      },
+      "emptyFilter": "Tomuto výběru neodpovídá žádná nahrávka.",
+      "area": {
+        "all": "Všechny nahrávky",
+        "skip": "Přeskočit na nahrávky",
+        "showAll": "Vše",
+        "showAllLabel": "Zobrazit vše: {{section}}",
+        "running": "Právě se nahrává",
+        "runningCount_one": "{{count, number}} aktivní",
+        "runningCount_few": "{{count, number}} aktivní",
+        "runningCount_many": "{{count, number}} aktivní",
+        "runningCount_other": "{{count, number}} aktivních",
+        "upcoming": "Naplánované",
+        "rules": "Nahrávání seriálů",
+        "recent": "Nedávno nahrané",
+        "recentEmpty": "Zatím žádné hotové nahrávky",
+        "failed": "Sekci „{{section}}“ se nepodařilo načíst.",
+        "summaryRunning_one": "{{count, number}} běží",
+        "summaryRunning_few": "{{count, number}} běží",
+        "summaryRunning_many": "{{count, number}} běží",
+        "summaryRunning_other": "{{count, number}} běží",
+        "summaryUpcoming_one": "{{count, number}} naplánovaná",
+        "summaryUpcoming_few": "{{count, number}} naplánované",
+        "summaryUpcoming_many": "{{count, number}} naplánované",
+        "summaryUpcoming_other": "{{count, number}} naplánovaných",
+        "summaryUsed": "Obsazeno {{percent}} %"
+      },
+      "storage": {
+        "title": "Úložiště účtu",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "Obsazeno {{used}} z {{quota}}",
+        "used": "Obsazeno: {{used}}",
+        "free": "{{free}} volných",
+        "allProfiles": "Všechny profily",
+        "near": "Úložiště je téměř plné",
+        "reached": "Kvóta vyčerpána: nové nahrávky začnou, až bude zase místo.",
+        "unavailable": {
+          "title": "Složka nahrávek není dostupná",
+          "body": "Naplánované nahrávky zůstávají a čekají, až bude složka znovu dosažitelná. Stávající nahrávky lze přehrávat, pokud je lze číst."
+        }
+      },
+      "state": {
+        "planned": "Naplánováno",
+        "waiting": "Čeká",
+        "recording": "Nahrává se",
+        "completed": "Dokončeno",
+        "incomplete": "Neúplná",
+        "failed": "Selhalo",
+        "cancelled": "Zrušeno"
+      },
+      "kind": {
+        "single": "Jednorázová nahrávka",
+        "series": "Nahrávka seriálu",
+        "instant": "Okamžitá nahrávka"
+      },
+      "waitReason": {
+        "no_slot": "Čeká na volné místo u poskytovatele.",
+        "quota": "Čeká, až bude v kvótě místo.",
+        "storage_unavailable": "Čeká na složku nahrávek.",
+        "disk_full": "Čeká na volné místo na disku."
+      },
+      "reason": {
+        "stopped_by_user": "Ukončeno ručně.",
+        "sandbox": "V testovacím režimu nenahráno.",
+        "no_right": "Účet už neměl právo tento kanál přijímat.",
+        "channel_gone": "Kanál už neexistuje.",
+        "source_refused": "Poskytovatel příjem odmítl.",
+        "disk_full": "Disk byl plný.",
+        "write_error": "Soubor se nepodařilo zapsat.",
+        "storage_unavailable": "Složka nahrávek nebyla dostupná.",
+        "quota": "Kvóta byla vyčerpána.",
+        "no_slot": "U poskytovatele nebylo volné místo.",
+        "missed": "V době vysílání server neběžel.",
+        "source_failed": "Kanál nedodal obraz.",
+        "gap": "Příjem byl přerušen.",
+        "late_start": "Nahrávání začalo pozdě; chybí začátek."
+      },
+      "hint": {
+        "fileMissing": "Soubor chybí",
+        "programmeLost": "Pořad už není v programových datech",
+        "notRunHere": "Na tomto serveru neběží"
+      },
+      "createdBy": "Vytvořil profil {{name}}",
+      "minutesOf": "{{done, number}} z {{total, number}} min · do {{end}}",
+      "lateBy_one": "Začalo o {{count, number}} min později. Chybí začátek.",
+      "lateBy_few": "Začalo o {{count, number}} min později. Chybí začátek.",
+      "lateBy_many": "Začalo o {{count, number}} min později. Chybí začátek.",
+      "lateBy_other": "Začalo o {{count, number}} min později. Chybí začátek.",
+      "since": "Od",
+      "today": "Dnes",
+      "tomorrow": "Zítra",
+      "episodes_one": "{{count, number}} díl",
+      "episodes_few": "{{count, number}} díly",
+      "episodes_many": "{{count, number}} dílu",
+      "episodes_other": "{{count, number}} dílů",
+      "rule": {
+        "state": {
+          "active": "Aktivní",
+          "resting": "Pozastaveno",
+          "channelMissing": "Kanál chybí",
+          "limitReached": "Dosažen limit",
+          "notRunHere": "Na tomto serveru neběží"
+        },
+        "next": "Další díl {{when}}",
+        "noNext": "Žádný naplánovaný díl",
+        "recorded_one": "{{count, number}} díl nahrán",
+        "recorded_few": "{{count, number}} díly nahrány",
+        "recorded_many": "{{count, number}} dílu nahráno",
+        "recorded_other": "{{count, number}} dílů nahráno",
+        "hint": {
+          "active": "Sám plánuje každý nový díl.",
+          "resting": "V testovacím režimu pozastaveno, už nic neplánuje.",
+          "channelMissing": "Kanál zmizel nebo je vypnutý. Pravidlo nic neplánuje.",
+          "limitReached": "Dosažen limit naplánovaných nahrávek. Další díly se neplánují.",
+          "notRunHere": "Vytvořeno v jiném režimu. Tento server ho nikdy nepoužije."
+        }
+      },
+      "row": {
+        "record": "Nahrát: {{name}}",
+        "stop": "Ukončit nahrávání: {{name}}",
+        "open": "Otevřít nahrávku: {{name}}",
+        "cancel": "Zrušit nahrávku: {{name}}"
+      },
+      "dialog": {
+        "title": "Nahrát pořad",
+        "untilEnd": "Od teď do 5 min po konci pořadu",
+        "noGuide": "Žádná programová data",
+        "what": "Co nahrát?",
+        "once": "Jen tento pořad",
+        "onceHelp": "Nahrávání začne hned",
+        "series": "Nahrát seriál",
+        "seriesHelp": "Každý díl jednou · jen {{channel}}. Tento díl se nahrává od teď; pozdější vysílání téhož dílu se nahraje znovu.",
+        "duration": "Délka",
+        "minutes_one": "{{count, number}} min",
+        "minutes_few": "{{count, number}} min",
+        "minutes_many": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "quality": "Původní kvalita · společná kvóta účtu",
+        "quotaReached": "Teď nemůže začít žádná nahrávka. Uvolněte místo smazáním nahrávky.",
+        "submit": "Nahrát",
+        "submitting": "Objednává se…",
+        "quotaReachedTitle": "Kvóta vyčerpána",
+        "durationHelp": "Nahrávání začne hned a skončí po zvolené době.",
+        "planTitle": "Naplánovat nahrávku",
+        "onceHelpPlan": "Rezerva 5 min před i po",
+        "seriesHelpPlan": "Každý díl jednou · jen {{channel}}",
+        "quotaReachedPlan": "Nahrávání začne, až bude místo.",
+        "plan": "Naplánovat"
+      },
+      "done": {
+        "started": "„{{title}}“ se nahrává.",
+        "hidden": "Nahrávka je objednána; tento profil ji nesmí vidět.",
+        "series": "Pravidlo seriálu vytvořeno; běžící díl se nahrává.",
+        "seriesHalf": "Pravidlo seriálu vytvořeno, ale běžící díl se nenahrává: {{reason}}",
+        "stopped": "Nahrávání ukončeno.",
+        "cancelled": "Nahrávka zrušena.",
+        "planned": "„{{title}}“ je naplánováno.",
+        "rule": "Pravidlo seriálu vytvořeno: „{{title}}“ se bude nahrávat.",
+        "cancelledRule": "Odebráno z plánu. Pravidlo seriálu tento díl znovu nenaplánuje.",
+        "removed": "Odebráno z plánu.",
+        "ruleDeleted": "Pravidlo seriálu smazáno.",
+        "deleted": "Nahrávka smazána."
+      },
+      "stop": {
+        "title": "Ukončit nahrávání?",
+        "body": "„{{title}}“: dosud nahrané zůstane přehratelné jako „Zrušeno“.",
+        "confirm": "Ukončit",
+        "cancelTitle": "Zrušit nahrávku?",
+        "cancelBody": "„{{title}}“ se nenahraje.",
+        "cancelConfirm": "Zrušit nahrávku",
+        "confirmFor": "Ukončit: {{title}}"
+      },
+      "mark": {
+        "planned": "Naplánováno",
+        "running": "Nahrává se",
+        "series": "Seriál"
+      },
+      "guide": {
+        "legend": "Značky nahrávek",
+        "hint": "Vyberte pořad, který chcete sledovat nebo nahrát."
+      },
+      "choice": {
+        "label": "Výběr: {{title}}",
+        "watch": "Sledovat",
+        "watchHelp": "{{channel}} živě",
+        "record": "Nahrát",
+        "recordHelp": "Jen tento pořad nebo seriál",
+        "recordNow": "Od teď: jen tento pořad nebo seriál",
+        "recordNoGuide": "Od teď, bez programových dat: zvolte délku",
+        "open": "Otevřít nahrávku",
+        "stop": "Ukončit nahrávání",
+        "stopHelp": "Dosud nahrané zůstane",
+        "cancel": "Zrušit nahrávku",
+        "cancelHelp": "Bez dalšího dotazu",
+        "cancelRuleHelp": "Pravidlo seriálu tento díl znovu nenaplánuje",
+        "rule": "Otevřít pravidlo seriálu",
+        "ruleHelp": "Každý díl jednou · jen {{channel}}",
+        "alreadyRecorded": "Tento pořad se už nahrává.",
+        "ended": "Tento pořad už skončil.",
+        "alreadyPlanned": "Tento pořad je už naplánován.",
+        "openHelp": "Podrobnosti nahrávky"
+      },
+      "sandbox": {
+        "recording": "Tato nahrávka pochází z jiného režimu. Tento server ji nemění.",
+        "rule": "Toto pravidlo seriálu pochází z jiného režimu. Tento server ho nemění.",
+        "delete": "V testovacím režimu se nahrávky nemažou."
+      },
+      "planned": {
+        "title": "Naplánovaná nahrávka",
+        "titleWaiting": "Čekající nahrávka",
+        "channel": "Kanál",
+        "day": "Den",
+        "time": "Čas",
+        "kind": "Druh",
+        "createdBy": "Vytvořil",
+        "seriesNote": "Pokud tento díl zrušíte, pravidlo seriálu ho znovu nenaplánuje. Samotné pravidlo zůstává.",
+        "notYours": "Plán smí měnit jen autor a hlavní profil.",
+        "remove": "Odebrat z plánu",
+        "menu": "Možnosti: {{name}}"
+      },
+      "kindLong": {
+        "single": "Jednorázová nahrávka",
+        "series": "Nahrávka seriálu",
+        "instant": "Okamžitá nahrávka"
+      },
+      "ruleDelete": {
+        "title": "Smazat pravidlo seriálu?",
+        "body": "Naplánované díly „{{title}}“ zmizí. Běžící a stávající nahrávky zůstanou.",
+        "confirm": "Smazat",
+        "button": "Smazat pravidlo seriálu",
+        "buttonFor": "Smazat pravidlo seriálu: {{title}}"
+      },
+      "page": {
+        "path": "Cesta",
+        "filters": "Filtry nahrávek",
+        "filterLabel": "Zobrazit",
+        "search": "Hledat v nahrávkách",
+        "searchHint": "Alespoň dva znaky",
+        "media": {
+          "all": "Vše",
+          "movie": "Filmy",
+          "show": "Seriály",
+          "programme": "Pořady"
+        },
+        "everyEpisode": "Každý díl jednou · Jen tento kanál"
+      },
+      "delete": {
+        "button": "Smazat",
+        "title": "Smazat nahrávku?",
+        "body": "„{{title}}“ se smaže pro celý účet. Uvolní se {{size}}. Statistiky zůstanou.",
+        "episodeNote": "Ostatní díly seriálu zůstanou.",
+        "confirm": "Smazat natrvalo"
+      },
+      "detail": {
+        "notFound": "Tato nahrávka neexistuje nebo už neexistuje.",
+        "toRecordings": "Na nahrávky",
+        "allEpisodes": "Všechny díly seriálu",
+        "quality": "Původní kvalita",
+        "notYours": "Tuto nahrávku smí měnit jen její autor a hlavní profil.",
+        "missingNote_one": "chybí {{count, number}} minuta",
+        "missingNote_few": "chybí {{count, number}} minuty",
+        "missingNote_many": "chybí {{count, number}} minuty",
+        "missingNote_other": "chybí {{count, number}} minut",
+        "seamsNote_one": "{{count, number}} přerušení",
+        "seamsNote_few": "{{count, number}} přerušení",
+        "seamsNote_many": "{{count, number}} přerušení",
+        "seamsNote_other": "{{count, number}} přerušení",
+        "since": "od {{time}}",
+        "info": "Informace o nahrávce",
+        "date": "Datum nahrání",
+        "size": "Velikost",
+        "margins": "Rezerva před / po",
+        "marginsValue": "{{before}} / {{after}} min",
+        "marginsInstant": "Od teď / {{after}} min",
+        "recorded": "Doba nahrávky",
+        "broadcast": "Čas vysílání",
+        "missing": "Chybějící čas",
+        "missingNone": "žádný",
+        "seams": "Přerušení",
+        "media": {
+          "movie": "Film",
+          "show": "Seriál",
+          "programme": "Pořad"
+        },
+        "metadata": {
+          "label": "Metadata",
+          "matched": "Přiřazeno",
+          "programme": "Programová data",
+          "removed": "Přiřazení odebráno"
+        },
+        "recordedNone": "–"
+      },
+      "series": {
+        "episode": "E{{number}} · {{title}}",
+        "season": "Řada {{number}}",
+        "otherEpisodes": "Další díly",
+        "empty": "Žádný díl tohoto seriálu zatím není nahrán celý.",
+        "notFound": "Tento seriál neexistuje nebo už neexistuje.",
+        "rule": "Pravidlo seriálu · jen {{channel}}",
+        "ruleBy": "Pravidlo seriálu profilu {{name}} · jen {{channel}}",
+        "moved": "Přiřazení uloženo. Díl už k tomuto seriálu nepatří.",
+        "episodeNumber": "E{{number}}"
+      },
+      "episodeMenu": {
+        "scope": "Platí jen pro tento díl",
+        "deleteHelp": "Ostatní díly zůstanou"
+      },
+      "match": {
+        "button": "Opravit přiřazení",
+        "title": "Opravit metadata",
+        "recording": "Nahrávka",
+        "assigned": "Přiřazeno",
+        "assignedNone": "Bez přiřazení (programová data)",
+        "assignedRemoved": "Přiřazení odebráno (programová data)",
+        "query": "Hledaný výraz",
+        "search": "Hledat",
+        "searching": "Hledání…",
+        "hits": "Výsledky",
+        "none": "Nic nenalezeno pro „{{query}}“. Bez přiřazení si nahrávka ponechá programová data.",
+        "keep": "Ponechat programová data",
+        "keepRemoves": "Odebere stávající přiřazení",
+        "keepNone": "Bez přiřazení",
+        "required": "Vyberte výsledek nebo „Ponechat programová data“.",
+        "scopeRecording": "Oprava platí jen pro tuto nahrávku.",
+        "scopeEpisode": "Oprava platí jen pro tento díl.",
+        "save": "Uložit",
+        "saving": "Ukládání…",
+        "done": {
+          "matched": "Přiřazení uloženo.",
+          "unmatched": "Přiřazení odebráno."
+        },
+        "noMatchNote": "Programová data · ve službách metadat nic nenalezeno",
+        "removedNote": "Programová data · přiřazení odebráno ručně"
+      },
+      "play": {
+        "play": "Přehrát",
+        "resume": "Pokračovat",
+        "fromStart": "Sledovat od začátku",
+        "fromStartFor": "Sledovat od začátku: {{title}}",
+        "labelFor": "{{label}}: {{name}}"
+      },
+      "player": {
+        "running": "Probíhající nahrávání",
+        "runningNote": "Posouvat lze až po dosud nahraný konec. Neobsadí se tím další místo u poskytovatele.",
+        "endsAt": "Nahrávání skončí v {{time}}",
+        "recordedUntil": "nahráno do {{recorded}} · naplánováno do {{planned}}",
+        "toEnd": "Na nahraný konec",
+        "liveMark": "Nahrávání"
+      }
+    }
   }
 }

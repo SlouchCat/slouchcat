@@ -366,6 +366,12 @@ interface PlayerChromeProps {
   durationMs: number;
   /** Buffered ranges as [startMs, endMs]. */
   buffered: readonly (readonly [number, number])[];
+  /**
+   * A recording that still runs (concept 32, 11.3): where it stands now, while `durationMs` is
+   * its planned length. The timeline draws the rest dashed, and the time reads «12:00 / 30:00
+   * aufgezeichnet · 1:10:00 geplant» (no remaining time: the end is not there yet).
+   */
+  recordedMs?: number;
   /** Playback speed: the remaining time and the end time count with it. */
   rate?: number;
   /** Elapsed and total, or remaining and the end time; a click on the time switches. */
@@ -473,6 +479,7 @@ export function PlayerChrome({
   currentMs,
   durationMs,
   buffered,
+  recordedMs,
   rate = 1,
   timeDisplay,
   onTimeDisplayChange,
@@ -535,8 +542,17 @@ export function PlayerChrome({
   const elapsed = formatPlayerTime(currentMs, durationMs);
   const total = formatPlayerTime(durationMs, durationMs);
   const remainingMs = playerRemainingMs(currentMs, durationMs, rate);
+  const recordingText =
+    recordedMs === undefined
+      ? undefined
+      : t('player.chrome.timeRecording', {
+          elapsed,
+          recorded: formatPlayerTime(recordedMs, durationMs),
+          planned: total,
+        });
   const timeText =
-    timeDisplay === 'remaining'
+    recordingText ??
+    (timeDisplay === 'remaining'
       ? t('player.chrome.timeRemaining', {
           remaining: formatPlayerTime(remainingMs, durationMs),
           end: new Intl.DateTimeFormat(intlLocale(i18n.language), {
@@ -544,7 +560,7 @@ export function PlayerChrome({
             minute: '2-digit',
           }).format(playerEndTime(now, currentMs, durationMs, rate)),
         })
-      : t('player.chrome.timeElapsed', { elapsed, total });
+      : t('player.chrome.timeElapsed', { elapsed, total }));
 
   // The countdown card and the skip buttons stand 12 px over the line with the title and the time
   // (concept 23, P-4): its distance from the bottom of the player, measured whenever the bottom
@@ -822,9 +838,10 @@ export function PlayerChrome({
     >
       <SeekBar
         label={t('player.seek')}
-        valueText={t('player.time', { elapsed, total })}
+        valueText={recordingText ?? t('player.time', { elapsed, total })}
         currentMs={currentMs}
         durationMs={durationMs}
+        recordedMs={recordedMs}
         buffered={buffered}
         onSeek={onSeek}
         chapters={chapters}

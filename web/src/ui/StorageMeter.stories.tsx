@@ -53,3 +53,37 @@ export const Empty: Story = {
     caption: 'Frei: 13,9 GB von 14 GB',
   },
 };
+
+/** A quota at 92 %: the part in the warning colour, as the recordings of an account show it. */
+export const Warning: Story = {
+  args: {
+    label: 'Speicher des Kontos',
+    valueText: '46 GB von 50 GB belegt',
+    total: 50 * GB,
+    parts: [{ key: 'used', value: 46 * GB, label: 'Belegt: 46 GB', tone: 'warning' }],
+    caption: 'Frei: 4 GB',
+  },
+};
+
+/** A quota reached: the part in the danger colour. */
+export const Reached: Story = {
+  args: {
+    label: 'Speicher des Kontos',
+    valueText: '50 GB von 50 GB belegt',
+    total: 50 * GB,
+    parts: [{ key: 'used', value: 50 * GB, label: 'Belegt: 50 GB', tone: 'danger' }],
+    caption: 'Frei: 0 GB',
+  },
+};
+
+/** One part whose figure stands beside the bar already: without the legend. */
+export const WithoutLegend: Story = {
+  args: {
+    label: 'Speicher des Kontos',
+    valueText: '12 GB von 50 GB belegt',
+    total: 50 * GB,
+    parts: [{ key: 'used', value: 12 * GB, label: 'Belegt: 12 GB', tone: 'accent' }],
+    caption: '38 GB frei · Alle Profile',
+    legend: false,
+  },
+};

@@ -13,9 +13,6 @@ export const MINUTE_MS = 60_000;
 export const HALF_HOUR_MS = 30 * MINUTE_MS;
 export const HOUR_MS = 60 * MINUTE_MS;
 
-/** The guide looks this far ahead at most (11.5). */
-export const GUIDE_MAX_HOURS = 24;
-
 const ms = (iso: string) => Date.parse(iso);
 
 /** The minutes and seconds of an instant on the clock of `timeZone` (undefined: the browser's). */
@@ -44,26 +41,37 @@ export function halfHours(from: number, hours: number): number[] {
   return Array.from({ length: hours * 2 }, (_, index) => from + index * HALF_HOUR_MS);
 }
 
-/** «20:15» on the local clock. */
-export function clockTime(at: number, locale: string, timeZone?: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(at);
-}
+/** The format of «20:15», for many times at once. */
+export const clockFormat = (locale: string, timeZone?: string) =>
+  new Intl.DateTimeFormat(locale, { timeZone, hour: '2-digit', minute: '2-digit' });
 
-/** The local calendar day of an instant, to tell when the guide passes midnight. */
-function localDay(at: number, timeZone: string | undefined): string {
-  return new Intl.DateTimeFormat('en-CA', {
+/** «20:15» on the local clock. */
+export const clockTime = (at: number, locale: string, timeZone?: string): string =>
+  clockFormat(locale, timeZone).format(at);
+
+/** The format of a calendar day as `2026-12-23`, to tell days apart. */
+const calendarFormat = (timeZone?: string) =>
+  new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(at);
+  });
+
+/** The local calendar day of an instant, `2026-12-23`. */
+export const dayOf = (at: number, timeZone?: string): string => calendarFormat(timeZone).format(at);
+
+/** «Mi». */
+export const weekdayOf = (at: number, locale: string, timeZone?: string): string =>
+  new Intl.DateTimeFormat(locale, { timeZone, weekday: 'short' }).format(at);
+
+/** «Mi 23.12.»: weekday and date of an instant, in the order the language writes a date. */
+export function weekdayAndDate(at: number, locale: string, timeZone?: string): string {
+  const date = new Intl.DateTimeFormat(locale, { timeZone, day: 'numeric', month: 'numeric' });
+  return `${weekdayOf(at, locale, timeZone)} ${date.format(at)}`;
 }
 
-/** A label of the time axis: the clock time, and the weekday where a new day starts. */
+/** A label of the time axis: the clock time, and the day where a new day starts. */
 export interface ColumnLabel {
   at: number;
   time: string;
@@ -72,19 +80,24 @@ export interface ColumnLabel {
 
 /**
  * The labels of the guide's columns. A clock change shows as it happens: in autumn 02:00 and 02:30
- * come twice, in spring 02:00 and 02:30 are left out. The first column and the first one of each
- * new day carry the weekday.
+ * come twice, in spring 02:00 and 02:30 are left out. The first column carries the weekday, the
+ * first one of each new day weekday and date (E-M25).
  */
 export function columnLabels(starts: readonly number[], locale: string, timeZone?: string) {
-  const weekday = new Intl.DateTimeFormat(locale, { timeZone, weekday: 'short' });
-  return starts.map((at, index): ColumnLabel => {
-    const before = starts[index - 1];
-    const newDay = before === undefined || localDay(before, timeZone) !== localDay(at, timeZone);
-    return {
-      at,
-      time: clockTime(at, locale, timeZone),
-      ...(newDay ? { day: weekday.format(at) } : {}),
-    };
+  // One format for all columns: a week has more than three hundred.
+  const clock = clockFormat(locale, timeZone);
+  const calendar = calendarFormat(timeZone);
+  let before: string | undefined;
+  return starts.map((at): ColumnLabel => {
+    const day = calendar.format(at);
+    const label =
+      before === undefined
+        ? { day: weekdayOf(at, locale, timeZone) }
+        : before !== day
+          ? { day: weekdayAndDate(at, locale, timeZone) }
+          : {};
+    before = day;
+    return { at, time: clock.format(at), ...label };
   });
 }
 

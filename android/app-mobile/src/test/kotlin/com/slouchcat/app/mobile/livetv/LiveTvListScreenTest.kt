@@ -109,7 +109,9 @@ internal class RecordedGuide : LiveTvGuideEvents {
     val calls = mutableListOf<String>()
     override fun onChoose(row: Int, at: java.time.Instant) { calls += "choose:$row:$at" }
     override fun onStep(delta: Int) { calls += "step:$delta" }
-    override fun onSeen(at: java.time.Instant) = Unit
+    override fun onSeen(from: java.time.Instant, until: java.time.Instant, place: Long, moving: Boolean) = Unit
+    override fun onDay(day: java.time.LocalDate?) { calls += "day:${day ?: "now"}" }
+    override fun onGroup(choice: LiveTvGroup) { calls += "group:" + LiveTvListKeys.group(choice) }
     override fun onWatch(channelId: Long) { calls += "watch:$channelId" }
     override fun onClose() { calls += "close" }
     override fun onRetry() { calls += "retry" }

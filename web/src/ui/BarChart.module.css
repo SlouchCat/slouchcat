@@ -126,3 +126,73 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Stacked bars (N-14): the parts of a bar from the bottom, each as tall as its share. Not by
+   colour alone (WCAG 1.4.1): warning in diagonal stripes, danger in cross stripes, in the page's
+   background colour; success and neutral stay plain. */
+.stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--sc-radius-sm) var(--sc-radius-sm) 0 0;
+}
+
+.segment {
+  flex-basis: 0;
+  min-height: 1px;
+}
+
+.segment[data-tone='success'],
+.swatch[data-tone='success'] {
+  background-color: var(--sc-color-state-success);
+}
+
+.segment[data-tone='warning'],
+.swatch[data-tone='warning'] {
+  background-color: var(--sc-color-state-warning);
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 3px,
+    var(--sc-color-bg-base) 3px 4px
+  );
+}
+
+.segment[data-tone='danger'],
+.swatch[data-tone='danger'] {
+  background-color: var(--sc-color-state-danger);
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 3px, var(--sc-color-bg-base) 3px 4px),
+    repeating-linear-gradient(-45deg, transparent 0 3px, var(--sc-color-bg-base) 3px 4px);
+}
+
+.segment[data-tone='neutral'],
+.swatch[data-tone='neutral'] {
+  background-color: var(--sc-color-text-muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1) var(--sc-space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  list-style: none;
+}
+
+.legendEntry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+.swatch {
+  flex: none;
+  width: var(--sc-space-3);
+  height: var(--sc-space-3);
+  border-radius: var(--sc-radius-sm);
+}

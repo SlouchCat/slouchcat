@@ -1,8 +1,12 @@
 package com.slouchcat.app.tv.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,15 +24,19 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import com.slouchcat.app.tv.testing.Dpad
 import com.slouchcat.app.tv.testing.TV
+import com.slouchcat.app.tv.testing.label
 import com.slouchcat.core.design.SlouchcatIcon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,6 +85,29 @@ class ComponentsTest {
         remote.assertFocusVisible(compose.onNodeWithText("Drei"), compose.onNodeWithText("Eins"))
         remote.assertEveryControlReachable()
         compose.onNodeWithText("Aus").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled))
+    }
+
+    /**
+     * K-1 of the design review of 7c (N1 of the picture check): a text longer than its button ends
+     * with «…» inside the button, never cut without a sign; the whole text stays its name.
+     */
+    @Test
+    fun aLongButtonTextEndsWithAnEllipsisAndKeepsItsWholeName() {
+        val long = "Aufnahme beenden: Das Erste HD Bayerischer Rundfunk Sueddeutschland Gemeinschaftsprogramm"
+        remote.show {
+            androidx.compose.foundation.layout.Box(Modifier.width(LONG_BUTTON)) {
+                TvButton(long, onClick = {}, icon = SlouchcatIcon.Record.vector, small = true, modifier = Modifier.testTag("long"))
+            }
+        }
+        val button = compose.onNode(hasTestTag("long")).fetchSemanticsNode()
+        assertEquals(long, label(button))
+        val text = compose.onAllNodes(hasText(long) and hasAnyAncestor(hasTestTag("long")), useUnmergedTree = true).fetchSemanticsNodes().single()
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        text.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val result = results.single()
+        assertTrue("the text is cut without «…»", result.isLineEllipsized(0))
+        val inner = button.boundsInRoot
+        assertTrue("${text.boundsInRoot} leaves the button $inner", text.boundsInRoot.right <= inner.right && text.boundsInRoot.left >= inner.left)
     }
 
     @Test
@@ -196,6 +228,71 @@ class ComponentsTest {
         remote.assertFocused("Öffnen")
     }
 
+    /**
+     * K-3 of the design review of 7c (N2 of the picture check): a side menu longer than the screen
+     * scrolls with the focus and keeps the safe room below the focused element, down to the last
+     * one; a menu that fits does not move.
+     */
+    @Test
+    fun aLongSideMenuKeepsTheSafeRoomBelowTheFocus() {
+        remote.show {
+            val first = remember { FocusRequester() }
+            TvSideMenu("Lang", onDismiss = {}, initialFocus = first) {
+                repeat(LONG_MENU) { n ->
+                    TvMenuItem("Eintrag $n", onClick = {}, subtitle = "Zeile", modifier = Modifier.focusRequester(first).takeIf { n == 0 } ?: Modifier)
+                }
+            }
+        }
+        remote.assertFocused("Eintrag 0")
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val safe = with(compose.density) { TvDimens.safeY.toPx() }
+        repeat(LONG_MENU - 1) { n ->
+            remote.down()
+            remote.assertFocused("Eintrag ${n + 1}")
+            val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().single().boundsInRoot
+            assertTrue("«Eintrag ${n + 1}» $focused ends in the safe room of $screen", focused.bottom <= screen.bottom - safe + 1f)
+        }
+    }
+
+    /**
+     * N-3 of the closing review of 7c: the side menu keeps the rule of the platform (on a TV the
+     * pivot); where it leaves the safe room below the focus, the result is the rule's own.
+     */
+    @Test
+    fun aSideMenuKeepsTheRuleOfThePlatform() {
+        remote.show {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides PivotRule) {
+                val first = remember { FocusRequester() }
+                TvSideMenu("Lang", onDismiss = {}, initialFocus = first) {
+                    repeat(LONG_MENU) { n ->
+                        TvMenuItem("Eintrag $n", onClick = {}, subtitle = "Zeile", modifier = Modifier.focusRequester(first).takeIf { n == 0 } ?: Modifier)
+                    }
+                }
+            }
+        }
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        remote.down(PIVOTED)
+        remote.assertFocused("Eintrag $PIVOTED")
+        val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().single().boundsInRoot
+        assertEquals("«Eintrag $PIVOTED» $focused in $screen", screen.top + screen.height * PIVOT, focused.top, 1f)
+    }
+
+    @Test
+    fun aSideMenuThatFitsDoesNotMove() {
+        remote.show {
+            val first = remember { FocusRequester() }
+            TvSideMenu("Kurz", onDismiss = {}, initialFocus = first) {
+                repeat(SHORT_MENU) { n ->
+                    TvMenuItem("Eintrag $n", onClick = {}, modifier = Modifier.focusRequester(first).takeIf { n == 0 } ?: Modifier)
+                }
+            }
+        }
+        val top = compose.onNodeWithText("Kurz").fetchSemanticsNode().boundsInRoot.top
+        remote.down(SHORT_MENU - 1)
+        remote.assertFocused("Eintrag ${SHORT_MENU - 1}")
+        assertEquals(top, compose.onNodeWithText("Kurz").fetchSemanticsNode().boundsInRoot.top)
+    }
+
     @Test
     fun aClosedMenuReturnsToItsRowEvenWhenTheSystemFocusesTheFirstElement() {
         var open by mutableStateOf(false)
@@ -296,6 +393,20 @@ class ComponentsTest {
     }
 
     private companion object {
+        const val LONG_MENU = 12
+        const val SHORT_MENU = 3
+
+        /** The entry of the long menu that the pivot rule scrolls to its place (not the end, where the scroll stops). */
+        const val PIVOTED = 5
+
+        /** Where a TV puts the focused element: this part of the height from the top. */
+        const val PIVOT = 0.3f
+
+        /** A pivot rule as a TV's: the start of the focused element at [PIVOT] of the container. */
+        val PivotRule = object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - PIVOT * containerSize
+        }
+        val LONG_BUTTON = 348.dp
         const val FOCUS_MS = 200L
         const val MIN_QR_MODULES = 21
     }

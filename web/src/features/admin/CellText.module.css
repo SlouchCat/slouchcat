@@ -1,0 +1,38 @@
+/* An e-mail address or a name in a table cell breaks anywhere instead of widening the table, but
+   not into a column of a few letters: below this width the table scrolls instead. */
+.anywhere {
+  display: block;
+  min-width: 10rem;
+  overflow-wrap: anywhere;
+}
+
+/* On a phone the column after it gets the room: the field of a quota stands in the frame without
+   scrolling it (design review W-1 of B8/B9). */
+@media (width < 768px) {
+  .anywhere {
+    min-width: 6rem;
+  }
+}
+
+/* The load of a quota (concept 32, B8 and B9; design review W-1, W-3): the bar, below it what is
+   used and the share; an exceeded quota in the danger colour and in words. */
+.load {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.loadText {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+
+  /* «überschritten» in a narrow column: at a syllable where the browser knows the language. */
+  hyphens: auto;
+}
+
+.loadText[data-over] {
+  color: var(--sc-color-state-danger);
+}

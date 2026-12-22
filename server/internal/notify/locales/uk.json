@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} замовляє серіал. У Seerr він очікує схвалення.",
   "device_linked_subject": "Підключено новий пристрій",
   "device_linked_body": "{{time}} до вашого акаунта підключено {{kind}}. Пристрій називає себе «{{name}}» ({{system}}); ці дані повідомив сам пристрій. Якщо це були не ви, від’єднайте пристрій у розділі «Мої пристрої» та змініть пароль.",
-  "device_kind_tv": "телевізор"
+  "device_kind_tv": "телевізор",
+  "recording_failed_subject": "Помилка запису",
+  "recording_failed_body": "Не вдалося виконати запис. Докладніше: Телебачення › Записи.",
+  "recording_incomplete_subject": "Запис неповний",
+  "recording_incomplete_body": "Запис неповний. Докладніше: Телебачення › Записи.",
+  "recording_storage_subject": "Помилка: записи",
+  "recording_storage_storage_unavailable": "Папка записів недоступна. Записи очікують або завершуються помилкою, доки вона знову не буде готова.",
+  "recording_storage_disk_full": "Диск із папкою записів заповнений. Записи очікують або лишаються неповними.",
+  "recording_storage_write_error": "Не вдалося записати файл запису."
 }

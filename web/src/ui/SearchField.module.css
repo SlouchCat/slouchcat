@@ -48,6 +48,13 @@
   font-size: var(--sc-font-size-md);
 }
 
+.description {
+  margin: 0;
+  padding-inline: var(--sc-space-5);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
 .input::placeholder {
   color: var(--sc-color-text-muted);
 }

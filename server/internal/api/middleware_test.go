@@ -102,3 +102,42 @@ func TestRequestLogTellsAbandonedFromAnswered(t *testing.T) {
 		}
 	}
 }
+
+// queryRecorder keeps the attribute query of every "http request" record.
+type queryRecorder struct {
+	mu      sync.Mutex
+	queries []string
+}
+
+func (l *queryRecorder) Enabled(context.Context, slog.Level) bool { return true }
+func (l *queryRecorder) Handle(_ context.Context, r slog.Record) error {
+	r.Attrs(func(a slog.Attr) bool {
+		if a.Key == "query" {
+			l.mu.Lock()
+			l.queries = append(l.queries, a.Value.String())
+			l.mu.Unlock()
+		}
+		return true
+	})
+	return nil
+}
+func (l *queryRecorder) WithAttrs([]slog.Attr) slog.Handler { return l }
+func (l *queryRecorder) WithGroup(string) slog.Handler      { return l }
+
+// The search text of the TV recordings is no part of the log (review of package 6 step A, N-2): the
+// log keeps that q was given and every other parameter. Other paths log their q as before.
+func TestRequestLogHidesTheSearchOfTheRecordings(t *testing.T) {
+	for _, tc := range []struct{ target, want string }{
+		{BasePath + "/live/recordings?view=library&q=Geheime+Akte&media=show&limit=2", "limit=2&media=show&q=%5Bredacted%5D&view=library"},
+		{BasePath + "/live/recordings?view=library&media=movie", "media=movie&view=library"},
+		{BasePath + "/live/recordings/rules?q=Geheime", "q=Geheime"},
+		{BasePath + "/admin/items/search?q=Geheime", "q=Geheime"},
+	} {
+		rec := &queryRecorder{}
+		h := requestLog(slog.New(rec))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, tc.target, nil))
+		if len(rec.queries) != 1 || rec.queries[0] != tc.want {
+			t.Errorf("%s: logged %v, want %q", tc.target, rec.queries, tc.want)
+		}
+	}
+}

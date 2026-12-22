@@ -25,6 +25,8 @@ type Docker interface {
 	ComposeImage(ctx context.Context, p Project, service string) (string, error)
 	// RepoDigests returns the repository digests ("repo@sha256:…") of the local image ref.
 	RepoDigests(ctx context.Context, ref string) ([]string, error)
+	// ImageID returns the ID of the local image ref, to compare with Container.ImageID.
+	ImageID(ctx context.Context, ref string) (string, error)
 	// Compose runs `docker compose <project arguments> <args>`. A failed call returns a
 	// *commandError with the last line docker printed to stderr.
 	Compose(ctx context.Context, p Project, args ...string) error
@@ -334,19 +336,35 @@ func composeImage(out []byte, service string) (string, error) {
 	return ref, nil
 }
 
-func (d dockerCLI) RepoDigests(ctx context.Context, ref string) ([]string, error) {
+// imageInfo is the part of `docker image inspect` the updater reads.
+type imageInfo struct {
+	ID          string `json:"Id"`
+	RepoDigests []string
+}
+
+func (d dockerCLI) image(ctx context.Context, ref string) (imageInfo, error) {
 	out, err := d.run(ctx, "image", "inspect", ref)
 	if err != nil {
-		return nil, err
+		return imageInfo{}, err
 	}
-	var list []struct{ RepoDigests []string }
+	var list []imageInfo
 	if err := json.Unmarshal(out, &list); err != nil {
-		return nil, fmt.Errorf("image inspect: %w", err)
+		return imageInfo{}, fmt.Errorf("image inspect: %w", err)
 	}
 	if len(list) != 1 {
-		return nil, fmt.Errorf("image inspect: %d results", len(list))
+		return imageInfo{}, fmt.Errorf("image inspect: %d results", len(list))
 	}
-	return list[0].RepoDigests, nil
+	return list[0], nil
+}
+
+func (d dockerCLI) RepoDigests(ctx context.Context, ref string) ([]string, error) {
+	im, err := d.image(ctx, ref)
+	return im.RepoDigests, err
+}
+
+func (d dockerCLI) ImageID(ctx context.Context, ref string) (string, error) {
+	im, err := d.image(ctx, ref)
+	return im.ID, err
 }
 
 func (d dockerCLI) Compose(ctx context.Context, p Project, args ...string) error {

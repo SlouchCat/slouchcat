@@ -40,6 +40,14 @@ import { AudioPanel, SubtitlePanel, type RememberSeries } from './panels/TrackPa
 import { PAUSE_VIEW_MS, PauseView } from './PauseView';
 import { ShortcutHelp } from './ShortcutHelp';
 import { StreamInfo } from './StreamInfo';
+import {
+  GROWTH_EDGE_MS,
+  REPORT_RECOVERY_MS,
+  seekLimitMs,
+  streamProblemCode,
+  useGrownEnd,
+  type PlayerSource,
+} from './playerSource';
 import { usePlayerTabs, type PlayerTabId } from './tabs/playerTabs';
 import { usePhoneTap } from './usePhoneTap';
 import { usePlaybackStopWatch } from './usePlaybackStopWatch';
@@ -70,6 +78,8 @@ const ANNOUNCE_LAST_SECONDS = 3;
 const RESUME_TAIL_MS = 5000;
 /** The skip button hides this close to the end of the intro. */
 const SKIP_TAIL_MS = 500;
+/** «Zum aufgezeichneten Ende» shows while the picture is further than this from that end. */
+const TO_END_GAP_MS = 30_000;
 
 /**
  * A change of the playback the server has to make: a new session (W-4, W-8). PlayerPage names the
@@ -141,6 +151,12 @@ interface VideoPlayerProps {
   onCarry?: (patch: Partial<PlayerCarry>) => void;
   /** An episode: «Für diese Serie merken» in the sound and subtitle panels (11.3). */
   rememberSeries?: RememberSeries;
+  /**
+   * Another source than a title of the library (N-9): a TV recording (concept 32, 14.5) with its
+   * own progress reports, end of session, head and, while it runs, a growing timeline. `info`
+   * then carries only its stream and ids; without a source nothing changes for the library.
+   */
+  source?: PlayerSource;
 }
 
 /**
@@ -188,6 +204,41 @@ async function streamStatus(streamUrl: string): Promise<number | undefined> {
 }
 
 /**
+ * What the stream of a source says about the failed piece of the native player, which does not
+ * tell why it failed: the status of the playlist, and the problem code of its first piece when
+ * that answers 409 (a source refuses every piece for want of a report, so the first one shows it).
+ */
+async function pieceRefusal(streamUrl: string): Promise<{ status?: number; code?: string }> {
+  try {
+    const url = new URL(apiUrl(streamUrl), window.location.href);
+    const playlist = await fetch(new Request(url, { cache: 'no-store' }));
+    if (!playlist.ok) {
+      void playlist.body?.cancel();
+      return { status: playlist.status };
+    }
+    const piece = (await playlist.text())
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line !== '' && !line.startsWith('#'));
+    if (!piece) return { status: playlist.status };
+    const answer = await fetch(
+      new Request(new URL(piece, url), { headers: { Range: 'bytes=0-0' }, cache: 'no-store' }),
+    );
+    if (answer.status !== 409) {
+      void answer.body?.cancel();
+      return { status: playlist.status };
+    }
+    const body = (await answer.json().catch(() => undefined)) as { code?: unknown } | undefined;
+    return {
+      status: playlist.status,
+      code: typeof body?.code === 'string' ? body.code : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Whether the stream token of this playback was revoked: the server answers 401 for a stopped
  * session (admin, watch-time limit, logout).
  */
@@ -218,6 +269,7 @@ export function VideoPlayer({
   carried = NO_CARRY,
   onCarry,
   rememberSeries,
+  source,
 }: VideoPlayerProps) {
   const { t, i18n } = useTranslation();
   // Fixed for the life of this player (one playback session).
@@ -354,7 +406,10 @@ export function VideoPlayer({
     [endPlayback],
   );
 
-  useProgressReporter({
+  // The duty to report of a source's stream (primitives, so a new source object restarts nothing).
+  const reportEveryMs = source?.reporting.everyMs;
+  const requiredCode = source?.reporting.requiredCode;
+  const reportNow = useProgressReporter({
     itemId: info.item.id,
     mediaFileId: info.mediaFile.id,
     playbackSessionId: info.playbackSessionId,
@@ -362,7 +417,65 @@ export function VideoPlayer({
     video,
     enabled: true,
     onProgress,
+    // A source with its own reports (N-9): its sink, and the end it reports (a 403 or 404).
+    send: source?.report,
+    onStopped: source ? onRevoked : undefined,
+    reportEveryMs,
+    // The duty to report of a source ends with its playback (review of the correction round N-1).
+    finished: source !== undefined && (ended !== null || failed),
   });
+
+  // A source's stream refused a piece for want of a report (409 `requiredCode`): report, then
+  // `resume` loads on. Refusals while that report is under way wait for it; one sooner than
+  // REPORT_RECOVERY_MS after the last recovery is a failure (the reports do not get through).
+  const recovering = useRef<Promise<void> | null>(null);
+  const recoveredAt = useRef<number | null>(null);
+  const recoverByReport = useCallback(
+    (resume: () => void) => {
+      const proceed = () => {
+        if (!switchedAway.current) resume();
+      };
+      if (recovering.current) {
+        void recovering.current.then(proceed);
+        return;
+      }
+      if (recoveredAt.current !== null && Date.now() - recoveredAt.current < REPORT_RECOVERY_MS) {
+        stopHls.current();
+        setFailed(true);
+        return;
+      }
+      const report = reportNow().then(() => {
+        recovering.current = null;
+        recoveredAt.current = Date.now();
+      });
+      recovering.current = report;
+      void report.then(proceed);
+    },
+    [reportNow],
+  );
+  /** Where the element of native HLS stood when it was reloaded after a refusal (ms), once. */
+  const reloadAtMs = useRef<number | null>(null);
+
+  // A recording that still runs (concept 32, 11.3): the recorded end grows with the clock; a seek
+  // stays behind it (seekTo reads the growth through a ref, being stable).
+  const growth = source?.growth;
+  const grownMs = useGrownEnd(growth);
+  const growthNow = useRef(growth);
+  useEffect(() => {
+    growthNow.current = growth;
+  });
+  // The status of a recording's stream that means its session is gone (besides 401).
+  const goneStatus = source?.goneStatus;
+  // The timeline of a running recording spans its planned length; the recorded end grows in it
+  // and the rest is drawn dashed (11.3, design review B5–B7 W-4).
+  const timelineMs =
+    growth === undefined || grownMs === undefined
+      ? durationMs
+      : Math.max(durationMs, grownMs, growth.capMs);
+  const recordedLimitMs =
+    growth && grownMs !== undefined
+      ? Math.max(growth.availableMs, grownMs - GROWTH_EDGE_MS)
+      : Infinity;
 
   // Firefox may leave the picture standing after a background tab comes back.
   useVideoWake(video);
@@ -370,7 +483,8 @@ export function VideoPlayer({
   // A fully buffered title makes no stream request that could answer 401 (concept 13, 11.13).
   usePlaybackStopWatch({
     playbackSessionId: info.playbackSessionId,
-    active: playing && !switching && ended === null,
+    // The library's sessions only: a source reports its end through its progress and stream.
+    active: source === undefined && playing && !switching && ended === null,
     onStopped: onServerStop,
   });
 
@@ -461,7 +575,9 @@ export function VideoPlayer({
     const element = video.current;
     if (!element || locked.current) return;
     const end = Number.isFinite(element.duration) ? element.duration : Infinity;
-    element.currentTime = Math.min(end, Math.max(0, ms / 1000));
+    // Behind the recorded part of a running recording there is nothing (Infinity otherwise).
+    const limit = seekLimitMs(growthNow.current, Date.now()) / 1000;
+    element.currentTime = Math.min(end, limit, Math.max(0, ms / 1000));
     setCurrentMs(element.currentTime * 1000);
   }, []);
 
@@ -639,6 +755,12 @@ export function VideoPlayer({
 
   // Faded out: no input while playing, nothing open that needs the controls.
   const hidden = idle && playing && panel === null && tab === null && !countdownActive && !infoOpen;
+  // «Zum aufgezeichneten Ende» fades out with the controls (design review H-4).
+  const toEnd =
+    growth !== undefined &&
+    ended === null &&
+    !hidden &&
+    currentMs < recordedLimitMs - TO_END_GAP_MS;
   // The pointer on the picture: a mouse plays, pauses and goes full screen; a finger in the phone
   // layout shows or hides the controls, and a double tap seeks 10 s (V-13).
   const available = ended === null;
@@ -683,7 +805,7 @@ export function VideoPlayer({
     countdown: countdownActive
       ? { panel: nextPanel, cancel: cancelCountdown, playNext }
       : undefined,
-    durationMs,
+    durationMs: timelineMs,
     onKey: poke,
     leaving,
     actions: {
@@ -767,11 +889,29 @@ export function VideoPlayer({
         let networkRecovered = false;
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (switchedAway.current) return;
+          if (data.response?.code === 409 && requiredCode !== undefined) {
+            // A source with a duty to report (a recording) never changes its file: its 409 is the
+            // refusal for want of a report, or a file it cannot play (`recording_not_playable`).
+            // The problem's code comes from the XHR hls.js hands over; without a readable body
+            // the 409 counts as the refusal, whose repetition REPORT_RECOVERY_MS turns into a failure.
+            const code = streamProblemCode(data.networkDetails);
+            if (code === undefined || code === requiredCode) {
+              // The report may answer after this instance was destroyed (H-c).
+              recoverByReport(() => {
+                if (!cancelled) hls.startLoad();
+              });
+            } else {
+              hls.stopLoad();
+              setFailed(true);
+            }
+            return;
+          }
           if (data.response?.code === 409) {
             onSourceChanged();
             return;
           }
-          if (data.response?.code === 401) {
+          const status = data.response?.code;
+          if (status === 401 || (goneStatus !== undefined && status === goneStatus)) {
             onRevoked();
             return;
           }
@@ -797,12 +937,23 @@ export function VideoPlayer({
       stopHls.current = () => undefined;
       destroy();
     };
-  }, [engine, info, onRevoked, onSourceChanged, resumeMs]);
+  }, [
+    engine,
+    goneStatus,
+    info,
+    onRevoked,
+    onSourceChanged,
+    recoverByReport,
+    requiredCode,
+    resumeMs,
+  ]);
 
   // Media element events.
   useEffect(() => {
     const element = video.current;
     if (!element) return;
+    // A probe or report that answers after the cleanup touches nothing (H-c).
+    let disposed = false;
     let seekStarted: number | null = null;
     let seeked = false;
     const finishSeek = () => {
@@ -813,7 +964,11 @@ export function VideoPlayer({
     };
     const onLoadedMetadata = () => {
       if (Number.isFinite(element.duration)) setDurationMs(element.duration * 1000);
-      const resume = resumeSeconds(resumeMs, element.duration * 1000);
+      // After a reload of a source's native HLS: back where the picture stood.
+      const reloadAt = reloadAtMs.current;
+      reloadAtMs.current = null;
+      const resume =
+        reloadAt === null ? resumeSeconds(resumeMs, element.duration * 1000) : reloadAt / 1000;
       // hls.js already started at the resume position.
       if (resume > 0 && Math.abs(element.currentTime - resume) > 1) element.currentTime = resume;
       if (wantPlaying.current) element.play().catch(() => setPlaying(false));
@@ -868,9 +1023,29 @@ export function VideoPlayer({
     // the native HLS player's master playlist answers 409 after a source change, as with hls.js.
     const onError = () => {
       if (engine === 'hlsjs' || switchedAway.current) return;
+      if (requiredCode !== undefined) {
+        // A source with a duty to report: the element does not say why a piece failed. Ask the
+        // stream first: gone (401, the source's status) ends the playback; only a piece that
+        // answers the refusal for want of a report (409 `requiredCode`) is reported and reloaded
+        // at the position, limited as on the way of hls.js (REPORT_RECOVERY_MS); anything else
+        // (a decoding error, 409 `recording_not_playable`) is a failure (H-d).
+        const atMs = element.currentTime * 1000;
+        void pieceRefusal(info.streamUrl).then(({ status, code }) => {
+          if (disposed) return;
+          if (status === 401 || status === goneStatus) onRevoked();
+          else if (code === requiredCode) {
+            recoverByReport(() => {
+              if (disposed) return;
+              reloadAtMs.current = atMs;
+              element.load();
+            });
+          } else setFailed(true);
+        });
+        return;
+      }
       const probe = streamStatus(info.streamUrl).then((status) => {
         if (status === 409) onSourceChanged();
-        else if (status === 401) onRevoked();
+        else if (status === 401 || (goneStatus !== undefined && status === goneStatus)) onRevoked();
         else setFailed(true);
       });
       streamProbe.current = probe;
@@ -890,6 +1065,7 @@ export function VideoPlayer({
     element.addEventListener('durationchange', onDuration);
     element.addEventListener('error', onError);
     return () => {
+      disposed = true;
       element.removeEventListener('loadedmetadata', onLoadedMetadata);
       element.removeEventListener('playing', onPlaying);
       element.removeEventListener('seeking', onSeeking);
@@ -901,7 +1077,18 @@ export function VideoPlayer({
       element.removeEventListener('durationchange', onDuration);
       element.removeEventListener('error', onError);
     };
-  }, [engine, info, onRevoked, onSourceChanged, openedAt, resumeMs, switchFrom]);
+  }, [
+    engine,
+    goneStatus,
+    info,
+    onRevoked,
+    onSourceChanged,
+    openedAt,
+    recoverByReport,
+    requiredCode,
+    resumeMs,
+    switchFrom,
+  ]);
 
   // Another version, track or quality: pause and stop loading here (the session is about to end)
   // and hand the position over to the next session.
@@ -1083,26 +1270,28 @@ export function VideoPlayer({
     detail && detail.genres.length > 0
       ? new Intl.ListFormat(language, { type: 'unit', style: 'short' }).format(detail.genres)
       : undefined;
-  const heading = episode
-    ? {
-        title: seriesTitle ?? item.title,
-        logoUrl: imageUrl(series.data?.images.logo),
-        subtitle: code ? t('player.chrome.episodeLine', { code, title: item.title }) : item.title,
-      }
-    : {
-        title: item.title,
-        logoUrl: imageUrl(detail?.images.logo),
-        subtitle:
-          year !== undefined && genres
-            ? t('player.chrome.filmLine', { year, genres })
-            : (genres ?? (year !== undefined ? String(year) : undefined)),
-      };
+  const heading = source
+    ? { title: source.heading.title, logoUrl: undefined, subtitle: source.heading.subtitle }
+    : episode
+      ? {
+          title: seriesTitle ?? item.title,
+          logoUrl: imageUrl(series.data?.images.logo),
+          subtitle: code ? t('player.chrome.episodeLine', { code, title: item.title }) : item.title,
+        }
+      : {
+          title: item.title,
+          logoUrl: imageUrl(detail?.images.logo),
+          subtitle:
+            year !== undefined && genres
+              ? t('player.chrome.filmLine', { year, genres })
+              : (genres ?? (year !== undefined ? String(year) : undefined)),
+        };
   // The facts of the pause view and of the tab «Info» (V-10): the year (an episode: its line), the
   // runtime and the genres of a film.
   const runtime = detail?.runtimeMinutes ?? item.runtimeMinutes;
   const facts =
     [
-      episode ? heading.subtitle : year !== undefined ? String(year) : undefined,
+      source || episode ? heading.subtitle : year !== undefined ? String(year) : undefined,
       runtime ? formatRuntime(t, runtime) : undefined,
       episode ? undefined : genres,
     ]
@@ -1112,7 +1301,7 @@ export function VideoPlayer({
   const chapterName = chapter
     ? (chapter.title ?? t('player.chapters.untitled', { n: chapterIndex + 1 }))
     : undefined;
-  const lineBase = episode ? (seriesTitle ?? item.title) : item.title;
+  const lineBase = source ? heading.title : episode ? (seriesTitle ?? item.title) : item.title;
   const lineLabel = chapterName
     ? t('player.chrome.lineChapter', { title: lineBase, chapter: chapterName })
     : lineBase;
@@ -1167,6 +1356,7 @@ export function VideoPlayer({
     inOutro && !next && ended === null,
     countdownActive,
     slow.slow,
+    toEnd,
   ].join();
   useLayoutEffect(() => {
     const active = document.activeElement;
@@ -1279,7 +1469,8 @@ export function VideoPlayer({
         onBack={onBack}
         hidden={hidden}
         currentMs={currentMs}
-        durationMs={durationMs}
+        durationMs={timelineMs}
+        recordedMs={growth ? grownMs : undefined}
         buffered={buffered}
         rate={rate}
         timeDisplay={timeDisplay}
@@ -1406,6 +1597,18 @@ export function VideoPlayer({
         )}
       </PlayerPanelAnchor>
 
+      {growth && ended === null && (
+        <div className={styles.growing} data-layout={layout}>
+          {growth.note}
+        </div>
+      )}
+      {toEnd && growth && (
+        <div className={styles.skip}>
+          <AriaButton variant="secondary" icon="next" onPress={() => seekTo(Infinity)}>
+            {growth.toEndLabel}
+          </AriaButton>
+        </div>
+      )}
       {inIntro && ended === null && (
         <div className={styles.skip}>
           <AriaButton variant="secondary" onPress={skipIntro}>

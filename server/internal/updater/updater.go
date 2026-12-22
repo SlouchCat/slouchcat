@@ -3,11 +3,12 @@
 // and the server's start record, and the version rule of an install. It starts no process and
 // knows nothing of Docker; both programs import it, so the two sides cannot drift apart.
 //
-// The two share the folder deploy/updater/ on the host. The updater owns token and state.json,
-// the server owns server.json; each file has exactly one writer, which replaces it atomically
-// (WriteJSON), so a reader never sees half a file. The server mounts the folder at ServerDir and
-// talks to the updater only over the internal Docker network (DefaultURL, Authorization: Bearer
-// with the token). The token never appears in a log (CLAUDE.md rule 10).
+// The two share the folder deploy/updater/ on the host. The updater owns token, state.json and
+// multicast.json (the last order for the multicast companion, multicast.go), the server owns
+// server.json; each file has exactly one writer, which replaces it atomically (WriteJSON), so a
+// reader never sees half a file. The server mounts the folder at ServerDir and talks to the updater
+// only over the internal Docker network (DefaultURL, Authorization: Bearer with the token). The
+// token never appears in a log (CLAUDE.md rule 10).
 package updater
 
 import (

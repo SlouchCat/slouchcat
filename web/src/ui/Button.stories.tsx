@@ -42,6 +42,15 @@ export const Variants: Story = {
   ),
 };
 
+/**
+ * Waiting (`isWaiting`): its action is on its way. Looks like «Gesperrt» but keeps the focus and
+ * ignores a press (concept 32, N-1: «Beenden» while its stop runs).
+ */
+export const Waiting: Story = {
+  args: { variant: 'secondary', icon: 'stop', isWaiting: true, children: 'Beenden' },
+  tags: ['press:Tab'],
+};
+
 /** Keyboard focus: ring plus the profile accent as fill (focus duration, 180 ms). */
 export const PrimaryFocused: Story = {
   tags: ['press:Tab'],

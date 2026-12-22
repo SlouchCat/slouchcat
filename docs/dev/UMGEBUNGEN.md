@@ -18,9 +18,10 @@ den Inhalt einer `.env` aus.
 | Zweck | Betrieb, der Server der Familie | Kandidat und Update-Schritt prüfen; Messungen für `docs/perf` (Entscheid F-8) | Unfertiges ansehen und abnehmen, bevor es gemergt ist |
 | Image | nur Releases von ghcr.io | nur Releases von ghcr.io | Zweig-Image, auf dem Container gebaut |
 | Wechsel der Version | Update-Funktion | Update-Funktion, sonst nur das Auffrischen | `scripts/env/dev-deploy.sh` |
-| Update-Kanal, Begleiter | `stable`, ja | `candidate`, ja | keiner, nein |
+| Update-Kanal, Updater-Begleiter | `stable`, ja | `candidate`, ja | kein Kanal; Begleiter aus dem Zweig, nur zum Schalten des Multicast-Begleiters |
+| Multicast-Begleiter (Konzept 33) | wie eingeschaltet | wie produktiv beim Auffrischen, in der Verwaltung schaltbar | wie produktiv beim Auffrischen, in der Verwaltung schaltbar |
 | Testbetrieb, Name im Kopf | aus, keiner | an, «Test» | an, «Dev» |
-| Daten | echt | Kopie von produktiv, vor jedem Kandidaten frisch | Kopie von produktiv, vor jedem neuen Zweig frisch |
+| Daten | echt | Kopie von produktiv, vor jedem Kandidaten frisch | Kopie von produktiv, vor jedem neuen Zweig frisch (ausser mit `--keep-data`) |
 | Kerne, `cpuunits`, RAM | 10, 512, 4 GB | 10, 256, 4 GB | 6, 128, 8 GB (baut Images) |
 | Wurzelplatte | 64 GB | 64 GB | 96 GB (Images und Bau-Cache) |
 | `/srv/media` | eigene Platte `mp0` | die Platte von CT 190, nur lesbar | die Platte von CT 190, nur lesbar |
@@ -77,9 +78,10 @@ und jeder erscheint mit dem Gesehenen in der Ausgabe von `refresh.sh`:
    im Testbetrieb legt er sie selbst nach.
 3. **Riegel (c), die Prüfung vor dem Start.** `docker compose config` im Ziel muss für den Dienst
    `slouchcat` `SLOUCHCAT_SANDBOX=on` ausweisen, dazu den Namen des Ziels, das erwartete Image und
-   `/media` nur lesbar ohne weitere Einhängung darunter; auf test für Server und Begleiter denselben
-   Kanal `candidate` (Befund aus dem Review von Stufe 1), auf dev keinen Begleiter. Sonst startet
-   nichts.
+   `/media` nur lesbar ohne weitere Einhängung darunter; auf test für Server und Updater-Begleiter denselben
+   Kanal `candidate` (Befund aus dem Review von Stufe 1). Nach dem Auffrischen von dev darf es dort keinen
+   Updater-Begleiter geben; `dev-deploy.sh` ergänzt ihn danach und verlangt dann genau den aus dem Zweig,
+   ohne Kanal, ohne Manifest-Adresse und ohne Medien («Einspielen auf dev», Schritt 6). Sonst startet nichts.
 
 Nach dem Start muss `GET /api/v1/healthz` die erwartete Version, `sandbox: true` und den Namen des
 Ziels melden; sonst hält das Skript den Stack wieder an und meldet den Fehler. Hinter diesen Riegeln
@@ -237,7 +239,10 @@ Die Schritte tragen die Nummern aus Abschnitt 10.2 des Papiers:
    Benutzernummern; produktiv antwortet auf `healthz` (`pct exec 190 -- curl …`) mit einer Version
    `X.Y.Z` (ohne führende Nullen), und die `.env` nennt dieselbe; `updater/state.json` nennt keine
    laufende Installation (`checking`, `backing_up`, `pulling`, `verifying`, `restarting`,
-   `waiting`, auch kein Zurücknehmen) und `updater/server.json` derselben Version hat
+   `waiting`, auch kein Zurücknehmen), `updater/multicast.json` nennt, wenn es sie gibt, keinen
+   laufenden Schaltauftrag für den Multicast-Begleiter (`checking`, `preparing`, `starting`,
+   `restarting`, `waiting`, `removing`, auch dessen Rückweg; Konzept 33), sonst käme eine `.env` mit
+   halb geänderter Liste mit, und `updater/server.json` derselben Version hat
    `migratedAt`, es läuft also keine Migration. Die `.env` von produktiv muss aus Zeilen
    `NAME=wert` bestehen: Windows-Zeilenenden und Zeilen mit `export` lehnt das Skript mit genau
    dieser Begründung ab; ein Kommentar nach einem Wert in Anführungszeichen (`NAME="wert" # …`) ist
@@ -252,7 +257,7 @@ Die Schritte tragen die Nummern aus Abschnitt 10.2 des Papiers:
    der Podcast-Ordner (`PODCAST_DIR`) liegt unter `MEDIA_DIR` und `PODCAST_TARGET` ist derselbe
    Pfad unter `/media`, das Ziel sieht ihn dort; genug Platz (Grösse von `config/` und dem
    kopierten Teil von `cache/` plus 5 GiB Rand, gegen freien Platz plus die alte Kopie); die
-   Versionsregel von oben. Für test muss produktiv den Begleiter nutzen. Dazu die erste
+   Versionsregel von oben. Für test muss produktiv den Updater-Begleiter nutzen. Dazu die erste
    **Wegprüfung** (siehe unten).
 3. Stack im Ziel anhalten (`docker compose down`; ein Ziel ohne Stack ist in Ordnung), prüfen, dass
    **gar kein** Container mehr läuft (sonst nennt das Skript ihn und bricht ab), dann den
@@ -284,7 +289,11 @@ Die Schritte tragen die Nummern aus Abschnitt 10.2 des Papiers:
    `COMPOSE_FILE` und die Version. Dann `updater/` des Ziels leeren (für test bleibt der Ordner,
    Modus 0700, ohne `state.json`, `server.json`, `self-update.json` und Token: der Begleiter dort
    legt seinen Zustand neu an, statt beim Start eine alte Phase wiederherzustellen; auf dev wird ein
-   vorhandenes `updater/` ebenso geleert), die eigenen `.env.bak-*` und `compose*.yaml.bak-*` des
+   vorhandenes `updater/` ebenso geleert); nennt die Liste `compose.multicast.yaml`, den Ordner
+   `multicast/` für den Socket des Multicast-Begleiters anlegen (Modus 0700, Eigentümer wie
+   `config/`, also `PUID:PGID` des Containers; ein vorhandener bekommt beides, sein Inhalt bleibt),
+   denn Docker legte ihn sonst selbst an, erfahrungsgemäss als root, und der Begleiter könnte seinen
+   Socket nicht anlegen; die eigenen `.env.bak-*` und `compose*.yaml.bak-*` des
    Ziels löschen, dann ersetzt `.env.refresh-incoming` in einem Schritt (`mv`) die `.env`, und erst
    danach kommen die Compose-Dateien, und zwar nur die, die `COMPOSE_FILE` **des Ziels** nennt
    (ohne `compose.env.yaml`, die dem Ziel gehört). Eine Datei aus der Liste von produktiv, die das
@@ -312,7 +321,7 @@ Gesehenen, die Antwort von `healthz`, die kopierten Grössen und die Dauer.
 `/opt/slouchcat/deploy/config` oder `/opt` durch einen Link nach `/rpool/data/subvol-190-disk-0/…`
 ersetzen; root auf dem Host folgte ihm, und `rsync --delete` schriebe in produktiv. Darum prüft
 das Skript in Schritt 2 und dann **unmittelbar vor jedem Schreiben**, dass jeder Pfad, in den es
-schreibt (der Ordner `deploy`, `config`, `cache`, `updater`, der Ordner der Marke), mit
+schreibt (der Ordner `deploy`, `config`, `cache`, `updater`, `multicast`, der Ordner der Marke), mit
 `realpath -e` auf sich selbst unter der Wurzelplatte des Ziels zeigt, also kein Teil davon ein
 Link ist. Weil der Container dabei angehalten ist, kann drinnen nichts zwischen Prüfung und
 Schreiben tauschen. `rsync -a` folgt Links im Ziel ohnehin nicht (kein `-K`, kein
@@ -324,7 +333,8 @@ Nachsehen.
   nichts, auch keinen Schnappschuss.
 - `--no-start` macht die Schritte 1 bis 8 und hält dann an; der Stack des Ziels bleibt aus, der
   Container läuft. `dev-deploy.sh` braucht das.
-- **Nicht kopiert** werden `updater/` (Token, Zustand), die drei Cache-Ordner, `config/restore/`
+- **Nicht kopiert** werden `updater/` (Token, Zustand), der Inhalt von `multicast/` (der Socket),
+  die drei Cache-Ordner, `config/restore/`
   (eine dort bereitgelegte Wiederherstellung liefe sonst im Ziel an), `compose.env.yaml`,
   `compose.podcasts.yaml` (auf dev auch `compose.updater.yaml`), obwohl sie in `COMPOSE_FILE` von
   produktiv stehen, die
@@ -353,7 +363,11 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
    `commit-<kurzer sha>`) und trägt denselben Text als `VERSION`. Das ist keine semantische
    Version, darum führt die Verwaltung es als Entwicklungsstand und bietet kein «Installieren» an
    (`isRelease` in `server/internal/admin/update.go`). `git describe` wird nicht benutzt; ein Zweig,
-   dessen Name wie eine Version beginnt, bekommt die Vorsilbe `b-`.
+   dessen Name wie eine Version beginnt, bekommt die Vorsilbe `b-`. Dasselbe hindert den Updater-Begleiter
+   von dev daran, ein Release zu installieren oder sich selbst zu ersetzen: Zu einer laufenden Version,
+   die er nicht lesen kann, gibt es keine neuere (`updater.Newer`, `selfUpdate`). Fehlt dem Commit
+   `deploy/Dockerfile.updater`, `deploy/compose.updater.yaml` oder `deploy/compose.multicast.yaml`,
+   bricht das Skript hier ab.
 2. **Dev und Belegung**, vor allem Teuren und vor der ersten Änderung: Über den Host liest das
    Skript `compose.env.yaml` von CT 192; nennt sie nicht `SLOUCHCAT_INSTANCE_NAME: "Dev"` und
    `SLOUCHCAT_SANDBOX: "on"` oder nennt sie einen Kanal, bricht es ab, ohne etwas zu ändern. Dann
@@ -362,7 +376,18 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
    - `running` mit einem anderen Zweig verlangt `--replace`;
    - `pending` (ein anderer Lauf ist dran oder ist gestorben) verlangt `--replace`;
    - `stopped` (ein früherer Lauf ist gescheitert, dev steht still) nimmt jeden Zweig;
-   - `--keep-data` nur, wenn derselbe Zweig `running` ist.
+   - `--keep-data` nur, wenn dev `running` ist: für denselben Zweig, oder zusammen mit `--replace`
+     für einen anderen, wenn der Commit aus der Belegung ein Vorfahre des einzuspielenden ist
+     (Marcos Entscheid vom 22. Dezember 2026). So bleiben die Daten von dev beim Wechsel auf einen
+     Zweig, der auf dem laufenden aufsetzt; nur ein Nachfahre kennt alle Migrationen, die auf dev
+     schon angewandt sind. Ist der Commit kein Vorfahre, fehlt er im Checkout oder nennt die
+     Belegung keinen vollen Hash, lehnt das Skript ab, ohne etwas zu ändern. Nach einem
+     gescheiterten Lauf (`stopped`) lehnt es `--keep-data` immer ab, auch für denselben Zweig.
+
+   Arbeitet der Updater-Begleiter von dev gerade (`updater/state.json` nennt eine laufende
+   Installation, `updater/multicast.json` einen laufenden Schaltauftrag), bricht das Skript ab, ohne
+   etwas zu ändern; fehlende Dateien sind in Ordnung. Dieselbe Prüfung läuft vor Schritt 5 noch
+   einmal, weil Wächter und Bau Minuten dauern.
 
    Danach **belegt** das Skript dev mit `pending`. Gelesen und geschrieben wird unter einer Sperre
    in dev (`flock` auf `dev-occupancy.json.lock`, nur für die Dauer des einen Befehls, kein Prozess
@@ -377,22 +402,37 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
    `TestSandboxHasATestPerRow` und `TestSandboxCoversEveryOutwardSite` (ein Zweig vor Stufe 1):
    nichts wird gebaut oder eingespielt. Das Protokoll liegt in einer Datei von `mktemp`
    (`$TMPDIR/slouchcat-dev-deploy-<tag>.XXXXXX.log`); sie bleibt nur, wenn die Wächter rot waren.
-4. **Bauen auf dev** aus `git archive` (`/root/build-<tag>`, danach gelöscht).
-5. **Daten:** `refresh.sh dev --no-start` über den Host, jedes Mal, ausser derselbe Zweig bleibt und
-   der Aufruf nennt `--keep-data` (dann hält das Skript nur den Stack an). Solange produktiv vor
+4. **Bauen auf dev** aus `git archive` (`/root/build-<tag>`, danach gelöscht): das Image des Servers
+   und mit demselben Tag und derselben `VERSION` das des Updater-Begleiters
+   (`deploy/Dockerfile.updater`, `ghcr.io/slouchcat/slouchcat-updater:<tag>`). Scheitert einer der
+   zwei Bauten, läuft dev unverändert weiter.
+5. **Daten:** `refresh.sh dev --no-start` über den Host, jedes Mal, ausser der Aufruf nennt
+   `--keep-data` und Schritt 2 lässt es zu (dann hält das Skript nur den Stack an). Solange produktiv vor
    1.45.0 steht, braucht es `--target-version 1.45.0`, das an `refresh.sh` weitergeht.
    Gesendet wird das `refresh.sh` **des Checkouts**, nicht das des eingespielten Commits, und das
    mit Absicht: Das Auffrischen ist Infrastruktur, der Commit ist die Fracht. Die Wächter dagegen
    kommen aus dem eingespielten Commit selbst; die eigene Prüfung des Skripts, dass beide
    Wächtertests liefen und grün waren, ist das Tor.
-6. `SLOUCHCAT_VERSION=<tag>` in der `.env` von dev, dann Riegel (b) und (c) mit dem Image des
-   Zweigs. Weil mit `--keep-data` kein Auffrischen läuft, ist das die einzige Prüfung; sie verlangt
-   darum dasselbe wie Riegel (c) von `refresh.sh`: Testbetrieb an, Name «Dev», das Image, kein
-   Begleiter, **kein Update-Kanal**, `/media` nur lesbar und **nichts weiter darunter**, Projekt
-   `slouchcat`.
-7. Start und `healthz`: Version gleich dem Tag, `sandbox: true`, Name «Dev»; sonst wieder anhalten.
+6. **Einstellen und prüfen.** `compose.updater.yaml` und `compose.multicast.yaml` des Commits kommen nach
+   `/opt/slouchcat/deploy` (je in einem Schritt ersetzt, Eigentümer und Modus wie `compose.yaml` dort,
+   ein Link wird ersetzt statt verfolgt). In der `.env` von dev setzt das Skript in einem Schreiben
+   `SLOUCHCAT_VERSION` und `SLOUCHCAT_UPDATER_VERSION` auf `<tag>`, `SLOUCHCAT_DEPLOY_DIR` auf den
+   Ordner und nimmt `compose.updater.yaml` in `COMPOSE_FILE` auf, vor `compose.env.yaml`, das zuletzt
+   bleibt. Ob `compose.multicast.yaml` in der Liste steht, ändert es nie.
+
+   Dann Riegel (b) und (c) mit den Images des Zweigs. Weil mit `--keep-data` kein Auffrischen läuft,
+   ist das die einzige Prüfung; sie verlangt darum, was Riegel (c) von `refresh.sh` verlangt:
+   Testbetrieb an, Name «Dev», das Image, **kein Update-Kanal**, `/media` nur lesbar und **nichts
+   weiter darunter**, Projekt `slouchcat` (der Dienst `multicast` geht durch). Anders als dort muss der
+   Dienst `updater` da sein, mit genau dem Image `slouchcat-updater:<tag>`. Weder er noch der Server
+   haben einen Kanal oder `SLOUCHCAT_UPDATE_MANIFEST_URL`, und er hängt nichts ein ausser dem
+   Docker-Socket, dem Ordner `deploy` und den zwei leeren `tmpfs` über `config/` und `cache/`: keine
+   Medien, keine Aufnahmen.
+7. Start und `healthz`: Version gleich dem Tag, `sandbox: true`, Name «Dev»; dazu muss
+   `slouchcat-updater` laufen, ohne einen Neustart seit dem Start. Sonst wieder anhalten.
 8. Belegung `running` schreiben.
-9. Ältere Zweig-Images von uns entfernen (Images mit Version `X.Y.Z` und das laufende bleiben).
+9. Ältere Zweig-Images von uns entfernen, vom Server und vom Updater-Begleiter (Images mit Version
+   `X.Y.Z` und die laufenden bleiben).
 
 **Reihenfolge, entschieden beim Bau:** Gebaut wird vor dem Auffrischen, damit ein Fehler im Bau
 dev unberührt lässt. Das Auffrischen startet nichts (`--no-start`); dev startet erst mit dem
@@ -416,6 +456,76 @@ Zugangsdaten. Jeder Empfang dort belegt beim Anbieter einen Platz des Haushalts,
 Sender ohne Zuschauer. Bei einem Anbieter mit ein bis zwei Plätzen kann eine laufende Kopie den Haushalt
 aussperren. Wer das nicht will, schaltet die Quelle oder ihre bereitgehaltenen Sender auf der Kopie aus
 oder hält die Kopie an.
+
+**Multicast (Konzept 33, Abschnitt 11).** Ist der Multicast-Begleiter auf produktiv eingeschaltet, bekommen
+ihn test **und** dev mit dem nächsten Auffrischen (Marcos Entscheid vom 20. Dezember 2026): `refresh.sh`
+übernimmt `compose.multicast.yaml` mit der Liste und legt den Ordner `multicast/` an. Bis zu drei Empfänger
+im selben Heimnetz treten dann denselben Gruppen bei.
+
+- **test** hat den Updater-Begleiter und damit den Schalter. Was du dort schaltest, gilt bis zum nächsten
+  Auffrischen; danach steht wieder die Liste von produktiv.
+- **dev** hat seit dem 22. Dezember 2026 einen eigenen Updater-Begleiter aus demselben Zweig (Marcos
+  Entscheid «Ja, Updater auf dev»), nur für diesen Schalter; ein Release installiert er dort nie
+  («Einspielen auf dev», Schritt 1). Der Multicast-Begleiter läuft auf dev mit dem Zweig-Image, weil beide
+  Dienste `SLOUCHCAT_VERSION` lesen.
+- Was du auf dev schaltest, bleibt bei jedem Einspielen mit `--keep-data` stehen. Ohne `--keep-data` steht
+  danach wieder die Liste von produktiv.
+- Ein von Hand gestartetes `refresh.sh dev` lässt dev ohne Updater-Begleiter und damit ohne Schalter, bis
+  zum nächsten `dev-deploy.sh`.
+
+### Aufnahmen auf dev und test: ein eigener Versuchsordner (Konzept 32)
+
+Der Aufnahmeordner von produktiv kommt nie beschreibbar auf eine Kopie: `refresh.sh` lässt
+`compose.recordings.yaml` weg, und Riegel (c) in `refresh.sh` und `dev-deploy.sh` hält an, wenn ein Dienst
+`/recordings` (oder etwas darunter) beschreibbar einhängt oder den Ordner aus `RECORDINGS_DIR` der von
+produktiv kopierten `.env` beschreibbar einhängt, gleich unter welchem Ziel: den Ordner selbst, einen Ordner
+darin oder einen darüber. Das bleibt streng (Entscheid des Koordinators). Für Versuche hängst du darum einen
+**eigenen, leeren** Ordner an einem **anderen Ziel** ein, über die Datei des Ziels `compose.env.yaml`.
+
+Das übersteht jede Auffrischung: `refresh.sh` kopiert und überschreibt `compose.env.yaml` nie (Fall 1 in
+`refresh.test.sh`), `dev-deploy.sh` prüft darin nur Name, Schalter und dass kein Kanal steht, und Riegel (c)
+lässt einen beschreibbaren Ordner neben dem Ordner von produktiv an einem anderen Ziel durch (Fälle 26i in
+`refresh.test.sh` und 5p in `dev-deploy.test.sh`). Nur `setup-target.sh` schreibt `compose.env.yaml` neu;
+danach die Zeilen wieder eintragen.
+
+Bedingungen, sonst hält Riegel (c) an oder der Server lehnt den Ordner ab:
+
+- Das Ziel ist nicht `/recordings` und liegt nicht darunter, und nicht unter `/media`.
+- Die Quelle ist weder gleich dem Pfad aus `RECORDINGS_DIR` von produktiv, noch liegt sie darin oder darüber.
+  Riegel (c) vergleicht nur den Pfad: Derselbe Pfadname im Container der Kopie zählt wie der von produktiv.
+- Der Ordner ist leer und liegt in keinem Ordner mit einer Marke `.slouchcat-recordings`.
+
+Rezept, hier für test (CT 191); für dev überall `192` statt `191`:
+
+```bash
+# auf pve2, als root: der Ordner im Container, Eigentümer wie PUID/PGID der .env (ab Werk 1000)
+pct exec 191 -- grep -E '^(PUID|PGID|RECORDINGS_DIR|SLOUCHCAT_BROWSE_ROOTS)=' /opt/slouchcat/deploy/.env
+pct exec 191 -- install -d -m 0700 -o 1000 -g 1000 /srv/aufnahmen-test
+# compose.env.yaml von Hand ergänzen (siehe unten), dann prüfen und neu starten
+pct exec 191 -- nano /opt/slouchcat/deploy/compose.env.yaml
+pct exec 191 -- bash -c 'cd /opt/slouchcat/deploy && docker compose config | grep -E "aufnahmen-test|BROWSE_ROOTS"'
+pct exec 191 -- bash -c 'cd /opt/slouchcat/deploy && docker compose up -d'
+```
+
+In `compose.env.yaml` kommen unter `services:` → `slouchcat:` (nicht unter `updater:`) zwei Dinge dazu: die
+Wurzel in `environment` und die Einhängung in `volumes`. `SLOUCHCAT_BROWSE_ROOTS` nennst du ganz, mit den
+Wurzeln aus der `.env` ohne `/recordings` und mit dem neuen Ziel; der Wert hier geht dem aus der `.env` vor:
+
+```yaml
+services:
+  slouchcat:
+    environment:
+      SLOUCHCAT_SANDBOX: "on"
+      # … die übrigen Zeilen von setup-target.sh bleiben, wie sie sind …
+      SLOUCHCAT_BROWSE_ROOTS: "/media,/aufnahmen-test"
+    volumes:
+      - /srv/aufnahmen-test:/aufnahmen-test
+```
+
+Danach in der Verwaltung den Aufnahmeordner auf die Wurzel `/aufnahmen-test` legen (oder einen leeren Ordner
+darunter). Der Server legt die Marke des Testbetriebs hinein. Der aus produktiv kopierte Ordner steht bis dahin
+auf «nicht verfügbar», weil `/recordings` dort keine Wurzel mehr ist; die kopierten Zeilen hindern den Wechsel
+nicht (Konzept 32, Abschnitt 6.7).
 
 ## Wenn etwas schiefgeht: Abbruch und Wiederaufnahme
 

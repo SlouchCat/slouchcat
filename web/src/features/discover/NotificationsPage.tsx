@@ -1,10 +1,14 @@
 import type { Notification } from '@slouchcat/api-client';
+import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { episodeCode } from '@/features/catalog/labels';
+import { liveRecordingQuery, type LiveRecording } from '@/features/livetv/queries';
+import { recordingReason, recordingTitle } from '@/features/livetv/recordingText';
 import { formatDateTime } from '@/lib/format';
 import { useBackKeys } from '@/lib/useBackKeys';
 import {
@@ -44,16 +48,29 @@ const ENTRY_HEIGHT = 88;
  * title the profile does not see (contract 1.41.0) has no item: the wish's title stands in.
  */
 function entryTitle(t: TFunction, entry: Notification): string {
+  if (isRecordingKind(entry.kind)) return t(`notifications.${entry.kind}`);
   if (!entry.item) return entry.wish?.title ?? '';
   const code = episodeCode(t, entry.item);
   return code ? t('item.nextEpisodeLabel', { code, title: entry.item.title }) : entry.item.title;
 }
 
+/**
+ * What the page knows of the recording of a `recording_failed` or `recording_incomplete` entry:
+ * the recording, `gone` when the server answers 404 (deleted or no longer visible), or nothing
+ * while it loads or failed to load.
+ */
+type RecordingLookup = LiveRecording | 'gone' | undefined;
+
 /** The entry as one spoken line: state, title, context and time. */
-function entryLabel(t: TFunction, entry: Notification, language: string): string {
+function entryLabel(
+  t: TFunction,
+  entry: Notification,
+  language: string,
+  recording: RecordingLookup,
+): string {
   const values = {
     title: entryTitle(t, entry),
-    source: entryContext(t, entry),
+    source: entryContext(t, entry, recording),
     time: formatDateTime(entry.createdAt, language),
   };
   return entry.readAt
@@ -72,7 +89,36 @@ const WISH_KINDS = [
 const isWishKind = (kind: Notification['kind']): kind is (typeof WISH_KINDS)[number] =>
   WISH_KINDS.some((known) => known === kind);
 
-function entryContext(t: TFunction, entry: Notification): string {
+/** The kinds of an entry about a TV recording (concept 32, 15): no title, only `recordingId`. */
+const isRecordingKind = (
+  kind: Notification['kind'],
+): kind is 'recording_failed' | 'recording_incomplete' =>
+  kind === 'recording_failed' || kind === 'recording_incomplete';
+
+/**
+ * The context line: the series or podcast of an episode, the state of a wish, or for a recording
+ * its title and channel as the server answers them now (it checks the visibility on reading).
+ */
+function entryContext(t: TFunction, entry: Notification, recording: RecordingLookup): string {
+  if (isRecordingKind(entry.kind)) {
+    if (recording === 'gone') return t('liveTv.recordings.detail.notFound');
+    if (!recording) return t('notifications.recordingAlone');
+    // `line`, not `context`: that is the option of i18next for a key's context.
+    const line = t('notifications.recordingContext', {
+      title: recordingTitle(recording),
+      channel: recording.channelName,
+    });
+    // Why it failed and, for an incomplete one, what is missing, as on its page (design review
+    // W-5 of B8/B9).
+    const reason = recordingReason(t, recording);
+    const missing = recording.state === 'incomplete' ? Math.ceil(recording.missingSeconds / 60) : 0;
+    if (missing > 0) {
+      return reason
+        ? t('notifications.recordingReasonMissing', { line, reason, count: missing })
+        : t('notifications.recordingMissing', { line, count: missing });
+    }
+    return reason ? t('notifications.recordingReason', { line, reason }) : line;
+  }
   if (isWishKind(entry.kind)) return t(`notifications.${entry.kind}`);
   if (!entry.item) return '';
   const parent = entry.parent?.title ?? entry.item.seriesTitle;
@@ -84,6 +130,7 @@ function entryContext(t: TFunction, entry: Notification): string {
  * «Meine Wünsche» for a wish whose title the profile cannot open (concept 25, M-09).
  */
 function entryHref(entry: Notification): string {
+  if (entry.recordingId) return paths.tvRecording(entry.recordingId);
   if (entry.item) return paths.item(entry.item.id);
   return entry.wish ? paths.wishes : paths.notifications;
 }
@@ -94,7 +141,7 @@ function entryHref(entry: Notification): string {
  * to e-mail, Web Push and Telegram (M8).
  */
 export function NotificationsPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   useDocumentTitle(t('notifications.title'));
   const goBack = useGoBack(paths.home);
   useBackKeys(goBack);
@@ -180,14 +227,8 @@ export function NotificationsPage() {
               itemKey={(entry) => entry.id}
               renderPlaceholder={() => <Skeleton shape="line" />}
               renderItem={(entry) => (
-                <InboxEntry
-                  focusKey={entryKey(entry)}
-                  href={entryHref(entry)}
-                  title={entryTitle(t, entry)}
-                  context={entryContext(t, entry)}
-                  time={formatDateTime(entry.createdAt, intlLocale(i18n.language))}
-                  unread={!entry.readAt}
-                  label={entryLabel(t, entry, intlLocale(i18n.language))}
+                <NotificationEntry
+                  entry={entry}
                   onOpen={() => {
                     if (!entry.readAt) markRead.mutate(entry.id);
                   }}
@@ -199,5 +240,32 @@ export function NotificationsPage() {
         )}
       </main>
     </SpatialPage>
+  );
+}
+
+/**
+ * One entry of the inbox. An entry about a recording reads the recording for its title and
+ * channel (concept 32, 15; mockup «Benachrichtigungen»); a recording that is not there any more
+ * says so and still leads to its page, which says «nicht da» too (9.3).
+ */
+function NotificationEntry({ entry, onOpen }: { entry: Notification; onOpen: () => void }) {
+  const { t, i18n } = useTranslation();
+  const language = intlLocale(i18n.language);
+  const lookup = useQuery({
+    ...liveRecordingQuery(entry.recordingId ?? ''),
+    enabled: entry.recordingId !== undefined && isRecordingKind(entry.kind),
+  });
+  const recording: RecordingLookup = isApiError(lookup.error, 404) ? 'gone' : lookup.data;
+  return (
+    <InboxEntry
+      focusKey={entryKey(entry)}
+      href={entryHref(entry)}
+      title={entryTitle(t, entry)}
+      context={entryContext(t, entry, recording)}
+      time={formatDateTime(entry.createdAt, language)}
+      unread={!entry.readAt}
+      label={entryLabel(t, entry, language, recording)}
+      onOpen={onOpen}
+    />
   );
 }

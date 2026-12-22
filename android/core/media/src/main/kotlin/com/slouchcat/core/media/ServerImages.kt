@@ -3,8 +3,10 @@ package com.slouchcat.core.media
 import com.slouchcat.core.api.SlouchcatApi
 import com.slouchcat.core.api.generated.models.ImageRef
 import com.slouchcat.core.api.generated.models.ItemImages
+import com.slouchcat.core.api.generated.models.LiveRecordingImageKind
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.net.URLEncoder
 
 /** One size of an image: its address on the server and its width in pixels. */
 data class ImageSource(val url: String, val width: Int)
@@ -71,6 +73,35 @@ class ServerImages(private val server: HttpUrl) {
     fun externalBackdrops(images: com.slouchcat.core.api.generated.models.ExternalTitleImages?): ImageSet =
         set(images?.backdropSmall, images?.backdrop, images?.backdropLarge)
 
+    /**
+     * The posters of a TV recording (`getLiveRecordingImage`, concept 32 10.4) when its match has one
+     * ([kinds]: `LiveRecordingMetadata.images`); none without a match: the card draws the channel's
+     * logo instead, never a picture from the video (E-M8).
+     */
+    fun recordingPosters(recordingId: String, kinds: List<LiveRecordingImageKind>?): ImageSet =
+        recording(recordingId, LiveRecordingImageKind.LiveRecordingImagePoster, kinds, POSTER_WIDTHS)
+
+    /** The backdrops of a TV recording. */
+    fun recordingBackdrops(recordingId: String, kinds: List<LiveRecordingImageKind>?): ImageSet =
+        recording(recordingId, LiveRecordingImageKind.LiveRecordingImageBackdrop, kinds, WIDE_WIDTHS)
+
+    /** The still of the episode of a TV recording. */
+    fun recordingStills(recordingId: String, kinds: List<LiveRecordingImageKind>?): ImageSet =
+        recording(recordingId, LiveRecordingImageKind.LiveRecordingImageStill, kinds, WIDE_WIDTHS)
+
+    /**
+     * The logo of a channel by its id alone (`getLiveChannelLogo`; `v` is optional): what a recording
+     * knows of its channel (`LiveRecording.channelId`). `null` without a channel (it no longer
+     * exists); a channel without a logo answers 404 and the card shows name and number.
+     */
+    fun liveLogo(channelId: Long?): String? = channelId?.takeIf { it > 0 }?.let { "$base/live/channels/$it/logo" }
+
+    private fun recording(id: String, kind: LiveRecordingImageKind, kinds: List<LiveRecordingImageKind>?, widths: List<Int>): ImageSet {
+        if (kinds == null || kind !in kinds || id.isBlank()) return ImageSet.NONE
+        val path = "$base/live/recordings/${URLEncoder.encode(id, Charsets.UTF_8.name())}/images/${kind.value}"
+        return ImageSet(widths.map { ImageSource("$path/w$it", it) })
+    }
+
     private val base: String = SlouchcatApi.basePath(server)
 
     private fun source(ref: ImageRef?): ImageSource? = ref?.let { r -> url(r)?.let { ImageSource(it, r.width) } }
@@ -80,5 +111,7 @@ class ServerImages(private val server: HttpUrl) {
 
     private companion object {
         const val API_PREFIX = "/${SlouchcatApi.BASE_PATH}/"
+        val POSTER_WIDTHS = listOf(200, 400, 800)
+        val WIDE_WIDTHS = listOf(780, 1280, 1920)
     }
 }

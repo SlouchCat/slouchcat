@@ -114,7 +114,9 @@ case "$cmd" in
         # bash -c '<cd and docker compose>' _ <deploy> <compose args...>
         shift 4; [ "$1" = /opt/slouchcat/deploy ] || exit 97; shift
         case "$1" in
-          down) knob down_noop || rm -f "$FAKE_DIR/stack$id.up" ;;
+          down)
+            envval "$d/.env" COMPOSE_FILE >"$FAKE_DIR/down$id.list"
+            knob down_noop || rm -f "$FAKE_DIR/stack$id.up" ;;
           up)
             ! knob up_fails || exit 1
             touch "$FAKE_DIR/stack$id.up"
@@ -135,6 +137,9 @@ case "$cmd" in
                 volumes: ([{type: "bind", source: "/srv/media", target: "/media", read_only: true}]
                   + (if ($files | contains(":compose.podcasts.yaml:")) then
                       [{type: "bind", source: "/srv/media/nas/Audiobookshelf/Podcast", target: "/media/nas/Audiobookshelf/Podcast"}]
+                    else [] end)
+                  + (if ($files | contains(":compose.recordings.yaml:")) then
+                      [{type: "bind", source: "/srv/recordings", target: "/recordings"}]
                     else [] end))}}
               + (if ($files | contains(":compose.updater.yaml:")) then
                   {updater: {image: ("ghcr.io/slouchcat/slouchcat-updater:" + $uv),
@@ -148,8 +153,9 @@ case "$cmd" in
 esac
 EOF
 
-# zfs knobs: drift (production changes at the snapshot), destroy_fails, snap_exists,
-# signal_on_destroy (an INT to the script once the snapshot is gone).
+# zfs knobs: drift (production changes at the snapshot), companion_at_snapshot (an order for the
+# multicast companion runs at the snapshot), destroy_fails, snap_exists, signal_on_destroy (an INT
+# to the script once the snapshot is gone).
 cat >"$work/bin/zfs" <<'EOF'
 #!/usr/bin/env bash
 # zfs get|list|snapshot|destroy on the tree; a snapshot is a copy below <dataset>/.zfs/snapshot/.
@@ -180,6 +186,9 @@ case "$1" in
     (cd "$src" && tar --exclude=./.zfs -cf - .) | (cd "$dest" && tar -xf -)
     if [ -e "$FAKE_DIR/drift" ]; then
       sed -i 's/^SLOUCHCAT_VERSION=.*/SLOUCHCAT_VERSION=9.9.9/' "$dest/opt/slouchcat/deploy/.env"
+    fi
+    if [ -e "$FAKE_DIR/companion_at_snapshot" ]; then
+      echo '{"direction":"on","phase":"preparing"}' >"$dest/opt/slouchcat/deploy/updater/multicast.json"
     fi
     echo "$full" >>"$FAKE_DIR/snapshots.live" ;;
   destroy)
@@ -495,11 +504,17 @@ expect_path "2 dev gets no updater folder" "$T192/updater" missing
 expect_path "2 dev gets no compose.updater.yaml" "$T192/compose.updater.yaml" missing
 expect_path "2 nor compose.podcasts.yaml" "$T192/compose.podcasts.yaml" missing
 expect_out "2 names what is not copied" 'compose.yaml compose.ct.yaml compose.intel.yaml \(not copied: compose.updater.yaml compose.podcasts.yaml,'
-# ... an updater folder on dev is emptied as well, and a compose.updater.yaml of an earlier copy goes.
+# ... dev as dev-deploy.sh leaves it, with an updater of its own (concept 33): the stack goes down with
+# the old .env, whose list names that updater, and a refresh by hand leaves dev without one: not in
+# the list, its folder emptied, its compose file gone.
 mkdir -p "$T192/updater" && echo '{"phase":"waiting"}' >"$T192/updater/state.json"
 echo "# left by an older copy" >"$T192/compose.updater.yaml"
+sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.updater.yaml:compose.env.yaml#' "$T192/.env"
 run 2b dev
 expect_rc "2b dev again" 0
+expect_file "2b the stack goes down with the updater in its list" "$FAKE_DIR/down192.list" '^compose.yaml:compose.ct.yaml:compose.updater.yaml:compose.env.yaml$'
+expect_file "2b the new list has no updater" "$T192/.env" '^COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.intel.yaml:compose.env.yaml$'
+expect_out "2b dev runs without an updater" 'ok +bolt \(c\): SLOUCHCAT_SANDBOX=on, name Dev, .*no updater'
 expect_path "2b a compose.updater.yaml of an earlier copy is removed from dev" "$T192/compose.updater.yaml" missing
 [ -z "$(ls -A "$T192/updater")" ] && pass "2b the updater folder of dev is emptied" || fail "2b updater/ of dev holds state"
 
@@ -632,6 +647,42 @@ setup 1.45.0
 echo '{"version":"1.44.1","migratedAt":"2026-11-29T10:00:00Z"}' >"$P/updater/server.json"
 reseal
 refused 8f "server.json describes version '1.44.1', the server answers 1.45.0" test
+# ... nor an order for the multicast companion (concept 33), its way back included: production's
+# .env may name half of it. The phases are those of CompanionPhase.Running().
+for phase in checking preparing starting restarting waiting removing; do
+  setup 1.45.0
+  echo '{"direction":"on","phase":"'"$phase"'","envBackup":".env.bak-vor-multicast-an"}' >"$P/updater/multicast.json"
+  reseal
+  refused "8g-$phase" "production: the updater is switching the multicast companion on or off \\(phase $phase\\)" test
+  expect_calls "8g-$phase takes no snapshot" '^zfs snapshot' absent
+done
+setup 1.45.0
+echo '{"direction":"on","phase":"restarting","rollingBack":true}' >"$P/updater/multicast.json"
+reseal
+refused 8h 'switching the multicast companion' dev
+setup 1.45.0
+echo '{"phase":' >"$P/updater/multicast.json"
+reseal
+refused 8i 'updater/multicast.json does not parse' test
+for phase in idle 'done' rolled_back failed; do
+  setup 1.45.0
+  echo '{"direction":"off","phase":"'"$phase"'"}' >"$P/updater/multicast.json"
+  reseal
+  run "8j-$phase" test
+  expect_rc "8j-$phase an order that ended" 0
+  expect_out "8j-$phase says so" "ok +production: updater/multicast.json names no running order \\(phase $phase\\)"
+  expect_path "8j-$phase multicast.json is not copied" "$T191/updater/multicast.json" missing
+  expect_path "8j-$phase no socket folder without compose.multicast.yaml" "$T191/multicast" missing
+  invariants "8j-$phase"
+done
+# ... an order that begins between the checks and the snapshot stops the run as well.
+setup 1.45.0
+touch "$FAKE_DIR/companion_at_snapshot"
+run 8k test
+expect_rc "8k an order in the snapshot" nonzero
+expect_out "8k says why" 'snapshot: the updater is switching the multicast companion on or off \(phase preparing\)'
+expect_calls "8k copies nothing" '^rsync' absent
+invariants "8k"
 
 # 9. --dry-run changes nothing.
 setup 1.44.1
@@ -1011,6 +1062,131 @@ expect_calls "25 copies first" '^rsync'
 expect_calls "25 starts nothing" ' up -d$' absent
 expect_path "25 the marker lies" "$T191/config/sandbox-required" exists
 invariants "25"
+
+# 26. Recordings (concept 32, K32-S-19): production mounts its recording folder writable with
+#     compose.recordings.yaml. The copy leaves that file out, and bolt (c) passes.
+setup 1.45.0
+sed -i 's#^COMPOSE_FILE=.*#&:compose.recordings.yaml#' "$P/.env"
+echo "RECORDINGS_DIR=/srv/recordings" >>"$P/.env"
+echo "# compose.recordings.yaml of production" >"$P/compose.recordings.yaml"
+reseal
+echo "# left by an older copy" >"$T191/compose.recordings.yaml"
+run 26 test
+expect_rc "26 production with a recording folder" 0
+invariants "26"
+expect_out "26 names the recording folder" "ok +production's recording folder stays out of the copy \(without compose.recordings.yaml\)"
+expect_file "26 COMPOSE_FILE of test: without recordings" "$T191/.env" '^COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.intel.yaml:compose.updater.yaml:compose.env.yaml$'
+expect_path "26 compose.recordings.yaml of an earlier copy is removed" "$T191/compose.recordings.yaml" missing
+expect_out "26 bolt (c) sees no recording folder writable" 'ok +bolt \(c\): .*/media read-only, no recording folder writable'
+# ... without RECORDINGS_DIR in its .env production cannot use compose.recordings.yaml.
+setup 1.45.0
+sed -i 's#^COMPOSE_FILE=.*#&:compose.recordings.yaml#' "$P/.env"
+echo "# compose.recordings.yaml of production" >"$P/compose.recordings.yaml"
+reseal
+run 26b test
+expect_rc "26b compose.recordings.yaml without RECORDINGS_DIR" nonzero
+expect_out "26b says why" 'production uses compose.recordings.yaml, but its .env names no absolute RECORDINGS_DIR'
+expect_calls "26b copies nothing" '^rsync' absent
+invariants "26b"
+# ... bolt (c) refuses /recordings writable, whatever the source.
+bolt_c 26c test '.services.slouchcat.volumes += [{type: "bind", source: "/srv/own", target: "/recordings"}]' \
+  "FAIL +bolt \(c\): docker compose config mounts /recordings or production's recording folder writable"
+bolt_c 26d dev '.services.slouchcat.volumes += [{type: "bind", source: "/srv/own", target: "/recordings/tv"}]' \
+  "mounts /recordings or production's recording folder writable"
+# ... and production's recording folder writable at any target: the folder, a folder in it, one
+# above it; read-only it is fine, and so is a folder of the copy's own.
+rec_case() { # rec_case <case> <source> <read_only> <0|nonzero>
+  setup 1.45.0
+  echo "RECORDINGS_DIR=/srv/nas/recordings/" >>"$P/.env"
+  reseal
+  printf '.services.slouchcat.volumes += [{type: "bind", source: "%s", target: "/elsewhere", read_only: %s}]\n' "$2" "$3" >"$FAKE_DIR/config_jq"
+  run "$1" test
+  expect_rc "$1 source $2, read_only $3" "$4"
+  if [ "$4" = 0 ]; then
+    expect_out "$1 bolt (c) passes" 'ok +bolt \(c\): .*no recording folder writable'
+  else
+    expect_out "$1 says why" "FAIL +bolt \(c\): docker compose config mounts /recordings or production's recording folder writable"
+    expect_calls "$1 starts nothing" ' up -d$' absent
+  fi
+  invariants "$1"
+}
+rec_case 26e /srv/nas/recordings false nonzero
+rec_case 26f /srv/nas/recordings/accounts false nonzero
+rec_case 26g /srv/nas false nonzero
+rec_case 26h /srv/nas/recordings true 0
+rec_case 26i /srv/nas/recordings-test false 0
+# ... a RECORDINGS_DIR that is empty without its trailing slashes would switch the comparison off:
+# the refresh stops before it copies anything (security review S-N4). Unset or empty is no folder.
+for c in "26j /" "26k //" "26l \"/\""; do
+  setup 1.45.0
+  echo "RECORDINGS_DIR=${c#* }" >>"$P/.env"
+  reseal
+  refused "${c%% *}" "production's .env names RECORDINGS_DIR=/+: nothing is left after the trailing slashes" test
+done
+setup 1.45.0
+echo "RECORDINGS_DIR=" >>"$P/.env"
+reseal
+run 26m test
+expect_rc "26m an empty RECORDINGS_DIR" 0
+invariants "26m"
+
+# 27. The multicast companion (concept 33 section 11.1): production's list names
+#     compose.multicast.yaml. test and dev get the file and the empty socket folder, owned like
+#     config/ (PUID:PGID of the container) with mode 0700; production's folder is not copied.
+with_companion() {
+  setup 1.45.0
+  sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.multicast.yaml:compose.updater.yaml#' "$P/.env"
+  echo "# compose.multicast.yaml of production" >"$P/compose.multicast.yaml"
+  mkdir -m 0700 "$P/multicast"
+  echo socket >"$P/multicast/multicast.sock"
+  reseal
+}
+companion_folder() { # companion_folder <case> <deploy folder of the target>
+  local got
+  got=$(stat -c '%a %u:%g' "$2/multicast" 2>/dev/null || echo none)
+  [ -d "$2/multicast" ] && [ "$got" = "700 $(stat -c '%u:%g' "$P/config")" ] && pass "$1 multicast/ mode 0700, owner of config/" || fail "$1 multicast/ is: $got"
+}
+with_companion
+run 27 test
+expect_rc "27 test with the companion" 0
+invariants "27"
+expect_file "27 COMPOSE_FILE of test names it" "$T191/.env" '^COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.multicast.yaml:compose.updater.yaml:compose.env.yaml$'
+expect_path "27 the compose file is copied" "$T191/compose.multicast.yaml" exists
+companion_folder 27 "$T191"
+expect_path "27 production's socket is not copied" "$T191/multicast/multicast.sock" missing
+expect_out "27 says so" 'ok +multicast/ for the socket of the multicast companion \(owner [0-9]+:[0-9]+, mode 0700\)'
+with_companion
+run 27b dev
+expect_rc "27b dev with the companion" 0
+invariants "27b"
+expect_file "27b COMPOSE_FILE of dev names it" "$T192/.env" '^COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.multicast.yaml:compose.env.yaml$'
+companion_folder 27b "$T192"
+# ... a folder Docker or an earlier copy left gets the right mode; what lies in it stays.
+with_companion
+mkdir -m 0755 "$T191/multicast"
+echo old >"$T191/multicast/multicast.sock"
+run 27c test
+expect_rc "27c an existing folder" 0
+companion_folder 27c "$T191"
+expect_path "27c its content stays" "$T191/multicast/multicast.sock" exists
+# ... a link in its place leads no write out of the target (H-2), also one planted while CT 191 stops.
+with_companion
+ln -s "$P/multicast" "$T191/multicast"
+refused 27d 'multicast in CT 191 is a symbolic link' test
+with_companion
+printf '%s\n%s\n' "$T191/multicast" "$P/multicast" >"$FAKE_DIR/plant_on_stop"
+run 27e test
+expect_rc "27e a link planted during the stop" nonzero
+expect_out "27e names it" 'multicast in CT 191 is a symbolic link'
+expect_calls "27e starts nothing" ' up -d$' absent
+invariants "27e"
+# ... the dry run names the folder and creates nothing.
+with_companion
+run 27f test --dry-run
+expect_rc "27f dry run" 0
+expect_out "27f names the folder" 'multicast/ for the socket of the multicast companion \(mode 0700, owner of config/\)'
+expect_path "27f creates nothing" "$T191/multicast" missing
+invariants "27f"
 
 if [ "$failures" -gt 0 ]; then
   echo "refresh.test.sh: $failures check(s) failed" >&2
