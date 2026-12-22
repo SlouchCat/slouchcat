@@ -15,6 +15,13 @@ ADR 0063.
 - **Wörter:** Im Fernsehen heisst es auf Deutsch Kanal und Kanalliste, das Radio behält Sender. Die übrigen zwanzig Sprachen
   sind noch nicht übersetzt; `task i18n:check` ist darum bis dahin nicht massgebend.
 - **Apps:** Keine neue Fassung nötig. Die neuen Wörter kommen mit ihrer nächsten Version.
+- **Auf dev** (CT 192) seit dem 22. Dezember 2026, mit `--keep-data`: Migration 00118 gelaufen; Quellen, Kanäle,
+  Kanallisten und Aufnahmen vor und nach dem ersten Einspielen gleich gezählt.
+- **Geprüft (Stufe 1):** Go-Pakete des Umfangs, `web:check:fast` mit 3481 Tests, alle e2e `admin-tv*` und `tv*`, Storybook
+  635; dazu unabhängige Prüfung von Server, Web und Bedienung. `web/e2e/tv.spec.ts` («the guide on a small screen») war
+  einmal rot und danach 25-mal grün; Ursache offen.
+- **Noch ohne Nachweis:** Multicast und Begleiter-Neustart mit echter Quelle im neuen Ablauf, grosse echte Quellen,
+  Ziehen mit der Maus, ein echtes Handy.
 - **Offen:** Marcos Abnahme auf dev; Übersetzungen, `task ci` und Pull Request danach. Weggefallen ohne Ersatz sind
   Sammelaktionen über viele Listen zugleich (Konzept 34, Abschnitt 14).
 
