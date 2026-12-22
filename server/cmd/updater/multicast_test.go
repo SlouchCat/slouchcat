@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -1295,12 +1296,24 @@ func TestCompanionServerGone(t *testing.T) {
 			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOn, []string{"up slouchcat " + listOn}, "was gone"},
 		{"rolling back with the old env", updater.CompanionOrder{Direction: on, Phase: updater.CompanionWaiting, RollingBack: true, EnvBackup: bakOn}, mcEnvOff, nil,
 			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOff, []string{"up slouchcat " + listOff}, "was gone"},
-		// The companion tells the image the server had; without it bringing the server back comes first.
-		{"another image than the companion", updater.CompanionOrder{Direction: off, Phase: updater.CompanionRestarting, EnvBackup: bakOff}, mcEnvOff,
+		// The mark tells the image the server had; without it bringing the server back comes first. The
+		// companion does not count: it may still run the image of an older release.
+		{"companion of an older image", updater.CompanionOrder{Direction: off, Phase: updater.CompanionRestarting, EnvBackup: bakOff}, mcEnvOff,
+			func(h *harness) { h.fake.companion.ImageID = "sha256:old" },
+			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOn, []string{"up slouchcat " + listOn}, "was gone"},
+		{"on with another image", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) { h.fake.imageID = "sha256:rebuilt" },
+			updater.CompanionFailed, updater.CodeEnvDrift, mcEnvOff, nil, "then run docker compose up -d"},
+		{"off with another image", updater.CompanionOrder{Direction: off, Phase: updater.CompanionRestarting, EnvBackup: bakOff}, mcEnvOff,
 			func(h *harness) { h.fake.imageID = "sha256:rebuilt" },
 			updater.CompanionFailed, updater.CodeEnvDrift, mcEnvOn, nil, "then run docker compose up -d"},
-		{"another image and no companion", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
-			func(h *harness) { h.fake.imageID, h.fake.companion = "sha256:rebuilt", nil },
+		{"another image and none in the mark", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) {
+				h.fake.imageID = "sha256:rebuilt"
+				if err := updater.WriteJSON(filepath.Join(h.deploy, companionMark), restartMark{Direction: on, StartedAt: began}, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			},
 			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOff, []string{"up slouchcat " + listOff}, "was gone"},
 		// Without the mark of this very order nothing starts: the server can write multicast.json.
 		{"no mark", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
@@ -1372,7 +1385,6 @@ func TestCompanionServerGone(t *testing.T) {
 				}
 				return nil
 			}
-			h.fake.companion.ImageID = "sha256:img"
 			h.writeMark(tc.order.Direction, began)
 			if tc.setup != nil {
 				tc.setup(h)
@@ -1390,7 +1402,7 @@ func TestCompanionServerGone(t *testing.T) {
 			if got := h.steps(); !slices.Equal(got, tc.steps) {
 				t.Errorf("compose calls = %q, want %q", got, tc.steps)
 			}
-			removed := tc.want == updater.CompanionRolledBack && tc.order.Direction == on
+			removed := (tc.want == updater.CompanionRolledBack || tc.code == updater.CodeEnvDrift) && tc.order.Direction == on
 			if (h.fake.companion == nil) != removed {
 				t.Errorf("companion = %v, removed %q", h.fake.companion, h.fake.rmCont)
 			}
@@ -1398,10 +1410,50 @@ func TestCompanionServerGone(t *testing.T) {
 	}
 }
 
+// The same in a running order: compose removed the old container and could not make the new one.
+func TestCompanionUpLosesServer(t *testing.T) {
+	for _, dir := range []updater.CompanionDirection{updater.CompanionOn, updater.CompanionOff} {
+		for _, drift := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s drift %v", dir, drift), func(t *testing.T) {
+				h := mcHarness(t, dir == updater.CompanionOff)
+				env, list := h.readEnv(), listOff
+				if dir == updater.CompanionOff {
+					h.fake.companion.ImageID, list = "sha256:old", listOn
+				}
+				h.fake.upErrs = []error{errors.New("exit status 1")}
+				h.fake.inspectFn = func(f *fakeDocker) error {
+					if f.ups > 0 || len(f.upErrs) > 0 {
+						return nil // brought back, or not touched yet
+					}
+					if drift {
+						f.imageID = "sha256:rebuilt"
+					}
+					return errors.New("no such container")
+				}
+				h.start()
+				o := h.switchTo(dir)
+				got := h.steps()
+				if h.readEnv() != env {
+					t.Errorf(".env = %q", h.readEnv())
+				}
+				if drift {
+					if o.Phase != updater.CompanionFailed || o.Code != updater.CodeEnvDrift || h.fake.ups != 0 {
+						t.Errorf("order = %+v, compose calls %q", o, got)
+					}
+					return
+				}
+				if o.Phase != updater.CompanionRolledBack || o.Code != updater.CodeCommandFailed || got[len(got)-1] != "up slouchcat "+list {
+					t.Errorf("order = %+v, compose calls %q", o, got)
+				}
+			})
+		}
+	}
+}
+
 // writeMark writes the mark an order leaves in the deploy folder before it recreates the server.
 func (h *harness) writeMark(dir updater.CompanionDirection, began time.Time) {
 	h.t.Helper()
-	if err := updater.WriteJSON(filepath.Join(h.deploy, companionMark), restartMark{dir, began}, 0o600); err != nil {
+	if err := updater.WriteJSON(filepath.Join(h.deploy, companionMark), restartMark{Direction: dir, StartedAt: began, ImageID: "sha256:img"}, 0o600); err != nil {
 		h.t.Fatal(err)
 	}
 }
@@ -1448,7 +1500,7 @@ func TestCompanionMark(t *testing.T) {
 				if err := updater.ReadJSON(path, &m); err != nil {
 					t.Error(err)
 				}
-				if o := h.diskOrder(); m.Direction != tc.dir || m.StartedAt.IsZero() || !m.StartedAt.Equal(o.StartedAt) {
+				if o := h.diskOrder(); m.Direction != tc.dir || m.ImageID != "sha256:img" || m.StartedAt.IsZero() || !m.StartedAt.Equal(o.StartedAt) {
 					t.Errorf("mark at up %d = %+v, order %+v", n, m, o)
 				}
 			}
