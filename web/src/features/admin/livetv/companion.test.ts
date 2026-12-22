@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { companionHelp, companionView, isSameOrder, type CompanionView } from './companion';
+import {
+  companionHelp,
+  companionView,
+  heldState,
+  isSameOrder,
+  rememberCompanion,
+  type CompanionMemory,
+  type CompanionView,
+} from './companion';
 import type { LiveMulticast, LiveMulticastOrder } from './queries';
 
 type Switch = LiveMulticast['switch'];
@@ -123,6 +131,91 @@ describe('companionView (concept 33, table 7.1)', () => {
       state: 'running',
       running: null,
       failed: null,
+    });
+  });
+});
+
+describe('heldState: the state while the updater cannot say it', () => {
+  const T0 = Date.parse('2026-12-22T10:00:00Z');
+  /** Takes in the answers, each with its second, and gives what is held after the last one. */
+  const heldAfter = (...answers: [second: number, answer: LiveMulticast][]) =>
+    heldState(
+      answers.reduce<CompanionMemory | null>(
+        (memory, [second, answer]) => rememberCompanion(memory, answer, T0 + second * 1000),
+        null,
+      )!,
+    );
+  const order = (
+    direction: LiveMulticastOrder['direction'],
+    phase: LiveMulticastOrder['phase'],
+    finishedAt?: string,
+  ): LiveMulticastOrder => ({ direction, phase, finishedAt });
+  const silent = (updater: Switch, last?: LiveMulticastOrder) =>
+    report('missing', 'unknown', updater, last);
+
+  it('holds nothing while the answer speaks for itself, or without an earlier one', () => {
+    expect(heldAfter([0, report('running', 'yes', busy)])).toBeNull();
+    expect(heldAfter([0, silent(busy)])).toBeNull();
+    expect(heldAfter([0, report('running', 'yes', ready)], [5, silent(refuses)])).toBeNull();
+    expect(heldAfter([0, report('running', 'yes', ready)], [5, silent(ready)])).toBeNull();
+  });
+
+  it('holds the last state while the updater is busy, for 75 s', () => {
+    const running = report('running', 'yes', ready);
+    expect(heldAfter([0, running], [5, silent(busy)], [74, silent(busy)])).toBe('running');
+    expect(heldAfter([0, running], [5, silent(busy)], [75, silent(busy)])).toBeNull();
+    expect(heldAfter([0, report('missing', 'no', ready)], [5, silent(busy)])).toBe('off');
+    expect(heldAfter([0, report('missing', 'yes', ready)], [5, silent(busy)])).toBe('stuck');
+  });
+
+  it('goes by the server for whether the companion answers', () => {
+    const answers = report('running', 'unknown', busy);
+    expect(heldAfter([0, report('missing', 'no', ready)], [5, answers])).toBe('running');
+    expect(heldAfter([0, report('running', 'no', ready)], [5, answers])).toBe('outside');
+    expect(heldAfter([0, report('running', 'no', ready)], [5, silent(busy)])).toBe('off');
+  });
+
+  it('holds over an updater that does not answer only after an order', () => {
+    expect(heldAfter([0, report('running', 'yes', ready)], [5, silent(missing)])).toBeNull();
+    const running = report('missing', 'no', busy, order('on', 'waiting'));
+    const done = silent(missing, order('on', 'done'));
+    expect(heldAfter([0, running], [100, done], [174, done])).toBe('running');
+    expect(heldAfter([0, running], [100, done], [175, done])).toBeNull();
+  });
+
+  it.each([
+    ['on', 'done', 'running'],
+    ['on', 'rolled_back', 'off'],
+    ['on', 'failed', 'stuck'],
+    ['off', 'done', 'off'],
+    ['off', 'rolled_back', 'running'],
+    ['off', 'failed', 'stuck'],
+  ] as const)('after «%s» that ended %s it is %s', (direction, phase, state) => {
+    const running = report('missing', 'yes', busy, order(direction, 'waiting'));
+    expect(heldAfter([0, running], [2, silent(busy, order(direction, phase))])).toBe(state);
+  });
+
+  it('holds during an order, however long the server was away', () => {
+    const running = report('running', 'yes', busy, order('on', 'restarting'));
+    expect(heldAfter([0, running], [300, silent(missing, order('on', 'waiting'))])).toBe('running');
+  });
+
+  it('knows an order that ended just before the page was opened, but no older one', () => {
+    const done = silent(busy, order('on', 'done', '2026-12-22T09:59:30Z'));
+    expect(heldAfter([0, done], [44, done])).toBe('running');
+    expect(heldAfter([0, done], [45, done])).toBeNull();
+    expect(heldAfter([0, silent(busy, order('on', 'done', '2026-12-22T09:00:00Z'))])).toBeNull();
+    // What the updater said after it counts more.
+    const outside = report('missing', 'no', ready, done.order);
+    expect(heldAfter([0, outside], [5, done])).toBe('off');
+  });
+
+  it('shows a held state with a quiet hint, neither steps nor button', () => {
+    expect(companionView(silent(missing), 'running')).toMatchObject({
+      state: 'running',
+      action: null,
+      obstacle: 'busy',
+      help: null,
     });
   });
 });

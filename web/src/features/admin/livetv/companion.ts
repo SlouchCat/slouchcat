@@ -109,8 +109,77 @@ const ACTIONS: Partial<Record<CompanionState, CompanionDirection>> = {
   stuck: 'off',
 };
 
-export function companionView(data: LiveMulticast): CompanionView {
-  const state = stateOf(data);
+/** The updater refuses for a minute after an order; the server remembers its answer for 10 s. */
+export const BUSY_FOR_MS = 75_000;
+
+/** What earlier answers said: it bridges the gap in which the updater does not say it. */
+export interface CompanionMemory {
+  /** The answer it was last brought up to, and when that came, ms. */
+  answer: LiveMulticast;
+  updatedAt: number;
+  /** The last state that was certain, or what the last order led to. */
+  state: CompanionState | null;
+  /** When that was last known, and when an order last ran, ms. */
+  at: number;
+  orderAt: number;
+}
+
+/** What an order that ended leaves; a failed one may have left either. */
+function resultOf({ direction, phase }: LiveMulticastOrder): CompanionState | null {
+  if (phase === 'failed') return null;
+  return (phase === 'done') === (direction === 'on') ? 'running' : 'off';
+}
+
+/** Takes in an answer: a state the updater vouches for, else what the order just led to. */
+export function rememberCompanion(
+  before: CompanionMemory | null,
+  answer: LiveMulticast,
+  updatedAt: number,
+): CompanionMemory {
+  let { state, at, orderAt } = before ?? { state: null, at: 0, orderAt: 0 };
+  const { order } = answer;
+  if (order && isOrderRunning(order)) {
+    at = updatedAt;
+    orderAt = updatedAt;
+  } else if (order) {
+    const last = before?.answer.order;
+    const wasSeen = last !== undefined && isOrderRunning(last) && isSameOrder(last, order);
+    // The page may have been opened only after it ended.
+    const finishedAt = order.finishedAt ? Date.parse(order.finishedAt) : 0;
+    const isNews = finishedAt > orderAt && Math.abs(updatedAt - finishedAt) < BUSY_FOR_MS;
+    if (wasSeen || isNews) {
+      state = resultOf(order) ?? state;
+      at = wasSeen ? updatedAt : Math.min(finishedAt, updatedAt);
+      orderAt = at;
+    }
+  }
+  if (answer.configured !== 'unknown') {
+    state = stateOf(answer);
+    at = updatedAt;
+  }
+  return { answer, updatedAt, state, at, orderAt };
+}
+
+/**
+ * The state to go on showing while the updater cannot say `configured` for now: it is busy, or it
+ * has not answered since an order. Null when the answer speaks for itself or the gap lasts.
+ */
+export function heldState(memory: CompanionMemory): CompanionState | null {
+  const { answer, updatedAt, state, at, orderAt } = memory;
+  if (state === null || answer.configured !== 'unknown') return null;
+  const since = isBusy(answer) ? at : answer.switch.state === 'missing' ? orderAt : 0;
+  if (updatedAt - since >= BUSY_FOR_MS) return null;
+  // Whether it answers the server knows by itself.
+  if (answer.companion === 'running') return state === 'outside' ? state : 'running';
+  return state === 'outside' ? 'off' : state;
+}
+
+/** The view of an answer; a `held` state stands in for what the updater cannot say right now. */
+export function companionView(
+  data: LiveMulticast,
+  held: CompanionState | null = null,
+): CompanionView {
+  const state = held ?? stateOf(data);
   const running = data.order && isOrderRunning(data.order) ? data.order : null;
   const switchable =
     running === null && data.switch.state === 'ready' && data.configured !== 'unknown';
@@ -119,8 +188,8 @@ export function companionView(data: LiveMulticast): CompanionView {
     state,
     action,
     // Nothing the updater says helps with a companion that is not its own.
-    obstacle: state === 'outside' ? null : obstacleOf(data),
-    help: action || running ? null : helpOf(state, data),
+    obstacle: state === 'outside' ? null : held ? 'busy' : obstacleOf(data),
+    help: action || running || (held && state !== 'outside') ? null : helpOf(state, data),
     running,
     failed: data.order && ['rolled_back', 'failed'].includes(data.order.phase) ? data.order : null,
   };

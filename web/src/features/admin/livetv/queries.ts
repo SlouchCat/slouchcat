@@ -281,11 +281,12 @@ export const liveMulticastQuery = queryOptions({
  */
 export const switchLiveMulticast = (
   direction: LiveMulticastOrder['direction'],
+  signal?: AbortSignal,
 ): Promise<LiveMulticastOrder> =>
   request(
     direction === 'on'
-      ? api.POST('/admin/live/multicast/enable')
-      : api.POST('/admin/live/multicast/disable'),
+      ? api.POST('/admin/live/multicast/enable', { signal })
+      : api.POST('/admin/live/multicast/disable', { signal }),
   );
 
 /** Grants or refuses the open proposal of one kind; `iface` overrides a multicast interface. */

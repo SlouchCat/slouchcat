@@ -18,6 +18,8 @@ interface NoticeProps {
    * is where an action's result stands.
    */
   titleRef?: Ref<HTMLParagraphElement>;
+  /** For a control that names only the title as its description. */
+  titleId?: string;
 }
 
 /**
@@ -30,6 +32,7 @@ export function Notice({
   actions,
   live = true,
   titleRef,
+  titleId,
 }: NoticeProps) {
   return (
     <div
@@ -41,7 +44,12 @@ export function Notice({
       </span>
       <div className={styles.body}>
         {title && (
-          <p ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={styles.title}>
+          <p
+            id={titleId}
+            ref={titleRef}
+            tabIndex={titleRef ? -1 : undefined}
+            className={styles.title}
+          >
             {title}
           </p>
         )}

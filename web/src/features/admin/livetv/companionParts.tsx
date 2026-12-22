@@ -5,7 +5,7 @@ import { isApiError } from '@/api/client';
 import { companionReason, problemMessage } from '@/api/errors';
 import { useHealth } from '@/features/system/useHealth';
 import { Notice, Text, TextLink } from '@/ui';
-import { DisclosureGroup, focusLost } from '@/ui/aria';
+import { afterDialogsClosed, DisclosureGroup, focusLost } from '@/ui/aria';
 import { Command, UpdaterLift } from '../server/parts';
 import {
   companionHelp,
@@ -225,20 +225,34 @@ export function refusalSentence(t: TFunction, refusal: CompanionRefusal): string
 
 /**
  * Why the order did not start, where it was asked for; then the way by hand if only that helps.
- * The button goes when the updater refuses from then on, and the panel when it refused an order
+ * A button goes when the updater refuses from then on, and the panel when it refused an order
  * whose answer got lost: the focus either of them had comes here.
  */
-export function CompanionRefusalNotice({ refusal }: { refusal: CompanionRefusal }) {
+export function CompanionRefusalNotice({
+  refusal,
+  reasonId,
+}: {
+  refusal: CompanionRefusal;
+  /** For the control it locks: the notice, but of one with the way by hand only the reason. */
+  reasonId?: string;
+}) {
   const { t } = useTranslation();
   const action = useCompanion().view?.action;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (focusLost()) box.current?.focus();
+    const controller = new AbortController();
+    const { signal } = controller;
+    // A quick refusal comes while the question still closes, which gives the focus back itself.
+    void afterDialogsClosed(signal).then(() => {
+      if (!signal.aborted && focusLost()) box.current?.focus();
+    });
+    return () => controller.abort();
   }, [action]);
   const { direction, error, outcome } = refusal;
   const code = isApiError(error) ? error.code : undefined;
+  const isForGood = refusedForGood(refusal);
   return (
-    <div ref={box} tabIndex={-1}>
+    <div ref={box} tabIndex={-1} id={isForGood ? undefined : reasonId}>
       {outcome !== 'refused' ? (
         <Notice tone="warning" title={t('admin.tv.companion.unanswered.title')}>
           {unansweredText(t, outcome, Boolean(action))}
@@ -249,13 +263,13 @@ export function CompanionRefusalNotice({ refusal }: { refusal: CompanionRefusal 
         <Notice tone="danger" title={t(`admin.tv.companion.refused.${direction}`)}>
           <div className={styles.form}>
             {isApiError(error, 422) ? (
-              <CompanionReason code={code} message={error.problem?.detail} />
+              <span id={isForGood ? reasonId : undefined}>
+                <CompanionReason code={code} message={error.problem?.detail} />
+              </span>
             ) : (
               problemMessage(t, error)
             )}
-            {refusedForGood(refusal) && (
-              <CompanionHelpBlock help={companionHelp(code)} direction={direction} />
-            )}
+            {isForGood && <CompanionHelpBlock help={companionHelp(code)} direction={direction} />}
           </div>
         </Notice>
       )}

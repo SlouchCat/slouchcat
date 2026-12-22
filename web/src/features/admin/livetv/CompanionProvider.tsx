@@ -13,7 +13,16 @@ import { isApiError } from '@/api/client';
 import { companionReason } from '@/api/errors';
 import { afterDialogsClosed, ConfirmDialog, focusLost, type StatusMessage } from '@/ui/aria';
 import { RESTART_POLL_MS } from '../restart';
-import { companionView, isOrderRunning, isSameOrder, type CompanionDirection } from './companion';
+import {
+  BUSY_FOR_MS,
+  companionView,
+  heldState,
+  isOrderRunning,
+  isSameOrder,
+  rememberCompanion,
+  type CompanionDirection,
+  type CompanionMemory,
+} from './companion';
 import {
   CompanionContext,
   type Companion,
@@ -34,8 +43,8 @@ import {
 const BUSY_POLL_MS = 5_000;
 /** Otherwise it asks now and then while it is in sight: the state may change by hand. */
 const SLOW_POLL_MS = 30_000;
-/** The updater refuses for a minute after an order; the server remembers its answer for 10 s. */
-const BUSY_FOR_MS = 75_000;
+/** The updater checks for up to a minute; an answer that takes longer than this got lost. */
+const ANSWER_FOR_MS = 90_000;
 /** The updater gives an order up after about this long; a server still away then needs help. */
 export const COMPANION_GIVE_UP_MS = 50 * 60_000;
 
@@ -140,13 +149,25 @@ export function CompanionProvider({
         : SLOW_POLL_MS;
     },
   });
-  const { dataUpdatedAt } = query;
+  const { data: answer, dataUpdatedAt } = query;
+  const [memory, setMemory] = useState<CompanionMemory | null>(null);
+  if (answer && (memory?.answer !== answer || memory.updatedAt !== dataUpdatedAt)) {
+    setMemory(rememberCompanion(memory, answer, dataUpdatedAt));
+  }
 
   const [refusal, setRefusal] = useState<Refused | null>(null);
-  if (refusal && query.data && isSettled(refusal, query.data, dataUpdatedAt)) setRefusal(null);
+  if (refusal && answer && isSettled(refusal, answer, dataUpdatedAt)) setRefusal(null);
 
   const order = useMutation({
-    mutationFn: ({ direction }: Sent) => switchLiveMulticast(direction),
+    mutationFn: async ({ direction }: Sent) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ANSWER_FOR_MS);
+      try {
+        return await switchLiveMulticast(direction, controller.signal);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
     onMutate: (asked) => {
       sent.current?.settle(false);
       sent.current = asked;
@@ -275,7 +296,6 @@ export function CompanionProvider({
     },
     [ended, goBack, onMessage, t],
   );
-  const answer = query.data;
   useEffect(() => {
     if (answer) track(answer, dataUpdatedAt);
   }, [answer, dataUpdatedAt, track]);
@@ -297,7 +317,8 @@ export function CompanionProvider({
       reported.phase === 'checking' ||
       (known.order !== undefined && isSameOrder(reported, known.order)));
   const data = isChecked ? known : answer;
-  const view = useMemo(() => data && companionView(data), [data]);
+  const held = memory && !isChecked ? heldState(memory) : null;
+  const view = useMemo(() => data && companionView(data, held), [data, held]);
   const running = view?.running ?? null;
   const away = running !== null && query.isError;
   const silent = away && query.errorUpdatedAt - dataUpdatedAt >= COMPANION_GIVE_UP_MS;

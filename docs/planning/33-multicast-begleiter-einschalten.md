@@ -346,7 +346,12 @@ der Installation).
 
 Statt der Knöpfe «Einschalten» und «Ausschalten» hat die Karte einen Schalter (Marco,
 22. Dezember 2026). Er steht immer da und zeigt den wirklichen Zustand, nie den Wunsch; gesperrt
-nennt er den Grund direkt darunter.
+nennt er den Grund direkt darunter. Kann der Updater nicht sagen, was in der Zusammenstellung steht,
+gilt das nur eingeschränkt: Ist er bloss beschäftigt oder hat er nach einem Auftrag noch nicht
+geantwortet, behalten Schalter und Kopf der Karte höchstens 75 Sekunden den letzten bekannten Stand,
+nach einem Auftrag dessen Ergebnis. Bleibt es unbekannt und antwortet der Begleiter nicht, steht der
+Schalter auf aus, gesperrt, mit dem Hinweis darunter; ob der Begleiter eingerichtet ist, weiss
+Slouchcat dann nicht.
 
 Die letzten zwei Zeilen kamen beim Bau dazu: Ohne Compose-Labels weiss der Updater nicht, was in
 der Zusammenstellung steht. Der Grund `busy` ist in keiner Zeile ein Fehler (Auftrag eben beendet,
@@ -371,7 +376,8 @@ dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp
 Für alle anderen Sender brauchst du den Begleiter nicht.») und dem Schalter «Multicast-Begleiter».
 Darunter steht immer: «Beim Ein- und Ausschalten startet Slouchcat kurz neu. Laufende Wiedergaben
 brechen ab.» Umlegen öffnet die Nachfrage; der Schalter springt erst um, wenn der Begleiter
-wirklich läuft oder weg ist, und ist gesperrt, solange der Updater prüft. (Beim Bau berichtigt:
+wirklich läuft oder weg ist (Einschränkung in 7.1), und ist gesperrt, solange der Updater prüft.
+(Beim Bau berichtigt:
 Der frühere Satz nahm Listen aus, doch eine Senderliste kann Multicast-Adressen enthalten, 7.3.)
 
 - **Einschalten** fragt nach: «Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen

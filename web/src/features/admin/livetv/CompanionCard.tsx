@@ -83,15 +83,17 @@ export function CompanionCard({ arrive = false, onArrived }: CompanionCardProps)
 function CardBody({ view, data }: { view: CompanionView; data: LiveMulticast }) {
   const { t } = useTranslation();
   const { refusal } = useCompanion();
-  const reasonId = useId();
-  const { state, help, running } = view;
+  const stateId = useId();
+  const obstacleId = useId();
+  const refusalId = useId();
+  const { state, obstacle, help, running } = view;
   const here = refusal?.place.at === 'card' ? refusal : null;
   const down = state === 'off' || state === 'silent';
   if (running) {
     return (
       <>
-        <CompanionSwitch isOn={!down} action={null} reasonId={reasonId} />
-        <div id={reasonId}>
+        <CompanionSwitch isOn={!down} action={null} reasonIds={[stateId]} />
+        <div id={stateId}>
           <Notice live={false} title={t(`admin.tv.companion.progress.${running.direction}`)}>
             {t('admin.tv.companion.progress.above')}
           </Notice>
@@ -99,14 +101,29 @@ function CardBody({ view, data }: { view: CompanionView; data: LiveMulticast }) 
       </>
     );
   }
+  const note = stateNote(view);
+  // A missing updater is named by the note, one that just refused by its refusal.
+  const isObstacle = obstacle !== null && obstacle !== 'missing' && !refusedForGood(here);
   return (
     <>
-      <CompanionSwitch isOn={!down} action={view.action} reasonId={reasonId} />
-      <div id={reasonId} className={styles.reasons}>
-        <StateNotice view={view} />
-        {!refusedForGood(here) && <ObstacleNotice view={view} data={data} />}
-        {here && <CompanionRefusalNotice refusal={here} />}
-      </div>
+      <CompanionSwitch
+        isOn={!down}
+        action={view.action}
+        reasonIds={[note && stateId, isObstacle && obstacleId, here && refusalId]}
+      />
+      {(note || isObstacle || here) && (
+        <div className={styles.reasons}>
+          {note && (
+            <div id={stateId}>
+              <Notice tone={note.tone} live={false}>
+                {t(`admin.tv.companion.is.${note.key}`)}
+              </Notice>
+            </div>
+          )}
+          {isObstacle && <ObstacleNotice view={view} data={data} reasonId={obstacleId} />}
+          {here && <CompanionRefusalNotice refusal={here} reasonId={refusalId} />}
+        </div>
+      )}
       {data.order && <OrderResult order={data.order} />}
       {!down && data.interfaces.length > 0 && (
         <FactList
@@ -131,20 +148,23 @@ function CardBody({ view, data }: { view: CompanionView; data: LiveMulticast }) 
 /**
  * The switch shows how it is, never what is wished: moving it asks first, and it moves once the
  * companion did. It is locked while Slouchcat cannot switch or the updater checks; the reason
- * stands below it (`reasonId`), and the switch names it as its description.
+ * stands below or beside it, and the switch names it as its description.
  */
 function CompanionSwitch({
   isOn,
   action,
-  reasonId,
+  reasonIds,
 }: {
   isOn: boolean;
   action: CompanionDirection | null;
-  reasonId: string;
+  /** What says below it why it is locked. */
+  reasonIds: (string | false | null)[];
 }) {
   const { t } = useTranslation();
   const { pending, ask, switchRef } = useCompanion();
   const helpId = useId();
+  const statusId = useId();
+  const describedBy = [helpId, pending && statusId, ...(action ? [] : reasonIds)];
   return (
     <div className={styles.kindCell}>
       <div className={styles.actions}>
@@ -153,11 +173,11 @@ function CompanionSwitch({
           isSelected={isOn}
           isReadOnly={action === null || pending !== null}
           onChange={() => action && ask(action, PLACE)}
-          aria-describedby={action ? helpId : `${helpId} ${reasonId}`}
+          aria-describedby={describedBy.filter(Boolean).join(' ')}
         >
           {t('admin.tv.companion.title')}
         </Switch>
-        <span role="status" className={styles.problem}>
+        <span id={statusId} role="status" className={styles.problem}>
           {pending && t('admin.tv.companion.pending.status')}
         </span>
       </div>
@@ -169,56 +189,58 @@ function CompanionSwitch({
 }
 
 /** What the state means where the switch alone does not say it, with the reason it is locked for. */
-function StateNotice({ view: { state, obstacle } }: { view: CompanionView }) {
-  const { t } = useTranslation();
-  if (state === 'stuck' || state === 'outside') {
-    return (
-      <Notice tone={state === 'stuck' ? 'warning' : 'info'} live={false}>
-        {t(`admin.tv.companion.is.${state}`)}
-      </Notice>
-    );
-  }
-  if (state === 'silent' && obstacle === 'refuses') {
-    return (
-      <Notice tone="warning" live={false}>
-        {t('admin.tv.companion.is.unknown')}
-      </Notice>
-    );
-  }
+function stateNote({ state, obstacle }: CompanionView) {
+  if (state === 'stuck') return { tone: 'warning', key: state } as const;
+  if (state === 'outside') return { tone: 'info', key: state } as const;
   if (state !== 'silent' && state !== 'byHand') return null;
-  // Every other obstacle has its own notice, which names the reason.
-  if (obstacle === 'missing') {
-    return <Notice live={false}>{t(`admin.tv.companion.is.${state}`)}</Notice>;
+  if (state === 'silent' && obstacle === 'refuses') {
+    return { tone: 'warning', key: 'unknown' } as const;
   }
-  return obstacle === null ? (
-    <Notice live={false}>{t('admin.tv.companion.is.unclear')}</Notice>
-  ) : null;
+  // Every other obstacle has its own notice, which names the reason.
+  if (obstacle === 'missing') return { tone: 'info', key: state } as const;
+  return obstacle === null ? ({ tone: 'info', key: 'unclear' } as const) : null;
 }
 
 /** Why the updater cannot switch, and for an outdated one the command that lifts it. */
-function ObstacleNotice({ view, data }: { view: CompanionView; data: LiveMulticast }) {
+function ObstacleNotice({
+  view: { state, obstacle },
+  data,
+  reasonId,
+}: {
+  view: CompanionView;
+  data: LiveMulticast;
+  /** What the switch names as its reason: never the command. */
+  reasonId: string;
+}) {
   const { t } = useTranslation();
-  const { state, obstacle } = view;
-  if (obstacle === 'busy') {
-    return (
-      <Notice live={false}>
-        <CompanionReason code="busy" />
-      </Notice>
-    );
-  }
   if (obstacle === 'outdated') {
     return (
-      <Notice tone="warning" live={false} title={t('admin.tv.companion.outdated')}>
+      <Notice
+        tone="warning"
+        live={false}
+        title={t('admin.tv.companion.outdated')}
+        titleId={reasonId}
+      >
         <CompanionUpdaterLift />
       </Notice>
     );
   }
-  if (obstacle !== 'refuses') return null;
+  if (obstacle === 'busy') {
+    return (
+      <div id={reasonId}>
+        <Notice live={false}>
+          <CompanionReason code="busy" />
+        </Notice>
+      </div>
+    );
+  }
   const direction = state === 'off' || state === 'silent' ? 'on' : 'off';
   return (
-    <Notice tone="warning" live={false} title={t(`admin.tv.companion.cannot.${direction}`)}>
-      <CompanionReason code={data.switch.code} message={data.switch.message} />
-    </Notice>
+    <div id={reasonId}>
+      <Notice tone="warning" live={false} title={t(`admin.tv.companion.cannot.${direction}`)}>
+        <CompanionReason code={data.switch.code} message={data.switch.message} />
+      </Notice>
+    </div>
   );
 }
 

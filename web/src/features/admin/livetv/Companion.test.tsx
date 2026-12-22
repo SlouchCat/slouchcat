@@ -158,6 +158,8 @@ function expectSwitch(card: HTMLElement, is: 'on' | 'off', isLocked = false) {
   }
   expect(control).toHaveAttribute('aria-readonly', 'true');
   expect(control).toHaveAccessibleDescription(/brechen ab\. \S.+/);
+  // The reason, never the lines to copy.
+  expect(control).not.toHaveAccessibleDescription(/sed -i|docker compose up -d/);
 }
 
 /** Moves the switch of the card and says yes to the question. */
@@ -504,6 +506,10 @@ describe('switching the companion', () => {
     expect(
       within(card).getByText('Updater prüft … Das kann bis zu einer Minute dauern.'),
     ).toBeVisible();
+    expectSwitch(card, 'off', true);
+    expect(control).toHaveAccessibleDescription(
+      `${SWITCH_HELP} Updater prüft … Das kann bis zu einer Minute dauern.`,
+    );
     await waitFor(() => expect(control).toHaveFocus());
     await user.click(control);
     await user.keyboard(' ');
@@ -619,7 +625,7 @@ describe('switching the companion', () => {
     expectSwitch(card, 'off');
   });
 
-  it('moves the focus to the reason when the refusal locks the switch', async () => {
+  it('keeps the focus on the switch when the refusal locks it, with the reason below', async () => {
     const { state } = server(off, {
       'POST /admin/live/multicast/enable': () => {
         state.multicast = { ...off, switch: refuses };
@@ -633,7 +639,11 @@ describe('switching the companion', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Einschalten' }));
     const alert = await within(card).findByRole('alert');
     await waitFor(() => expectSwitch(card, 'off', true));
-    await waitFor(() => expect(alert.parentElement).toHaveFocus());
+    expect(within(alert).getByText('drift')).toBeVisible();
+    await waitFor(() => expect(switchOf(card)).toHaveFocus());
+    await advance(1_000);
+    expect(switchOf(card)).toHaveFocus();
+    expect(switchOf(card)).toHaveAccessibleDescription(/Mit den Angaben in \.env/);
     // The reason stands there once, not again in the state below. It says what to put right: the
     // steps by hand would start the other version.
     expect(within(card).getAllByText(/^Mit den Angaben in \.env/)).toHaveLength(1);
@@ -983,6 +993,10 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     const card = await openCard(user);
     await press(user, card, 'Einschalten');
     expect(await within(card).findByText('started with -f')).toBeVisible();
+    await user.click(within(card).getByRole('button', { name: 'Schritte von Hand' }));
+    expect(within(card).getByText('docker compose up -d')).toBeVisible();
+    expectSwitch(card, 'off', true);
+    expect(switchOf(card)).toHaveAccessibleDescription(/fehlt die Zeile COMPOSE_FILE/);
     await advance(80_000);
     expect(within(card).getByText('started with -f')).toBeVisible();
     // By now the page asks slowly, and still notices it.
@@ -1028,6 +1042,86 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     ).toBeVisible();
     await waitFor(() => expectSwitch(card, 'on'));
     expect(within(card).queryByRole('alert')).toBeNull();
+  });
+
+  it('takes an answer that never comes for lost after 90 s, and can be asked again', async () => {
+    const { state, calls, fetchMock } = server(
+      { ...off, order: earlier },
+      { 'POST /admin/live/multicast/enable': () => new Promise<Response>(() => undefined) },
+    );
+    // Like the real one: a request that is given up fails.
+    const answers = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input) =>
+      Promise.race([
+        answers(input),
+        new Promise<Response>((_, reject) => {
+          input.signal.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+      ]),
+    );
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    await advance(85_000);
+    expect(within(card).getByText(/^Updater prüft …/)).toBeVisible();
+    expect(within(card).queryByText(LOST)).toBeNull();
+    await advance(10_000);
+    expect(within(card).queryByText(/^Updater prüft …/)).toBeNull();
+    expect(within(card).getByText(LOST)).toBeVisible();
+    expect(
+      within(card).getByText('Slouchcat meldet keinen neuen Auftrag. Versuche es noch einmal.'),
+    ).toBeVisible();
+    expectSwitch(card, 'off');
+    expect(posts(calls)).toHaveLength(1);
+    // What changes elsewhere shows again.
+    state.multicast = on;
+    await advance(5_000);
+    expectSwitch(card, 'on');
+  });
+
+  const GAPS = [
+    ['is busy', busy],
+    ['does not answer', { state: 'missing' }],
+  ] as const;
+  it.each(GAPS)(
+    'keeps the result of an order while the updater %s after it, for a while',
+    async (_name, updater) => {
+      const { state } = server({ ...off, order: order('waiting', { startedAt: T2 }) });
+      const card = await openCard(setup());
+      expectSwitch(card, 'off', true);
+      state.multicast = {
+        ...off,
+        configured: 'unknown',
+        switch: updater,
+        order: order('done', { startedAt: T2 }),
+      };
+      await advance(2_000);
+      await waitFor(() => expectSwitch(card, 'on', true));
+      expect(within(card).getByText('Läuft')).toBeVisible();
+      expect(within(card).getByText(/^Der Updater ist noch beschäftigt\./)).toBeVisible();
+      await advance(60_000);
+      expectSwitch(card, 'on', true);
+      expect(within(card).queryByText(/ntwortet nicht/)).toBeNull();
+      // It lasts: now that is how it is.
+      await advance(45_000);
+      expectSwitch(card, 'off', true);
+      expect(within(card).getByText('Antwortet nicht')).toBeVisible();
+    },
+  );
+
+  it('does not move while the updater cannot say for a moment how it is set up', async () => {
+    const { state } = server({ ...on, switch: busy });
+    const card = await openCard(setup());
+    expectSwitch(card, 'on', true);
+    state.multicast = { ...off, configured: 'unknown', switch: busy };
+    await advance(5_000);
+    expectSwitch(card, 'on', true);
+    expect(within(card).getByText('Läuft')).toBeVisible();
+    state.multicast = on;
+    await advance(5_000);
+    expectSwitch(card, 'on');
   });
 
   it('asks slowly without an order, and not at all while the page is out of sight', async () => {
