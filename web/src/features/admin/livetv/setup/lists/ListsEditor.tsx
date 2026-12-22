@@ -214,7 +214,7 @@ export function ListsEditor({
         {undo && undo.after === edits && <UndoLine text={undo.text} onUndo={takeBack} />}
         {source && <Suggested source={source} info={info} onPick={(name) => create(name)} />}
         <section className={styles.ownName}>
-          <h3>{t('admin.tv.lists.ownName')}</h3>
+          {source && <OwnNameTitle sourceId={source.id} />}
           <NameForm
             views={views}
             label={t('admin.tv.lists.newName')}
@@ -496,6 +496,13 @@ export function ListsEditor({
 }
 
 /** The start without a list: suggestions with logos of channels that fit. */
+/** «Oder mit eigenem Namen», as long as there is something before the «oder». */
+function OwnNameTitle({ sourceId }: { sourceId: number }) {
+  const { t } = useTranslation();
+  const { data } = useQuery(listSuggestionsQuery(sourceId));
+  return data && data.length > 0 ? <h3>{t('admin.tv.lists.ownName')}</h3> : null;
+}
+
 function Suggested({
   source,
   info,
@@ -514,9 +521,10 @@ function Suggested({
   }, [info, source.id, suggestions.data]);
   // Without suggestions the own name stands alone: they are a help, never a condition.
   if (suggestions.isPending) return <Skeleton shape="block" />;
+  if (!suggestions.data?.length) return null;
   return (
     <ul className={styles.suggested}>
-      {(suggestions.data ?? []).slice(0, SUGGESTIONS).map((suggestion) => (
+      {suggestions.data.slice(0, SUGGESTIONS).map((suggestion) => (
         <li key={suggestion.theme}>
           <button
             type="button"

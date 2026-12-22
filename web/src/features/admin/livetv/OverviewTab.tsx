@@ -126,7 +126,7 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
   const isBare =
     offers.isSuccess &&
     lists.isSuccess &&
-    lists.data.lists.length === 0 &&
+    lists.data.lists.every((list) => list.count === 0) &&
     sources.length === 0 &&
     offers.data.length === drafts.size &&
     viewers.length + warm.length + problems.length === 0;

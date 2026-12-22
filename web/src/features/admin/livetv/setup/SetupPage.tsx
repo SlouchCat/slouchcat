@@ -18,6 +18,7 @@ import { changesErrorText, setupChanged, setupDone } from './lists/texts';
 import { isCancelled, useSaveLists } from './lists/useSaveLists';
 import {
   discardLiveSetup,
+  listSuggestionsQuery,
   liveListsQuery,
   liveSetupQuery,
   type LiveListsSaved,
@@ -272,9 +273,9 @@ interface DraftProps {
 }
 
 /**
- * Steps 2 to 5 of a source that is not saved yet, and the look back at step 1. The page holds the draft and stores it as it
- * changes; nothing reaches television before `saveLiveLists`, which stores the lists, the mappings
- * and the end of the draft in one go.
+ * Steps 2 to 5 of a source that is not saved yet, and the look back at step 1. The page holds the
+ * draft and stores it as it changes; nothing reaches television before `saveLiveLists`, which
+ * stores the lists, the mappings and the end of the draft in one go.
  */
 function Draft({ source, stored, wanted, onReload }: DraftProps) {
   const { t } = useTranslation();
@@ -283,6 +284,8 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
   const labels = useStepLabels();
   const sources = useQuery(liveSourcesQuery);
   const lists = useQuery(liveListsQuery);
+  /** Step 2 promises a suggestion only when there is one. */
+  const suggestions = useQuery({ ...listSuggestionsQuery(source.id), enabled: wanted !== 1 });
   const [info] = useState(() => new ChannelInfoStore(source.id));
   const [edits, setEdits] = useState<Edits>(() => fromChanges(stored.changes));
   /** Changes went because their list is gone from the server. */
@@ -473,12 +476,18 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
       </AriaButton>
     </>
   );
+  const suggestsNone = suggestions.data?.length === 0;
   const hasLists = listViews(edits, lists.data?.lists ?? []).length > 0;
   const texts = {
     1: { title: t('admin.tv.setup.origin.title'), lead: t('admin.tv.setup.origin.lead') },
     2: hasLists
       ? { title: t('admin.tv.setup.lists.title'), lead: t('admin.tv.setup.lists.lead') }
-      : { title: t('admin.tv.setup.lists.firstTitle'), lead: t('admin.tv.setup.lists.firstLead') },
+      : {
+          title: t('admin.tv.setup.lists.firstTitle'),
+          lead: t(
+            suggestsNone ? 'admin.tv.setup.lists.firstLeadOwn' : 'admin.tv.setup.lists.firstLead',
+          ),
+        },
     3: { title: t('admin.tv.setup.guide.title'), lead: t('admin.tv.setup.guide.lead') },
     4: { title: t('admin.tv.setup.network.title'), lead: t('admin.tv.setup.network.lead') },
     5: { title: t('admin.tv.setup.finished.saved'), lead: t('admin.tv.setup.finished.lead') },

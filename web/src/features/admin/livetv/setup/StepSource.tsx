@@ -237,7 +237,6 @@ export function StepSource({ onCreated, formId, onState }: StepSourceProps) {
   const errors = create.error && !refusal ? formErrors(t, create.error) : null;
   const verdict = refusal ?? probeProblem();
   function probeProblem(): Verdict | null {
-    if (saysNoAddress) return { tone: 'danger', text: t('admin.tv.setup.source.noAddress') };
     if (tooLarge) return { tone: 'danger', text: t('admin.tv.dialog.fileTooLarge') };
     if (current?.state !== 'failed') return null;
     const code = isApiError(current.error)
@@ -320,7 +319,8 @@ export function StepSource({ onCreated, formId, onState }: StepSourceProps) {
           type="text"
           inputMode="url"
           label={t('admin.tv.setup.source.link')}
-          description={t('admin.tv.setup.source.linkHelp')}
+          // The notice below the field says the same once the address is wrong.
+          description={saysNoAddress ? undefined : t('admin.tv.setup.source.linkHelp')}
           value={address}
           onChange={(value) => {
             // A new link takes the place of the file or the login found.
@@ -334,6 +334,14 @@ export function StepSource({ onCreated, formId, onState }: StepSourceProps) {
           maxLength={2048}
         />
       )}
+      {/* Right at the field it is about, above the other ways: a phone shows it without scrolling. */}
+      <div aria-live="polite">
+        {saysNoAddress && (
+          <Notice tone="danger" live={false}>
+            {t('admin.tv.setup.source.noAddress')}
+          </Notice>
+        )}
+      </div>
       <div className={styles.ways}>
         <AriaButton variant="secondary" size="sm" onPress={() => fileInput.current?.click()}>
           {t('admin.tv.setup.source.file')}

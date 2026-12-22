@@ -49,9 +49,25 @@
 /* What was found and what happens stand side by side where there is room for both. */
 .pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
   gap: var(--sc-space-4);
   align-items: start;
+}
+
+.pair > * {
+  container-type: inline-size;
+}
+
+/* Beside each other on a tablet: a name stands over its value. */
+@container (width < 22rem) {
+  .pair .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sc-space-1);
+  }
+
+  .pair .facts dd {
+    margin-block-end: var(--sc-space-2);
+  }
 }
 
 .blockHead,

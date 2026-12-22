@@ -247,6 +247,30 @@ function revealRow(event: FocusEvent) {
   if (extra > 0) row.style.removeProperty('scroll-margin-block-start');
 }
 
+const CONTROLS = 'a[href], button, input, select, textarea, [tabindex="0"]';
+
+/**
+ * Whether the frame needs a stop of Tab of its own: columns stand outside it and no control inside
+ * brings the keyboard there (WCAG 2.1.1). With a control the arrows and Tab already scroll it.
+ */
+function useScrollStop() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [needsStop, setNeedsStop] = useState(false);
+  useEffect(() => {
+    const frame = ref.current;
+    if (!frame || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      // A pixel of rounding is no column.
+      const scrolls = frame.scrollWidth > frame.clientWidth + 1;
+      setNeedsStop(scrolls && frame.querySelector(CONTROLS) === null);
+    });
+    observer.observe(frame);
+    if (frame.firstElementChild) observer.observe(frame.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, needsStop };
+}
+
 /**
  * A table of records (devices, streams) with header row and row headers. Each row's controls
  * (buttons, links) are in the Tab order; ↑/↓ jump between rows. On narrow screens the table
@@ -265,6 +289,7 @@ export function DataTable<T>({
   rowKeys = false,
 }: DataTableProps<T>) {
   const id = useId();
+  const { ref: frameRef, needsStop } = useScrollStop();
   const [ownExpanded, setOwnExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const expanded = expand?.expandedKeys ?? ownExpanded;
   const toggle = (key: string) => {
@@ -373,7 +398,11 @@ export function DataTable<T>({
       </tr>
     ) : null;
   return (
-    <div className={styles.frame}>
+    <div
+      ref={frameRef}
+      className={styles.frame}
+      {...(needsStop ? { role: 'region', 'aria-label': caption, tabIndex: 0 } : {})}
+    >
       <table
         className={`${styles.table} ${layout === 'fixed' ? styles.fixed : ''}`}
         // A virtual table has only some of its rows in the document: their count and positions.

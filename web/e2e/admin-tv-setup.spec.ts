@@ -8,7 +8,6 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { TABS_TO_PAGE_ACTION } from './admin';
 import { addListFile, E2E_LIST, removeSources } from './livetv';
 
 // «Kanäle hinzufügen» and the tab «Kanallisten» (concept 34) by keyboard (rule 8) against the real
@@ -57,11 +56,7 @@ test('take a file through the first steps, leave the draft and discard it @keybo
     await page.goto('/admin/tv');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
     await resetFocus(page);
-    await tabTo(
-      page,
-      page.getByRole('button', { name: 'Quelle hinzufügen' }),
-      TABS_TO_PAGE_ACTION + 4,
-    );
+    await tabTo(page, page.getByRole('link', { name: 'Kanäle hinzufügen' }), 40);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/admin\/tv\/neu$/);
     await expect(step(page, 'Woher kommen deine Kanäle?')).toBeVisible();
@@ -87,8 +82,8 @@ test('take a file through the first steps, leave the draft and discard it @keybo
     await page.keyboard.type(NAME);
     await page.keyboard.press('Enter');
 
-    // Step 2: a list with its own name, then the wall.
-    await expect(step(page, 'Fülle deine Kanallisten')).toBeVisible();
+    // Step 2 starts at its title: a list with its own name, then the wall.
+    await expectFocusOn(page, step(page, 'Welche Kanallisten möchtest du?'));
     await expect(page).toHaveURL(/\/admin\/tv\/quelle\/\d+\/einrichten\?schritt=2$/);
     const next = page.getByRole('button', { name: 'Weiter: Programm' });
     await expect(next).toBeDisabled();
@@ -127,6 +122,21 @@ test('take a file through the first steps, leave the draft and discard it @keybo
     await resetFocus(page);
     await expectNoFocusTrap(page);
 
+    // Back to step 1: the source as it is, a new name, and no second source on the way on.
+    await resetFocus(page);
+    await tabTo(page, page.getByRole('button', { name: 'Zurück' }), 40);
+    await page.keyboard.press('Enter');
+    await expectFocusOn(page, step(page, 'Deine Quelle'));
+    await tabTo(page, page.getByRole('textbox', { name: /^Name der Quelle/ }), 6);
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(`${NAME} neu`);
+    await page.keyboard.press('Enter');
+    await expectFocusOn(page, step(page, 'Fülle deine Kanallisten'));
+    const named = (await (await owner.get('/api/v1/admin/live/sources')).json()) as {
+      sources: { name: string }[];
+    };
+    expect(named.sources.map((source) => source.name)).toEqual([`${NAME} neu`]);
+
     // «Entwurf verwerfen» asks; «Abbrechen» has the focus and keeps it.
     const discard = page.getByRole('button', { name: 'Entwurf verwerfen' });
     await resetFocus(page);
@@ -144,7 +154,7 @@ test('take a file through the first steps, leave the draft and discard it @keybo
     const { sources } = (await (await owner.get('/api/v1/admin/live/sources')).json()) as {
       sources: { name: string }[];
     };
-    expect(sources.filter((source) => source.name === NAME)).toHaveLength(0);
+    expect(sources.filter((source) => source.name.startsWith(NAME))).toHaveLength(0);
   } finally {
     await removeSources(owner);
   }
@@ -187,7 +197,7 @@ test('change a channel list: order, taking out with the question, undo @keyboard
     await expect(list).toHaveAttribute('aria-pressed', 'true');
 
     // «In der Liste»: the number of the place moves the row, and the focus goes with it.
-    await tabTo(page, page.getByRole('button', { name: /^Kanäle hinzufügen/ }));
+    await tabTo(page, page.getByRole('button', { name: /^Aus Quelle wählen/ }));
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
     const rows = page.getByRole('list', { name: `Kanäle in «${LIST}»` });

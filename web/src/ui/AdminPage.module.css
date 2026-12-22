@@ -237,10 +237,15 @@
   }
 
   .guided .framedTitle {
-    font-size: var(--sc-font-size-lg);
+    font-size: var(--sc-font-size-md);
   }
 
   .guided .framedActions {
     flex: 0 1 auto;
+  }
+
+  .guided .framedActions button {
+    padding-inline: var(--sc-space-3);
+    font-size: var(--sc-font-size-sm);
   }
 }

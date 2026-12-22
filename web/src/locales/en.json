@@ -8493,7 +8493,7 @@
           "grantTitle": "The network is allowed",
           "grant": "Exactly the addresses above, no others.",
           "companionTitle": "The multicast companion starts",
-          "companion": "Slouchcat restarts briefly for this. Running playback stops.",
+          "companion": "It fetches your channels from the network.",
           "checkTitle": "The reception is checked",
           "check": "One channel from each channel list."
         },
@@ -8634,7 +8634,8 @@
           "lead": "Press a logo to put the channel into the chosen list, press again to take it out. A channel may be in several lists.",
           "needOne": "Put at least one channel into a list.",
           "firstTitle": "Which channel lists do you want?",
-          "firstLead": "A channel list is what you zap through on the TV later. Take a suggestion or enter a name of your own."
+          "firstLead": "A channel list is what you zap through on the TV later. Take a suggestion or enter a name of your own.",
+          "firstLeadOwn": "A channel list is what you zap through on the TV later. Give your first list a name."
         },
         "guide": {
           "title": "What is on your channels?",
@@ -8750,7 +8751,7 @@
         "addPart": "Choose from source",
         "orderPart": "In the list",
         "search": "Search channel",
-        "searchPlaceholder": "Search channel or provider’s group",
+        "searchPlaceholder": "Search channel or group",
         "show": "Which channels to show",
         "fitting": "Fits “{{name}}”",
         "all": "All",

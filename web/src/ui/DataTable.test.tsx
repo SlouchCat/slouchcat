@@ -468,3 +468,40 @@ describe('DataTable bringing a row into view (QA 3, D6 and D8)', () => {
     expect(press(screen.getByLabelText('Zeit von Bibliotheksscan'), 'ArrowUp')).toBe(false);
   });
 });
+
+describe('a table wider than its frame', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const wide = (own: DataColumn<Job>[]) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly report: () => void) {}
+        observe() {
+          this.report();
+        }
+        disconnect() {
+          /* nothing kept */
+        }
+      },
+    );
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(600);
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    render(<DataTable caption="Jobarten" columns={own} rows={rows} rowKey={(row) => row.id} />);
+  };
+
+  it('is a stop of Tab with its name when nothing inside brings the keyboard there', async () => {
+    wide(columns.slice(0, 2));
+    await userEvent.tab();
+    expect(screen.getByRole('region', { name: 'Jobarten' })).toHaveFocus();
+  });
+
+  it('adds no stop when a control inside does', async () => {
+    wide(columns);
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Starten Bibliotheksscan' })).toHaveFocus();
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+});

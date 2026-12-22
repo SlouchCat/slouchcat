@@ -256,6 +256,13 @@ button.step:focus-visible {
   }
 }
 
+/* Beside the navigation of a tablet the three buttons of the network step still share a line. */
+@media (width <= 900px) {
+  .footButtons > button {
+    padding-inline: var(--sc-space-3);
+  }
+}
+
 @media (width <= 600px) {
   /* The foot has the words of the step over its buttons. */
   :global(:root:has([data-setup-foot])) {
@@ -284,6 +291,7 @@ button.step:focus-visible {
 
   .footButtons {
     flex: 1;
+    justify-content: space-between;
   }
 
   /* The way on is the widest; a long one takes a line of its own. */

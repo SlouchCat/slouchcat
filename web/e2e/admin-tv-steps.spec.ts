@@ -174,7 +174,7 @@ test('«Programm» by keyboard: choose, confirm, correct by hand @keyboard', asy
     await page.keyboard.press('Space');
     await expect(group.getByRole('radio', { name: /E2E Programm/ })).toBeChecked();
     await press(page, 'Laden und zuordnen', 10);
-    await expect(page.getByText('1 von 3 Kanälen haben ein Programm')).toBeVisible();
+    await expect(page.getByText('1 von 3 Kanälen hat ein Programm')).toBeVisible();
 
     // Enter on «Stimmt» goes to the next one.
     await press(page, 'Stimmt: E2E Zwei ist kanal1 TV');
@@ -221,9 +221,7 @@ test('«Netzwerk» and «Fertig» by keyboard: one press through the restart @ke
 
     // The server is away, the page comes back in a new load, and goes on without a second press.
     mock.away = true;
-    await expect(
-      page.getByText('Der Server antwortet gerade nicht.', { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText('Slouchcat startet neu, das ist normal.')).toBeVisible();
     mock.away = false;
     mock.order = 'waiting';
     await page.reload();
@@ -280,7 +278,7 @@ async function toProgramme(page: Page, file: string): Promise<void> {
   await page.keyboard.type(SOURCE);
   await page.keyboard.press('Enter');
 
-  await expect(stepTitle(page, 'Fülle deine Kanallisten')).toBeVisible();
+  await expectFocusOn(page, stepTitle(page, 'Welche Kanallisten möchtest du?'));
   await resetFocus(page);
   await tabTo(page, page.getByRole('textbox', { name: 'Name der neuen Kanalliste' }));
   await page.keyboard.type(LIST);
@@ -373,9 +371,7 @@ test('the whole way with multicast: reloads in the draft, then the restart @keyb
     await press(page, 'Speichern und Begleiter starten');
     await expect.poll(() => mock.log).toEqual(['save', 'grant', 'companion']);
     mock.away = true;
-    await expect(
-      page.getByText('Der Server antwortet gerade nicht.', { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText('Slouchcat startet neu, das ist normal.')).toBeVisible();
     mock.away = false;
     mock.companion = 'running';
     mock.order = 'done';
@@ -418,6 +414,86 @@ test('leave the draft at the network step, go on from the start and discard it @
     await expect(page.getByRole('heading', { name: 'Noch keine Kanäle' })).toBeVisible();
     await expect(draft).toHaveCount(0);
     expect(mock.log).toEqual([]);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+// The way on is on the screen of a small phone without scrolling, in every step and also when the
+// page is at its start; nothing is wider than the screen.
+for (const viewport of [
+  { width: 375, height: 667 },
+  { width: 320, height: 640 },
+]) {
+  test(`the foot stands on a phone of ${viewport.width} by ${viewport.height}`, async ({
+    page,
+    owner,
+  }) => {
+    await page.setViewportSize(viewport);
+    await removeSources(owner);
+    try {
+      const id = await addDraft(owner, 4);
+      await mockNetwork(page);
+      await mockGuide(page);
+      const main: [number, string][] = [
+        [1, 'Weiter: Kanallisten'],
+        [2, 'Weiter: Programm'],
+        [3, 'Ohne Programm weiter'],
+        [4, 'Speichern und Begleiter starten'],
+      ];
+      for (const [step, name] of main) {
+        await page.goto(`/admin/tv/quelle/${id}/einrichten?schritt=${step}`);
+        if (step === 3) await page.getByText('Ohne Programm', { exact: true }).click();
+        const button = page.getByRole('button', { name, exact: true });
+        await expect(button).toBeInViewport({ ratio: 1 });
+        // One line of words: 44 px to touch, not two lines of them.
+        expect((await button.boundingBox())!.height).toBeLessThan(50);
+        const width = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(width, `step ${step}`).toBe(viewport.width);
+      }
+    } finally {
+      await removeSources(owner);
+    }
+  });
+}
+
+// The groups as chips keep the width of their words on a phone: the row scrolls to the side, and
+// the arrows bring the last one into sight.
+test('the chips of the groups scroll on a phone instead of shrinking @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await removeSources(owner);
+  try {
+    const id = await addDraft(owner, 2);
+    await page.route(`**/api/v1/admin/live/sources/${id}/entries/search`, async (route) => {
+      const answer = await route.fetch();
+      const body = (await answer.json()) as { groups?: object[] };
+      const names = ['Nachrichten', 'Dokumentation', 'Sport und Freizeit', 'Kinderprogramm'];
+      await route.fulfill({
+        response: answer,
+        json: {
+          ...body,
+          ...(body.groups && {
+            groups: names.map((title, n) => ({ id: 1 + n, title, count: 1 })),
+          }),
+        },
+      });
+    });
+    await page.goto(`/admin/tv/quelle/${id}/einrichten?schritt=2`);
+    const last = page.getByRole('button', { name: /^Kinderprogramm/ });
+    await expect(last).toBeAttached();
+    await expect(last).not.toBeInViewport({ ratio: 1 });
+    const cut = await last.evaluate((chip) => chip.scrollWidth > chip.clientWidth + 1);
+    expect(cut).toBe(false);
+    await resetFocus(page);
+    await tabTo(page, page.getByRole('button', { name: 'Alle 3', exact: true }), 40);
+    for (let n = 0; n < 4; n += 1) await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, last);
+    // All but the rounding of a scrolled pixel.
+    await expect(last).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   } finally {
     await removeSources(owner);
   }

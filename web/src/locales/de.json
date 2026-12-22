@@ -8493,7 +8493,7 @@
           "grantTitle": "Das Netz wird freigegeben",
           "grant": "Genau die Adressen oben, keine anderen.",
           "companionTitle": "Der Multicast-Begleiter startet",
-          "companion": "Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen ab.",
+          "companion": "Er holt deine Kanäle aus dem Netzwerk.",
           "checkTitle": "Der Empfang wird geprüft",
           "check": "Ein Kanal aus jeder Kanalliste."
         },
@@ -8634,7 +8634,8 @@
           "lead": "Klick auf ein Logo legt den Kanal in die gewählte Liste, nochmals klicken nimmt ihn heraus. Ein Kanal darf in mehreren Listen sein.",
           "needOne": "Leg mindestens einen Kanal in eine Liste.",
           "firstTitle": "Welche Kanallisten möchtest du?",
-          "firstLead": "Eine Kanalliste ist das, was du später am Fernseher durchzappst. Nimm einen Vorschlag oder gib einen eigenen Namen ein."
+          "firstLead": "Eine Kanalliste ist das, was du später am Fernseher durchzappst. Nimm einen Vorschlag oder gib einen eigenen Namen ein.",
+          "firstLeadOwn": "Eine Kanalliste ist das, was du später am Fernseher durchzappst. Gib deiner ersten Liste einen Namen."
         },
         "guide": {
           "title": "Was läuft auf deinen Kanälen?",
@@ -8750,7 +8751,7 @@
         "addPart": "Aus Quelle wählen",
         "orderPart": "In der Liste",
         "search": "Kanal suchen",
-        "searchPlaceholder": "Kanal oder Gruppe des Anbieters suchen",
+        "searchPlaceholder": "Kanal oder Gruppe suchen",
         "show": "Welche Kanäle zeigen",
         "fitting": "Passend zu «{{name}}»",
         "all": "Alle",
