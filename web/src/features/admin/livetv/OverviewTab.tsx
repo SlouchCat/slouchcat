@@ -21,6 +21,7 @@ import { useCompanion } from './companionContext';
 import { CompanionTodo } from './CompanionHint';
 import { CompanionRefusalNotice } from './companionParts';
 import styles from './LiveTv.module.css';
+import { OverviewHome } from './OverviewHome';
 import {
   LIVE_STATUS_POLL_MS,
   liveSourcesQuery,
@@ -55,7 +56,8 @@ interface OverviewTabProps {
 }
 
 /**
- * «Übersicht» (concept 31, 11.6): the state of every source with its reception slots («1 von 2
+ * «Übersicht» (concept 31, 11.6): first the channel lists and the sources with what is still to do
+ * (OverviewHome, concept 34); below, the state of every source with its reception slots («1 von 2
  * belegt»), who watches what on which device and in which form, with «Beenden» after a
  * confirmation, the channels received without a viewer and why, the open network grants with the
  * way to them, and the problems: one line per cause with what, since when, who is affected and
@@ -278,6 +280,7 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
 
   return (
     <div className={styles.tab}>
+      <OverviewHome titleRef={titleRef} onMessage={onMessage} />
       <CleanupNotices sources={offers.data ?? []} />
       <StatusStrip
         label={t('admin.tv.overview.summary')}
