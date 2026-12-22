@@ -53,7 +53,7 @@ const TABS = [
  * channel of every source), «Gruppen» (the channel groups, their order and names, package 10),
  * «Programmdaten» (the mappings, their suggestions and the programme
  * sources, package 6), «Einstellungen» and «Aufnahmen» (concept 32, 14.7: the recording folder,
- * the quotas and what the recordings do now). The tab is `?tab=` (S-14). «Quelle hinzufügen» is
+ * the quotas and what the recordings do now). The tab is `?tab=` (S-14). «Kanäle hinzufügen» is
  * the page's main action from every tab and leads into the guided steps (concept 34, /admin/tv/neu);
  * «Programmdaten» adds its programme sources in a dialog. An order that switches the multicast
  * companion (concept 33) shows its steps above the tabs from every tab, since it restarts the
@@ -144,7 +144,7 @@ function LiveTvContent() {
           icon="plus"
           onPress={() => void router.navigate({ href: paths.adminTvNew })}
         >
-          {t('admin.tv.add')}
+          {t('admin.tv.overview.home.add')}
         </AriaButton>
       }
     >

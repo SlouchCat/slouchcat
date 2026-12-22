@@ -238,8 +238,24 @@ button.step:focus-visible {
 }
 
 @media (width <= 600px) {
+  /* The foot of the network step has a row more. */
+  :global(:root:has([data-setup-foot])) {
+    scroll-padding-block-end: 9rem;
+  }
+
+  .setup button,
+  .tab button {
+    min-width: var(--sc-size-control-height);
+    min-height: var(--sc-size-control-height);
+  }
+
   .footButtons,
   .footButtons > button {
     flex: 1;
+  }
+
+  .foot button {
+    line-height: var(--sc-font-line-height-snug);
+    white-space: normal;
   }
 }

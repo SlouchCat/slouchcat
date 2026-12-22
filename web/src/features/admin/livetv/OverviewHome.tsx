@@ -256,9 +256,6 @@ function Lists({ lists, withoutList }: { lists: readonly LiveList[]; withoutList
             <ButtonLink size="sm" href={paths.adminTvLists}>
               {t('admin.tv.overview.home.editLists')}
             </ButtonLink>
-            <ButtonLink size="sm" variant="primary" icon="plus" href={paths.adminTvNew}>
-              {t('admin.tv.overview.home.add')}
-            </ButtonLink>
           </>
         }
       />

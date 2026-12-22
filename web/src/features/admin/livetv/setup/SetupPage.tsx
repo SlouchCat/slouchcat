@@ -507,7 +507,8 @@ function Draft({ source, stored, wanted }: DraftProps) {
     ) : step === 3 ? (
       <>
         {back(2)}
-        {network === 'asking' ? (
+        {/* The way on comes with a choice: a source picked but not taken would be lost. */}
+        {!guide.guide ? null : network === 'asking' ? (
           <AriaButton variant="primary" isPending>
             {t('admin.tv.setup.next')}
           </AriaButton>
@@ -521,9 +522,7 @@ function Draft({ source, stored, wanted }: DraftProps) {
           </AriaButton>
         )}
       </>
-    ) : saved ? null : (
-      back(3)
-    );
+    ) : null; // the network step has the foot itself
 
   return (
     <Frame
@@ -581,6 +580,7 @@ function Draft({ source, stored, wanted }: DraftProps) {
           // Saved by «Speichern und fertigstellen» already: only the network is left.
           save={saved?.next === undefined ? () => saveAll() : undefined}
           onDone={() => go(5)}
+          back={back(3)}
         />
       )}
       {dialog}

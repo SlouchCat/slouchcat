@@ -133,11 +133,11 @@ describe('step 1 of «Kanäle hinzufügen»', () => {
   }
   const next = () => screen.getByRole('button', { name: 'Weiter: Kanallisten' });
 
-  it('is reached from «Fernsehen» with «Quelle hinzufügen»', async () => {
+  it('is reached from «Fernsehen» with «Kanäle hinzufügen»', async () => {
     mockApi(routes());
     const { history } = renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+    await user.click(await screen.findByRole('button', { name: 'Kanäle hinzufügen' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Kanäle hinzufügen' }),
     ).toBeVisible();
@@ -381,7 +381,7 @@ describe('the draft of a source', () => {
     const { calls, user, history } = open(
       {
         'GET /admin/live/sources': () => json({ sources: [source({ kind: 'xtream' })] }),
-        'GET /admin/live/sources/7/setup': () => json(withArena),
+        'GET /admin/live/sources/7/setup': () => json({ ...withArena, guide: { kind: 'none' } }),
         'POST /admin/live/lists': (call) =>
           json({
             ...nothingSaved,
@@ -407,6 +407,7 @@ describe('whether the draft needs the network step', () => {
   const draft: LiveSetup = {
     step: 3,
     changes: { lists: [{ key: 'a', name: 'Sport', add: [{ entryId: 1 }], remove: [] }] },
+    guide: { kind: 'none' },
     mappings: [],
   };
   const multicast: LiveGrantProposal = {
@@ -450,6 +451,15 @@ describe('whether the draft needs the network step', () => {
     act(() => answer(json({ proposals: [multicast], grants: [] })));
     await user.click(await screen.findByRole('button', { name: 'Weiter: Netzwerk' }));
     expect(history.location.search).toContain('schritt=4');
+  });
+
+  it('offers no way on before the programme is chosen', async () => {
+    open({
+      'GET /admin/live/sources/7/setup': () => json({ ...draft, guide: undefined }),
+      'GET /admin/live/grants': () => json({ proposals: [], grants: [] }),
+    });
+    expect(await screen.findByRole('button', { name: 'Zurück' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^(Weiter|Speichern)/ })).toBeNull();
   });
 
   it('stays at the network step after a reload', async () => {

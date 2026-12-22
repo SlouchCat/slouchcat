@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -34,6 +34,7 @@ import { isCancelled } from './lists/useSaveLists';
 import { SignalResults } from './SignalResults';
 import type { LiveListsSaved } from './queries';
 import { setLiveGrantInterface } from './stepQueries';
+import frame from './Setup.module.css';
 import styles from './Steps.module.css';
 import { useSignalChecks } from './useSignalChecks';
 
@@ -45,6 +46,8 @@ interface StepNetworkProps {
    */
   save?: () => Promise<LiveListsSaved>;
   onDone: () => void;
+  /** The way back of the frame; it stands in the foot until everything is saved. */
+  back?: ReactNode;
 }
 
 /**
@@ -53,7 +56,7 @@ interface StepNetworkProps {
  * before it. Nothing is remembered in the browser: what is still open follows from the grants and
  * the companion, so the step goes on by itself after the restart and in a new window.
  */
-export function StepNetwork({ sourceId, save, onDone }: StepNetworkProps) {
+export function StepNetwork({ sourceId, save, onDone, back }: StepNetworkProps) {
   const { t } = useTranslation();
   const titleRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -80,6 +83,7 @@ export function StepNetwork({ sourceId, save, onDone }: StepNetworkProps) {
           sourceId={sourceId}
           save={save}
           onDone={onDone}
+          back={back}
           say={say}
           titleRef={titleRef}
           progressRef={progressRef}
@@ -107,7 +111,15 @@ const hasNoProposal = (error: unknown): boolean =>
 const targetsOf = (proposal: LiveGrantProposal | undefined): string[] =>
   (proposal?.items ?? []).map((item) => targetText('multicast', item));
 
-function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: NetworkStepsProps) {
+function NetworkSteps({
+  sourceId,
+  save,
+  onDone,
+  back,
+  say,
+  titleRef,
+  progressRef,
+}: NetworkStepsProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const companion = useCompanion();
@@ -175,8 +187,8 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
     setSaved(true);
   };
 
-  /** Runs one press; a second one meanwhile does nothing. `button`: its place in the row. */
-  const once = async (button: 0 | 1, work: () => Promise<void>) => {
+  /** Runs one press; a second one meanwhile does nothing. */
+  const once = async (button: 'go' | 'later', work: () => Promise<void>) => {
     if (running.current) return;
     running.current = true;
     setActed(true);
@@ -189,9 +201,11 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
         if (isCancelled(error)) {
           // A no in «Was wegfällt»: as before the press, with the focus on its button again.
           setActed(false);
-          void afterDialogsClosed().then(() =>
-            actionsRef.current?.querySelectorAll('button')[button]?.focus(),
-          );
+          void afterDialogsClosed().then(() => {
+            // «Später» is the first button of the foot, the way on the last.
+            const buttons = [...(actionsRef.current?.querySelectorAll('button') ?? [])];
+            buttons.at(button === 'later' ? 0 : -1)?.focus();
+          });
         } else setFault({ at: 'save', error });
         return;
       }
@@ -206,7 +220,7 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
     // What this press agrees to is what stands on the page now, and nothing beyond it.
     const shown = new Set(targetsOf(proposal));
     const agreed = needsCompanion && canSwitch;
-    void once(0, async () => {
+    void once('go', async () => {
       let isNeeded: boolean;
       setBusy('grant');
       try {
@@ -263,7 +277,7 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
     });
   };
   const later = () =>
-    void once(1, () => {
+    void once('later', () => {
       onDone();
       return Promise.resolve();
     });
@@ -443,31 +457,38 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
           <p className={styles.lead}>{t('admin.tv.setupNetwork.localLater')}</p>
         ))}
 
-      <div ref={actionsRef} className={styles.actions}>
-        {isPlanned && label && (
-          <>
-            <AriaButton variant="primary" onPress={go} isDisabled={grants.isError}>
-              {t(`admin.tv.setupNetwork.go.${label}`)}
-            </AriaButton>
-            <AriaButton variant="ghost" onPress={later}>
-              {t(saved ? 'admin.tv.setupNetwork.later' : 'admin.tv.setupNetwork.saveLater')}
-            </AriaButton>
-          </>
-        )}
-        {!isWorking && !(isPlanned && label) && (
-          <AriaButton
-            variant={isGood || checkState === 'idle' ? 'primary' : 'secondary'}
-            onPress={onDone}
-          >
-            {t('admin.tv.setupNetwork.finish')}
-          </AriaButton>
-        )}
-        {checkState === 'running' && busy === null && (
-          <AriaButton variant="ghost" onPress={onDone}>
-            {t('admin.tv.setupNetwork.skip')}
-          </AriaButton>
-        )}
-      </div>
+      {(!isWorking || (checkState === 'running' && busy === null)) && (
+        <div ref={actionsRef} className={frame.foot} data-setup-foot="">
+          <div className={frame.footInfo}>
+            {isPlanned && label && (
+              <AriaButton variant="ghost" onPress={later}>
+                {t(saved ? 'admin.tv.setupNetwork.later' : 'admin.tv.setupNetwork.saveLater')}
+              </AriaButton>
+            )}
+          </div>
+          <div className={frame.footButtons}>
+            {isWorking ? (
+              <AriaButton variant="ghost" onPress={onDone}>
+                {t('admin.tv.setupNetwork.skip')}
+              </AriaButton>
+            ) : isPlanned && label ? (
+              <>
+                {!saved && back}
+                <AriaButton variant="primary" onPress={go} isDisabled={grants.isError}>
+                  {t(`admin.tv.setupNetwork.go.${label}`)}
+                </AriaButton>
+              </>
+            ) : (
+              <AriaButton
+                variant={isGood || checkState === 'idle' ? 'primary' : 'secondary'}
+                onPress={onDone}
+              >
+                {t('admin.tv.setupNetwork.finish')}
+              </AriaButton>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }
