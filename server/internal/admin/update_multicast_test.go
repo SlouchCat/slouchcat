@@ -37,9 +37,10 @@ func writeOrder(t *testing.T, dir string, o updater.CompanionOrder) {
 	}
 }
 
-// The three inputs of concept 33 section 6.2 that come from the updater, for every row of the table
-// in section 7.1: configured and the switch from GET /multicast (a 404 is an updater from before
-// concept 33), without an updater unknown and missing.
+// What the updater says (concept 33 section 6.2): configured and the switch from GET /multicast (a
+// 404 is an updater from before concept 33), without an updater unknown and missing. The rows of the
+// table in section 7.1, with the state of the multicast companion itself, are
+// TestMulticastStatesOverHTTP in package api.
 func TestMulticastControl(t *testing.T) {
 	ctx := context.Background()
 	refusing := `{"configured":%s,"refusal":"env_drift","refusalMessage":"the image would change"}`
@@ -54,6 +55,10 @@ func TestMulticastControl(t *testing.T) {
 		"configured, ready": {200, `{"configured":true}`, model.LiveMulticastControl{Configured: "yes", Switch: "ready"}},
 		"configured, refuses": {200, strings.Replace(refusing, "%s", "true", 1),
 			model.LiveMulticastControl{Configured: "yes", Switch: "refuses", Code: "env_drift", Message: "the image would change"}},
+		"no compose labels: the updater cannot know": {200, `{"configured":false,"refusal":"no_compose_labels"}`,
+			model.LiveMulticastControl{Configured: "unknown", Switch: "refuses", Code: "no_compose_labels"}},
+		"outside the deploy folder: the labels still say it": {200, `{"configured":true,"refusal":"outside_deploy_dir"}`,
+			model.LiveMulticastControl{Configured: "yes", Switch: "refuses", Code: "outside_deploy_dir"}},
 		"a refusal that does not read": {200, `{"configured":true,"refusal":"Bad Code"}`,
 			model.LiveMulticastControl{Configured: "yes", Switch: "refuses", Code: "companion_refused"}},
 		"an updater before concept 33":  {404, `404 page not found`, model.LiveMulticastControl{Configured: "unknown", Switch: "outdated"}},
@@ -91,7 +96,8 @@ func TestMulticastControl(t *testing.T) {
 }
 
 // getLiveMulticast is polled: many reads ask the updater once per updaterProbeTTL, and a slow
-// updater holds a read for companionProbeWait at most; its answer is there for the next one.
+// updater, which is busy and not missing, holds only the first read, for companionProbeWait; its
+// answer is there for a later one.
 func TestMulticastControlDoesNotHoldThePage(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
@@ -104,14 +110,17 @@ func TestMulticastControlDoesNotHoldThePage(t *testing.T) {
 		_, _ = w.Write([]byte(`{"configured":true}`))
 	})
 	f.svc.WithUpdater(fu.URL, updaterDir(t, fakeUpdaterToken), nil)
-	start := time.Now()
-	if got := f.svc.MulticastControl(ctx); got.Switch != "missing" {
-		t.Errorf("before the first answer: %+v", got)
-	}
-	if d := time.Since(start); d > companionProbeWait+2*time.Second {
-		t.Errorf("a read with a hanging updater took %v", d)
+	for i, limit := range []time.Duration{companionProbeWait + 2*time.Second, time.Second} {
+		start := time.Now()
+		if got := f.svc.MulticastControl(ctx); got != slowUpdater {
+			t.Errorf("read %d before the first answer: %+v", i, got)
+		}
+		if d := time.Since(start); d > limit {
+			t.Errorf("read %d with a hanging updater took %v", i, d)
+		}
 	}
 	close(gate)
+	waitForProbe(t, f.svc)
 	for range 5 {
 		if got := f.svc.MulticastControl(ctx); got.Switch != "ready" || got.Configured != "yes" {
 			t.Errorf("after the answer: %+v", got)
@@ -119,6 +128,132 @@ func TestMulticastControlDoesNotHoldThePage(t *testing.T) {
 	}
 	if n := calls.Load(); n != 1 {
 		t.Errorf("GET /multicast calls = %d, want one shared probe", n)
+	}
+}
+
+// slowUpdater is a reachable updater that has not answered GET /multicast yet.
+var slowUpdater = model.LiveMulticastControl{Configured: "unknown", Switch: "refuses", Code: "busy"}
+
+// waitForProbe waits until the running probe of GET /multicast ended.
+func waitForProbe(t *testing.T, s *Service) {
+	t.Helper()
+	c := &s.ops.updater.companion
+	c.probeMu.Lock()
+	done := c.probing
+	c.probeMu.Unlock()
+	if done == nil {
+		return
+	}
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the probe did not end")
+	}
+}
+
+// A probe that ran out of time is no answer: an earlier one stays as long as the updater is
+// reachable at all, without one the updater is busy; only an updater that is down is missing.
+func TestMulticastControlTimeout(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	f.svc.now = func() time.Time { return now }
+	fu := newFakeUpdater(t)
+	hang := func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
+	fu.handle(hang)
+	f.svc.WithUpdater(fu.URL, updaterDir(t, fakeUpdaterToken), nil)
+	c := &f.svc.ops.updater.companion
+	c.probeTimeout, c.probeWait = 50*time.Millisecond, 5*time.Second
+	if got := f.svc.MulticastControl(ctx); got != slowUpdater {
+		t.Errorf("no answer in time: %+v", got)
+	}
+	c.probeTimeout = 5 * time.Second
+	fu.answer(200, `{"configured":true}`)
+	good := model.LiveMulticastControl{Configured: "yes", Switch: "ready"}
+	if got := f.svc.MulticastControl(ctx); got != good { // the timeout was not cached
+		t.Errorf("after the timeout: %+v", got)
+	}
+	now = now.Add(updaterProbeTTL)
+	c.probeTimeout = 50 * time.Millisecond
+	fu.handle(hang)
+	if got := f.svc.MulticastControl(ctx); got != good {
+		t.Errorf("a timeout after a good answer: %+v", got)
+	}
+	// A slow body is a timeout as well.
+	fu.handle(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	})
+	if got := f.svc.MulticastControl(ctx); got != good {
+		t.Errorf("a body that does not come: %+v", got)
+	}
+	now = now.Add(updaterProbeTTL)
+	fu.Close()
+	if got := f.svc.MulticastControl(ctx); got.Switch != "missing" || got.Configured != "unknown" {
+		t.Errorf("updater down: %+v", got)
+	}
+}
+
+// What the updater said before an order ended, or before the next one began, is not shown with it,
+// even within updaterProbeTTL.
+func TestMulticastControlAfterAnOrder(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	f.svc.now = func() time.Time { return now }
+	fu := newFakeUpdater(t)
+	dir := updaterDir(t, fakeUpdaterToken)
+	f.svc.WithUpdater(fu.URL, dir, nil)
+	o := updater.CompanionOrder{Direction: updater.CompanionOff, Phase: updater.CompanionRemoving, StartedAt: now.Add(-time.Minute)}
+	writeOrder(t, dir, o)
+	fu.answer(200, `{"configured":true,"refusal":"busy"}`)
+	if got := f.svc.MulticastControl(ctx); got.Configured != "yes" || got.Code != "busy" || got.Order.Phase != "removing" {
+		t.Errorf("during the order: %+v", got)
+	}
+	o.Phase, o.FinishedAt = updater.CompanionDone, now
+	writeOrder(t, dir, o)
+	fu.answer(200, `{"configured":false}`)
+	if got := f.svc.MulticastControl(ctx); got.Configured != "no" || got.Switch != "ready" || got.Order.Phase != "done" {
+		t.Errorf("after the order: %+v", got)
+	}
+	writeOrder(t, dir, updater.CompanionOrder{Direction: updater.CompanionOn, Phase: updater.CompanionChecking, StartedAt: now.Add(time.Second)})
+	fu.answer(200, `{"configured":false,"refusal":"busy"}`)
+	if got := f.svc.MulticastControl(ctx); got.Code != "busy" {
+		t.Errorf("during the next order: %+v", got)
+	}
+}
+
+// A probe that runs when the answer is forgotten stores nothing: the next read asks again.
+func TestForgottenMulticastProbeStoresNothing(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	fu := newFakeUpdater(t)
+	entered, gate := make(chan struct{}), make(chan struct{})
+	fu.handle(func(w http.ResponseWriter, _ *http.Request) {
+		close(entered)
+		<-gate
+		_, _ = w.Write([]byte(`{"configured":true}`))
+	})
+	f.svc.WithUpdater(fu.URL, updaterDir(t, fakeUpdaterToken), nil)
+	c := &f.svc.ops.updater.companion
+	c.probeWait = 10 * time.Millisecond
+	f.svc.MulticastControl(ctx)
+	<-entered
+	c.probeMu.Lock()
+	old := c.probing
+	c.probeMu.Unlock()
+	f.svc.forgetCompanionProbe()
+	fu.answer(200, `{"configured":false}`)
+	c.probeWait = 5 * time.Second
+	want := model.LiveMulticastControl{Configured: "no", Switch: "ready"}
+	if got := f.svc.MulticastControl(ctx); got != want {
+		t.Errorf("after forgetting: %+v", got)
+	}
+	close(gate)
+	<-old
+	if got := f.svc.MulticastControl(ctx); got != want {
+		t.Errorf("after the old probe ended: %+v", got)
 	}
 }
 

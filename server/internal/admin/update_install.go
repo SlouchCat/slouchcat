@@ -117,6 +117,7 @@ func (s *Service) WithUpdater(url, dir string, failed func(context.Context, mode
 	u.watchEvery = 5 * time.Second
 	u.kick = make(chan struct{}, 1)
 	s.forgetUpdaterProbe() // an answer of another companion counts no more
+	u.companion.probeTimeout, u.companion.probeWait = companionProbeTimeout, companionProbeWait
 	s.forgetCompanionProbe()
 	return s
 }

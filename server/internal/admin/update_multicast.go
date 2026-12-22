@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"path/filepath"
 	"sync"
@@ -26,10 +27,11 @@ import (
 // round (updaterRunning, backups.mu). A failed order raises no event (concept 33 section 4.4).
 
 const (
-	// companionProbeTimeout bounds GET /multicast, for which the updater asks Docker and Compose;
-	// its answer counts for updaterProbeTTL. companionProbeWait is how long getLiveMulticast waits
-	// for a probe that runs; a slower one answers the next read.
-	companionProbeTimeout = 10 * time.Second
+	// companionProbeTimeout bounds GET /multicast, for which the updater asks Docker and Compose
+	// within updater.CheckTimeout; its answer counts for updaterProbeTTL. companionProbeWait is how
+	// long getLiveMulticast waits for a probe; a slower one, which holds up nobody in the
+	// background, answers a later read.
+	companionProbeTimeout = updater.CheckTimeout + 5*time.Second
 	companionProbeWait    = 3 * time.Second
 	// companionSwitchTimeout bounds an order: the updater answers after its checks.
 	companionSwitchTimeout = updater.CheckTimeout + 5*time.Second
@@ -44,14 +46,22 @@ type companionLink struct {
 	// switching is set while SwitchMulticast waits for the updater's answer (it holds backups.mu).
 	switching atomic.Bool
 
-	probeMu  sync.Mutex // guards probedAt, answer and probing
-	probedAt time.Time
-	answer   companionAnswer // the last one; its zero value = none yet
-	probing  chan struct{}   // closed when the running probe ends; nil = none
+	probeTimeout, probeWait time.Duration // companionProbeTimeout and companionProbeWait
+
+	probeMu      sync.Mutex // guards the fields up to probeStarted
+	order        orderMark  // the order the answer belongs to
+	generation   uint64     // a probe of an earlier one stores nothing
+	probedAt     time.Time
+	answer       companionAnswer // the last one; its zero value = none yet
+	probing      chan struct{}   // closed when the running probe ends; nil = none
+	probeStarted time.Time
 
 	orderMu  sync.Mutex
 	orderBad bool // the last read of multicast.json failed; logged once until it reads again
 }
+
+// orderMark tells an order from the next one and its end from its run (Unix milliseconds).
+type orderMark struct{ started, finished int64 }
 
 // companionAnswer is what GET /multicast said, as the administration shows it.
 type companionAnswer struct {
@@ -150,12 +160,13 @@ func (s *Service) companionBusy(ctx context.Context) error {
 }
 
 // MulticastControl reports whether the multicast companion is part of the compose project, whether
-// the updater can switch it, and the last order (getLiveMulticast). It never waits longer than
-// companionProbeWait for the updater.
+// the updater can switch it, and the last order (getLiveMulticast). The order is read first: what the
+// updater said before the order began or ended is not shown with it.
 func (s *Service) MulticastControl(ctx context.Context) model.LiveMulticastControl {
-	a := s.companionState(ctx)
+	o, ok := s.companionOrder(ctx)
+	a := s.companionState(ctx, orderMark{started: o.StartedAt.UnixMilli(), finished: o.FinishedAt.UnixMilli()})
 	out := model.LiveMulticastControl{Configured: a.configured, Switch: a.state, Code: a.code, Message: a.message}
-	if o, ok := s.companionOrder(ctx); ok {
+	if ok {
 		shown := orderOf(s.shownOrder(ctx, o))
 		out.Order = &shown
 	}
@@ -239,77 +250,101 @@ func (s *Service) companionOrder(ctx context.Context) (updater.CompanionOrder, b
 	return o, !idle
 }
 
-// companionState is the answer of GET /multicast, from a cache of updaterProbeTTL. One probe runs
-// at a time, in the background: a caller waits for it at most companionProbeWait and otherwise gets
-// the last answer (missing before the first).
-func (s *Service) companionState(ctx context.Context) companionAnswer {
+// companionState is the answer of GET /multicast that belongs to the last order, from a cache of
+// updaterProbeTTL. One probe runs at a time, in the background; the reads wait for it until it has
+// run for companionProbeWait. Without an answer by then the last one counts, and before the first
+// a reachable updater is busy: only one that does not answer at all is missing.
+func (s *Service) companionState(ctx context.Context, order orderMark) companionAnswer {
 	none := companionAnswer{configured: model.LiveMulticastUnknown, state: model.LiveSwitchMissing}
 	if s.ops.updater.url == "" {
 		return none
 	}
 	c := &s.ops.updater.companion
 	c.probeMu.Lock()
+	if c.order != order { // an answer from before the order began or ended counts no more
+		c.forgetLocked()
+		c.order = order
+	}
 	if !c.probedAt.IsZero() && s.now().Sub(c.probedAt) < updaterProbeTTL {
 		defer c.probeMu.Unlock()
 		return c.answer
 	}
-	done := c.probing
-	if done == nil {
-		done = make(chan struct{})
-		c.probing = done
-		go s.probeCompanion(context.WithoutCancel(ctx), done)
+	if c.probing == nil {
+		c.probing, c.probeStarted = make(chan struct{}), time.Now()
+		go s.probeCompanion(context.WithoutCancel(ctx), c.generation, c.probing)
 	}
+	done, wait := c.probing, c.probeWait-time.Since(c.probeStarted)
 	c.probeMu.Unlock()
-	timer := time.NewTimer(companionProbeWait)
+	timer := time.NewTimer(max(wait, 0))
 	defer timer.Stop()
 	select {
 	case <-done:
 	case <-timer.C:
 	case <-ctx.Done():
 	}
+	var last companionAnswer
 	c.probeMu.Lock()
-	defer c.probeMu.Unlock()
-	if c.answer.state == "" {
-		return none
+	fresh := false
+	if c.order == order {
+		last, fresh = c.answer, !c.probedAt.IsZero() && s.now().Sub(c.probedAt) < updaterProbeTTL
 	}
-	return c.answer
+	c.probeMu.Unlock()
+	switch {
+	case fresh:
+		return last
+	case !s.updaterAvailable(ctx):
+		return none
+	case last.state != "":
+		return last
+	}
+	return companionAnswer{configured: model.LiveMulticastUnknown, state: model.LiveSwitchRefuses, code: string(updater.CodeBusy)}
 }
 
-// probeCompanion asks GET /multicast once, stores the answer and closes done.
-func (s *Service) probeCompanion(ctx context.Context, done chan struct{}) {
-	ctx, cancel := context.WithTimeout(ctx, companionProbeTimeout)
-	defer cancel()
-	a := s.askCompanion(ctx)
+// probeCompanion asks GET /multicast once and closes done. It stores the answer unless the updater
+// gave none in time, or the generation is over (forgetLocked).
+func (s *Service) probeCompanion(ctx context.Context, generation uint64, done chan struct{}) {
+	defer close(done)
 	c := &s.ops.updater.companion
+	ctx, cancel := context.WithTimeout(ctx, c.probeTimeout)
+	defer cancel()
+	a, answered := s.askCompanion(ctx)
 	c.probeMu.Lock()
-	c.probedAt, c.answer, c.probing = s.now(), a, nil
-	c.probeMu.Unlock()
-	close(done)
+	defer c.probeMu.Unlock()
+	if c.generation != generation {
+		return
+	}
+	c.probing = nil
+	if answered {
+		c.probedAt, c.answer = s.now(), a
+	}
 }
 
 // askCompanion maps GET /multicast: 200 is ready or refuses, 404 an updater from before concept 33
-// (outdated), everything else no updater (missing).
-func (s *Service) askCompanion(ctx context.Context) companionAnswer {
+// (outdated), everything else no updater (missing). It returns false when the time ran out.
+func (s *Service) askCompanion(ctx context.Context) (companionAnswer, bool) {
 	a := companionAnswer{configured: model.LiveMulticastUnknown, state: model.LiveSwitchMissing}
 	resp, err := s.callUpdater(ctx, http.MethodGet, updater.PathMulticast)
 	if err != nil {
 		s.log.DebugContext(ctx, "updater not reached", "err", err)
-		return a
+		return a, !timedOut(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
 		a.state = model.LiveSwitchOutdated
-		return a
+		return a, true
 	default:
 		s.log.DebugContext(ctx, "updater multicast state refused", "status", resp.StatusCode)
-		return a
+		return a, true
 	}
 	var st updater.CompanionStatus
 	if err := decodeAnswer(resp.Body, &st); err != nil {
+		if timedOut(err) {
+			return a, false
+		}
 		s.log.WarnContext(ctx, "updater multicast state unreadable", "err", err)
-		return a
+		return a, true
 	}
 	a.configured, a.state = model.LiveMulticastNo, model.LiveSwitchReady
 	if st.Configured {
@@ -318,15 +353,30 @@ func (s *Service) askCompanion(ctx context.Context) companionAnswer {
 	if st.Refusal != "" {
 		a.state, a.code, a.message = model.LiveSwitchRefuses, refusalCode(st.Refusal), updaterText(st.RefusalMessage)
 	}
-	return a
+	if st.Refusal == updater.CodeNoComposeLabels {
+		a.configured = model.LiveMulticastUnknown // the updater found no compose project to look at
+	}
+	return a, true
+}
+
+// timedOut reports whether err says that no answer came in time, not that there is no updater.
+func timedOut(err error) bool {
+	var ne net.Error
+	return errors.As(err, &ne) && ne.Timeout()
 }
 
 // forgetCompanionProbe makes the next companionState ask again.
 func (s *Service) forgetCompanionProbe() {
 	c := &s.ops.updater.companion
 	c.probeMu.Lock()
-	c.probedAt = time.Time{}
+	c.forgetLocked()
 	c.probeMu.Unlock()
+}
+
+// forgetLocked drops the last answer and that of a probe that runs. The caller holds probeMu.
+func (c *companionLink) forgetLocked() {
+	c.generation++
+	c.probedAt, c.answer, c.probing = time.Time{}, companionAnswer{}, nil
 }
 
 // decodeAnswer decodes an answer of the updater, at most updater.MaxFileBytes.
