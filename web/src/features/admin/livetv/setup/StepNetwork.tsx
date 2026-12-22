@@ -13,6 +13,7 @@ import {
   useStatusMessage,
 } from '@/ui/aria';
 import { StepList } from '../../StepList';
+import { companionView } from '../companion';
 import { samePlace, useCompanion, type CompanionPlace } from '../companionContext';
 import { CompanionHint } from '../CompanionHint';
 import { CompanionReason, CompanionRefusalNotice } from '../companionParts';
@@ -24,6 +25,7 @@ import {
   decideLiveGrants,
   invalidateLiveTv,
   liveGrantsQuery,
+  liveMulticastQuery,
   liveSourcesQuery,
   type LiveGrantProposal,
 } from '../queries';
@@ -93,6 +95,12 @@ interface NetworkStepsProps extends StepNetworkProps {
 /** Why the sequence stopped although nothing failed: the next part needs another yes. */
 type Halt = 'networks' | 'companion';
 
+const hasNoProposal = (error: unknown): boolean =>
+  isApiError(error) &&
+  (error.problem?.errors ?? []).some(
+    ({ field, code }) => field === 'kind' && code === 'no_proposal',
+  );
+
 const targetsOf = (proposal: LiveGrantProposal | undefined): string[] =>
   (proposal?.items ?? []).map((item) => targetText('multicast', item));
 
@@ -120,9 +128,9 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
       mounted.current = false;
     };
   }, []);
-  const latest = useRef(companion);
+  const latestStart = useRef(companion.start);
   useEffect(() => {
-    latest.current = companion;
+    latestStart.current = companion.start;
   });
 
   const proposals = proposalsOf(grants.data?.proposals, sourceId);
@@ -203,12 +211,19 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
           void invalidateLiveTv(queryClient);
           return;
         }
+        let isGranted = false;
         if (open) {
           const other = picked !== null && picked !== open.interface ? picked : undefined;
-          await decideLiveGrants(sourceId, 'multicast', 'grant', other);
+          try {
+            await decideLiveGrants(sourceId, 'multicast', 'grant', other);
+            isGranted = true;
+          } catch (error) {
+            // What is left belongs to the draft of another source and is decided there.
+            if (!open.draft || !hasNoProposal(error)) throw error;
+          }
         }
         isNeeded =
-          open !== undefined ||
+          isGranted ||
           now.grants.some(
             (grant) =>
               grant.sourceId === sourceId &&
@@ -220,8 +235,12 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
         setFault({ at: 'grant', error });
         return;
       }
-      const { data, view: state, start } = latest.current;
-      const isOff = data?.companion !== 'running' && state?.action === 'on';
+      // As refreshed just now; what the page shows may still be from before.
+      const answer = queryClient.getQueryData(liveMulticastQuery.queryKey);
+      const isOff =
+        answer !== undefined &&
+        answer.companion !== 'running' &&
+        companionView(answer, null).action === 'on';
       if (!mounted.current || !isNeeded || !isOff) return;
       if (!agreed) {
         // The restart was not announced when the button was pressed.
@@ -230,7 +249,7 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
       }
       setBusy(null);
       setSwitched(true);
-      await start('on', place, () => mounted.current);
+      await latestStart.current('on', place, () => mounted.current);
     });
   };
   const later = () =>
@@ -252,8 +271,16 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
 
   // Everything before it is done, by this page or by another one: receive.
   const { state: checkState, start: startChecks } = checks;
+  const isDecided = !proposal || (acted && proposal.draft === true);
   const isReady =
-    saved && busy === null && !fault && !proposal && granted.length > 0 && isOn && !isSwitching;
+    saved &&
+    busy === null &&
+    !fault &&
+    !halt &&
+    isDecided &&
+    granted.length > 0 &&
+    isOn &&
+    !isSwitching;
   useEffect(() => {
     if (isReady && checkState === 'idle') startChecks();
   }, [checkState, isReady, startChecks]);
@@ -261,7 +288,7 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
   const isGood =
     checkState === 'done' &&
     checks.checks.length > 0 &&
-    checks.checks.every((check) => check.result === 'signal');
+    checks.checks.every((check) => check.state === 'ok');
   // Who pressed the button and got everything goes on; who only looks in stays.
   const goesOn = acted && isGood && !local;
   const told = useRef(false);
@@ -369,10 +396,9 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
             <WhatHappens
               parts={[
                 ...(saved ? [] : (['save'] as const)),
-                ...(hasMulticast ? [] : (['show'] as const)),
                 ...(proposal ? (['grant'] as const) : []),
                 ...(starts ? (['companion'] as const) : []),
-                ...(hasMulticast && !needsHand ? (['check'] as const) : []),
+                ...(!needsHand ? (['check'] as const) : []),
               ]}
             />
           )}
@@ -510,7 +536,7 @@ function Found({
   );
 }
 
-type Part = 'save' | 'show' | 'grant' | 'companion' | 'check';
+type Part = 'save' | 'grant' | 'companion' | 'check';
 
 function WhatHappens({ parts }: { parts: readonly Part[] }) {
   const { t } = useTranslation();

@@ -2,17 +2,25 @@ import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { Notice, StationLogo, StatusDot } from '@/ui';
 import { AriaButton } from '@/ui/aria';
+import { networkProblem } from '../verdict';
 import { refLogoUrl } from './stepQueries';
 import styles from './Steps.module.css';
-import { CHECKED_LISTS_MAX, type ListCheck, type SignalChecks } from './useSignalChecks';
+import {
+  CHECKED_LISTS_MAX,
+  type CheckState,
+  type ListCheck,
+  type SignalChecks,
+} from './useSignalChecks';
 
 const RESULT_DOTS = {
   waiting: 'pending',
-  checking: 'active',
-  signal: 'success',
-  silent: 'danger',
+  queued: 'pending',
+  running: 'active',
+  ok: 'success',
+  no_signal: 'danger',
+  failed: 'danger',
   unknown: 'warning',
-} as const satisfies Record<ListCheck['result'], string>;
+} as const satisfies Record<CheckState, string>;
 
 const CAUSES = ['router', 'firewall', 'querier', 'filter'] as const;
 
@@ -32,7 +40,7 @@ export function SignalResults({ checks: run, others, isMoving, onMove }: SignalR
     <>
       {checks.length > 0 && (
         <ul className={styles.checks} aria-label={t('admin.tv.setupNetwork.checksLabel')}>
-          {checks.map(({ groupId, listName, channel, result }) => (
+          {checks.map(({ groupId, listName, channel, state: result, problem }) => (
             <li key={groupId} className={styles.check}>
               <StationLogo
                 name={channel.name}
@@ -46,12 +54,17 @@ export function SignalResults({ checks: run, others, isMoving, onMove }: SignalR
                 </span>
                 <span className={styles.result}>
                   <StatusDot state={RESULT_DOTS[result]} />
-                  {t(`admin.tv.setupNetwork.results.${result}`)}
+                  {result === 'failed' && problem
+                    ? t(`admin.tv.problems.${problem}`)
+                    : t(`admin.tv.setupNetwork.results.${result}`)}
                 </span>
               </span>
             </li>
           ))}
         </ul>
+      )}
+      {state === 'running' && (
+        <p className={styles.lead}>{t('admin.tv.setupNetwork.checkTakes')}</p>
       )}
       {state === 'done' && checks.length === CHECKED_LISTS_MAX && (
         <p className={styles.lead}>
@@ -103,61 +116,85 @@ function Outcome({ checks, fault, others, isMoving, onMove, onAgain }: OutcomePr
   if (checks.length === 0) {
     return <Notice live={false}>{t('admin.tv.setupNetwork.nothingToCheck')}</Notice>;
   }
-  const silent = checks.filter((check) => check.result === 'silent');
-  const hasSignal = checks.some((check) => check.result === 'signal');
-  if (silent.length > 0 && !hasSignal) {
-    return (
-      <Notice
-        tone="danger"
-        live={false}
-        title={t('admin.tv.setupNetwork.noSignalTitle')}
-        actions={
-          <>
-            {others.map((name) => (
-              <AriaButton key={name} size="sm" isPending={isMoving} onPress={() => onMove(name)}>
-                {t('admin.tv.setupNetwork.tryInterface', { iface: name })}
-              </AriaButton>
+  const inState = (state: CheckState) => checks.filter((check) => check.state === state);
+  const arrived = inState('ok');
+  if (arrived.length === checks.length) {
+    return <Notice live={false} title={t('admin.tv.setupNetwork.allGood')} />;
+  }
+  const failed = inState('failed');
+  const silent = inState('no_signal');
+  return (
+    <>
+      {/* A named reason (a missing grant, no companion) is no question of the network. */}
+      {failed.length > 0 && (
+        <Notice
+          tone="danger"
+          live={false}
+          title={t('admin.tv.setupNetwork.failedTitle')}
+          actions={again}
+        >
+          <ul className={styles.causes}>
+            {failed.map(({ groupId, channel, problem }) => (
+              <li key={groupId}>
+                {t('admin.tv.setupNetwork.failedChannel', {
+                  name: channel.name,
+                  reason:
+                    networkProblem(t, problem) ?? t(`admin.tv.problems.${problem ?? 'other'}`),
+                })}
+              </li>
             ))}
-            {again}
-          </>
-        }
-      >
-        <p>{t('admin.tv.setupNetwork.noSignal')}</p>
-        <ul className={styles.causes}>
-          {others.length === 0 && <li>{t('admin.tv.setupNetwork.causes.interface')}</li>}
-          {CAUSES.map((cause) => (
-            <li key={cause}>{t(`admin.tv.setupNetwork.causes.${cause}`)}</li>
-          ))}
-        </ul>
-      </Notice>
-    );
-  }
-  if (silent.length > 0) {
-    return (
-      <Notice
-        tone="warning"
-        live={false}
-        title={t('admin.tv.setupNetwork.someSilentTitle', {
-          count: silent.length,
-          name: silent[0]?.channel.name,
-        })}
-        actions={again}
-      >
-        {t('admin.tv.setupNetwork.someSilent')}
-      </Notice>
-    );
-  }
-  if (checks.some((check) => check.result === 'unknown')) {
-    return (
-      <Notice
-        tone="warning"
-        live={false}
-        title={t('admin.tv.setupNetwork.unsureTitle')}
-        actions={again}
-      >
-        {t('admin.tv.setupNetwork.unsure')}
-      </Notice>
-    );
-  }
-  return <Notice live={false} title={t('admin.tv.setupNetwork.allGood')} />;
+          </ul>
+        </Notice>
+      )}
+      {silent.length > 0 && arrived.length === 0 && (
+        <Notice
+          tone="danger"
+          live={false}
+          title={t('admin.tv.setupNetwork.noSignalTitle')}
+          actions={
+            <>
+              {others.map((name) => (
+                <AriaButton key={name} size="sm" isPending={isMoving} onPress={() => onMove(name)}>
+                  {t('admin.tv.setupNetwork.tryInterface', { iface: name })}
+                </AriaButton>
+              ))}
+              {failed.length === 0 && again}
+            </>
+          }
+        >
+          <p>{t('admin.tv.setupNetwork.noSignal')}</p>
+          <ul className={styles.causes}>
+            {others.length === 0 && <li>{t('admin.tv.setupNetwork.causes.interface')}</li>}
+            {CAUSES.map((cause) => (
+              <li key={cause}>{t(`admin.tv.setupNetwork.causes.${cause}`)}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {silent.length > 0 && arrived.length > 0 && (
+        <Notice
+          tone="warning"
+          live={false}
+          title={
+            silent.length === 1
+              ? t('admin.tv.setupNetwork.oneSilentTitle', { name: silent[0]?.channel.name })
+              : t('admin.tv.setupNetwork.someSilentTitle', { count: silent.length })
+          }
+          actions={failed.length === 0 && again}
+        >
+          {t('admin.tv.setupNetwork.someSilent')}
+        </Notice>
+      )}
+      {inState('unknown').length > 0 && (
+        <Notice
+          tone="warning"
+          live={false}
+          title={t('admin.tv.setupNetwork.unsureTitle')}
+          actions={failed.length === 0 && silent.length === 0 && again}
+        >
+          {t('admin.tv.setupNetwork.unsure')}
+        </Notice>
+      )}
+    </>
+  );
 }

@@ -105,6 +105,7 @@ function server(multicast: LiveMulticast, extra: Routes = {}) {
     'GET /healthz': () => json({ status: 'ok', version: '1.61.0', uptimeSeconds: 100 }),
     'GET /admin/live/sources': () => json({ sources: state.sources }),
     'GET /admin/live/grants': () => json({ proposals: state.proposals, grants: state.grants }),
+    'GET /admin/live/lists': () => json({ lists: [], withoutList: 0 }),
     'GET /admin/live/settings': () => json(settings),
     'GET /admin/live/multicast': () => {
       if (!state.multicast) throw new TypeError('Failed to fetch');

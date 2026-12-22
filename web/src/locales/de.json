@@ -7883,13 +7883,21 @@
           "guide": "Programm",
           "guideLabel": "Programm von {{name}} ändern",
           "network": "Netzwerk",
-          "networkLabel": "Netzwerk von {{name}} prüfen"
+          "networkLabel": "Netzwerk von {{name}} prüfen",
+          "draftGrants": "Diese Freigabe wird erst beim Speichern der Kanallisten gebraucht. Du entscheidest sie am Schluss der Einrichtung."
         },
         "quality": {
           "label": "Qualität",
           "unnamed": "Ohne Angabe",
           "taken": "{{quality}} (schon ein eigener Kanal)",
           "unread": "Die anderen Qualitäten dieses Kanals liessen sich nicht laden."
+        },
+        "check": {
+          "running": "Der Kanal wird geprüft. Ohne Signal dauert das rund eine halbe Minute.",
+          "ok": "Der Kanal kommt an.",
+          "no_signal": "Vom Kanal kommt kein Signal",
+          "failed": "Der Kanal liess sich nicht empfangen",
+          "unknown": "Die Prüfung brachte kein Ergebnis"
         }
       },
       "hints": {
@@ -8952,7 +8960,7 @@
         "title": "Netzwerk freigeben",
         "lead": "Einige deiner Kanäle kommen per Multicast ins Heimnetz. Dafür braucht Slouchcat einmal deine Freigabe.",
         "found": "Gefunden in deinen Kanälen",
-        "unknown": "Welche Netze deine Kanäle brauchen, ermittelt Slouchcat beim Speichern. Bevor etwas freigegeben wird, siehst du sie hier.",
+        "unknown": "Deine Kanäle brauchen im Moment keine neue Freigabe. Kommt beim Speichern doch ein Netz dazu, siehst du es hier, bevor es freigegeben wird.",
         "networks": "Netze",
         "forChannels_one": "für {{count}} Kanal",
         "forChannels_other": "für {{count}} Kanäle",
@@ -8969,8 +8977,6 @@
         "plan": {
           "saveTitle": "Alles wird gespeichert",
           "save": "Deine Kanallisten und das Programm sind danach im Fernsehen.",
-          "showTitle": "Slouchcat zeigt dir die Netze",
-          "show": "Freigegeben wird erst, wenn du zustimmst.",
           "grantTitle": "Das Netz wird freigegeben",
           "grant": "Genau die Adressen oben, keine anderen.",
           "companionTitle": "Der Multicast-Begleiter startet",
@@ -9004,7 +9010,7 @@
           "grant": "Alles ist gespeichert, aber das Netz ist noch nicht freigegeben"
         },
         "halt": {
-          "networksTitle": "Alles ist gespeichert. Diese Netze brauchen deine Freigabe",
+          "networksTitle": "Alles ist gespeichert. Es sind Netze dazugekommen",
           "networks": "Schau dir unten an, welche Netze deine Kanäle brauchen, und gib sie frei. Vorher kommt von diesen Kanälen kein Bild.",
           "companionTitle": "Alles ist gespeichert. Der Multicast-Begleiter ist noch aus",
           "companion": "Er empfängt deine Kanäle. Für den Start startet Slouchcat kurz neu, laufende Wiedergaben brechen ab."
@@ -9015,11 +9021,13 @@
         "checksLabel": "Empfang je Kanalliste",
         "fromList": "aus «{{name}}»",
         "results": {
-          "waiting": "Wartet",
-          "checking": "Wird geprüft …",
-          "signal": "Empfängt",
-          "silent": "Kein Signal",
-          "unknown": "Nicht geprüft"
+          "waiting": "Kommt noch dran",
+          "queued": "Wartet auf einen freien Empfangsplatz",
+          "running": "Wird geprüft …",
+          "ok": "Empfängt",
+          "no_signal": "Kein Signal",
+          "failed": "Nicht empfangen",
+          "unknown": "Kein Ergebnis"
         },
         "firstLists_one": "Geprüft wurde die erste Kanalliste.",
         "firstLists_other": "Geprüft wurden die ersten {{count}} Kanallisten.",
@@ -9027,11 +9035,11 @@
         "checkFailed": "Der Empfang liess sich nicht prüfen",
         "nothingToCheck": "In deinen Kanallisten ist kein Kanal dieser Quelle, der sich prüfen lässt.",
         "allGood": "Alle geprüften Kanäle kommen an.",
-        "someSilentTitle_one": "«{{name}}» liefert kein Bild",
+        "someSilentTitle_one": "Ein geprüfter Kanal liefert kein Bild",
         "someSilentTitle_other": "{{count}} geprüfte Kanäle liefern kein Bild",
         "someSilent": "Die anderen Kanäle kommen an, dein Netzwerk stimmt also. Meist ist der Kanal abgeschaltet, oder seine Adresse hat sich geändert.",
         "unsureTitle": "Nicht alle Kanäle liessen sich prüfen",
-        "unsure": "Vielleicht war kein Empfangsplatz frei. Prüfe nochmals, oder probiere die Kanäle im Fernsehen aus.",
+        "unsure": "Von einigen Kanälen kam kein Ergebnis. Prüfe nochmals, oder probiere sie im Fernsehen aus.",
         "noSignalTitle": "Kein geprüfter Kanal liefert ein Bild",
         "noSignal": "Alles ist gespeichert. Häufige Ursachen:",
         "tryInterface": "Mit {{iface}} versuchen",
@@ -9041,7 +9049,11 @@
           "firewall": "Eine Firewall sperrt den Empfang.",
           "querier": "Endet das Bild nach einigen Minuten, fehlt am Switch oder an der Bridge des Hosts ein IGMP-Querier.",
           "filter": "Hat der Rechner mehrere Netzwerkanschlüsse, verwirft er die Pakete vielleicht, weil rp_filter streng eingestellt ist."
-        }
+        },
+        "checkTakes": "Bei einem Kanal ohne Signal dauert das rund eine halbe Minute.",
+        "failedTitle": "Nicht alle Kanäle liessen sich empfangen",
+        "failedChannel": "{{name}}: {{reason}}",
+        "oneSilentTitle": "«{{name}}» liefert kein Bild"
       },
       "setupDone": {
         "title": "Deine Kanäle sind bereit",

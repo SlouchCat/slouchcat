@@ -3,15 +3,17 @@ import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
-import { Notice, SelectField, Skeleton } from '@/ui';
+import { ButtonLink, Notice, SelectField, Skeleton } from '@/ui';
 import { AriaButton } from '@/ui/aria';
 import { useCompanion } from './companionContext';
 import { CompanionHint } from './CompanionHint';
 import { proposalText, targetText } from './grantText';
 import styles from './LiveTv.module.css';
+import { setupPaths } from './setup/stepQueries';
 import {
   decideLiveGrants,
   liveGrantsQuery,
+  liveSourcesQuery,
   invalidateLiveTv,
   type LiveGrantProposal,
   type LiveMulticast,
@@ -152,7 +154,7 @@ export function Proposal({ source, proposal, multicast, onDecided }: ProposalPro
         </p>
       )}
       <p className={styles.problem}>{t(`admin.tv.grants.reason.${kind}`)}</p>
-      {interfaces.length > 1 && (
+      {interfaces.length > 1 && !proposal.draft && (
         <SelectField
           label={t('admin.tv.grants.interface')}
           value={iface}
@@ -166,25 +168,30 @@ export function Proposal({ source, proposal, multicast, onDecided }: ProposalPro
         />
       )}
       {decide.error && <Notice tone="danger">{problemMessage(t, decide.error)}</Notice>}
+      {proposal.draft && <DraftHint sourceId={source.id} />}
       <div className={styles.actions}>
-        <AriaButton
-          variant="primary"
-          size="sm"
-          isPending={decide.isPending && decide.variables === 'grant'}
-          isDisabled={decide.isPending}
-          onPress={() => decide.mutate('grant')}
-        >
-          {t('admin.tv.grants.grant')}
-        </AriaButton>
-        <AriaButton
-          variant="secondary"
-          size="sm"
-          isPending={decide.isPending && decide.variables === 'refuse'}
-          isDisabled={decide.isPending}
-          onPress={() => decide.mutate('refuse')}
-        >
-          {t('admin.tv.grants.refuse')}
-        </AriaButton>
+        {!proposal.draft && (
+          <>
+            <AriaButton
+              variant="primary"
+              size="sm"
+              isPending={decide.isPending && decide.variables === 'grant'}
+              isDisabled={decide.isPending}
+              onPress={() => decide.mutate('grant')}
+            >
+              {t('admin.tv.grants.grant')}
+            </AriaButton>
+            <AriaButton
+              variant="secondary"
+              size="sm"
+              isPending={decide.isPending && decide.variables === 'refuse'}
+              isDisabled={decide.isPending}
+              onPress={() => decide.mutate('refuse')}
+            >
+              {t('admin.tv.grants.refuse')}
+            </AriaButton>
+          </>
+        )}
         <AriaButton
           variant="ghost"
           size="sm"
@@ -212,5 +219,34 @@ export function Proposal({ source, proposal, multicast, onDecided }: ProposalPro
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * Targets a source with a draft will need (concept 34, 4.5): they are decided once its channel
+ * lists are saved, so the way on is the draft; it may be the one of another source.
+ */
+function DraftHint({ sourceId }: { sourceId: number }) {
+  const { t } = useTranslation();
+  const { data } = useQuery(liveSourcesQuery);
+  const drafts = (data ?? []).filter((source) => source.setup);
+  const draft = drafts.find((source) => source.id === sourceId) ?? drafts[0];
+  return (
+    <Notice
+      live={false}
+      actions={
+        draft && (
+          <ButtonLink
+            size="sm"
+            href={setupPaths.step(draft.id, 2)}
+            aria-label={t('admin.tv.overview.home.resumeLabel', { name: draft.name })}
+          >
+            {t('admin.tv.overview.home.resume')}
+          </ButtonLink>
+        )
+      }
+    >
+      {t('admin.tv.overview.home.draftGrants')}
+    </Notice>
   );
 }

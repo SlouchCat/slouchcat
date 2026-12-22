@@ -1,17 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { checkSignal, type CheckResult } from './channelCheck';
+import { isApiError } from '@/api/client';
+import type { LiveChannelCheck } from '../queries';
+import { checkChannel } from './channelCheck';
 import { channelListsQuery, readListMembers, type LiveListMember } from './stepQueries';
 
 /** One channel per list is received; of more lists than this only the first ones. */
 export const CHECKED_LISTS_MAX = 10;
+
+/** `waiting` for the ones before it; `unknown`: the check ended without an outcome. */
+export type CheckState = 'waiting' | 'unknown' | LiveChannelCheck['state'];
 
 /** The channel that stands for a list. */
 export interface ListCheck {
   groupId: number;
   listName: string;
   channel: LiveListMember;
-  result: 'waiting' | 'checking' | CheckResult;
+  state: CheckState;
+  /** Why it failed. */
+  problem?: LiveChannelCheck['problem'];
 }
 
 export interface SignalChecks {
@@ -43,7 +50,7 @@ async function channelsToCheck(
     // A list whose only channels stand for others already needs no check of its own.
     if (!channel) continue;
     taken.add(channel.channelId);
-    out.push({ groupId: list.id, listName: list.name, channel, result: 'waiting' });
+    out.push({ groupId: list.id, listName: list.name, channel, state: 'waiting' });
   }
   return out;
 }
@@ -77,18 +84,24 @@ export function useSignalChecks(sourceId: number): SignalChecks {
       const targets = await channelsToCheck(lists, sourceId, signal);
       signal.throwIfAborted();
       setChecks(targets);
-      const mark = (groupId: number, result: ListCheck['result']) =>
+      const mark = (groupId: number, next: Pick<ListCheck, 'state' | 'problem'>) =>
         setChecks((now) =>
-          now.map((check) => (check.groupId === groupId ? { ...check, result } : check)),
+          now.map((check) => (check.groupId === groupId ? { ...check, ...next } : check)),
         );
       for (const { groupId, channel } of targets) {
-        mark(groupId, 'checking');
-        const result = await checkSignal(queryClient, channel, signal).catch(
-          (): CheckResult => 'unknown',
-        );
-        // Aborted (the page closed, or a new run began): this run says nothing any more.
+        const { channelId } = channel;
+        const outcome = await checkChannel(
+          queryClient,
+          channelId,
+          signal,
+          ({ state: now, problem }) => mark(groupId, { state: now, problem }),
+        ).catch((reason: unknown) => {
+          // One channel that cannot be checked does not end the run for the others.
+          if (signal.aborted || !isApiError(reason)) throw reason;
+          return null;
+        });
         signal.throwIfAborted();
-        mark(groupId, result);
+        if (outcome === null) mark(groupId, { state: 'unknown' });
       }
       setState('done');
     };

@@ -7883,13 +7883,21 @@
           "guide": "Programme",
           "guideLabel": "Change the programme of {{name}}",
           "network": "Network",
-          "networkLabel": "Check the network of {{name}}"
+          "networkLabel": "Check the network of {{name}}",
+          "draftGrants": "This permission is only needed once the channel lists are saved. You decide on it at the end of the setup."
         },
         "quality": {
           "label": "Quality",
           "unnamed": "Not stated",
           "taken": "{{quality}} (already a channel of its own)",
           "unread": "The other qualities of this channel could not be loaded."
+        },
+        "check": {
+          "running": "Checking the channel. Without a signal this takes about half a minute.",
+          "ok": "The channel arrives.",
+          "no_signal": "No signal comes from the channel",
+          "failed": "The channel could not be received",
+          "unknown": "The check gave no result"
         }
       },
       "hints": {
@@ -8952,7 +8960,7 @@
         "title": "Allow the network",
         "lead": "Some of your channels come into the home network by multicast. Slouchcat needs your permission for that once.",
         "found": "Found in your channels",
-        "unknown": "Slouchcat finds out which networks your channels need when it saves. You see them here before anything is allowed.",
+        "unknown": "Your channels need no new permission right now. If saving brings a network after all, you see it here before it is allowed.",
         "networks": "Networks",
         "forChannels_one": "for {{count}} channel",
         "forChannels_other": "for {{count}} channels",
@@ -8969,8 +8977,6 @@
         "plan": {
           "saveTitle": "Everything is saved",
           "save": "Your channel lists and the programme are in television afterwards.",
-          "showTitle": "Slouchcat shows you the networks",
-          "show": "Nothing is allowed before you agree.",
           "grantTitle": "The network is allowed",
           "grant": "Exactly the addresses above, no others.",
           "companionTitle": "The multicast companion starts",
@@ -9004,7 +9010,7 @@
           "grant": "Everything is saved, but the network is not allowed yet"
         },
         "halt": {
-          "networksTitle": "Everything is saved. These networks need your permission",
+          "networksTitle": "Everything is saved. There are additional networks",
           "networks": "See below which networks your channels need, and allow them. Until then these channels show no picture.",
           "companionTitle": "Everything is saved. The multicast companion is still off",
           "companion": "It receives your channels. Slouchcat restarts briefly to start it, and running playback stops."
@@ -9015,11 +9021,13 @@
         "checksLabel": "Reception per channel list",
         "fromList": "from “{{name}}”",
         "results": {
-          "waiting": "Waiting",
-          "checking": "Checking …",
-          "signal": "Receiving",
-          "silent": "No signal",
-          "unknown": "Not checked"
+          "waiting": "Still to come",
+          "queued": "Waiting for a free reception slot",
+          "running": "Checking …",
+          "ok": "Receiving",
+          "no_signal": "No signal",
+          "failed": "Not received",
+          "unknown": "No result"
         },
         "firstLists_one": "The first channel list was checked.",
         "firstLists_other": "The first {{count}} channel lists were checked.",
@@ -9027,11 +9035,11 @@
         "checkFailed": "The reception could not be checked",
         "nothingToCheck": "Your channel lists have no channel of this source that can be checked.",
         "allGood": "All checked channels arrive.",
-        "someSilentTitle_one": "“{{name}}” shows no picture",
+        "someSilentTitle_one": "One checked channel shows no picture",
         "someSilentTitle_other": "{{count}} checked channels show no picture",
         "someSilent": "The other channels arrive, so your network is fine. Usually the channel is switched off or its address has changed.",
         "unsureTitle": "Not every channel could be checked",
-        "unsure": "Perhaps no reception slot was free. Check again, or try the channels in television.",
+        "unsure": "Some channels gave no result. Check again, or try them in television.",
         "noSignalTitle": "No checked channel shows a picture",
         "noSignal": "Everything is saved. Common causes:",
         "tryInterface": "Try {{iface}}",
@@ -9041,7 +9049,11 @@
           "firewall": "A firewall blocks the reception.",
           "querier": "If the picture ends after a few minutes, the switch or the bridge of the host lacks an IGMP querier.",
           "filter": "A computer with several network interfaces may drop the packets because rp_filter is set to strict."
-        }
+        },
+        "checkTakes": "For a channel without a signal this takes about half a minute.",
+        "failedTitle": "Not every channel could be received",
+        "failedChannel": "{{name}}: {{reason}}",
+        "oneSilentTitle": "“{{name}}” shows no picture"
       },
       "setupDone": {
         "title": "Your channels are ready",

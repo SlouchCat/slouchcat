@@ -774,6 +774,9 @@
         "endBody": "Das Bild von „{{channel}}“ stoppt auf dem Gerät innert Sekunden. Das Gerät kann den Sender danach wieder öffnen.",
         "quality": {
           "unread": "Die anderen Qualitäten dieses Kanals ließen sich nicht laden."
+        },
+        "check": {
+          "failed": "Der Kanal ließ sich nicht empfangen"
         }
       },
       "hints": {
@@ -1006,9 +1009,9 @@
       "setupNetwork": {
         "fromList": "aus „{{name}}“",
         "checkFailed": "Der Empfang ließ sich nicht prüfen",
-        "someSilentTitle_one": "„{{name}}“ liefert kein Bild",
-        "someSilentTitle_other": "{{count}} geprüfte Kanäle liefern kein Bild",
-        "unsureTitle": "Nicht alle Kanäle ließen sich prüfen"
+        "unsureTitle": "Nicht alle Kanäle ließen sich prüfen",
+        "failedTitle": "Nicht alle Kanäle ließen sich empfangen",
+        "oneSilentTitle": "„{{name}}“ liefert kein Bild"
       }
     }
   },

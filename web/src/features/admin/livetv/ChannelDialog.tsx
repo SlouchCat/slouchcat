@@ -15,15 +15,17 @@ import {
 import styles from './channels/Channels.module.css';
 import { QualityField } from './QualityField';
 import {
-  checkLiveChannel,
   createLiveGroup,
   invalidateLiveTv,
   liveTvKeys,
   updateLiveChannel,
   type LiveAdminChannel,
   type LiveAdminGroup,
+  type LiveChannelCheck,
   type LiveChannelUpdate,
 } from './queries';
+import { checkChannel } from './setup/channelCheck';
+import { networkProblem } from './verdict';
 
 /** The highest channel number (contract 1.59.0). */
 const NUMBER_MAX = 99999;
@@ -48,8 +50,8 @@ interface ChannelDialogProps {
 /**
  * «Sender bearbeiten» (concept 31, 9.3 and 11.6): the own name (empty goes back to the name from
  * the source), the number (unique over every source; the server refuses a taken one at the field)
- * and the groups (none, one or several; package 10), and the quality of a channel its source carries in
- * several (concept 34, 4.3). The own settings hang on the channel's stable key and survive every
+ * the groups (none, one or several; package 10), and the quality of a channel its source carries
+ * in several (concept 34, 4.3). The own settings hang on the channel's stable key and survive every
  * sync. A channel whose groups are all hidden says so (package 12): it is off until one is shown.
  * At the top the facts from the source (package 14, the mockup's dialog «channel»): its source,
  * its name there and «Gruppe der Quelle … (gewählt)»; «Sender prüfen» receives it once (5.6).
@@ -119,15 +121,21 @@ export function ChannelDialog({
       }
     },
   });
+  const checkRun = useRef<AbortController | null>(null);
+  useEffect(() => () => checkRun.current?.abort(), []);
+  // The outcome stands in the dialog; the line of the page says that the check waits or runs.
   const check = useMutation({
-    mutationFn: () => checkLiveChannel(channel.id),
-    // Says only that the check waits or began; its result stands in `getLiveStatus`.
-    onSuccess: (result) =>
-      onMessage(
-        t(`admin.tv.channels.check.${result.state === 'queued' ? 'queued' : 'running'}`, {
-          name: channel.name,
-        }),
-      ),
+    mutationFn: () => {
+      checkRun.current?.abort();
+      const controller = new AbortController();
+      checkRun.current = controller;
+      let said: string | null = null;
+      return checkChannel(queryClient, channel.id, controller.signal, ({ state }) => {
+        if ((state !== 'queued' && state !== 'running') || state === said) return;
+        said = state;
+        onMessage(t(`admin.tv.channels.check.${state}`, { name: channel.name }));
+      });
+    },
   });
   const errors = save.error ? formErrors(t, save.error) : null;
   // A number another channel has: the contract's `number_taken`, or the field code `taken` of a
@@ -290,6 +298,10 @@ export function ChannelDialog({
           )}
         </div>
         {check.error && <Notice tone="warning" title={problemMessage(t, check.error)} />}
+        <div role="status">
+          {check.isPending && t('admin.tv.overview.check.running')}
+          {check.isSuccess && <CheckOutcome check={check.data} />}
+        </div>
         <div className={styles.dialogActions}>
           <AriaButton
             variant="secondary"
@@ -307,5 +319,22 @@ export function ChannelDialog({
         </div>
       </Form>
     </FormDialog>
+  );
+}
+
+/** What «Sender prüfen» found; a named reason is never told as a missing signal. */
+function CheckOutcome({ check }: { check: LiveChannelCheck | null }) {
+  const { t } = useTranslation();
+  if (check?.state === 'ok') {
+    return <Notice live={false}>{t('admin.tv.overview.check.ok')}</Notice>;
+  }
+  const { problem } = check ?? {};
+  const reason = problem && (networkProblem(t, problem) ?? `${t(`admin.tv.problems.${problem}`)}.`);
+  const outcome =
+    check?.state === 'no_signal' || check?.state === 'failed' ? check.state : 'unknown';
+  return (
+    <Notice tone="warning" live={false} title={t(`admin.tv.overview.check.${outcome}`)}>
+      {reason}
+    </Notice>
   );
 }

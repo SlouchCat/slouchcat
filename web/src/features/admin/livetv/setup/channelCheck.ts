@@ -1,37 +1,16 @@
 import type { QueryClient } from '@tanstack/react-query';
-import {
-  checkLiveChannel,
-  liveStatusQuery,
-  searchLiveAdminChannels,
-  type LiveAdminChannel,
-} from '../queries';
-import type { LiveListMember } from './stepQueries';
+import { checkLiveChannel, liveStatusQuery, type LiveChannelCheck } from '../queries';
 
-// Whether a channel is received (concept 34, 4.5 point 4). `checkLiveChannel` only starts a
-// reception and says nothing about its outcome, so this file, and nothing else, reads the outcome
-// from what the server reports elsewhere: the formats a reception learns, and the state of the
-// source. Once the server answers with a result per channel, only this file changes.
-
-/** `unknown`: no slot came free in time, or the server did not say enough. */
-export type CheckResult = 'signal' | 'silent' | 'unknown';
+// «Sender prüfen» with its outcome (concept 34, 4.5 point 4): `checkLiveChannel` asks for the check
+// and names it, `getLiveStatus` has the last check of every channel.
 
 const POLL_MS = 2_000;
 /**
- * The companion calls a group silent after 5 s without data; a picture needs a few more to be
- * recognised. A channel that nothing was known of before has formats by then, or no signal.
+ * A check may wait for a free slot, after a restart of the server for up to a minute; a silent
+ * channel takes about 30 s to be sure. Past these waits nobody knows, which is no «no signal».
  */
-const SILENT_AFTER_MS = 15_000;
-/** The longest wait: a slot may have to come free first, an older fault has to pass. */
-const GIVE_UP_MS = 60_000;
-
-/** The problems of a source that say its multicast channels do not arrive. */
-const NETWORK_FAULTS: readonly string[] = [
-  'no_multicast_data',
-  'some_groups_silent',
-  'multicast_stopped',
-  'companion_missing',
-  'grant_missing',
-];
+const QUEUED_FOR_MS = 120_000;
+const RUNNING_FOR_MS = 90_000;
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -47,48 +26,38 @@ const wait = (ms: number, signal: AbortSignal) =>
     signal.addEventListener('abort', stop, { once: true });
   });
 
-async function readChannel(
-  { channelId, name, sourceId }: LiveListMember,
-  signal: AbortSignal,
-): Promise<LiveAdminChannel | undefined> {
-  const filter = { q: name, sourceIds: [sourceId] };
-  const page = await searchLiveAdminChannels({ filter, limit: 100 }, signal);
-  return page.channels.find((channel) => channel.id === channelId);
-}
+export const isChecking = (check: LiveChannelCheck): boolean =>
+  check.state === 'queued' || check.state === 'running';
 
-const hasFormats = (channel: LiveAdminChannel | undefined): boolean =>
-  (channel?.formats?.length ?? 0) > 0;
-
-/** Receives the channel once and says whether a signal came; rejects when aborted. */
-export async function checkSignal(
+/**
+ * Checks a channel and waits for the outcome; `onState` hears of every answer on the way. Null
+ * when there is no outcome: a newer check took its place, or it took too long. Rejects when the
+ * check was refused, or aborted.
+ */
+export async function checkChannel(
   queryClient: QueryClient,
-  member: LiveListMember,
+  channelId: number,
   signal: AbortSignal,
-): Promise<CheckResult> {
-  // Formats learned earlier prove nothing about now; then only the state of the source counts.
-  const wasKnown = hasFormats(await readChannel(member, signal));
+  onState: (check: LiveChannelCheck) => void,
+): Promise<LiveChannelCheck | null> {
+  let check = await checkLiveChannel(channelId);
   signal.throwIfAborted();
-  const { state } = await checkLiveChannel(member.channelId);
-  const startedAt = Date.now();
+  let since = Date.now();
   for (;;) {
+    onState(check);
+    if (!isChecking(check)) return check;
+    const limit = check.state === 'queued' ? QUEUED_FOR_MS : RUNNING_FOR_MS;
+    if (Date.now() - since >= limit) return null;
     await wait(POLL_MS, signal);
-    const channel = await readChannel(member, signal);
-    if (channel?.unplayable) return 'silent';
-    if (!wasKnown && hasFormats(channel)) return 'signal';
-    const elapsed = Date.now() - startedAt;
-    if (elapsed >= SILENT_AFTER_MS) {
-      if (wasKnown) {
-        const status = await queryClient.fetchQuery({ ...liveStatusQuery, staleTime: 0 });
-        const source = status.sources.find((entry) => entry.id === member.sourceId);
-        const hasFault = status.problems.some(
-          (problem) =>
-            problem.sourceId === member.sourceId && NETWORK_FAULTS.includes(problem.kind),
-        );
-        if (source?.state === 'receiving' && !hasFault) return 'signal';
-      } else if (state === 'running') {
-        return 'silent';
-      }
-    }
-    if (elapsed >= GIVE_UP_MS) return state === 'queued' ? 'unknown' : 'silent';
+    // The server may be away for a moment; the next question comes anyway.
+    const status = await queryClient
+      .fetchQuery({ ...liveStatusQuery, staleTime: 0 })
+      .catch(() => null);
+    signal.throwIfAborted();
+    if (!status) continue;
+    const now = status.checks?.find((entry) => entry.id === check.id);
+    if (!now) return null;
+    if (now.state !== check.state) since = Date.now();
+    check = now;
   }
 }
