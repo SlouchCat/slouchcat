@@ -408,8 +408,17 @@ function Draft({ source, stored, wanted }: DraftProps) {
       return answer;
     } catch (error) {
       draft.hold(false);
-      if (setupDone(error)) setDone(true);
-      else if (!isCancelled(error)) setFailure(error);
+      if (finishing) {
+        if (setupDone(error)) setDone(true);
+        else if (!isCancelled(error)) setFailure(error);
+      } else if (setupDone(error)) {
+        // Saved in another window: the network step goes on, and the end shows the stored lists.
+        draft.hold(true);
+        setSaved({
+          groupIds: (lists.data?.lists ?? []).filter((list) => list.count > 0).map(({ id }) => id),
+        });
+      }
+      // The network step says its own failures.
       throw error;
     } finally {
       setSaving(false);
