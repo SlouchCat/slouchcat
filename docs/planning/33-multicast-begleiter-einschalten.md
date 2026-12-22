@@ -86,7 +86,9 @@ Stellen ändern, und beide müssen vorher dasselbe sagen:
   auch immer (die Anleitung von Hand sagt «hinten an»).
 
 Die Liste liest der Updater immer am Container `slouchcat`, nie an seinem eigenen: Nach einem
-Selbst-Update tragen die Labels des Updater-Containers die Liste von damals.
+Selbst-Update tragen die Labels des Updater-Containers die Liste von damals. Einzige Ausnahme beim
+Übrigen: Fehlt der Container `slouchcat` nach einem Unterbruch ganz (4.2), nimmt der Updater
+Projektname, Ordner und Env-Dateien von seinem eigenen Container, nie die Liste.
 
 ### 3.2 Prüfen, bevor sich etwas ändert
 
@@ -221,6 +223,12 @@ er beim nächsten Start nach der Phase und nach dem, was er vorfindet:
 | `restarting`, `waiting` | Label-Liste des laufenden Servers lesen. Nennt sie die neue Liste: auf den gesunden Server warten und den Auftrag zu Ende führen (ein: Begleiter prüfen wie in 3.3, Schritt 6; aus: weiter mit `removing`). Nennt sie die alte: Rückweg | `done` oder `rolled_back` |
 | `removing` (nur aus) | Entfernen wiederholen (3.4, Schritt 4); ein schon fehlender Container gilt als entfernt | `done` |
 | irgendwo mit «Rückweg läuft» | den Rückweg zu Ende führen | `rolled_back` oder `failed` |
+| `restarting`, `waiting`, und der Container `slouchcat` fehlt auch nach wiederholtem Nachsehen | den Server mit der alten Liste starten (Projekt vom Container des Updaters, Liste aus der Sicherung), `.env` zurück, beim Einschalten den Begleiter entfernen (Nachtrag aus der Prüfung des Baus) | `rolled_back` oder `failed` |
+
+Zurück kommt aus der Sicherung nur der Wert von `COMPOSE_FILE`, nie die ganze Datei: Eine
+untergeschobene oder alte Sicherung bringt so keine alte Fassung zurück, und andere Änderungen an
+`.env` bleiben. Widerspricht die gespeicherte Phase den Labels, ändert der Updater nichts und endet
+mit `failed`.
 
 ### 4.3 Gegenseitiger Ausschluss
 
@@ -317,6 +325,13 @@ der Installation).
 | ja | nein | jeder | «Läuft, ausserhalb der Zusammenstellung» (eigenes Projekt, `docker run`) | keiner; Anleitung |
 | nein | ja | `ready` | Warnung «Eingeschaltet, antwortet nicht», Hinweis auf `docker compose logs multicast` und die Schnittstelle | «Ausschalten» |
 | nein | ja | `refuses` | dieselbe Warnung, Grund in einem Satz | keiner |
+| ja | unbekannt | `refuses` | «Läuft (von Hand verwaltet)», Grund in einem Satz | keiner; Anleitung |
+| nein | unbekannt | `refuses` | «Antwortet nicht», Grund in einem Satz | keiner; Schritte von Hand |
+
+Die letzten zwei Zeilen kamen beim Bau dazu: Ohne Compose-Labels weiss der Updater nicht, was in
+der Zusammenstellung steht. Der Grund `busy` ist in keiner Zeile ein Fehler (Auftrag eben beendet,
+Update läuft, Updater langsam): ein ruhiger Hinweis, keine Schritte von Hand, und die Seite fragt
+von selbst nach.
 
 Zwei Zustände liegen über der Tabelle:
 
