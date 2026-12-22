@@ -233,10 +233,11 @@ untergeschobene oder alte Sicherung bringt so keine alte Fassung zurück, und an
 `slouchcat`, vergleicht er mit dem Image des Begleiters; ist auch dieser weg, geht das Zurückholen
 des Servers vor.
 
-Einen fehlenden Server holt der Updater nur mit der Marke `.multicast-restarting` zurück. Er legt
-sie vor jedem Neuerstellen des Servers in den Projektordner, den der Server nicht einhängt, und
-entfernt sie bei jedem Ende; Richtung und Beginn darin müssen zu `multicast.json` passen, sonst
-startet er nichts und endet mit `failed`.
+Einen Server, der fehlt oder steht, startet die Wiederaufnahme nur mit der Marke
+`.multicast-restarting`. Der Updater legt sie vor dem Neuerstellen des Servers in den Projektordner,
+den der Server nicht einhängt, und entfernt sie bei jedem Ende; Richtung und Beginn darin müssen zu
+`multicast.json` passen, sonst startet er nichts, endet mit `failed` und nennt den Weg von Hand. Läuft
+der Server, geht die Wiederaufnahme auch ohne Marke weiter, aber ohne ihn neu zu erstellen.
 
 Widerspricht die gespeicherte Phase den Labels, ändert der Updater nichts und endet mit `failed`.
 
