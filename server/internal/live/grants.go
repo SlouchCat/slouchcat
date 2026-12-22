@@ -195,14 +195,23 @@ func isHLSAddress(address string) bool {
 
 // needed returns the targets the source needs: the address of a list and the stream of every
 // channel, each local target once, without those that can never be granted (those channels end
-// with local_address_refused). A needed multicast group names the companion's default interface.
-func (s *Service) needed(ctx context.Context, cat *catalog, sourceID int64, lookup grants.Lookup, home []netip.Prefix, iface string) []grants.Target {
+// with local_address_refused). A needed multicast group names the companion's default interface. What
+// only a draft would bring into television counts as d says (draftNeeds).
+func (s *Service) needed(ctx context.Context, cat *catalog, d draftNeeds, sourceID int64, lookup grants.Lookup, home []netip.Prefix, iface string) []grants.Target {
 	var entries []grants.Entry
 	if a := cat.sourceAddr[sourceID]; a != "" && cat.sourceKind[sourceID] == model.LiveSourceList {
 		entries = append(entries, grants.Entry{Address: a, HLS: isHLSAddress(a)})
 	}
 	for _, c := range cat.bySource[sourceID] {
+		if d.sources[sourceID] && !c.enabled && !d.show {
+			continue // the channel of a single address that is not saved yet
+		}
 		entries = append(entries, grants.Entry{Address: c.address, HLS: isHLSAddress(c.address), Interface: iface})
+	}
+	if d.show {
+		for _, a := range d.addresses[sourceID] {
+			entries = append(entries, grants.Entry{Address: a, HLS: isHLSAddress(a), Interface: iface})
+		}
 	}
 	var out []grants.Target
 	for _, t := range grants.Collect(ctx, lookup, entries, home...) {
@@ -241,9 +250,9 @@ type proposalOf struct {
 // propose compares what the source needs with its decided grants (granted and refused) and the
 // granted multicast groups of the other sources (section 8.4). A group decided on any interface
 // counts as decided: the interface is the administrator's choice at the grant.
-func (s *Service) propose(ctx context.Context, cat *catalog, rows []grantRow, sourceID int64, lookup grants.Lookup, iface string) proposalOf {
+func (s *Service) propose(ctx context.Context, cat *catalog, d draftNeeds, rows []grantRow, sourceID int64, lookup grants.Lookup, iface string) proposalOf {
 	home := s.homePrefixes()
-	need := s.needed(ctx, cat, sourceID, lookup, home, iface)
+	need := s.needed(ctx, cat, d, sourceID, lookup, home, iface)
 	var own, others []grants.Target
 	for _, g := range rows {
 		switch {
@@ -295,9 +304,25 @@ func (c *catalog) sourceIDs() []int64 {
 }
 
 // ListGrants answers listLiveGrants: the open proposal of every source per kind, and every decided
-// grant.
+// grant. A proposal also names what a draft will need once it is saved (concept 34, section 4.5), with
+// Draft then; nothing of that can be decided, adopted or received before.
 func (s *Service) ListGrants(ctx context.Context) (model.LiveGrantOverview, error) {
-	rows, _, err := loadGrants(ctx, liveq.New(s.db.Read))
+	return s.listGrants(ctx, true)
+}
+
+// openGrants counts the open proposals that can be decided now.
+func (s *Service) openGrants(ctx context.Context) (int, error) {
+	ov, err := s.listGrants(ctx, false)
+	return len(ov.Proposals), err
+}
+
+func (s *Service) listGrants(ctx context.Context, withDrafts bool) (model.LiveGrantOverview, error) {
+	q := liveq.New(s.db.Read)
+	rows, _, err := loadGrants(ctx, q)
+	if err != nil {
+		return model.LiveGrantOverview{}, err
+	}
+	drafts, err := s.loadDrafts(ctx, q, withDrafts)
 	if err != nil {
 		return model.LiveGrantOverview{}, err
 	}
@@ -306,7 +331,14 @@ func (s *Service) ListGrants(ctx context.Context) (model.LiveGrantOverview, erro
 	iface := s.defaultInterface(ctx)
 	out := model.LiveGrantOverview{Proposals: []model.LiveGrantProposal{}, Grants: make([]model.LiveGrant, 0, len(rows))}
 	for _, id := range cat.sourceIDs() {
-		out.Proposals = append(out.Proposals, s.propose(ctx, cat, rows, id, lookup, iface).open...)
+		p := s.propose(ctx, cat, drafts, rows, id, lookup, iface)
+		if drafts.show && (drafts.sources[id] || len(drafts.addresses[id]) > 0) {
+			now := s.propose(ctx, cat, drafts.saved(), rows, id, lookup, iface)
+			for i, o := range p.open {
+				p.open[i].Draft = len(p.targets[o.Kind]) > len(now.targets[o.Kind])
+			}
+		}
+		out.Proposals = append(out.Proposals, p.open...)
 	}
 	for _, g := range rows {
 		r := g.row
@@ -326,7 +358,8 @@ const (
 // DecideGrants answers decideLiveGrants: the open proposal of the kind is granted or refused, each
 // target with the administrator and the time (K31-S-08). Exactly the targets of the proposal are
 // stored; a name was resolved when the proposal was made, and the addresses shown are granted.
-// A multicast grant takes the named interface, which the companion must allow.
+// A multicast grant takes the named interface, which the companion must allow. What only a draft needs
+// is not decided: without anything else it is no_proposal until saveLiveLists.
 func (s *Service) DecideGrants(ctx context.Context, session model.Session, sourceID int64, d model.LiveGrantDecision) error {
 	var verr *model.ValidationError
 	if d.Kind != model.LiveGrantMulticast && d.Kind != model.LiveGrantLocal {
@@ -338,16 +371,21 @@ func (s *Service) DecideGrants(ctx context.Context, session model.Session, sourc
 	if verr != nil {
 		return verr
 	}
+	q := liveq.New(s.db.Read)
+	drafts, err := s.loadDrafts(ctx, q, false)
+	if err != nil {
+		return err
+	}
 	cat := s.cat.Load()
 	if _, ok := cat.sourceLogin[sourceID]; !ok {
 		return model.ErrNotFound
 	}
-	rows, _, err := loadGrants(ctx, liveq.New(s.db.Read))
+	rows, _, err := loadGrants(ctx, q)
 	if err != nil {
 		return err
 	}
 	iface := s.defaultInterface(ctx)
-	p := s.propose(ctx, cat, rows, sourceID, lookupMemo(s.lookup), iface)
+	p := s.propose(ctx, cat, drafts, rows, sourceID, lookupMemo(s.lookup), iface)
 	targets := p.targets[d.Kind]
 	if len(targets) == 0 {
 		return (&model.ValidationError{}).Add("kind", "no_proposal")
@@ -433,17 +471,22 @@ func (s *Service) RevokeGrant(ctx context.Context, grantID int64) error {
 // multicast groups another source has granted on the same interface, a grant without an interface
 // being one on the default interface (section 8.4: receiving a group acts on no device of the home
 // network). The adopted grant names the administrator of the
-// original one.
+// original one. A source with a draft adopts nothing for its channel before it is saved.
 func (s *Service) reloadAdopting(ctx context.Context, sourceID int64) error {
 	if err := s.reload(ctx); err != nil {
 		return err
 	}
-	rows, _, err := loadGrants(ctx, liveq.New(s.db.Read))
+	read := liveq.New(s.db.Read)
+	rows, _, err := loadGrants(ctx, read)
+	if err != nil {
+		return err
+	}
+	drafts, err := s.loadDrafts(ctx, read, false)
 	if err != nil {
 		return err
 	}
 	iface := s.defaultInterface(ctx)
-	p := s.propose(ctx, s.cat.Load(), rows, sourceID, lookupMemo(s.lookup), iface)
+	p := s.propose(ctx, s.cat.Load(), drafts, rows, sourceID, lookupMemo(s.lookup), iface)
 	if len(p.adopt) == 0 {
 		return nil
 	}

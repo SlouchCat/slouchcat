@@ -26,11 +26,11 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 	if err != nil {
 		return model.LiveStatus{}, err
 	}
-	grants, err := s.ListGrants(ctx)
+	openGrants, err := s.openGrants(ctx)
 	if err != nil {
 		return model.LiveStatus{}, err
 	}
-	out := model.LiveStatus{Sources: make([]model.LiveStatusSource, 0, len(srcs)), OpenGrants: len(grants.Proposals),
+	out := model.LiveStatus{Sources: make([]model.LiveStatusSource, 0, len(srcs)), OpenGrants: openGrants,
 		Viewers: []model.LiveViewer{}, Warm: []model.LiveWarmChannel{}, Problems: []model.LiveStatusProblem{}}
 	cat := s.cat.Load()
 	name := func(id int64) string {
