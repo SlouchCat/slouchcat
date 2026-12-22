@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} pediu a série. No Seerr, ela aguarda aprovação.",
   "device_linked_subject": "Novo dispositivo conectado",
   "device_linked_body": "Em {{time}}, uma {{kind}} foi conectada à sua conta. O dispositivo se identifica como “{{name}}” ({{system}}); essas informações vêm do próprio dispositivo. Se não foi você, desconecte o dispositivo em “Meus dispositivos” e altere sua senha.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "recording_failed_subject": "Falha na gravação",
+  "recording_failed_body": "Uma gravação falhou. Detalhes em TV › Gravações.",
+  "recording_incomplete_subject": "Gravação incompleta",
+  "recording_incomplete_body": "Uma gravação está incompleta. Detalhes em TV › Gravações.",
+  "recording_storage_subject": "Erro: gravações",
+  "recording_storage_storage_unavailable": "A pasta de gravações não está disponível. As gravações aguardam ou falham até que ela esteja pronta de novo.",
+  "recording_storage_disk_full": "O disco da pasta de gravações está cheio. As gravações aguardam ou terminam incompletas.",
+  "recording_storage_write_error": "Falha ao escrever uma gravação."
 }

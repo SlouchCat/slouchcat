@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} diziyi istiyor. Dizi Seerr’de onay bekliyor.",
   "device_linked_subject": "Yeni cihaz bağlandı",
   "device_linked_body": "{{time}} tarihinde hesabınıza bir {{kind}} bağlandı. Cihaz kendini “{{name}}” ({{system}}) olarak tanıtıyor; bu bilgiler cihazın kendisinden geliyor. Bu siz değilseniz cihazın oturumunu “Cihazlarım” bölümünden kapatın ve şifrenizi değiştirin.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "recording_failed_subject": "Kayıt başarısız",
+  "recording_failed_body": "Bir kayıt başarısız oldu. Ayrıntılar: TV › Kayıtlar.",
+  "recording_incomplete_subject": "Kayıt eksik",
+  "recording_incomplete_body": "Bir kayıt eksik. Ayrıntılar: TV › Kayıtlar.",
+  "recording_storage_subject": "Hata: kayıtlar",
+  "recording_storage_storage_unavailable": "Kayıt klasörü kullanılamıyor. Klasör yeniden hazır olana kadar kayıtlar bekler ya da başarısız olur.",
+  "recording_storage_disk_full": "Kayıt klasörünün bulunduğu disk dolu. Kayıtlar bekler ya da eksik biter.",
+  "recording_storage_write_error": "Bir kaydın yazılması başarısız oldu."
 }

@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} prosi o serial. W Seerr czeka na zatwierdzenie.",
   "device_linked_subject": "Połączono nowe urządzenie",
   "device_linked_body": "Dnia {{time}} z Twoim kontem połączono {{kind}}. Urządzenie przedstawia się jako „{{name}}” ({{system}}); te dane pochodzą od samego urządzenia. Jeśli to nie Ty, wyloguj urządzenie w sekcji „Moje urządzenia” i zmień hasło.",
-  "device_kind_tv": "telewizor"
+  "device_kind_tv": "telewizor",
+  "recording_failed_subject": "Nagranie nieudane",
+  "recording_failed_body": "Nagranie się nie powiodło. Szczegóły w: TV › Nagrania.",
+  "recording_incomplete_subject": "Nagranie niepełne",
+  "recording_incomplete_body": "Nagranie jest niepełne. Szczegóły w: TV › Nagrania.",
+  "recording_storage_subject": "Błąd: nagrania",
+  "recording_storage_storage_unavailable": "Folder nagrań jest niedostępny. Nagrania będą czekać lub się nie powiodą, dopóki nie będzie znów gotowy.",
+  "recording_storage_disk_full": "Dysk z folderem nagrań jest pełny. Nagrania będą czekać lub zakończą się niepełne.",
+  "recording_storage_write_error": "Nie udało się zapisać nagrania."
 }

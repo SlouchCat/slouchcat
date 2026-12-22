@@ -781,7 +781,8 @@
     "wishes": "Wensen",
     "wishesLabel_one": "{{name}}, {{count}} openstaande wens",
     "wishesLabel_other": "{{name}}, {{count}} openstaande wensen",
-    "liveTv": "Tv"
+    "liveTv": "Tv",
+    "liveTvRecordings": "Opnames"
   },
   "system": {
     "server": {
@@ -1000,7 +1001,39 @@
       "account_expired": "De toegang bij de aanbieder is verlopen.",
       "not_syncable": "Deze bron kan niet worden gesynchroniseerd.",
       "number_taken": "Een andere zender heeft dit nummer al.",
-      "keep_warm_exceeds_slots": "Zoveel zenders kunnen niet worden klaargehouden: er zijn te weinig ontvangstplekken."
+      "keep_warm_exceeds_slots": "Zoveel zenders kunnen niet worden klaargehouden: er zijn te weinig ontvangstplekken.",
+      "recording_quota_reached": "Het opnamequotum van het account is bereikt. Er wordt pas weer opgenomen als er ruimte vrij is.",
+      "recording_storage_unavailable": "De opnamemap is nu niet beschikbaar. Er kan niet worden opgenomen.",
+      "recording_active": "De opname loopt nog. Stop die voordat je hem verwijdert.",
+      "recording_not_playable": "Deze opname kan niet worden afgespeeld.",
+      "programme_changed": "Dit programma staat niet meer in de programmagegevens.",
+      "recording_not_yours": "Alleen het profiel dat de opname heeft gemaakt en het hoofdprofiel mogen die wijzigen.",
+      "programme_too_long": "Een opname duurt maximaal 12 uur.",
+      "recording_folder_invalid": "Deze map kan niet als opnamemap worden gebruikt.",
+      "companion_switching": "Het Multicast-hulpprogramma wordt omgeschakeld of is net omgeschakeld. Dit werkt zo weer.",
+      "updater_unavailable": "De updater reageert niet.",
+      "updater_outdated": "De updater is verouderd en kent deze opdracht nog niet."
+    },
+    "companion": {
+      "already_on": "Het Multicast-hulpprogramma is al ingeschakeld.",
+      "already_off": "Het Multicast-hulpprogramma is al uitgeschakeld.",
+      "busy": "De updater is nog bezig. Over ongeveer een minuut kun je het hulpprogramma hier weer schakelen.",
+      "no_compose_labels": "Slouchcat is niet met Docker Compose gestart, dus de updater kan het Multicast-hulpprogramma niet schakelen. De handleiding legt uit hoe je het instelt.",
+      "outside_deploy_dir": "Een Compose-bestand of .env van Slouchcat ligt buiten SLOUCHCAT_DEPLOY_DIR.",
+      "compose_file_not_in_env": "In .env ontbreekt de regel COMPOSE_FILE. Zonder die regel zou de volgende docker compose up het Multicast-hulpprogramma weer kwijtraken.",
+      "compose_file_unsupported": "De regel COMPOSE_FILE in .env is geen eenvoudige lijst van bestandsnamen met dubbele punten ertussen, dus de updater wijzigt die niet.",
+      "compose_file_mismatch": "De regel COMPOSE_FILE in .env noemt andere bestanden dan die waarmee Slouchcat nu draait. Vul daar precies de bestanden in die in gebruik zijn. Daarna kun je het hulpprogramma hier schakelen.",
+      "env_drift": "Met wat in .env en de Compose-bestanden staat, zou bij een herstart een andere versie van Slouchcat starten. Vul in .env bij SLOUCHCAT_VERSION de versie in die nu draait. Daarna kun je het hulpprogramma hier schakelen.",
+      "container_name_taken": "Een andere container heet al slouchcat-multicast. Haal die weg of hernoem die. Daarna kun je het hulpprogramma hier schakelen.",
+      "deploy_files": "compose.multicast.yaml of de map multicast kon niet worden klaargezet.",
+      "companion_refused": "De updater heeft geweigerd en een reden gegeven die Slouchcat niet kan lezen.",
+      "probe_failed": "Docker Compose accepteert de gewijzigde Compose-bestanden niet.",
+      "companion_not_running": "Het Multicast-hulpprogramma is meteen weer gestopt. Vaak klopt de interface in SLOUCHCAT_MULTICAST_INTERFACES niet.",
+      "command_failed": "Een Docker-opdracht is mislukt.",
+      "unhealthy": "Slouchcat werd na de herstart niet gezond.",
+      "rollback_failed": "Ook de weg terug is mislukt. Controleer op de host met docker compose ps wat er draait.",
+      "interrupted": "De updater is midden in de opdracht onderbroken.",
+      "other": "De updater heeft geen reden gegeven."
     },
     "field": {
       "required": "Verplicht.",
@@ -1033,7 +1066,9 @@
       "not_own": "Dit kan alleen bij eigen zenders worden gewijzigd.",
       "not_matched": "Dit luisterboek is niet aan een bron gekoppeld.",
       "not_found": "De bron heeft zo’n item niet.",
-      "seerr_url_invalid": "Vul een adres in met http:// of https://, zonder gebruiker, wachtwoord, query of fragment."
+      "seerr_url_invalid": "Vul een adres in met http:// of https://, zonder gebruiker, wachtwoord, query of fragment.",
+      "planned_limit_reached": "Het account heeft al 500 geplande opnames. Meer kan niet.",
+      "rule_limit_reached": "Het account heeft al 100 serieregels. Meer kan niet."
     }
   },
   "setup": {
@@ -1278,7 +1313,8 @@
       "inLibrary": "Hoort bij bibliotheek {{name}}",
       "folder": "Map",
       "goTo": "Ga naar",
-      "notUnderRoot": "Dit pad staat onder geen enkele doorzoekbare map, dus de lijst blijft staan. “OK” neemt het toch over; de server beslist bij het verzenden of het bruikbaar is. Met {{name}} bepaal je welke mappen doorzoekbaar zijn."
+      "notUnderRoot": "Dit pad staat onder geen enkele doorzoekbare map, dus de lijst blijft staan. “OK” neemt het toch over; de server beslist bij het verzenden of het bruikbaar is. Met {{name}} bepaal je welke mappen doorzoekbaar zijn.",
+      "notUnderSource": "Dit pad ligt onder geen enkele gedeelde map. Kies een map onder een van de hoofdmappen van {{name}}."
     },
     "provider": {
       "tmdb": "TMDB",
@@ -1688,7 +1724,9 @@
     "seconds": "{{seconds}} s",
     "or": " of ",
     "listSeparator": ", ",
-    "bookLength": "{{hours}} u {{minutes}} min"
+    "bookLength": "{{hours}} u {{minutes}} min",
+    "sentences": "{{first}} {{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "Videospeler",
@@ -1934,6 +1972,7 @@
       "exitPictureInPicture": "Beeld-in-beeld sluiten",
       "help": "Sneltoetsen",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / {{recorded}} opgenomen · {{planned}} gepland",
       "timeRemaining": "−{{remaining}} · eindigt om {{end}}",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -5232,7 +5271,11 @@
         "title": "Het account {{email}} verwijderen?",
         "body": "Het account, zijn profielen en zijn voortgang worden verwijderd. Lopende sessies en weergave stoppen meteen. Downloads op de apparaten van het account verdwijnen zodra die de server weer bereiken. Een apparaat dat nooit meer online komt, houdt ze.",
         "confirm": "Account verwijderen",
-        "done": "Account {{email}} verwijderd."
+        "done": "Account {{email}} verwijderd.",
+        "recordings_one": "Daarbij wordt {{count}} opname van het account met {{size}} uit de opnamemap verwijderd. Lopende opnames stoppen meteen.",
+        "recordings_other": "Daarbij worden {{count}} opnames van het account met {{size}} uit de opnamemap verwijderd. Lopende opnames stoppen meteen.",
+        "recordingsNone": "Het account heeft geen opnames.",
+        "recordingsUnread": "De opnames van het account in de opnamemap worden ook verwijderd."
       },
       "invitations": {
         "intro": "Een link werkt één keer en zeven dagen. Wie hem opent, maakt een eigen account aan.",
@@ -5530,6 +5573,93 @@
         "grid": "Week en uur",
         "gridChart": "Kijktijd per dag van de week en uur",
         "peak": "Piek: {{day}}, {{hour}}"
+      },
+      "tabs": {
+        "label": "Onderdelen van de statistieken",
+        "overview": "Overzicht",
+        "recordings": "Opnames"
+      },
+      "recordings": {
+        "storageLink": "Opnameopslag",
+        "unset": "Zonder opnamemap zijn er geen opnames. De map stel je in onder Beheer › Tv › Opnames.",
+        "none": "Er zijn geen cijfers over opnames.",
+        "usage": "Gebruik in de periode",
+        "tiles": {
+          "total": "Opnames",
+          "totalNote": "Voltooid, onvolledig en mislukt",
+          "activeAccounts": "Actieve accounts",
+          "activeAccountsNote": "Opname of weergave",
+          "recorded": "Opnametijd",
+          "recordedNote": "Daadwerkelijk opgenomen",
+          "played": "Afspeeltijd",
+          "playedNote": "Afgespeeld, alle profielen",
+          "watchedShare": "Kijkpercentage",
+          "watchedShareNote": "{{watched}} van {{withData}} opnames met gegevens bekeken",
+          "completedShare": "Slagingspercentage",
+          "completedShareNote": "{{completed}} van {{total}} voltooid"
+        },
+        "history": "Opnames in de tijd",
+        "per": {
+          "day": "{{period}}, per dag",
+          "week": "{{period}}, per week",
+          "month": "{{period}}, per maand"
+        },
+        "chart": {
+          "day": "Opnames per dag, gestapeld naar resultaat",
+          "week": "Opnames per week, gestapeld naar resultaat",
+          "month": "Opnames per maand, gestapeld naar resultaat"
+        },
+        "unit": {
+          "day": "Dag",
+          "week": "Week",
+          "month": "Maand"
+        },
+        "weekLabel": "Week vanaf {{date}}",
+        "tooltip": "{{label}}: {{completed}} voltooid, {{incomplete}} onvolledig, {{failed}} mislukt",
+        "tableFold": "Dezelfde cijfers als tabel",
+        "tableRows_one": "{{count}} rij",
+        "tableRows_other": "{{count}} rijen",
+        "outcomes": "Opnameresultaten",
+        "outcome": {
+          "completed": "Voltooid",
+          "incomplete": "Onvolledig",
+          "failed": "Mislukt",
+          "cancelled": "Geannuleerd (telt niet mee)"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "Huidige voorraad",
+        "stockHelp": "Onafhankelijk van de periode",
+        "stored": "Opgeslagen opnames",
+        "storedNote": "Met gegevens, alle accounts",
+        "bytes": "Gebruikte opslag",
+        "bytesNote": "{{free}} vrij van {{total}}",
+        "bytesNoteFree": "{{free}} vrij",
+        "bytesNoteUnknown": "Vrije ruimte onbekend",
+        "rules": "Serieregels",
+        "rulesNote": "Alle accounts",
+        "running": "Lopende opnames",
+        "runningNote": "Nu, alle accounts",
+        "accounts": "Opslaggebruik per account",
+        "columns": {
+          "account": "Account",
+          "used": "Gebruikt / quotum",
+          "share": "Bezetting",
+          "channel": "Zender",
+          "recordings": "Opnames"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "Bezetting van {{email}}",
+        "accountsEmpty": "Er zijn nog geen accounts.",
+        "channels": "Meest opgenomen zenders",
+        "channelsMeta": "Maximaal tien, {{period}}",
+        "channelsEmpty": "In de periode is geen opname met gegevens geëindigd.",
+        "note": "De geschiedenis blijft bewaard als een opname wordt verwijderd. Opnametijd is geen kijktijd.",
+        "noneEnded": "In de periode is geen opname geëindigd.",
+        "tableHead": {
+          "completed": "Vol­tooid",
+          "incomplete": "Onvol­ledig",
+          "failed": "Mis­lukt"
+        }
       }
     },
     "announcements": {
@@ -6119,6 +6249,16 @@
           "name": "Zenderlogo’s ophalen",
           "description": "Haalt de logo’s op van de tv-zenders die er nog geen hebben en bewaart ze in de cache.",
           "trigger": "dagelijks en na elke synchronisatie van de tv-bronnen"
+        },
+        "recording_maintain": {
+          "name": "Opnames onderhouden",
+          "description": "Werkt de verwijderlijst van de opnames af, controleert de opnamemap, vergelijkt die met de database en haalt oude vermeldingen uit de geschiedenis weg. Verwijdert nooit uit zichzelf een opname.",
+          "trigger": "dagelijks en kort na het opstarten"
+        },
+        "recording_match": {
+          "name": "Opnames koppelen",
+          "description": "Zoekt bij de metadatadiensten naar titel, beschrijving, afbeeldingen en leeftijdsclassificatie van opnames en neemt alleen eenduidige resultaten over. Een handmatige koppeling blijft staan. Schrijft niets naar de bibliotheek.",
+          "trigger": "bij het inplannen, aan het einde van een opname zonder resultaat en daarna tot zeven dagen lang dagelijks"
         }
       },
       "tabs": {
@@ -7109,7 +7249,8 @@
         "settings": "Instellingen",
         "guide": "Programmagegevens",
         "overview": "Overzicht",
-        "groups": "Groepen"
+        "groups": "Groepen",
+        "recordings": "Opnames"
       },
       "kinds": {
         "stream": "Stream",
@@ -7424,6 +7565,127 @@
         "revoked": "De toestemming {{target}} is ingetrokken.",
         "lifted": "De weigering {{target}} is opgeheven; het doel wordt weer voorgesteld."
       },
+      "companion": {
+        "title": "Multicast-hulpprogramma",
+        "help": "Alleen voor zenders die je aanbieder via multicast in het thuisnetwerk levert. Hun adressen beginnen met udp:// of rtp://. Voor alle andere zenders heb je het hulpprogramma niet nodig.",
+        "switchHelp": "Bij het in- en uitschakelen start Slouchcat kort opnieuw. Lopende weergaven worden afgebroken.",
+        "interfaces": "Interfaces",
+        "states": {
+          "off": "Uit",
+          "silent": "Reageert niet",
+          "running": "Draait",
+          "byHand": "Draait (handmatig beheerd)",
+          "outside": "Draait, niet door Slouchcat ingesteld",
+          "stuck": "Ingeschakeld, reageert niet"
+        },
+        "switching": {
+          "on": "Wordt ingeschakeld",
+          "off": "Wordt uitgeschakeld"
+        },
+        "is": {
+          "unread": "Slouchcat heeft nog niet gemeld of het Multicast-hulpprogramma draait. De pagina blijft het vragen.",
+          "unknown": "Het Multicast-hulpprogramma reageert niet.",
+          "unclear": "Slouchcat kan het Multicast-hulpprogramma niet schakelen, omdat de updater niet meldt of het in de Compose-bestanden staat.",
+          "off": "Het Multicast-hulpprogramma is uit.",
+          "silent": "Het Multicast-hulpprogramma reageert niet. Zonder de updater stel je het handmatig in. Heb je dat al gedaan, dan noemt docker compose logs multicast de reden.",
+          "running": "Het Multicast-hulpprogramma draait.",
+          "byHand": "Het Multicast-hulpprogramma draait. Slouchcat kan het niet zelf schakelen, omdat de updater ontbreekt.",
+          "outside": "Het Multicast-hulpprogramma draait, maar staat niet in de Compose-bestanden van Slouchcat, dus Slouchcat kan het niet uitschakelen.",
+          "stuck": "Het Multicast-hulpprogramma is ingeschakeld, maar reageert niet. Het logboek noemt de reden; vaak klopt de interface in SLOUCHCAT_MULTICAST_INTERFACES niet."
+        },
+        "outdated": "De updater is verouderd en kent het Multicast-hulpprogramma nog niet.",
+        "cannot": {
+          "on": "De updater kan het Multicast-hulpprogramma niet inschakelen",
+          "off": "De updater kan het Multicast-hulpprogramma niet uitschakelen"
+        },
+        "enable": "Inschakelen",
+        "disable": "Uitschakelen",
+        "pending": {
+          "action": "Updater controleert…",
+          "status": "Updater controleert… Dit kan tot een minuut duren.",
+          "body": "De updater controleert of het kan. Dit kan tot een minuut duren."
+        },
+        "confirm": {
+          "onTitle": "Multicast-hulpprogramma inschakelen?",
+          "offTitle": "Multicast-hulpprogramma uitschakelen?",
+          "body": "Slouchcat start daarvoor kort opnieuw. Lopende weergaven worden afgebroken.",
+          "someSources": "Bronnen met multicastzenders ontvangen daarna niets meer.",
+          "sources_one": "{{count}} bron ontvangt daarna niets meer.",
+          "sources_other": "{{count}} bronnen ontvangen daarna niets meer."
+        },
+        "ask": {
+          "title": "Deze bron heeft het Multicast-hulpprogramma nodig",
+          "titleGranted": "Toegestane zenders hebben het Multicast-hulpprogramma nodig",
+          "body": "De zenders van deze bron komen via multicast. Het hulpprogramma ontvangt ze in het netwerk van je host. Slouchcat start daarvoor kort opnieuw. Lopende weergaven worden afgebroken.",
+          "bodyGranted": "Ze komen via multicast. Het hulpprogramma ontvangt ze in het netwerk van je host. Slouchcat start daarvoor kort opnieuw. Lopende weergaven worden afgebroken.",
+          "grantLater": "De toestemming kun je daarna geven.",
+          "action": "Hulpprogramma inschakelen",
+          "show": "Hulpprogramma bekijken"
+        },
+        "manual": {
+          "title": "Handmatige stappen",
+          "titleOff": "Handmatig uitschakelen",
+          "intro": "Op de host, in de map met compose.yaml en .env:",
+          "files": "Extra bestand en map aanmaken",
+          "filesHelp": "1000:1000 staat voor PUID en PGID. Staan in .env andere waarden, gebruik dan die.",
+          "env": "Regel COMPOSE_FILE in .env",
+          "envHelp": "De regel moet alle Compose-bestanden noemen waarmee je Slouchcat start, ook de tot nu toe met -f genoemde, bijvoorbeeld compose.intel.yaml. Wat hier ontbreekt, valt bij het starten weg. compose.multicast.yaml komt erbij, vóór compose.updater.yaml als die erin staat. Zonder andere bestanden luidt de regel zo:",
+          "up": "Hulpprogramma starten",
+          "upHelp": "Met deze regel heb je -f niet meer nodig.",
+          "envOff": "Haal compose.multicast.yaml uit de regel COMPOSE_FILE in .env. Start je Slouchcat met -f, dan is er niet zo’n regel; sla deze stap dan over.",
+          "upOff": "Slouchcat zonder het hulpprogramma starten",
+          "upOffHelp": "Start je met -f, gebruik dan je gewone opdracht met alle andere bestanden en laat alleen -f compose.multicast.yaml weg.",
+          "remove": "Hulpprogramma weghalen",
+          "logs": "Logboek van het hulpprogramma",
+          "docs": "Handleiding: tv via multicast"
+        },
+        "progress": {
+          "on": "Het Multicast-hulpprogramma wordt ingeschakeld",
+          "off": "Het Multicast-hulpprogramma wordt uitgeschakeld",
+          "above": "De voortgang staat bovenaan de pagina.",
+          "stepsLabel": "Stappen van het omschakelen",
+          "steps": {
+            "prepare": "Voorbereiding",
+            "companion": "Hulpprogramma starten",
+            "restart": "Opnieuw starten",
+            "health": "Gezondheidscontrole",
+            "remove": "Hulpprogramma weghalen"
+          },
+          "phase": {
+            "checking": "De updater controleert of het kan.",
+            "preparing": "De updater zet de wijziging in .env.",
+            "starting": "De updater start het hulpprogramma en controleert of het draait.",
+            "restarting": "Slouchcat start opnieuw; lopende weergaven worden afgebroken.",
+            "waiting": "De updater wacht tot Slouchcat weer gezond is.",
+            "removing": "De updater haalt het hulpprogramma weg."
+          },
+          "silent": {
+            "title": "Slouchcat reageert al meer dan {{minutes}} minuten niet",
+            "body": "Zo lang duurt dit niet. Controleer op de host met docker compose ps en docker compose logs of Slouchcat en de updater draaien."
+          }
+        },
+        "done": {
+          "on": "Het Multicast-hulpprogramma is ingeschakeld.",
+          "off": "Het Multicast-hulpprogramma is uitgeschakeld.",
+          "note": "Opmerking van de updater"
+        },
+        "failed": {
+          "on": "Inschakelen van het Multicast-hulpprogramma is mislukt",
+          "off": "Uitschakelen van het Multicast-hulpprogramma is mislukt",
+          "more": "Meer hierover staat onder “Instellingen” op de kaart “Multicast-hulpprogramma”.",
+          "rolledBack": "Slouchcat draait weer zoals eerder."
+        },
+        "refused": {
+          "on": "De updater heeft het Multicast-hulpprogramma niet ingeschakeld",
+          "off": "De updater heeft het Multicast-hulpprogramma niet uitgeschakeld"
+        },
+        "unanswered": {
+          "title": "Geen antwoord op de opdracht",
+          "asking": "De opdracht kan toch lopen. De pagina blijft het vragen tot Slouchcat antwoordt.",
+          "none": "Slouchcat meldt geen nieuwe opdracht.",
+          "retry": "Probeer het opnieuw."
+        }
+      },
       "networkTitle": "{{name}}: {{problem}}",
       "networkProblems": {
         "grant_missing": "De netwerktoestemming ontbreekt: de betrokken zenders blijven uit totdat je toestemming geeft of onder Instellingen een weigering opheft.",
@@ -7556,7 +7818,8 @@
         "reasons": {
           "keep_warm": "Klaarhouden staat aan",
           "linger": "Nalooptijd na de laatste kijker",
-          "neighbour": "Buurzender van een bekeken zender"
+          "neighbour": "Buurzender van een bekeken zender",
+          "recording": "Opname"
         },
         "end": "Beëindigen",
         "endLabel": "Tv van {{profile}} op {{channel}} beëindigen",
@@ -8470,7 +8733,109 @@
         "position": "Deze plek bestaat niet. Kies een plek van 1 tot {{max, number}}.",
         "q": "Deze zoekopdracht werkt niet: maximaal 200 tekens en 10 woorden.",
         "selection": "Deze selectie werkt niet. Kies opnieuw en probeer het nog eens."
+      },
+      "recordings": {
+        "stats": "Statistieken",
+        "storage": "Opnameopslag",
+        "folder": "Opnamemap",
+        "folderUnset": "Niet ingesteld",
+        "choose": "Map kiezen",
+        "chooseOther": "Andere map kiezen",
+        "folderHelp": "Elk account krijgt er een eigen submap in. Het pad wordt alleen getoond; kiezen doe je via de gedeelde hoofdmappen.",
+        "states": {
+          "ok": "OK",
+          "unset": "Niet ingesteld",
+          "unavailable": "Niet beschikbaar",
+          "readonly": "Alleen-lezen",
+          "foreign": "Andere installatie"
+        },
+        "unsetNotice": "Zonder opnamemap staat opnemen uit: de webapp en de apps tonen niets van opnames totdat er een map is ingesteld.",
+        "unavailableNotice": "De opnamemap is niet bereikbaar. Geplande opnames wachten; lopende eindigen met de reden “Opnamemap”. Bestaande blijven afspeelbaar voor zover ze leesbaar zijn.",
+        "recheck": "Opnieuw controleren",
+        "readonlyTitle": "Map van productie (testmodus)",
+        "readonlyNotice": "Dezelfde installatie, andere modus: hier wordt alleen gelezen, niets geschreven of verwijderd. Bestaande opnames zijn af te spelen; nieuwe opnames beginnen niet.",
+        "foreignTitle": "Map van een andere installatie",
+        "foreignNotice": "De markering in deze map hoort niet bij deze server. Nieuwe opnames beginnen niet; bestaande blijven afspeelbaar voor zover de bestanden leesbaar zijn. Kies een eigen, lege map.",
+        "checksLabel": "Controles",
+        "checks": {
+          "below_root": "Ligt onder een gedeelde hoofdmap (symlinks opgelost)",
+          "not_reserved": "Niet de configuratie-, cache- of pauzemap en niet daarboven",
+          "not_library": "Niet in, gelijk aan of boven een bibliotheek",
+          "directory": "Bestaat en is een echte map",
+          "empty_or_marked": "Leeg of met passende markering; geen opslag erboven",
+          "writable": "Beschrijfbaar volgens de rechten en de koppeling"
+        },
+        "checkResult": {
+          "passed": "{{check}}: geslaagd",
+          "failed": "{{check}}: niet geslaagd",
+          "skipped": "{{check}}: niet gecontroleerd"
+        },
+        "warningTitle": "Waarschuwing",
+        "warnings": {
+          "shared_writable": "De groep of anderen mogen in de map schrijven. Dat is gebruikelijk op een NAS-share; andere programma’s kunnen er bestanden in wijzigen.",
+          "same_filesystem": "De map staat op hetzelfde bestandssysteem als de configuratie- of cachemap. Opnames die de schijf vullen, kunnen de server raken; de reserve van 2 GB beschermt hem maar tot daar."
+        },
+        "quotaDefault": "Standaardquotum per account (GB)",
+        "quotaDefaultHelp": "Standaard 50 GB. Lopende opnames mogen het quotum overschrijden; nieuwe beginnen pas als er ruimte is.",
+        "quotaRange": "Een geheel getal van 1 tot 100.000.",
+        "folderSet": "Opnamemap ingesteld.",
+        "folderInvalid": "Deze map is niet geschikt als opnamemap. Niet geslaagd: {{checks}}.",
+        "folderSandbox": "In testmodus kan de map van productie niet worden overgenomen: een kopie schrijft daar nooit.",
+        "folderActive": "Zolang er een opname loopt, kan de opnamemap niet worden gewijzigd. Wacht tot die klaar is.",
+        "physical": "Fysieke opslag",
+        "physicalUnset": "Verschijnt zodra er een opnamemap is ingesteld.",
+        "used": "Bezet door opnames",
+        "filesystem": "Bestandssysteem",
+        "filesystemValue": "{{total}}, waarvan {{free}} vrij",
+        "filesystemFree": "{{free}} vrij",
+        "filesystemUnknown": "Niet bereikbaar",
+        "running": "Lopende opnames",
+        "unknown": "Onbekende bestanden",
+        "unknownValue_one": "{{count}} item, {{size}}",
+        "unknownValue_other": "{{count}} items, {{size}}",
+        "unknownNone": "Geen",
+        "unknownHelp": "Items in de opnamemap die de server niet kent. Daarvan wordt niets verwijderd.",
+        "folderState": "Status van de map",
+        "quotas": "Quotum per account",
+        "quotasHelp": "Leeg betekent de standaard ({{gb}} GB). “Opslaan” slaat alleen gewijzigde rijen op; fouten staan bij de rij.",
+        "columns": {
+          "account": "Account",
+          "used": "Gebruikt",
+          "quota": "Quo­tum (GB)",
+          "load": "Bezet­ting",
+          "channel": "Zender",
+          "time": "Tijd",
+          "state": "Status"
+        },
+        "quotaOf": "Quotum voor {{email}} in GB",
+        "quotaRowRange": "Een geheel getal van 1 tot 100.000, of leeg voor de standaard.",
+        "loadOf": "Bezetting van {{email}}",
+        "quotasEmpty": "Er zijn nog geen accounts.",
+        "saved": "Opgeslagen.",
+        "savedPartly": "Niet alles is opgeslagen: de fouten staan bij de rij.",
+        "situation": "Huidige situatie",
+        "situationHelp": "Zonder titels. Alleen de accounts zelf kunnen opnames stoppen en verwijderen.",
+        "active": "Lopend en wachtend",
+        "planned": "Eerstvolgende gepland",
+        "problems": "Problemen",
+        "activeEmpty": "Op dit moment loopt of wacht er geen opname.",
+        "plannedEmpty": "Er is geen opname gepland.",
+        "problemsEmpty": "Geen problemen in de afgelopen 24 uur.",
+        "plannedSummary": "Volgende: {{when}} op {{channel}}",
+        "problemsSummary": "{{channel}}, {{when}}: {{state}}",
+        "notRunHere": "Draait niet op deze server",
+        "activeRunning_one": "{{number}} loopt",
+        "activeRunning_other": "{{number}} lopen",
+        "activeWaiting": "{{number}} wachtend",
+        "savedPartlyFirst": "Niet opgeslagen: {{first}}.",
+        "savedPartlyMore_one": "Niet opgeslagen: {{first}} en nog {{count}} rij.",
+        "savedPartlyMore_other": "Niet opgeslagen: {{first}} en nog {{count}} rijen."
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · over­schreden",
+      "overShare": "{{percent}} · overschreden"
     }
   },
   "language": {
@@ -9014,7 +9379,16 @@
     "wish_season_available": "Een seizoen van je wens is er",
     "wish_approved": "Je wens is goedgekeurd",
     "wish_declined": "Je wens is afgewezen",
-    "wish_failed": "Je wens is mislukt"
+    "wish_failed": "Je wens is mislukt",
+    "recording_failed": "Opname mislukt",
+    "recording_incomplete": "Opname onvolledig",
+    "recordingAlone": "Tv-opname",
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{line}} · {{reason}}",
+    "recordingMissing_one": "{{line}} · {{count, number}} minuut ontbreekt.",
+    "recordingMissing_other": "{{line}} · {{count, number}} minuten ontbreken.",
+    "recordingReasonMissing_one": "{{line}} · {{reason}} {{count, number}} minuut ontbreekt.",
+    "recordingReasonMissing_other": "{{line}} · {{reason}} {{count, number}} minuten ontbreken."
   },
   "settings": {
     "devices": {
@@ -9135,6 +9509,9 @@
         "wish_available": "Wensen: beschikbaar",
         "wish_status": "Wensen: goedgekeurd, afgewezen, mislukt",
         "wish_review": "Wensen: goedkeuring nodig",
+        "recording_failed": "Opnames: mislukt",
+        "recording_incomplete": "Opnames: onvolledig",
+        "other": "Andere gebeurtenis",
         "help": "Waarvoor een bericht wordt verstuurd.",
         "helpAdmin": "Waarvoor een bericht wordt verstuurd. “Fouten” is alleen voor beheerders."
       },
@@ -9816,6 +10193,16 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "Menutoets of OK ingedrukt houden: meer acties",
+      "guideDays": "Dag en groep kiezen",
+      "guideHint": "OK: kijken · OK vasthouden: dag en groep",
+      "guideHintRecord": "OK: kijken of opnemen · OK vasthouden: dag en groep",
+      "menu": "Menu: {{name}}",
+      "recentEmptyBody": "Opnames plan je in de tv-gids of in het menu van een zenderregel.",
+      "recordingsOff": "Voor dit profiel zijn geen tv-opnames ingesteld.",
+      "recordingsFailed": "De opnames konden niet worden geladen."
+    },
     "shell": {
       "media": "Media",
       "switchProfile": "Profiel wisselen",
@@ -10086,9 +10473,12 @@
     "nextChannel": "Volgende zender",
     "guide": "Tv-gids",
     "guideClose": "Tv-gids sluiten",
+    "lastWatched": "Laatst bekeken",
+    "programme": "Programma",
     "guideNow": "Nu",
     "guideEarlier": "Eerder programma",
     "guideLater": "Later programma",
+    "guideDayShown": "Programma van {{day}}",
     "watchChannel": "Deze zender kijken",
     "slotsBusyWatch": "Alle ontvangstplekken zijn bezet. Deze zenders worden al bekeken; je kunt meekijken:",
     "notPlayableHere": "Hier niet af te spelen",
@@ -10113,6 +10503,363 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "Op dit moment is hier geen zender beschikbaar; sommige zenders zijn alleen thuis beschikbaar.",
     "favoriteLabel": "{{name}}: favoriet",
-    "favoriteFailed": "De ster van “{{name}}” kon niet worden gewijzigd. Probeer het opnieuw."
+    "favoriteFailed": "De ster van “{{name}}” kon niet worden gewijzigd. Probeer het opnieuw.",
+    "recordings": {
+      "title": "Opnames",
+      "overview": "Alle opnames van je account",
+      "tabs": {
+        "label": "Onderdelen van de opnames",
+        "library": "Klaar",
+        "running": "Neemt nu op",
+        "upcoming": "Gepland",
+        "rules": "Serieregels"
+      },
+      "empty": {
+        "library": {
+          "title": "Nog geen opnames",
+          "body": "Plan opnames in de tv-gids of met de knop “Opnemen” in de zenderlijst."
+        },
+        "running": {
+          "title": "Er wordt niets opgenomen"
+        },
+        "upcoming": {
+          "title": "Geen geplande opnames"
+        },
+        "rules": {
+          "title": "Geen serieregels",
+          "body": "Een serieregel maak je in de tv-gids met “Serie opnemen”."
+        }
+      },
+      "emptyFilter": "Geen opname past bij deze keuze.",
+      "area": {
+        "all": "Alle opnames",
+        "skip": "Naar de opnames",
+        "showAll": "Alle",
+        "showAllLabel": "Alles tonen: {{section}}",
+        "running": "Neemt nu op",
+        "runningCount_one": "{{count, number}} actief",
+        "runningCount_other": "{{count, number}} actief",
+        "upcoming": "Gepland",
+        "rules": "Serieopnames",
+        "recent": "Onlangs opgenomen",
+        "recentEmpty": "Nog geen voltooide opnames",
+        "failed": "“{{section}}” kon niet worden geladen.",
+        "summaryRunning_one": "{{count, number}} loopt",
+        "summaryRunning_other": "{{count, number}} lopen",
+        "summaryUpcoming_one": "{{count, number}} gepland",
+        "summaryUpcoming_other": "{{count, number}} gepland",
+        "summaryUsed": "{{percent}}% bezet"
+      },
+      "storage": {
+        "title": "Opslag van het account",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "{{used}} van {{quota}} gebruikt",
+        "used": "Gebruikt: {{used}}",
+        "free": "{{free}} vrij",
+        "allProfiles": "Alle profielen",
+        "near": "Opslag bijna vol",
+        "reached": "Quotum bereikt: nieuwe opnames beginnen pas weer als er ruimte vrij is.",
+        "unavailable": {
+          "title": "Opnamemap niet beschikbaar",
+          "body": "Geplande opnames blijven staan en wachten tot de map weer bereikbaar is. Bestaande opnames zijn af te spelen voor zover ze leesbaar zijn."
+        }
+      },
+      "state": {
+        "planned": "Gepland",
+        "waiting": "Wachtend",
+        "recording": "Neemt op",
+        "completed": "Voltooid",
+        "incomplete": "Onvolledig",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd"
+      },
+      "kind": {
+        "single": "Losse opname",
+        "series": "Serieopname",
+        "instant": "Directe opname"
+      },
+      "waitReason": {
+        "no_slot": "Wacht op een vrije plek bij de aanbieder.",
+        "quota": "Wacht tot er ruimte is in het quotum.",
+        "storage_unavailable": "Wacht op de opnamemap.",
+        "disk_full": "Wacht op vrije ruimte op de schijf."
+      },
+      "reason": {
+        "stopped_by_user": "Handmatig gestopt.",
+        "sandbox": "In testmodus niet opgenomen.",
+        "no_right": "Het account mocht de zender niet meer ontvangen.",
+        "channel_gone": "De zender bestaat niet meer.",
+        "source_refused": "De aanbieder heeft de ontvangst geweigerd.",
+        "disk_full": "De schijf was vol.",
+        "write_error": "Het bestand kon niet worden geschreven.",
+        "storage_unavailable": "De opnamemap was niet beschikbaar.",
+        "quota": "Het quotum was bereikt.",
+        "no_slot": "Er was geen plek vrij bij de aanbieder.",
+        "missed": "De server draaide niet op het uitzendtijdstip.",
+        "source_failed": "De zender leverde geen beeld.",
+        "gap": "De ontvangst was onderbroken.",
+        "late_start": "De opname begon te laat; het begin ontbreekt."
+      },
+      "hint": {
+        "fileMissing": "Bestand ontbreekt",
+        "programmeLost": "Programma niet meer in de gegevens",
+        "notRunHere": "Draait niet op deze server"
+      },
+      "createdBy": "Gemaakt door {{name}}",
+      "minutesOf": "{{done, number}} van {{total, number}} min · tot {{end}}",
+      "lateBy_one": "{{count, number}} min te laat begonnen. Het begin ontbreekt.",
+      "lateBy_other": "{{count, number}} min te laat begonnen. Het begin ontbreekt.",
+      "since": "Sinds",
+      "today": "Vandaag",
+      "tomorrow": "Morgen",
+      "episodes_one": "{{count, number}} aflevering",
+      "episodes_other": "{{count, number}} afleveringen",
+      "rule": {
+        "state": {
+          "active": "Actief",
+          "resting": "Rust",
+          "channelMissing": "Zender ontbreekt",
+          "limitReached": "Limiet bereikt",
+          "notRunHere": "Draait niet op deze server"
+        },
+        "next": "Volgende aflevering {{when}}",
+        "noNext": "Geen aflevering gepland",
+        "recorded_one": "{{count, number}} aflevering opgenomen",
+        "recorded_other": "{{count, number}} afleveringen opgenomen",
+        "hint": {
+          "active": "Plant elke nieuwe aflevering zelf.",
+          "resting": "Rust in testmodus en plant niets meer.",
+          "channelMissing": "De zender is weg of uitgeschakeld. De regel plant niets.",
+          "limitReached": "Limiet van geplande opnames bereikt. Verdere afleveringen worden niet gepland.",
+          "notRunHere": "In de andere modus gemaakt. Deze server past hem nooit toe."
+        }
+      },
+      "row": {
+        "record": "{{name}} opnemen",
+        "stop": "Opname stoppen: {{name}}",
+        "open": "Opname openen: {{name}}",
+        "cancel": "Opname annuleren: {{name}}"
+      },
+      "dialog": {
+        "title": "Programma opnemen",
+        "untilEnd": "Van nu tot 5 min na het einde van het programma",
+        "noGuide": "Geen programmagegevens",
+        "what": "Wat opnemen?",
+        "once": "Alleen dit programma",
+        "onceHelp": "Opname begint meteen",
+        "series": "Serie opnemen",
+        "seriesHelp": "Elke aflevering één keer · alleen {{channel}}. Deze aflevering begint vanaf nu; een latere uitzending van dezelfde aflevering wordt opnieuw opgenomen.",
+        "duration": "Duur",
+        "minutes_one": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "quality": "Originele kwaliteit · gedeeld quotum van het account",
+        "quotaReached": "Er kan nu geen opname beginnen. Verwijder een opname om ruimte te maken.",
+        "submit": "Opnemen",
+        "submitting": "Wordt ingepland…",
+        "quotaReachedTitle": "Quotum bereikt",
+        "durationHelp": "De opname begint nu en eindigt na de gekozen duur.",
+        "planTitle": "Opname plannen",
+        "onceHelpPlan": "5 min ervoor en erna",
+        "seriesHelpPlan": "Elke aflevering één keer · alleen {{channel}}",
+        "quotaReachedPlan": "De opname begint pas als er ruimte vrij is.",
+        "plan": "Plannen"
+      },
+      "done": {
+        "started": "“{{title}}” wordt opgenomen.",
+        "hidden": "De opname is ingepland; dit profiel mag die niet zien.",
+        "series": "Serieregel gemaakt; de huidige aflevering wordt opgenomen.",
+        "seriesHalf": "Serieregel gemaakt, maar de huidige aflevering wordt niet opgenomen: {{reason}}",
+        "stopped": "Opname gestopt.",
+        "cancelled": "Opname geannuleerd.",
+        "planned": "“{{title}}” is ingepland.",
+        "rule": "Serieregel gemaakt: “{{title}}” wordt opgenomen.",
+        "cancelledRule": "Uit de planning gehaald. De serieregel plant deze aflevering niet opnieuw.",
+        "removed": "Uit de planning gehaald.",
+        "ruleDeleted": "Serieregel verwijderd.",
+        "deleted": "Opname verwijderd."
+      },
+      "stop": {
+        "title": "Opname stoppen?",
+        "body": "“{{title}}”: wat tot nu toe is opgenomen, blijft als “Geannuleerd” afspeelbaar.",
+        "confirm": "Stoppen",
+        "cancelTitle": "Opname annuleren?",
+        "cancelBody": "“{{title}}” wordt niet opgenomen.",
+        "cancelConfirm": "Opname annuleren",
+        "confirmFor": "Stoppen: {{title}}"
+      },
+      "mark": {
+        "planned": "Gepland",
+        "running": "Neemt op",
+        "series": "Serie"
+      },
+      "guide": {
+        "legend": "Opnametekens",
+        "hint": "Kies een programma om te kijken of op te nemen."
+      },
+      "choice": {
+        "label": "Keuze: {{title}}",
+        "watch": "Kijken",
+        "watchHelp": "{{channel}} live",
+        "record": "Opnemen",
+        "recordHelp": "Alleen dit programma of de serie",
+        "recordNow": "Vanaf nu: alleen dit programma of de serie",
+        "recordNoGuide": "Vanaf nu, zonder programmagegevens: kies een duur",
+        "open": "Opname openen",
+        "stop": "Opname stoppen",
+        "stopHelp": "Wat al is opgenomen, blijft",
+        "cancel": "Opname annuleren",
+        "cancelHelp": "Zonder verdere bevestiging",
+        "cancelRuleHelp": "De serieregel plant deze aflevering niet opnieuw",
+        "rule": "Serieregel openen",
+        "ruleHelp": "Elke aflevering één keer · alleen {{channel}}",
+        "alreadyRecorded": "Dit programma wordt al opgenomen.",
+        "ended": "Dit programma is voorbij.",
+        "alreadyPlanned": "Dit programma is al gepland.",
+        "openHelp": "Details van de opname"
+      },
+      "sandbox": {
+        "recording": "Deze opname komt uit de andere modus. Deze server wijzigt die niet.",
+        "rule": "Deze serieregel komt uit de andere modus. Deze server wijzigt hem niet.",
+        "delete": "In testmodus worden geen opnames verwijderd."
+      },
+      "planned": {
+        "title": "Geplande opname",
+        "titleWaiting": "Wachtende opname",
+        "channel": "Zender",
+        "day": "Dag",
+        "time": "Tijd",
+        "kind": "Soort",
+        "createdBy": "Gemaakt door",
+        "seriesNote": "Annuleer je deze aflevering, dan plant de serieregel die niet opnieuw. De regel zelf blijft.",
+        "notYours": "Alleen de maker en het hoofdprofiel mogen de planning wijzigen.",
+        "remove": "Uit planning halen",
+        "menu": "Opties: {{name}}"
+      },
+      "kindLong": {
+        "single": "Losse opname",
+        "series": "Serieopname",
+        "instant": "Directe opname"
+      },
+      "ruleDelete": {
+        "title": "Serieregel verwijderen?",
+        "body": "De geplande afleveringen van “{{title}}” vervallen. Lopende en bestaande opnames blijven.",
+        "confirm": "Verwijderen",
+        "button": "Serieregel verwijderen",
+        "buttonFor": "Serieregel verwijderen: {{title}}"
+      },
+      "page": {
+        "path": "Pad",
+        "filters": "Filters van de opnames",
+        "filterLabel": "Tonen",
+        "search": "Opnames zoeken",
+        "searchHint": "Minstens twee tekens",
+        "media": {
+          "all": "Alles",
+          "movie": "Films",
+          "show": "Series",
+          "programme": "Programma’s"
+        },
+        "everyEpisode": "Elke aflevering één keer · Alleen deze zender"
+      },
+      "delete": {
+        "button": "Verwijderen",
+        "title": "Opname verwijderen?",
+        "body": "“{{title}}” wordt voor het hele account verwijderd. Er komt {{size}} vrij. De statistieken blijven bewaard.",
+        "episodeNote": "De andere afleveringen van de serie blijven.",
+        "confirm": "Definitief verwijderen"
+      },
+      "detail": {
+        "notFound": "Deze opname bestaat niet of niet meer.",
+        "toRecordings": "Naar de opnames",
+        "allEpisodes": "Alle afleveringen van de serie",
+        "quality": "Originele kwaliteit",
+        "notYours": "Alleen de maker en het hoofdprofiel mogen deze opname wijzigen.",
+        "missingNote_one": "{{count, number}} minuut ontbreekt",
+        "missingNote_other": "{{count, number}} minuten ontbreken",
+        "seamsNote_one": "{{count, number}} onderbreking",
+        "seamsNote_other": "{{count, number}} onderbrekingen",
+        "since": "sinds {{time}}",
+        "info": "Opnamegegevens",
+        "date": "Opnamedatum",
+        "size": "Opslag",
+        "margins": "Ervoor / erna",
+        "marginsValue": "{{before}} / {{after}} min",
+        "marginsInstant": "Vanaf nu / {{after}} min",
+        "recorded": "Opnametijd",
+        "broadcast": "Uitzendtijd",
+        "missing": "Ontbrekende tijd",
+        "missingNone": "geen",
+        "seams": "Onderbrekingen",
+        "media": {
+          "movie": "Film",
+          "show": "Serie",
+          "programme": "Programma"
+        },
+        "metadata": {
+          "label": "Metadata",
+          "matched": "Gekoppeld",
+          "programme": "Programmagegevens",
+          "removed": "Koppeling weggehaald"
+        },
+        "recordedNone": "–"
+      },
+      "series": {
+        "episode": "A{{number}} · {{title}}",
+        "season": "Seizoen {{number}}",
+        "otherEpisodes": "Meer afleveringen",
+        "empty": "Van deze serie is geen aflevering volledig opgenomen.",
+        "notFound": "Deze serie bestaat niet of niet meer.",
+        "rule": "Serieregel · alleen {{channel}}",
+        "ruleBy": "Serieregel van {{name}} · alleen {{channel}}",
+        "moved": "Koppeling opgeslagen. De aflevering hoort nu niet meer bij deze serie.",
+        "episodeNumber": "A{{number}}"
+      },
+      "episodeMenu": {
+        "scope": "Geldt alleen voor deze aflevering",
+        "deleteHelp": "De andere afleveringen blijven"
+      },
+      "match": {
+        "button": "Koppeling corrigeren",
+        "title": "Metadata corrigeren",
+        "recording": "Opname",
+        "assigned": "Gekoppeld",
+        "assignedNone": "Geen koppeling (programmagegevens)",
+        "assignedRemoved": "Koppeling weggehaald (programmagegevens)",
+        "query": "Zoekterm",
+        "search": "Zoeken",
+        "searching": "Zoeken…",
+        "hits": "Resultaten",
+        "none": "Geen resultaat voor “{{query}}”. Zonder koppeling houdt de opname de programmagegevens.",
+        "keep": "Programmagegevens houden",
+        "keepRemoves": "Haalt de bestaande koppeling weg",
+        "keepNone": "Geen koppeling",
+        "required": "Kies een resultaat of “Programmagegevens houden”.",
+        "scopeRecording": "De correctie geldt alleen voor deze opname.",
+        "scopeEpisode": "De correctie geldt alleen voor deze aflevering.",
+        "save": "Opslaan",
+        "saving": "Opslaan…",
+        "done": {
+          "matched": "Koppeling opgeslagen.",
+          "unmatched": "Koppeling weggehaald."
+        },
+        "noMatchNote": "Programmagegevens · geen resultaat bij de metadatadiensten",
+        "removedNote": "Programmagegevens · koppeling handmatig weggehaald"
+      },
+      "play": {
+        "play": "Afspelen",
+        "resume": "Hervatten",
+        "fromStart": "Vanaf het begin kijken",
+        "fromStartFor": "Vanaf het begin kijken: {{title}}",
+        "labelFor": "{{label}}: {{name}}"
+      },
+      "player": {
+        "running": "Lopende opname",
+        "runningNote": "Spoelen kan tot het tot nu toe opgenomen einde. Er wordt geen extra plek bij de aanbieder bezet.",
+        "endsAt": "Opname eindigt om {{time}}",
+        "recordedUntil": "opgenomen tot {{recorded}} · gepland tot {{planned}}",
+        "toEnd": "Naar het opgenomen einde",
+        "liveMark": "Opname"
+      }
+    }
   }
 }

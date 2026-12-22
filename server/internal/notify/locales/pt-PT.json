@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} pede a série. Aguarda aprovação no Seerr.",
   "device_linked_subject": "Novo dispositivo ligado",
   "device_linked_body": "A {{time}}, foi ligado um {{kind}} à sua conta. O dispositivo identifica-se como «{{name}}» ({{system}}); estas informações vêm do próprio dispositivo. Se não reconhece esta ligação, termine a sessão do dispositivo em «Os meus dispositivos» e altere a sua palavra-passe.",
-  "device_kind_tv": "televisor"
+  "device_kind_tv": "televisor",
+  "recording_failed_subject": "A gravação falhou",
+  "recording_failed_body": "Uma gravação falhou. Detalhes em TV › Gravações.",
+  "recording_incomplete_subject": "Gravação incompleta",
+  "recording_incomplete_body": "Há uma gravação incompleta. Detalhes em TV › Gravações.",
+  "recording_storage_subject": "Erro: gravações",
+  "recording_storage_storage_unavailable": "A pasta de gravações não está disponível. As gravações ficam em espera ou falham até a pasta voltar a estar pronta.",
+  "recording_storage_disk_full": "O disco da pasta de gravações está cheio. As gravações ficam em espera ou terminam incompletas.",
+  "recording_storage_write_error": "Falhou a escrita de uma gravação."
 }

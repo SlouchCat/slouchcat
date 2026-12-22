@@ -748,7 +748,8 @@
     },
     "wishes": "心愿",
     "wishesLabel_other": "{{name}}，{{count}} 个未完成的心愿",
-    "liveTv": "电视"
+    "liveTv": "电视",
+    "liveTvRecordings": "录制"
   },
   "system": {
     "server": {
@@ -967,7 +968,39 @@
       "account_expired": "提供商的账号已过期。",
       "not_syncable": "此来源无法同步。",
       "number_taken": "此编号已被其他频道使用。",
-      "keep_warm_exceeds_slots": "无法让这么多频道保持就绪：接收名额不够。"
+      "keep_warm_exceeds_slots": "无法让这么多频道保持就绪：接收名额不够。",
+      "recording_quota_reached": "账户的录制配额已用完。有空余空间后才会继续录制。",
+      "recording_storage_unavailable": "录制文件夹目前不可用，无法录制。",
+      "recording_active": "录制仍在进行中。请先停止，再删除。",
+      "recording_not_playable": "无法播放这条录制。",
+      "programme_changed": "节目单中已没有这个节目。",
+      "recording_not_yours": "只有创建该录制的个人资料和主个人资料可以更改它。",
+      "programme_too_long": "单次录制最长 12 小时。",
+      "recording_folder_invalid": "此文件夹不能用作录制文件夹。",
+      "companion_switching": "Multicast 辅助程序正在切换或刚刚切换过。稍后即可操作。",
+      "updater_unavailable": "更新程序没有响应。",
+      "updater_outdated": "更新程序版本过旧，还不支持这个指令。"
+    },
+    "companion": {
+      "already_on": "Multicast 辅助程序已经开启。",
+      "already_off": "Multicast 辅助程序已经关闭。",
+      "busy": "更新程序仍在忙碌中。大约一分钟后可以在这里再次切换辅助程序。",
+      "no_compose_labels": "Slouchcat 不是用 Docker Compose 启动的，因此更新程序无法切换 Multicast 辅助程序。设置方法请参阅说明文档。",
+      "outside_deploy_dir": "Slouchcat 的某个 Compose 文件或 .env 位于 SLOUCHCAT_DEPLOY_DIR 之外。",
+      "compose_file_not_in_env": ".env 中缺少 COMPOSE_FILE 这一行。没有它，下次执行 docker compose up 时 Multicast 辅助程序又会丢失。",
+      "compose_file_unsupported": ".env 中的 COMPOSE_FILE 行不是用冒号分隔的简单文件名列表，因此更新程序不会修改它。",
+      "compose_file_mismatch": ".env 中的 COMPOSE_FILE 行列出的文件与 Slouchcat 当前运行所用的不一致。请在那里准确填写正在使用的文件，之后即可在这里切换辅助程序。",
+      "env_drift": "按照 .env 和 Compose 文件中的内容，重启后会启动另一个版本的 Slouchcat。请在 .env 的 SLOUCHCAT_VERSION 中填写正在运行的版本，之后即可在这里切换辅助程序。",
+      "container_name_taken": "另一个容器已经叫 slouchcat-multicast。请删除或重命名它，之后即可在这里切换辅助程序。",
+      "deploy_files": "无法提供 compose.multicast.yaml 或 multicast 文件夹。",
+      "companion_refused": "更新程序拒绝了请求，给出的原因 Slouchcat 无法识别。",
+      "probe_failed": "Docker Compose 不接受修改后的 Compose 文件。",
+      "companion_not_running": "Multicast 辅助程序刚启动就又停止了。常见原因是 SLOUCHCAT_MULTICAST_INTERFACES 中的网络接口不正确。",
+      "command_failed": "某条 Docker 命令执行失败。",
+      "unhealthy": "重启后 Slouchcat 未能恢复正常。",
+      "rollback_failed": "回退也失败了。请在宿主机上用 docker compose ps 检查正在运行哪些服务。",
+      "interrupted": "更新程序在执行指令途中被中断。",
+      "other": "更新程序没有说明原因。"
     },
     "field": {
       "required": "必填。",
@@ -1000,7 +1033,9 @@
       "not_own": "只有自定义电台才能更改此项。",
       "not_matched": "此有声书未匹配到任何来源。",
       "not_found": "该来源中没有此条目。",
-      "seerr_url_invalid": "请输入以 http:// 或 https:// 开头的地址，不含用户名、密码、查询参数或锚点。"
+      "seerr_url_invalid": "请输入以 http:// 或 https:// 开头的地址，不含用户名、密码、查询参数或锚点。",
+      "planned_limit_reached": "该账户已有 500 个已预约的录制，无法再添加。",
+      "rule_limit_reached": "该账户已有 100 条剧集录制规则，无法再添加。"
     }
   },
   "setup": {
@@ -1237,7 +1272,8 @@
       "inLibrary": "属于媒体库 {{name}}",
       "folder": "文件夹",
       "goTo": "前往",
-      "notUnderRoot": "此路径不在任何可浏览的文件夹下，因此列表保持不变。点击“OK”仍会采用它；提交表单时由服务器判断是否可用。可浏览的文件夹由 {{name}} 决定。"
+      "notUnderRoot": "此路径不在任何可浏览的文件夹下，因此列表保持不变。点击“OK”仍会采用它；提交表单时由服务器判断是否可用。可浏览的文件夹由 {{name}} 决定。",
+      "notUnderSource": "此路径不在任何已开放的文件夹之下。请选择 {{name}} 某个根目录下的文件夹。"
     },
     "provider": {
       "tmdb": "TMDB",
@@ -1634,7 +1670,9 @@
     "seconds": "{{seconds}} 秒",
     "or": " 或 ",
     "listSeparator": "、",
-    "bookLength": "{{hours}} 小时 {{minutes}} 分钟"
+    "bookLength": "{{hours}} 小时 {{minutes}} 分钟",
+    "sentences": "{{first}}{{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "视频播放器",
@@ -1873,6 +1911,7 @@
       "exitPictureInPicture": "退出画中画",
       "help": "键盘快捷键",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / 已录 {{recorded}} · 计划 {{planned}}",
       "timeRemaining": "−{{remaining}} · {{end}} 结束",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -5036,7 +5075,10 @@
         "title": "要移除账户 {{email}} 吗？",
         "body": "此账户及其个人资料和播放进度将被删除。正在进行的会话和播放会立即结束。该账户设备上的下载会在设备下次连接服务器时消失。永远不再联网的设备会保留它们。",
         "confirm": "移除账户",
-        "done": "已移除账户 {{email}}。"
+        "done": "已移除账户 {{email}}。",
+        "recordings_other": "同时会删除录制文件夹中该账户的 {{count}} 条录制（{{size}}）。正在进行的录制会立即结束。",
+        "recordingsNone": "该账户没有任何录制。",
+        "recordingsUnread": "录制文件夹中该账户的录制也会一并删除。"
       },
       "invitations": {
         "intro": "每个链接只能使用一次，有效期七天。打开链接的人将创建自己的账户。",
@@ -5323,6 +5365,92 @@
         "grid": "星期和小时",
         "gridChart": "按星期和小时统计的观看时长",
         "peak": "高峰：{{day}}，{{hour}}"
+      },
+      "tabs": {
+        "label": "统计的各个部分",
+        "overview": "概览",
+        "recordings": "录制"
+      },
+      "recordings": {
+        "storageLink": "录制存储",
+        "unset": "没有录制文件夹就无法录制。请在“管理 › 电视 › 录制”中设置文件夹。",
+        "none": "没有关于录制的数据。",
+        "usage": "时间段内的使用情况",
+        "tiles": {
+          "total": "录制",
+          "totalNote": "已完成、不完整和失败",
+          "activeAccounts": "活跃账户",
+          "activeAccountsNote": "录制或播放",
+          "recorded": "录制时长",
+          "recordedNote": "实际录下的时长",
+          "played": "播放时长",
+          "playedNote": "所有个人资料的播放",
+          "watchedShare": "观看率",
+          "watchedShareNote": "有数据的 {{withData}} 条录制中已观看 {{watched}} 条",
+          "completedShare": "成功率",
+          "completedShareNote": "{{total}} 条中完成 {{completed}} 条"
+        },
+        "history": "录制趋势",
+        "per": {
+          "day": "{{period}}，按天",
+          "week": "{{period}}，按周",
+          "month": "{{period}}，按月"
+        },
+        "chart": {
+          "day": "每天的录制数，按结果堆叠",
+          "week": "每周的录制数，按结果堆叠",
+          "month": "每月的录制数，按结果堆叠"
+        },
+        "unit": {
+          "day": "日",
+          "week": "周",
+          "month": "月"
+        },
+        "weekLabel": "{{date}} 起的一周",
+        "tooltip": "{{label}}：完成 {{completed}}，不完整 {{incomplete}}，失败 {{failed}}",
+        "tableFold": "以表格查看相同数据",
+        "tableRows_other": "{{count}} 行",
+        "outcomes": "录制结果",
+        "outcome": {
+          "completed": "已完成",
+          "incomplete": "不完整",
+          "failed": "失败",
+          "cancelled": "已中止（不计入比率）"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "当前存量",
+        "stockHelp": "与时间段无关",
+        "stored": "已保存的录制",
+        "storedNote": "有数据的，所有账户",
+        "bytes": "占用空间",
+        "bytesNote": "共 {{total}}，可用 {{free}}",
+        "bytesNoteFree": "可用 {{free}}",
+        "bytesNoteUnknown": "可用空间未知",
+        "rules": "剧集录制规则",
+        "rulesNote": "所有账户",
+        "running": "正在进行的录制",
+        "runningNote": "当前，所有账户",
+        "accounts": "各账户的存储占用",
+        "columns": {
+          "account": "账户",
+          "used": "已用 / 配额",
+          "share": "使用率",
+          "channel": "频道",
+          "recordings": "录制"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "{{email}} 的使用率",
+        "accountsEmpty": "还没有账户。",
+        "channels": "录制最多的频道",
+        "channelsMeta": "最多 10 个，{{period}}",
+        "channelsEmpty": "该时间段内没有带数据的录制结束。",
+        "note": "删除录制后，历史记录仍会保留。录制时长不是观看时长。",
+        "noneEnded": "该时间段内没有录制结束。",
+        "tableHead": {
+          "completed": "已完成",
+          "incomplete": "不完整",
+          "failed": "失败"
+        }
       }
     },
     "announcements": {
@@ -5899,6 +6027,16 @@
           "name": "获取频道台标",
           "description": "为尚无台标的电视频道获取台标，并保存在缓存中。",
           "trigger": "每天，以及每次同步电视来源之后"
+        },
+        "recording_maintain": {
+          "name": "维护录制",
+          "description": "处理录制的删除清单，检查录制文件夹，与数据库核对，并清除过旧的历史记录。绝不会自行删除任何录制。",
+          "trigger": "每天一次，以及启动后不久"
+        },
+        "recording_match": {
+          "name": "匹配录制",
+          "description": "在元数据服务中查找录制的标题、简介、图片和年龄分级，只采用唯一匹配的结果。手动匹配保持不变。不会向媒体库写入任何内容。",
+          "trigger": "预约时、录制结束仍无匹配时，以及之后七天内每天一次"
         }
       },
       "tabs": {
@@ -6857,7 +6995,8 @@
         "settings": "设置",
         "guide": "节目单",
         "overview": "概览",
-        "groups": "分组"
+        "groups": "分组",
+        "recordings": "录制"
       },
       "kinds": {
         "stream": "串流",
@@ -7153,6 +7292,126 @@
         "revoked": "授权 {{target}} 已撤销。",
         "lifted": "已解除拒绝 {{target}}；该目标重新列入建议。"
       },
+      "companion": {
+        "title": "Multicast 辅助程序",
+        "help": "仅用于提供商以 Multicast 方式送入家庭网络的频道，它们的地址以 udp:// 或 rtp:// 开头。其他频道都不需要辅助程序。",
+        "switchHelp": "开启或关闭时，Slouchcat 会短暂重启。正在进行的播放会中断。",
+        "interfaces": "网络接口",
+        "states": {
+          "off": "关闭",
+          "silent": "无响应",
+          "running": "运行中",
+          "byHand": "运行中（手动管理）",
+          "outside": "运行中，非 Slouchcat 设置",
+          "stuck": "已开启，无响应"
+        },
+        "switching": {
+          "on": "正在开启",
+          "off": "正在关闭"
+        },
+        "is": {
+          "unread": "Slouchcat 尚未报告 Multicast 辅助程序是否在运行。页面会继续查询。",
+          "unknown": "Multicast 辅助程序没有响应。",
+          "unclear": "Slouchcat 无法切换 Multicast 辅助程序，因为更新程序没有报告它是否在 Compose 文件中。",
+          "off": "Multicast 辅助程序已关闭。",
+          "silent": "Multicast 辅助程序没有响应。没有更新程序时，需要手动设置。如果已经设置过，docker compose logs multicast 会显示原因。",
+          "running": "Multicast 辅助程序正在运行。",
+          "byHand": "Multicast 辅助程序正在运行。由于缺少更新程序，Slouchcat 无法自行切换它。",
+          "outside": "Multicast 辅助程序正在运行，但不在 Slouchcat 的 Compose 文件中，因此 Slouchcat 无法将其关闭。",
+          "stuck": "Multicast 辅助程序已开启，但没有响应。原因可在它的日志中查看；常见原因是 SLOUCHCAT_MULTICAST_INTERFACES 中的网络接口不正确。"
+        },
+        "outdated": "更新程序版本过旧，还不支持 Multicast 辅助程序。",
+        "cannot": {
+          "on": "更新程序无法开启 Multicast 辅助程序",
+          "off": "更新程序无法关闭 Multicast 辅助程序"
+        },
+        "enable": "开启",
+        "disable": "关闭",
+        "pending": {
+          "action": "更新程序检查中…",
+          "status": "更新程序正在检查… 最长可能需要一分钟。",
+          "body": "更新程序正在检查能否执行。最长可能需要一分钟。"
+        },
+        "confirm": {
+          "onTitle": "要开启 Multicast 辅助程序吗？",
+          "offTitle": "要关闭 Multicast 辅助程序吗？",
+          "body": "为此 Slouchcat 会短暂重启。正在进行的播放会中断。",
+          "someSources": "之后，含 Multicast 频道的来源将收不到任何内容。",
+          "sources_other": "之后有 {{count}} 个来源将收不到任何内容。"
+        },
+        "ask": {
+          "title": "此来源需要 Multicast 辅助程序",
+          "titleGranted": "已授权的频道需要 Multicast 辅助程序",
+          "body": "它的频道通过 Multicast 传输，由辅助程序在宿主机的网络中接收。为此 Slouchcat 会短暂重启。正在进行的播放会中断。",
+          "bodyGranted": "这些频道通过 Multicast 传输，由辅助程序在宿主机的网络中接收。为此 Slouchcat 会短暂重启。正在进行的播放会中断。",
+          "grantLater": "之后可以再进行授权。",
+          "action": "开启辅助程序",
+          "show": "查看辅助程序"
+        },
+        "manual": {
+          "title": "手动步骤",
+          "titleOff": "手动关闭",
+          "intro": "在宿主机上包含 compose.yaml 和 .env 的文件夹中：",
+          "files": "创建附加文件和文件夹",
+          "filesHelp": "1000:1000 代表 PUID 和 PGID。如果 .env 中是其他值，请改用那些值。",
+          "env": ".env 中的 COMPOSE_FILE 行",
+          "envHelp": "这一行必须列出启动 Slouchcat 所用的全部 Compose 文件，包括此前用 -f 指定的文件，例如 compose.intel.yaml。未列出的内容在启动时会丢失。把 compose.multicast.yaml 加进去；如果其中有 compose.updater.yaml，则放在它前面。没有其他文件时，内容如下：",
+          "up": "启动辅助程序",
+          "upHelp": "有了这一行，就不再需要 -f。",
+          "envOff": "从 .env 的 COMPOSE_FILE 行中删除 compose.multicast.yaml。如果用 -f 启动 Slouchcat，则没有这一行，可跳过此步骤。",
+          "upOff": "不带辅助程序启动 Slouchcat",
+          "upOffHelp": "如果用 -f 启动，请使用平时的命令并保留其他所有文件，只去掉 -f compose.multicast.yaml。",
+          "remove": "移除辅助程序",
+          "logs": "辅助程序日志",
+          "docs": "说明：通过 Multicast 看电视"
+        },
+        "progress": {
+          "on": "正在开启 Multicast 辅助程序",
+          "off": "正在关闭 Multicast 辅助程序",
+          "above": "进度显示在页面顶部。",
+          "stepsLabel": "切换步骤",
+          "steps": {
+            "prepare": "准备",
+            "companion": "启动辅助程序",
+            "restart": "重启",
+            "health": "健康检查",
+            "remove": "移除辅助程序"
+          },
+          "phase": {
+            "checking": "更新程序正在检查能否执行。",
+            "preparing": "更新程序正在把改动写入 .env。",
+            "starting": "更新程序正在启动辅助程序并检查是否运行。",
+            "restarting": "Slouchcat 正在重启；正在进行的播放会中断。",
+            "waiting": "更新程序正在等待 Slouchcat 恢复正常。",
+            "removing": "更新程序正在移除辅助程序。"
+          },
+          "silent": {
+            "title": "Slouchcat 已超过 {{minutes}} 分钟没有响应",
+            "body": "正常不会花这么长时间。请在宿主机上用 docker compose ps 和 docker compose logs 检查 Slouchcat 和更新程序是否在运行。"
+          }
+        },
+        "done": {
+          "on": "Multicast 辅助程序已开启。",
+          "off": "Multicast 辅助程序已关闭。",
+          "note": "更新程序的提示"
+        },
+        "failed": {
+          "on": "开启 Multicast 辅助程序失败",
+          "off": "关闭 Multicast 辅助程序失败",
+          "more": "详情见“设置”中的“Multicast 辅助程序”卡片。",
+          "rolledBack": "Slouchcat 已恢复原样运行。"
+        },
+        "refused": {
+          "on": "更新程序没有开启 Multicast 辅助程序",
+          "off": "更新程序没有关闭 Multicast 辅助程序"
+        },
+        "unanswered": {
+          "title": "指令没有回应",
+          "asking": "指令仍可能在执行。页面会继续查询，直到 Slouchcat 响应。",
+          "none": "Slouchcat 没有报告新的指令。",
+          "retry": "请再试一次。"
+        }
+      },
       "networkTitle": "{{name}}：{{problem}}",
       "networkProblems": {
         "grant_missing": "缺少网络授权：相关频道将保持关闭，直到你授权，或在“设置”中解除拒绝。",
@@ -7283,7 +7542,8 @@
         "reasons": {
           "keep_warm": "已开启保持就绪",
           "linger": "最后一位观众离开后继续接收",
-          "neighbour": "正在观看频道的相邻频道"
+          "neighbour": "正在观看频道的相邻频道",
+          "recording": "录制"
         },
         "end": "结束",
         "endLabel": "结束 {{profile}} 在 {{channel}} 上的电视观看",
@@ -8070,7 +8330,106 @@
         "position": "此位置不存在。请选择 1 到 {{max, number}} 之间的位置。",
         "q": "此搜索无效：最多 200 个字符、10 个词。",
         "selection": "此选择无效。请重新选择后重试。"
+      },
+      "recordings": {
+        "stats": "统计",
+        "storage": "录制存储",
+        "folder": "录制文件夹",
+        "folderUnset": "未设置",
+        "choose": "选择文件夹",
+        "chooseOther": "选择其他文件夹",
+        "folderHelp": "每个账户会在其中有自己的子文件夹。路径仅供查看；需从已开放的根目录中选择。",
+        "states": {
+          "ok": "正常",
+          "unset": "未设置",
+          "unavailable": "不可用",
+          "readonly": "只读",
+          "foreign": "其他安装实例"
+        },
+        "unsetNotice": "没有录制文件夹时，录制功能关闭：设置文件夹之前，网页版和应用中不会显示任何与录制相关的内容。",
+        "unavailableNotice": "无法访问录制文件夹。已预约的录制会等待；正在进行的录制会以“录制文件夹”为原因结束。已有录制只要能读取仍可播放。",
+        "recheck": "重新检查",
+        "readonlyTitle": "正式环境的文件夹（测试模式）",
+        "readonlyNotice": "同一安装、不同运行模式：这里只读取，不写入也不删除。已有录制可以播放；不会开始新的录制。",
+        "foreignTitle": "其他安装实例的文件夹",
+        "foreignNotice": "此文件夹中的标记不属于本服务器。不会开始新的录制；已有录制只要文件能读取仍可播放。请选择一个专用的空文件夹。",
+        "checksLabel": "检查项",
+        "checks": {
+          "below_root": "位于已开放的根目录之下（已解析符号链接）",
+          "not_reserved": "不是配置、缓存或暂停文件夹，也不是它们的上级",
+          "not_library": "不在媒体库内，不与媒体库相同，也不是其上级",
+          "directory": "存在且是真实的文件夹",
+          "empty_or_marked": "为空或带有匹配的标记；其上级没有其他录制存储",
+          "writable": "权限和挂载均允许写入"
+        },
+        "checkResult": {
+          "passed": "{{check}}：通过",
+          "failed": "{{check}}：未通过",
+          "skipped": "{{check}}：未检查"
+        },
+        "warningTitle": "警告",
+        "warnings": {
+          "shared_writable": "所属组或其他用户可写入此文件夹。这在 NAS 共享上很常见；其他程序可能改动其中的文件。",
+          "same_filesystem": "此文件夹与配置或缓存文件夹位于同一文件系统。录制占满空间可能影响服务器；2 GB 预留空间只能提供有限保护。"
+        },
+        "quotaDefault": "每个账户的默认配额（GB）",
+        "quotaDefaultHelp": "出厂值为 50 GB。正在进行的录制可以超出配额；有空余空间后才会开始新的录制。",
+        "quotaRange": "1 到 100,000 之间的整数。",
+        "folderSet": "已设置录制文件夹。",
+        "folderInvalid": "此文件夹不适合用作录制文件夹。未通过：{{checks}}。",
+        "folderSandbox": "测试模式下不能使用正式环境的文件夹：副本绝不向其中写入。",
+        "folderActive": "录制进行中时无法更换录制文件夹。请等录制结束。",
+        "physical": "物理存储",
+        "physicalUnset": "设置录制文件夹后显示。",
+        "used": "录制占用",
+        "filesystem": "文件系统",
+        "filesystemValue": "共 {{total}}，可用 {{free}}",
+        "filesystemFree": "可用 {{free}}",
+        "filesystemUnknown": "无法访问",
+        "running": "正在进行的录制",
+        "unknown": "未知文件",
+        "unknownValue_other": "{{count}} 项，{{size}}",
+        "unknownNone": "无",
+        "unknownHelp": "录制文件夹中服务器无法识别的内容。这些内容不会被删除。",
+        "folderState": "文件夹状态",
+        "quotas": "各账户配额",
+        "quotasHelp": "留空表示使用默认值（{{gb}} GB）。“保存”只保存改动过的行；错误显示在相应行。",
+        "columns": {
+          "account": "账户",
+          "used": "已用",
+          "quota": "配额（GB）",
+          "load": "使用率",
+          "channel": "频道",
+          "time": "时间",
+          "state": "状态"
+        },
+        "quotaOf": "{{email}} 的配额（GB）",
+        "quotaRowRange": "1 到 100,000 之间的整数，留空则使用默认值。",
+        "loadOf": "{{email}} 的使用率",
+        "quotasEmpty": "还没有账户。",
+        "saved": "已保存。",
+        "savedPartly": "未能全部保存：错误显示在相应行。",
+        "situation": "当前情况",
+        "situationHelp": "不显示标题。只有所属账户可以结束和删除录制。",
+        "active": "进行中和等待中",
+        "planned": "接下来的预约",
+        "problems": "问题",
+        "activeEmpty": "当前没有进行中或等待中的录制。",
+        "plannedEmpty": "没有已预约的录制。",
+        "problemsEmpty": "过去 24 小时内没有问题。",
+        "plannedSummary": "下一个：{{when}}，{{channel}}",
+        "problemsSummary": "{{channel}}，{{when}}：{{state}}",
+        "notRunHere": "不在此服务器上运行",
+        "activeRunning_other": "{{number}} 个进行中",
+        "activeWaiting": "{{number}} 个等待中",
+        "savedPartlyFirst": "未保存：{{first}}。",
+        "savedPartlyMore_other": "未保存：{{first}} 及另外 {{count}} 行。"
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · 已超出",
+      "overShare": "{{percent}} · 已超出"
     }
   },
   "language": {
@@ -8599,7 +8958,14 @@
     "wish_season_available": "你心愿中的一季已可观看",
     "wish_approved": "你的心愿已获批准",
     "wish_declined": "你的心愿已被拒绝",
-    "wish_failed": "你的心愿失败了"
+    "wish_failed": "你的心愿失败了",
+    "recording_failed": "录制失败",
+    "recording_incomplete": "录制不完整",
+    "recordingAlone": "电视录制",
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{line}} · {{reason}}",
+    "recordingMissing_other": "{{line}} · 缺少 {{count, number}} 分钟。",
+    "recordingReasonMissing_other": "{{line}} · {{reason}}缺少 {{count, number}} 分钟。"
   },
   "settings": {
     "devices": {
@@ -8718,6 +9084,9 @@
         "wish_available": "心愿：可观看",
         "wish_status": "心愿：已批准、已拒绝、失败",
         "wish_review": "心愿：待批准",
+        "recording_failed": "录制：失败",
+        "recording_incomplete": "录制：不完整",
+        "other": "其他事件",
         "help": "在哪些情况下发送消息。",
         "helpAdmin": "在哪些情况下发送消息。“错误”仅适用于管理员。"
       },
@@ -9367,6 +9736,16 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "菜单键或长按 OK：更多操作",
+      "guideDays": "选择日期和分组",
+      "guideHint": "OK：观看 · 长按 OK：日期和分组",
+      "guideHintRecord": "OK：观看或录制 · 长按 OK：日期和分组",
+      "menu": "菜单：{{name}}",
+      "recentEmptyBody": "可在节目指南中或频道行的菜单里预约录制。",
+      "recordingsOff": "此个人资料未设置电视录制。",
+      "recordingsFailed": "无法加载录制。"
+    },
     "shell": {
       "media": "媒体",
       "switchProfile": "切换个人资料",
@@ -9636,9 +10015,12 @@
     "nextChannel": "下一个频道",
     "guide": "节目指南",
     "guideClose": "关闭节目指南",
+    "lastWatched": "上次观看",
+    "programme": "节目",
     "guideNow": "现在",
     "guideEarlier": "上一个节目",
     "guideLater": "下一个节目",
+    "guideDayShown": "{{day}} 的节目",
     "watchChannel": "观看此频道",
     "slotsBusyWatch": "所有接收名额都已占用。以下频道已在播放，可以一起观看：",
     "notPlayableHere": "无法在此播放",
@@ -9663,6 +10045,354 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "目前此处没有可用的频道；部分频道仅在家庭网络中可用。",
     "favoriteLabel": "{{name}}：收藏",
-    "favoriteFailed": "无法更改“{{name}}”的星标。请重试。"
+    "favoriteFailed": "无法更改“{{name}}”的星标。请重试。",
+    "recordings": {
+      "title": "录制",
+      "overview": "账户的所有录制",
+      "tabs": {
+        "label": "录制的各个部分",
+        "library": "已完成",
+        "running": "正在录制",
+        "upcoming": "已预约",
+        "rules": "剧集规则"
+      },
+      "empty": {
+        "library": {
+          "title": "还没有录制",
+          "body": "可在节目指南中预约录制，或使用频道列表中的“录制”按钮。"
+        },
+        "running": {
+          "title": "当前没有正在进行的录制"
+        },
+        "upcoming": {
+          "title": "没有已预约的录制"
+        },
+        "rules": {
+          "title": "没有剧集录制规则",
+          "body": "在节目指南中选择“录制剧集”即可创建剧集录制规则。"
+        }
+      },
+      "emptyFilter": "没有符合所选条件的录制。",
+      "area": {
+        "all": "全部录制",
+        "skip": "跳到录制内容",
+        "showAll": "全部",
+        "showAllLabel": "查看全部：{{section}}",
+        "running": "正在录制",
+        "runningCount_other": "{{count, number}} 个进行中",
+        "upcoming": "已预约",
+        "rules": "剧集录制",
+        "recent": "最近录制",
+        "recentEmpty": "还没有已完成的录制",
+        "failed": "无法加载“{{section}}”。",
+        "summaryRunning_other": "{{count, number}} 个进行中",
+        "summaryUpcoming_other": "{{count, number}} 个已预约",
+        "summaryUsed": "已用 {{percent}}%"
+      },
+      "storage": {
+        "title": "账户存储空间",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "已用 {{used}}，共 {{quota}}",
+        "used": "已用：{{used}}",
+        "free": "可用 {{free}}",
+        "allProfiles": "所有个人资料",
+        "near": "存储空间快满了",
+        "reached": "配额已用完：有空余空间后才会开始新的录制。",
+        "unavailable": {
+          "title": "录制文件夹不可用",
+          "body": "已预约的录制会保留，并等待文件夹恢复访问。已有录制只要能读取即可播放。"
+        }
+      },
+      "state": {
+        "planned": "已预约",
+        "waiting": "等待中",
+        "recording": "录制中",
+        "completed": "已完成",
+        "incomplete": "不完整",
+        "failed": "失败",
+        "cancelled": "已中止"
+      },
+      "kind": {
+        "single": "单次录制",
+        "series": "剧集录制",
+        "instant": "即时录制"
+      },
+      "waitReason": {
+        "no_slot": "正在等待提供商的空闲名额。",
+        "quota": "正在等待配额有空余。",
+        "storage_unavailable": "正在等待录制文件夹。",
+        "disk_full": "正在等待磁盘腾出空间。"
+      },
+      "reason": {
+        "stopped_by_user": "已手动停止。",
+        "sandbox": "测试模式下未录制。",
+        "no_right": "该账户已无权接收此频道。",
+        "channel_gone": "此频道已不存在。",
+        "source_refused": "提供商拒绝了接收。",
+        "disk_full": "磁盘已满。",
+        "write_error": "无法写入文件。",
+        "storage_unavailable": "录制文件夹不可用。",
+        "quota": "配额已用完。",
+        "no_slot": "提供商没有空闲名额。",
+        "missed": "节目播出时服务器未运行。",
+        "source_failed": "频道没有画面。",
+        "gap": "接收曾中断。",
+        "late_start": "录制开始晚了，缺少开头部分。"
+      },
+      "hint": {
+        "fileMissing": "文件缺失",
+        "programmeLost": "节目单中已没有此节目",
+        "notRunHere": "不在此服务器上运行"
+      },
+      "createdBy": "由 {{name}} 创建",
+      "minutesOf": "{{done, number}} / {{total, number}} 分钟 · 至 {{end}}",
+      "lateBy_other": "晚了 {{count, number}} 分钟开始，缺少开头部分。",
+      "since": "开始于",
+      "today": "今天",
+      "tomorrow": "明天",
+      "episodes_other": "{{count, number}} 集",
+      "rule": {
+        "state": {
+          "active": "启用中",
+          "resting": "已暂停",
+          "channelMissing": "频道缺失",
+          "limitReached": "已达上限",
+          "notRunHere": "不在此服务器上运行"
+        },
+        "next": "下一集 {{when}}",
+        "noNext": "没有已预约的单集",
+        "recorded_other": "已录 {{count, number}} 集",
+        "hint": {
+          "active": "自动预约每一个新单集。",
+          "resting": "在测试模式下暂停，不再预约任何内容。",
+          "channelMissing": "频道已不存在或已停用。此规则不会预约任何内容。",
+          "limitReached": "已预约录制数已达上限，不再预约更多单集。",
+          "notRunHere": "在另一种运行模式下创建。本服务器永远不会执行它。"
+        }
+      },
+      "row": {
+        "record": "录制 {{name}}",
+        "stop": "停止录制：{{name}}",
+        "open": "打开录制：{{name}}",
+        "cancel": "取消录制：{{name}}"
+      },
+      "dialog": {
+        "title": "录制节目",
+        "untilEnd": "从现在起到节目结束后 5 分钟",
+        "noGuide": "没有节目单",
+        "what": "录制什么？",
+        "once": "仅此节目",
+        "onceHelp": "立即开始录制",
+        "series": "录制剧集",
+        "seriesHelp": "每集录一次 · 仅限 {{channel}}。本集从现在开始录；同一集之后重播时会再录一次。",
+        "duration": "时长",
+        "minutes_other": "{{count, number}} 分钟",
+        "quality": "原始画质 · 账户共用配额",
+        "quotaReached": "目前无法开始录制。请删除某条录制以腾出空间。",
+        "submit": "录制",
+        "submitting": "正在预约…",
+        "quotaReachedTitle": "配额已用完",
+        "durationHelp": "录制立即开始，并在所选时长后结束。",
+        "planTitle": "预约录制",
+        "onceHelpPlan": "前后各多录 5 分钟",
+        "seriesHelpPlan": "每集录一次 · 仅限 {{channel}}",
+        "quotaReachedPlan": "有空余空间后录制才会开始。",
+        "plan": "预约"
+      },
+      "done": {
+        "started": "正在录制“{{title}}”。",
+        "hidden": "已下达录制；此个人资料无权查看它。",
+        "series": "已创建剧集录制规则；正在录制当前这一集。",
+        "seriesHalf": "已创建剧集录制规则，但当前这一集不会录制：{{reason}}",
+        "stopped": "录制已停止。",
+        "cancelled": "录制已取消。",
+        "planned": "已预约“{{title}}”。",
+        "rule": "已创建剧集录制规则：将录制“{{title}}”。",
+        "cancelledRule": "已取消预约。剧集录制规则不会再次预约这一集。",
+        "removed": "已取消预约。",
+        "ruleDeleted": "剧集录制规则已删除。",
+        "deleted": "录制已删除。"
+      },
+      "stop": {
+        "title": "要停止录制吗？",
+        "body": "“{{title}}”：目前已录下的部分会以“已中止”状态保留，仍可播放。",
+        "confirm": "停止",
+        "cancelTitle": "要取消录制吗？",
+        "cancelBody": "将不会录制“{{title}}”。",
+        "cancelConfirm": "取消录制",
+        "confirmFor": "停止：{{title}}"
+      },
+      "mark": {
+        "planned": "已预约",
+        "running": "录制中",
+        "series": "剧集"
+      },
+      "guide": {
+        "legend": "录制标记",
+        "hint": "选择节目即可观看或录制。"
+      },
+      "choice": {
+        "label": "选项：{{title}}",
+        "watch": "观看",
+        "watchHelp": "{{channel}} 直播",
+        "record": "录制",
+        "recordHelp": "仅此节目或整部剧集",
+        "recordNow": "从现在起：仅此节目或整部剧集",
+        "recordNoGuide": "从现在起，无节目单：选择时长",
+        "open": "打开录制",
+        "stop": "停止录制",
+        "stopHelp": "已录部分会保留",
+        "cancel": "取消录制",
+        "cancelHelp": "不再另行确认",
+        "cancelRuleHelp": "剧集录制规则不会再次预约这一集",
+        "rule": "打开剧集规则",
+        "ruleHelp": "每集录一次 · 仅限 {{channel}}",
+        "alreadyRecorded": "此节目已在录制中。",
+        "ended": "此节目已结束。",
+        "alreadyPlanned": "此节目已预约。",
+        "openHelp": "录制详情"
+      },
+      "sandbox": {
+        "recording": "这条录制来自另一种运行模式。本服务器不会改动它。",
+        "rule": "这条剧集录制规则来自另一种运行模式。本服务器不会改动它。",
+        "delete": "测试模式下不删除录制。"
+      },
+      "planned": {
+        "title": "已预约的录制",
+        "titleWaiting": "等待中的录制",
+        "channel": "频道",
+        "day": "日期",
+        "time": "时间",
+        "kind": "类型",
+        "createdBy": "创建者",
+        "seriesNote": "如果取消这一集，剧集录制规则不会再次预约它。规则本身保留。",
+        "notYours": "只有创建者和主个人资料可以更改预约。",
+        "remove": "取消预约",
+        "menu": "选项：{{name}}"
+      },
+      "kindLong": {
+        "single": "单次录制",
+        "series": "剧集录制",
+        "instant": "即时录制"
+      },
+      "ruleDelete": {
+        "title": "要删除剧集录制规则吗？",
+        "body": "“{{title}}”的已预约单集会取消。正在进行和已有的录制保留。",
+        "confirm": "删除",
+        "button": "删除剧集规则",
+        "buttonFor": "删除剧集录制规则：{{title}}"
+      },
+      "page": {
+        "path": "路径",
+        "filters": "录制筛选",
+        "filterLabel": "显示",
+        "search": "搜索录制",
+        "searchHint": "至少两个字符",
+        "media": {
+          "all": "全部",
+          "movie": "电影",
+          "show": "剧集",
+          "programme": "节目"
+        },
+        "everyEpisode": "每集录一次 · 仅限此频道"
+      },
+      "delete": {
+        "button": "删除",
+        "title": "要删除录制吗？",
+        "body": "将为整个账户删除“{{title}}”，可腾出 {{size}}。统计数据保留。",
+        "episodeNote": "该剧集的其他单集保留。",
+        "confirm": "永久删除"
+      },
+      "detail": {
+        "notFound": "这条录制不存在或已被删除。",
+        "toRecordings": "返回录制",
+        "allEpisodes": "该剧集的所有单集",
+        "quality": "原始画质",
+        "notYours": "只有创建者和主个人资料可以更改这条录制。",
+        "missingNote_other": "缺少 {{count, number}} 分钟",
+        "seamsNote_other": "{{count, number}} 次中断",
+        "since": "自 {{time}} 起",
+        "info": "录制信息",
+        "date": "录制日期",
+        "size": "占用空间",
+        "margins": "提前 / 延后",
+        "marginsValue": "{{before}} / {{after}} 分钟",
+        "marginsInstant": "从现在起 / {{after}} 分钟",
+        "recorded": "录制时长",
+        "broadcast": "播出时间",
+        "missing": "缺失时长",
+        "missingNone": "无",
+        "seams": "中断",
+        "media": {
+          "movie": "电影",
+          "show": "剧集",
+          "programme": "节目"
+        },
+        "metadata": {
+          "label": "元数据",
+          "matched": "已匹配",
+          "programme": "节目单",
+          "removed": "匹配已移除"
+        },
+        "recordedNone": "–"
+      },
+      "series": {
+        "episode": "第 {{number}} 集 · {{title}}",
+        "season": "第 {{number}} 季",
+        "otherEpisodes": "更多单集",
+        "empty": "该剧集还没有完整录下的单集。",
+        "notFound": "此剧集不存在或已被删除。",
+        "rule": "剧集规则 · 仅限 {{channel}}",
+        "ruleBy": "{{name}} 的剧集规则 · 仅限 {{channel}}",
+        "moved": "匹配已保存。这一集现在不再属于此剧集。",
+        "episodeNumber": "第 {{number}} 集"
+      },
+      "episodeMenu": {
+        "scope": "仅适用于这一集",
+        "deleteHelp": "其他单集保留"
+      },
+      "match": {
+        "button": "更正匹配",
+        "title": "更正元数据",
+        "recording": "录制",
+        "assigned": "已匹配",
+        "assignedNone": "未匹配（节目单信息）",
+        "assignedRemoved": "匹配已移除（节目单信息）",
+        "query": "搜索词",
+        "search": "搜索",
+        "searching": "正在搜索…",
+        "hits": "搜索结果",
+        "none": "没有找到“{{query}}”。不进行匹配时，录制保留节目单中的信息。",
+        "keep": "保留节目单信息",
+        "keepRemoves": "移除现有匹配",
+        "keepNone": "不匹配",
+        "required": "请选择一个搜索结果或“保留节目单信息”。",
+        "scopeRecording": "此更正仅适用于这条录制。",
+        "scopeEpisode": "此更正仅适用于这一集。",
+        "save": "保存",
+        "saving": "正在保存…",
+        "done": {
+          "matched": "匹配已保存。",
+          "unmatched": "匹配已移除。"
+        },
+        "noMatchNote": "节目单信息 · 元数据服务中无结果",
+        "removedNote": "节目单信息 · 匹配已手动移除"
+      },
+      "play": {
+        "play": "播放",
+        "resume": "继续播放",
+        "fromStart": "从头观看",
+        "fromStartFor": "从头观看：{{title}}",
+        "labelFor": "{{label}}：{{name}}"
+      },
+      "player": {
+        "running": "录制进行中",
+        "runningNote": "最多可快进到目前已录下的位置。不会额外占用提供商的名额。",
+        "endsAt": "录制将于 {{time}} 结束",
+        "recordedUntil": "已录至 {{recorded}} · 计划至 {{planned}}",
+        "toEnd": "跳到已录末尾",
+        "liveMark": "录制"
+      }
+    }
   }
 }

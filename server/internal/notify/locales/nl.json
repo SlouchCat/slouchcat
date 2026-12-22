@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} wenst de serie. Ze wacht in Seerr op goedkeuring.",
   "device_linked_subject": "Nieuw apparaat verbonden",
   "device_linked_body": "Op {{time}} is een {{kind}} met je account verbonden. Het apparaat noemt zich “{{name}}” ({{system}}); deze gegevens komen van het apparaat zelf. Was jij dit niet, log het apparaat dan uit onder “Mijn apparaten” en wijzig je wachtwoord.",
-  "device_kind_tv": "tv"
+  "device_kind_tv": "tv",
+  "recording_failed_subject": "Opname mislukt",
+  "recording_failed_body": "Een opname is mislukt. Details onder Tv › Opnames.",
+  "recording_incomplete_subject": "Opname onvolledig",
+  "recording_incomplete_body": "Een opname is onvolledig. Details onder Tv › Opnames.",
+  "recording_storage_subject": "Fout: opnames",
+  "recording_storage_storage_unavailable": "De opnamemap is niet beschikbaar. Opnames wachten of mislukken tot de map weer klaar is.",
+  "recording_storage_disk_full": "De schijf van de opnamemap is vol. Opnames wachten of eindigen onvolledig.",
+  "recording_storage_write_error": "Het schrijven van een opname is mislukt."
 }

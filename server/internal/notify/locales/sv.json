@@ -63,5 +63,13 @@
   "wish_review_show_body": "{{account}} · {{profile}} önskar sig serien. I Seerr väntar den på godkännande.",
   "device_linked_subject": "Ny enhet ansluten",
   "device_linked_body": "Den {{time}} anslöts en {{kind}} till ditt konto. Enheten kallar sig ”{{name}}” ({{system}}); uppgifterna kommer från enheten själv. Om det inte var du, logga ut enheten under ”Mina enheter” och byt lösenord.",
-  "device_kind_tv": "TV"
+  "device_kind_tv": "TV",
+  "recording_failed_subject": "Inspelningen misslyckades",
+  "recording_failed_body": "En inspelning misslyckades. Mer information finns under Tv › Inspelningar.",
+  "recording_incomplete_subject": "Ofullständig inspelning",
+  "recording_incomplete_body": "En inspelning är ofullständig. Mer information finns under Tv › Inspelningar.",
+  "recording_storage_subject": "Fel: inspelningar",
+  "recording_storage_storage_unavailable": "Inspelningsmappen är inte tillgänglig. Inspelningar väntar eller misslyckas tills den är redo igen.",
+  "recording_storage_disk_full": "Disken med inspelningsmappen är full. Inspelningar väntar eller slutar ofullständiga.",
+  "recording_storage_write_error": "Det gick inte att skriva en inspelning."
 }

@@ -781,7 +781,8 @@
     "wishes": "İstekler",
     "wishesLabel_one": "{{name}}, {{count}} açık istek",
     "wishesLabel_other": "{{name}}, {{count}} açık istek",
-    "liveTv": "TV"
+    "liveTv": "TV",
+    "liveTvRecordings": "Kayıtlar"
   },
   "system": {
     "server": {
@@ -1000,7 +1001,39 @@
       "account_expired": "Sağlayıcıdaki girişin süresi dolmuş.",
       "not_syncable": "Bu kaynak eşitlenemiyor.",
       "number_taken": "Bu numara başka bir kanalda zaten var.",
-      "keep_warm_exceeds_slots": "Bu kadar kanal hazır tutulamaz: alım yuvaları yetmiyor."
+      "keep_warm_exceeds_slots": "Bu kadar kanal hazır tutulamaz: alım yuvaları yetmiyor.",
+      "recording_quota_reached": "Hesabın kayıt kotası doldu. Yer açılınca kayıt yeniden başlar.",
+      "recording_storage_unavailable": "Kayıt klasörü şu anda kullanılamıyor. Hiçbir şey kaydedilemez.",
+      "recording_active": "Kayıt hâlâ sürüyor. Silmeden önce durdurun.",
+      "recording_not_playable": "Bu kayıt oynatılamıyor.",
+      "programme_changed": "Bu program artık program verilerinde yok.",
+      "recording_not_yours": "Kaydı yalnızca oluşturan profil ve ana profil değiştirebilir.",
+      "programme_too_long": "Bir kayıt en fazla 12 saat sürer.",
+      "recording_folder_invalid": "Bu klasör kayıt klasörü olarak kullanılamaz.",
+      "companion_switching": "Multicast yardımcısı açılıp kapatılıyor ya da az önce değiştirildi. Birazdan yeniden çalışır.",
+      "updater_unavailable": "Güncelleyici yanıt vermiyor.",
+      "updater_outdated": "Güncelleyici eski ve bu komutu henüz tanımıyor."
+    },
+    "companion": {
+      "already_on": "Multicast yardımcısı zaten açık.",
+      "already_off": "Multicast yardımcısı zaten kapalı.",
+      "busy": "Güncelleyici hâlâ meşgul. Yaklaşık bir dakika sonra yardımcıyı buradan yeniden açıp kapatabilirsiniz.",
+      "no_compose_labels": "Slouchcat, Docker Compose ile başlatılmadığı için güncelleyici multicast yardımcısını açıp kapatamıyor. Kurulumu kılavuzda anlatılıyor.",
+      "outside_deploy_dir": "Slouchcat’in bir Compose dosyası ya da .env dosyası SLOUCHCAT_DEPLOY_DIR dışında duruyor.",
+      "compose_file_not_in_env": ".env dosyasında COMPOSE_FILE satırı eksik. Bu satır olmadan multicast yardımcısı bir sonraki docker compose up komutunda yeniden kaybolur.",
+      "compose_file_unsupported": ".env dosyasındaki COMPOSE_FILE satırı, aralarında iki nokta bulunan düz bir dosya adı listesi değil; bu yüzden güncelleyici satırı değiştirmiyor.",
+      "compose_file_mismatch": ".env dosyasındaki COMPOSE_FILE satırı, Slouchcat’in şu anda çalıştığı dosyalardan farklı dosyalar belirtiyor. Oraya tam olarak çalışan dosyaları yazın. Ardından yardımcıyı buradan açıp kapatabilirsiniz.",
+      "env_drift": ".env ve Compose dosyalarındaki bilgilerle yeniden başlatma, Slouchcat’in başka bir sürümünü başlatırdı. .env dosyasında SLOUCHCAT_VERSION için çalışan sürümü yazın. Ardından yardımcıyı buradan açıp kapatabilirsiniz.",
+      "container_name_taken": "Başka bir kapsayıcının adı zaten slouchcat-multicast. Onu kaldırın ya da yeniden adlandırın. Ardından yardımcıyı buradan açıp kapatabilirsiniz.",
+      "deploy_files": "compose.multicast.yaml ya da multicast klasörü sağlanamadı.",
+      "companion_refused": "Güncelleyici isteği reddetti ve Slouchcat’in okuyamadığı bir neden bildirdi.",
+      "probe_failed": "Docker Compose, değiştirilen Compose dosyalarını kabul etmiyor.",
+      "companion_not_running": "Multicast yardımcısı hemen yeniden durdu. Çoğu zaman SLOUCHCAT_MULTICAST_INTERFACES içindeki ağ arabirimi yanlıştır.",
+      "command_failed": "Bir Docker komutu başarısız oldu.",
+      "unhealthy": "Slouchcat yeniden başlatmanın ardından sağlıklı duruma gelmedi.",
+      "rollback_failed": "Geri dönüş de başarısız oldu. Ana makinede docker compose ps ile neyin çalıştığını denetleyin.",
+      "interrupted": "Güncelleyici komutun ortasında kesintiye uğradı.",
+      "other": "Güncelleyici bir neden bildirmedi."
     },
     "field": {
       "required": "Zorunlu alan.",
@@ -1033,7 +1066,9 @@
       "not_own": "Bu yalnızca kendi istasyonlarınızda değiştirilebilir.",
       "not_matched": "Bu sesli kitap bir kaynakla eşleştirilmemiş.",
       "not_found": "Kaynakta böyle bir kayıt yok.",
-      "seerr_url_invalid": "http:// veya https:// ile başlayan bir adres girin; kullanıcı, şifre, sorgu ya da parça içermemelidir."
+      "seerr_url_invalid": "http:// veya https:// ile başlayan bir adres girin; kullanıcı, şifre, sorgu ya da parça içermemelidir.",
+      "planned_limit_reached": "Hesapta zaten 500 planlanmış kayıt var. Daha fazlası eklenemez.",
+      "rule_limit_reached": "Hesapta zaten 100 dizi kuralı var. Daha fazlası eklenemez."
     }
   },
   "setup": {
@@ -1278,7 +1313,8 @@
       "inLibrary": "{{name}} kitaplığına ait",
       "folder": "Klasör",
       "goTo": "Git",
-      "notUnderRoot": "Bu yol göz atılabilir klasörlerin hiçbirinin altında değil, bu yüzden liste olduğu yerde kalır. “OK” yine de yolu aktarır; uygun olup olmadığına form gönderildiğinde sunucu karar verir. Hangi klasörlere göz atılabileceğini {{name}} belirler."
+      "notUnderRoot": "Bu yol göz atılabilir klasörlerin hiçbirinin altında değil, bu yüzden liste olduğu yerde kalır. “OK” yine de yolu aktarır; uygun olup olmadığına form gönderildiğinde sunucu karar verir. Hangi klasörlere göz atılabileceğini {{name}} belirler.",
+      "notUnderSource": "Bu yol, izin verilen hiçbir klasörün altında değil. {{name}} içindeki kök klasörlerden birinin altında bir klasör seçin."
     },
     "provider": {
       "tmdb": "TMDB",
@@ -1688,7 +1724,9 @@
     "seconds": "{{seconds}} sn",
     "or": " veya ",
     "listSeparator": ", ",
-    "bookLength": "{{hours}} sa {{minutes}} dk"
+    "bookLength": "{{hours}} sa {{minutes}} dk",
+    "sentences": "{{first}} {{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "Video oynatıcı",
@@ -1934,6 +1972,7 @@
       "exitPictureInPicture": "Pencere içinde pencereden çık",
       "help": "Klavye kısayolları",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / {{recorded}} kaydedildi · {{planned}} planlandı",
       "timeRemaining": "−{{remaining}} · bitiş: {{end}}",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -5232,7 +5271,11 @@
         "title": "{{email}} hesabı kaldırılsın mı?",
         "body": "Hesap, profilleri ve ilerleme kayıtları silinir. Süren oturumlar ve oynatma hemen sona erer. Hesabın cihazlarındaki indirmeler cihazlar sunucuya bir sonraki ulaşışında kaybolur. Bir daha hiç çevrimiçi olmayan cihaz onları korur.",
         "confirm": "Hesabı kaldır",
-        "done": "{{email}} hesabı kaldırıldı."
+        "done": "{{email}} hesabı kaldırıldı.",
+        "recordings_one": "Bununla birlikte hesabın {{count}} kaydı ({{size}}) kayıt klasöründen silinir. Süren kayıtlar hemen sona erer.",
+        "recordings_other": "Bununla birlikte hesabın {{count}} kaydı ({{size}}) kayıt klasöründen silinir. Süren kayıtlar hemen sona erer.",
+        "recordingsNone": "Hesabın kaydı yok.",
+        "recordingsUnread": "Hesabın kayıt klasöründeki kayıtları da silinir."
       },
       "invitations": {
         "intro": "Bir bağlantı bir kez ve yedi gün boyunca çalışır. Onu açan kişi kendi hesabını oluşturur.",
@@ -5530,6 +5573,93 @@
         "grid": "Hafta ve saat",
         "gridChart": "Haftanın gününe ve saate göre izleme süresi",
         "peak": "Zirve: {{day}}, {{hour}}"
+      },
+      "tabs": {
+        "label": "İstatistik alanları",
+        "overview": "Genel bakış",
+        "recordings": "Kayıtlar"
+      },
+      "recordings": {
+        "storageLink": "Kayıt depolaması",
+        "unset": "Kayıt klasörü olmadan kayıt olmaz. Klasörü Yönetim › TV › Kayıtlar altında belirlersiniz.",
+        "none": "Kayıtlara ilişkin rakam yok.",
+        "usage": "Dönemdeki kullanım",
+        "tiles": {
+          "total": "Kayıtlar",
+          "totalNote": "Tamamlanan, eksik ve başarısız",
+          "activeAccounts": "Etkin hesaplar",
+          "activeAccountsNote": "Kayıt veya oynatma",
+          "recorded": "Kayıt süresi",
+          "recordedNote": "Gerçekte kaydedilen",
+          "played": "Oynatma süresi",
+          "playedNote": "Oynatılan, tüm profiller",
+          "watchedShare": "İzlenme oranı",
+          "watchedShareNote": "Verisi olan {{withData}} kayıttan {{watched}} tanesi izlendi",
+          "completedShare": "Başarı oranı",
+          "completedShareNote": "{{total}} kayıttan {{completed}} tanesi tamamlandı"
+        },
+        "history": "Zaman içinde kayıtlar",
+        "per": {
+          "day": "{{period}}, günlük",
+          "week": "{{period}}, haftalık",
+          "month": "{{period}}, aylık"
+        },
+        "chart": {
+          "day": "Günlük kayıtlar, sonuca göre yığılmış",
+          "week": "Haftalık kayıtlar, sonuca göre yığılmış",
+          "month": "Aylık kayıtlar, sonuca göre yığılmış"
+        },
+        "unit": {
+          "day": "Gün",
+          "week": "Hafta",
+          "month": "Ay"
+        },
+        "weekLabel": "{{date}} tarihinden başlayan hafta",
+        "tooltip": "{{label}}: {{completed}} tamamlandı, {{incomplete}} eksik, {{failed}} başarısız",
+        "tableFold": "Aynı rakamlar tablo olarak",
+        "tableRows_one": "{{count}} satır",
+        "tableRows_other": "{{count}} satır",
+        "outcomes": "Kayıt sonuçları",
+        "outcome": {
+          "completed": "Tamamlandı",
+          "incomplete": "Eksik",
+          "failed": "Başarısız",
+          "cancelled": "Yarıda kesildi (orana dahil değil)"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "Mevcut durum",
+        "stockHelp": "Dönemden bağımsız",
+        "stored": "Saklanan kayıtlar",
+        "storedNote": "Verisi olanlar, tüm hesaplar",
+        "bytes": "Kullanılan depolama",
+        "bytesNote": "{{total}} içinden {{free}} boş",
+        "bytesNoteFree": "{{free}} boş",
+        "bytesNoteUnknown": "Boş alan bilinmiyor",
+        "rules": "Dizi kuralları",
+        "rulesNote": "Tüm hesaplar",
+        "running": "Süren kayıtlar",
+        "runningNote": "Şu anda, tüm hesaplar",
+        "accounts": "Hesap başına depolama kullanımı",
+        "columns": {
+          "account": "Hesap",
+          "used": "Kullanılan / kota",
+          "share": "Doluluk",
+          "channel": "Kanal",
+          "recordings": "Kayıtlar"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "Doluluk: {{email}}",
+        "accountsEmpty": "Henüz hesap yok.",
+        "channels": "En çok kaydedilen kanallar",
+        "channelsMeta": "En fazla on, {{period}}",
+        "channelsEmpty": "Bu dönemde verisi olan hiçbir kayıt bitmedi.",
+        "note": "Kayıt silinse de geçmiş kalır. Kayıt süresi izleme süresi değildir.",
+        "noneEnded": "Bu dönemde biten kayıt yok.",
+        "tableHead": {
+          "completed": "Ta­mam­lanan",
+          "incomplete": "Eksik",
+          "failed": "Başa­rısız"
+        }
       }
     },
     "announcements": {
@@ -6119,6 +6249,16 @@
           "name": "Kanal logolarını al",
           "description": "Henüz logosu olmayan TV kanallarının logolarını alır ve önbellekte tutar.",
           "trigger": "her gün ve her TV kaynağı eşitlemesinden sonra"
+        },
+        "recording_maintain": {
+          "name": "Kayıtların bakımını yap",
+          "description": "Kayıtların silme listesini işler, kayıt klasörünü denetler, veritabanıyla karşılaştırır ve geçmişin eski girdilerini kaldırır. Kendiliğinden asla bir kaydı silmez.",
+          "trigger": "her gün ve başlangıçtan kısa süre sonra"
+        },
+        "recording_match": {
+          "name": "Kayıtları eşleştir",
+          "description": "Kayıtların başlığını, açıklamasını, görsellerini ve yaş sınırını meta veri hizmetlerinde arar ve yalnızca kesin eşleşmeleri alır. Elle yapılan eşleştirme kalır. Kitaplığa hiçbir şey yazmaz.",
+          "trigger": "istendiğinde, eşleşmesiz bir kayıt bittiğinde ve sonraki yedi gün boyunca her gün"
         }
       },
       "tabs": {
@@ -7109,7 +7249,8 @@
         "settings": "Ayarlar",
         "guide": "Program verileri",
         "overview": "Genel bakış",
-        "groups": "Gruplar"
+        "groups": "Gruplar",
+        "recordings": "Kayıtlar"
       },
       "kinds": {
         "stream": "Yayın",
@@ -7424,6 +7565,127 @@
         "revoked": "{{target}} izni geri alındı.",
         "lifted": "{{target}} reddi kaldırıldı; hedef yeniden önerilir."
       },
+      "companion": {
+        "title": "Multicast yardımcısı",
+        "help": "Yalnızca sağlayıcınızın ev ağına multicast ile ilettiği kanallar içindir. Adresleri udp:// veya rtp:// ile başlar. Diğer kanallar için yardımcıya gerek yoktur.",
+        "switchHelp": "Bu açılıp kapatılırken Slouchcat kısa süreliğine yeniden başlar. Süren oynatmalar kesilir.",
+        "interfaces": "Ağ arabirimleri",
+        "states": {
+          "off": "Kapalı",
+          "silent": "Yanıt vermiyor",
+          "running": "Çalışıyor",
+          "byHand": "Çalışıyor (elle yönetiliyor)",
+          "outside": "Çalışıyor, Slouchcat tarafından kurulmadı",
+          "stuck": "Açık, yanıt vermiyor"
+        },
+        "switching": {
+          "on": "Açılıyor",
+          "off": "Kapatılıyor"
+        },
+        "is": {
+          "unread": "Slouchcat, multicast yardımcısının çalışıp çalışmadığını henüz bildirmedi. Sayfa sormayı sürdürüyor.",
+          "unknown": "Multicast yardımcısı yanıt vermiyor.",
+          "unclear": "Güncelleyici, yardımcının Compose dosyalarında olup olmadığını bildirmediği için Slouchcat multicast yardımcısını açıp kapatamıyor.",
+          "off": "Multicast yardımcısı kapalı.",
+          "silent": "Multicast yardımcısı yanıt vermiyor. Güncelleyici olmadan onu elle kurarsınız. Bunu zaten yaptıysanız docker compose logs multicast nedeni gösterir.",
+          "running": "Multicast yardımcısı çalışıyor.",
+          "byHand": "Multicast yardımcısı çalışıyor. Güncelleyici olmadığı için Slouchcat onu kendisi açıp kapatamıyor.",
+          "outside": "Multicast yardımcısı çalışıyor ama Slouchcat’in Compose dosyalarında yok; bu yüzden Slouchcat onu kapatamıyor.",
+          "stuck": "Multicast yardımcısı açık ama yanıt vermiyor. Günlüğü nedeni belirtir; çoğu zaman SLOUCHCAT_MULTICAST_INTERFACES içindeki ağ arabirimi yanlıştır."
+        },
+        "outdated": "Güncelleyici eski ve multicast yardımcısını henüz tanımıyor.",
+        "cannot": {
+          "on": "Güncelleyici multicast yardımcısını açamıyor",
+          "off": "Güncelleyici multicast yardımcısını kapatamıyor"
+        },
+        "enable": "Aç",
+        "disable": "Kapat",
+        "pending": {
+          "action": "Güncelleyici denetliyor…",
+          "status": "Güncelleyici denetliyor… Bu bir dakikaya kadar sürebilir.",
+          "body": "Güncelleyici bunun mümkün olup olmadığını denetliyor. Bu bir dakikaya kadar sürebilir."
+        },
+        "confirm": {
+          "onTitle": "Multicast yardımcısı açılsın mı?",
+          "offTitle": "Multicast yardımcısı kapatılsın mı?",
+          "body": "Bunun için Slouchcat kısa süreliğine yeniden başlar. Süren oynatmalar kesilir.",
+          "someSources": "Multicast kanalı olan kaynaklar sonrasında hiçbir şey alamaz.",
+          "sources_one": "{{count}} kaynak sonrasında hiçbir şey alamaz.",
+          "sources_other": "{{count}} kaynak sonrasında hiçbir şey alamaz."
+        },
+        "ask": {
+          "title": "Bu kaynak multicast yardımcısına ihtiyaç duyuyor",
+          "titleGranted": "İzin verilen kanallar multicast yardımcısına ihtiyaç duyuyor",
+          "body": "Kanalları multicast ile gelir. Yardımcı onları ana makinenizin ağında alır. Bunun için Slouchcat kısa süreliğine yeniden başlar. Süren oynatmalar kesilir.",
+          "bodyGranted": "Bunlar multicast ile gelir. Yardımcı onları ana makinenizin ağında alır. Bunun için Slouchcat kısa süreliğine yeniden başlar. Süren oynatmalar kesilir.",
+          "grantLater": "İzni daha sonra da verebilirsiniz.",
+          "action": "Yardımcıyı aç",
+          "show": "Yardımcıyı göster"
+        },
+        "manual": {
+          "title": "Elle adımlar",
+          "titleOff": "Elle kapatma",
+          "intro": "Ana makinede, compose.yaml ve .env dosyalarının bulunduğu klasörde:",
+          "files": "Ek dosyayı ve klasörü oluşturun",
+          "filesHelp": "1000:1000, PUID ve PGID yerine geçer. .env dosyasında başka değerler varsa onları kullanın.",
+          "env": ".env dosyasındaki COMPOSE_FILE satırı",
+          "envHelp": "Satır, Slouchcat’i başlattığınız tüm Compose dosyalarını belirtmelidir; şimdiye kadar -f ile verdiklerinizi de, örneğin compose.intel.yaml. Burada eksik olan, başlatmada devre dışı kalır. compose.multicast.yaml dosyasını ekleyin; compose.updater.yaml varsa ondan önce yazın. Başka dosya yoksa satır şöyledir:",
+          "up": "Yardımcıyı başlatın",
+          "upHelp": "Bu satırla artık -f gerekmez.",
+          "envOff": ".env dosyasındaki COMPOSE_FILE satırından compose.multicast.yaml dosyasını çıkarın. Slouchcat’i -f ile başlatıyorsanız böyle bir satır yoktur; o zaman bu adımı atlayın.",
+          "upOff": "Slouchcat’i yardımcı olmadan başlatın",
+          "upOffHelp": "-f ile başlatıyorsanız diğer tüm dosyalarla her zamanki komutunuzu kullanın ve yalnızca -f compose.multicast.yaml kısmını çıkarın.",
+          "remove": "Yardımcıyı kaldırın",
+          "logs": "Yardımcının günlüğü",
+          "docs": "Kılavuz: Multicast ile TV"
+        },
+        "progress": {
+          "on": "Multicast yardımcısı açılıyor",
+          "off": "Multicast yardımcısı kapatılıyor",
+          "above": "İlerleme sayfanın üstünde gösterilir.",
+          "stepsLabel": "Değişikliğin adımları",
+          "steps": {
+            "prepare": "Hazırlık",
+            "companion": "Yardımcıyı başlat",
+            "restart": "Yeniden başlatma",
+            "health": "Sağlık denetimi",
+            "remove": "Yardımcıyı kaldır"
+          },
+          "phase": {
+            "checking": "Güncelleyici bunun mümkün olup olmadığını denetliyor.",
+            "preparing": "Güncelleyici değişikliği .env dosyasına yazıyor.",
+            "starting": "Güncelleyici yardımcıyı başlatıyor ve çalışıp çalışmadığını denetliyor.",
+            "restarting": "Slouchcat yeniden başlıyor; süren oynatmalar kesilir.",
+            "waiting": "Güncelleyici, Slouchcat yeniden sağlıklı olana kadar bekliyor.",
+            "removing": "Güncelleyici yardımcıyı kaldırıyor."
+          },
+          "silent": {
+            "title": "Slouchcat {{minutes}} dakikadan uzun süredir yanıt vermiyor",
+            "body": "Bu işlem bu kadar sürmez. Ana makinede docker compose ps ve docker compose logs ile Slouchcat’in ve güncelleyicinin çalışıp çalışmadığını denetleyin."
+          }
+        },
+        "done": {
+          "on": "Multicast yardımcısı açıldı.",
+          "off": "Multicast yardımcısı kapatıldı.",
+          "note": "Güncelleyiciden not"
+        },
+        "failed": {
+          "on": "Multicast yardımcısı açılamadı",
+          "off": "Multicast yardımcısı kapatılamadı",
+          "more": "Ayrıntılar “Ayarlar” bölümündeki “Multicast yardımcısı” kartında.",
+          "rolledBack": "Slouchcat yeniden eskisi gibi çalışıyor."
+        },
+        "refused": {
+          "on": "Güncelleyici multicast yardımcısını açmadı",
+          "off": "Güncelleyici multicast yardımcısını kapatmadı"
+        },
+        "unanswered": {
+          "title": "Komuta yanıt yok",
+          "asking": "Komut yine de çalışıyor olabilir. Sayfa, Slouchcat yanıt verene kadar sormayı sürdürür.",
+          "none": "Slouchcat yeni bir komut bildirmiyor.",
+          "retry": "Tekrar deneyin."
+        }
+      },
       "networkTitle": "{{name}}: {{problem}}",
       "networkProblems": {
         "grant_missing": "Ağ izni yok: etkilenen kanallar, siz izin verene ya da Ayarlar’dan bir reddi kaldırana kadar kapalı kalır.",
@@ -7556,7 +7818,8 @@
         "reasons": {
           "keep_warm": "Hazır tutma açık",
           "linger": "Son izleyiciden sonra devam süresi",
-          "neighbour": "İzlenen kanalın komşusu"
+          "neighbour": "İzlenen kanalın komşusu",
+          "recording": "Kayıt"
         },
         "end": "Bitir",
         "endLabel": "{{profile}} profilinin {{channel}} kanalındaki TV’sini sonlandır",
@@ -8470,7 +8733,109 @@
         "position": "Böyle bir sıra yok. 1 ile {{max, number}} arasında bir sıra seçin.",
         "q": "Bu arama çalışmıyor: en fazla 200 karakter ve 10 sözcük.",
         "selection": "Bu seçim çalışmıyor. Yeniden seçip bir kez daha deneyin."
+      },
+      "recordings": {
+        "stats": "İstatistikler",
+        "storage": "Kayıt depolaması",
+        "folder": "Kayıt klasörü",
+        "folderUnset": "Belirlenmedi",
+        "choose": "Klasör seç",
+        "chooseOther": "Başka klasör seç",
+        "folderHelp": "Her hesap burada kendi alt klasörünü alır. Yol yalnızca gösterilir; seçim izin verilen kök klasörlerden yapılır.",
+        "states": {
+          "ok": "Sorun yok",
+          "unset": "Belirlenmedi",
+          "unavailable": "Kullanılamıyor",
+          "readonly": "Salt okunur",
+          "foreign": "Başka kurulum"
+        },
+        "unsetNotice": "Kayıt klasörü olmadan kayıt kapalıdır: web uygulaması ve uygulamalar, bir klasör belirlenene kadar kayıtlarla ilgili hiçbir şey göstermez.",
+        "unavailableNotice": "Kayıt klasörüne erişilemiyor. Planlanan kayıtlar bekler; sürenler “Kayıt klasörü” nedeniyle sona erer. Mevcut olanlar okunabildiği ölçüde oynatılabilir kalır.",
+        "recheck": "Yeniden denetle",
+        "readonlyTitle": "Üretim sisteminin klasörü (test modu)",
+        "readonlyNotice": "Aynı kurulum, farklı mod: burada yalnızca okunur, asla yazılmaz ve silinmez. Mevcut kayıtlar oynatılır; yeni kayıtlar başlamaz.",
+        "foreignTitle": "Başka bir kurulumun klasörü",
+        "foreignNotice": "Bu klasördeki işaret bu sunucuya ait değil. Yeni kayıtlar başlamaz; mevcut olanlar dosyaları okunabildiği ölçüde oynatılabilir kalır. Kendine ait boş bir klasör seçin.",
+        "checksLabel": "Denetimler",
+        "checks": {
+          "below_root": "İzin verilen bir kök klasörün altında (sembolik bağlantılar çözümlendi)",
+          "not_reserved": "Yapılandırma, önbellek veya duraklatma klasörü değil ve bunların üstünde değil",
+          "not_library": "Bir kitaplığın içinde, kendisi ya da üstünde değil",
+          "directory": "Var ve gerçek bir klasör",
+          "empty_or_marked": "Boş ya da uyan bir işarete sahip; üstünde kayıt deposu yok",
+          "writable": "İzinlere ve bağlama ayarına göre yazılabilir"
+        },
+        "checkResult": {
+          "passed": "{{check}}: geçti",
+          "failed": "{{check}}: geçemedi",
+          "skipped": "{{check}}: denetlenmedi"
+        },
+        "warningTitle": "Uyarı",
+        "warnings": {
+          "shared_writable": "Grup ya da başkaları klasöre yazabiliyor. NAS paylaşımlarında bu olağandır; başka programlar içindeki dosyaları değiştirebilir.",
+          "same_filesystem": "Klasör, yapılandırma ya da önbellek klasörünün dosya sisteminde. Kayıtlar diski doldurursa sunucu etkilenebilir; 2 GB’lık yedek alan onu ancak bu kadar korur."
+        },
+        "quotaDefault": "Hesap başına varsayılan kota (GB)",
+        "quotaDefaultHelp": "Başlangıçta 50 GB. Süren kayıtlar kotayı aşabilir; yenileri ancak yer olduğunda başlar.",
+        "quotaRange": "1 ile 100.000 arasında bir tam sayı.",
+        "folderSet": "Kayıt klasörü belirlendi.",
+        "folderInvalid": "Bu klasör kayıt klasörü olmaya uygun değil. Geçemeyen: {{checks}}.",
+        "folderSandbox": "Test modunda üretim sisteminin klasörü alınamaz: bir kopya oraya asla yazmaz.",
+        "folderActive": "Bir kayıt sürerken kayıt klasörü değiştirilemez. Bitmesini bekleyin.",
+        "physical": "Fiziksel depolama",
+        "physicalUnset": "Kayıt klasörü belirlenince görünür.",
+        "used": "Kayıtların kullandığı",
+        "filesystem": "Dosya sistemi",
+        "filesystemValue": "{{total}}, bunun {{free}} kadarı boş",
+        "filesystemFree": "{{free}} boş",
+        "filesystemUnknown": "Erişilemiyor",
+        "running": "Süren kayıtlar",
+        "unknown": "Bilinmeyen dosyalar",
+        "unknownValue_one": "{{count}} girdi, {{size}}",
+        "unknownValue_other": "{{count}} girdi, {{size}}",
+        "unknownNone": "Yok",
+        "unknownHelp": "Kayıt klasöründe sunucunun tanımadığı girdiler. Bunlardan hiçbir şey silinmez.",
+        "folderState": "Klasörün durumu",
+        "quotas": "Hesap başına kota",
+        "quotasHelp": "Boş, varsayılan demektir ({{gb}} GB). “Kaydet” yalnızca değişen satırları kaydeder; hatalar satırda gösterilir.",
+        "columns": {
+          "account": "Hesap",
+          "used": "Kullanılan",
+          "quota": "Kota (GB)",
+          "load": "Dolu­luk",
+          "channel": "Kanal",
+          "time": "Saat",
+          "state": "Durum"
+        },
+        "quotaOf": "GB cinsinden kota: {{email}}",
+        "quotaRowRange": "1 ile 100.000 arasında bir tam sayı ya da varsayılan için boş.",
+        "loadOf": "Doluluk: {{email}}",
+        "quotasEmpty": "Henüz hesap yok.",
+        "saved": "Kaydedildi.",
+        "savedPartly": "Her şey kaydedilmedi: hatalar satırda gösteriliyor.",
+        "situation": "Güncel durum",
+        "situationHelp": "Başlıklar olmadan. Kayıtları yalnızca kendi hesapları durdurup silebilir.",
+        "active": "Süren ve bekleyen",
+        "planned": "Sırada planlananlar",
+        "problems": "Sorunlar",
+        "activeEmpty": "Şu anda süren ya da bekleyen kayıt yok.",
+        "plannedEmpty": "Planlanmış kayıt yok.",
+        "problemsEmpty": "Son 24 saatte sorun yok.",
+        "plannedSummary": "Sıradaki: {{when}}, kanal: {{channel}}",
+        "problemsSummary": "{{channel}}, {{when}}: {{state}}",
+        "notRunHere": "Bu sunucuda çalışmaz",
+        "activeRunning_one": "{{number}} sürüyor",
+        "activeRunning_other": "{{number}} sürüyor",
+        "activeWaiting": "{{number}} bekliyor",
+        "savedPartlyFirst": "Kaydedilmedi: {{first}}.",
+        "savedPartlyMore_one": "Kaydedilmedi: {{first}} ve {{count}} satır daha.",
+        "savedPartlyMore_other": "Kaydedilmedi: {{first}} ve {{count}} satır daha."
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · aşıl­dı",
+      "overShare": "{{percent}} · aşıldı"
     }
   },
   "language": {
@@ -9014,7 +9379,16 @@
     "wish_season_available": "İsteğinizin bir sezonu hazır",
     "wish_approved": "İsteğiniz onaylandı",
     "wish_declined": "İsteğiniz reddedildi",
-    "wish_failed": "İsteğiniz başarısız oldu"
+    "wish_failed": "İsteğiniz başarısız oldu",
+    "recording_failed": "Kayıt başarısız",
+    "recording_incomplete": "Kayıt eksik",
+    "recordingAlone": "TV kaydı",
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{line}} · {{reason}}",
+    "recordingMissing_one": "{{line}} · {{count, number}} dakika eksik.",
+    "recordingMissing_other": "{{line}} · {{count, number}} dakika eksik.",
+    "recordingReasonMissing_one": "{{line}} · {{reason}} {{count, number}} dakika eksik.",
+    "recordingReasonMissing_other": "{{line}} · {{reason}} {{count, number}} dakika eksik."
   },
   "settings": {
     "devices": {
@@ -9135,6 +9509,9 @@
         "wish_available": "İstekler: mevcut",
         "wish_status": "İstekler: onaylandı, reddedildi, başarısız oldu",
         "wish_review": "İstekler: onay gerekiyor",
+        "recording_failed": "Kayıtlar: başarısız",
+        "recording_incomplete": "Kayıtlar: eksik",
+        "other": "Diğer olay",
         "help": "Hangi durumlarda ileti gelir.",
         "helpAdmin": "Hangi durumlarda ileti gelir. “Hatalar” yalnızca yöneticiler içindir."
       },
@@ -9816,6 +10193,16 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "Menü tuşu veya OK’a basılı tutun: diğer işlemler",
+      "guideDays": "Gün ve grup seçin",
+      "guideHint": "OK: izle · OK basılı: gün ve grup",
+      "guideHintRecord": "OK: izle veya kaydet · OK basılı: gün ve grup",
+      "menu": "Menü: {{name}}",
+      "recentEmptyBody": "Kayıtları program rehberinden ya da bir kanal satırının menüsünden planlarsınız.",
+      "recordingsOff": "Bu profil için TV kaydı ayarlanmamış.",
+      "recordingsFailed": "Kayıtlar yüklenemedi."
+    },
     "shell": {
       "media": "Medya",
       "switchProfile": "Profil değiştir",
@@ -10086,9 +10473,12 @@
     "nextChannel": "Sonraki kanal",
     "guide": "Program rehberi",
     "guideClose": "Program rehberini kapat",
+    "lastWatched": "Son izlenen",
+    "programme": "Program",
     "guideNow": "Şimdi",
     "guideEarlier": "Önceki program",
     "guideLater": "Sonraki program",
+    "guideDayShown": "Programlar: {{day}}",
     "watchChannel": "Bu kanalı izle",
     "slotsBusyWatch": "Tüm alım yuvaları dolu. Şu kanallar zaten çalışıyor ve izlenebilir:",
     "notPlayableHere": "Burada oynatılamıyor",
@@ -10113,6 +10503,363 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "Şu anda burada kullanılabilir kanal yok; bazı kanallar yalnızca ev ağında bulunur.",
     "favoriteLabel": "{{name}}: favori",
-    "favoriteFailed": "“{{name}}” yıldızı değiştirilemedi. Tekrar deneyin."
+    "favoriteFailed": "“{{name}}” yıldızı değiştirilemedi. Tekrar deneyin.",
+    "recordings": {
+      "title": "Kayıtlar",
+      "overview": "Hesabınızın tüm kayıtları",
+      "tabs": {
+        "label": "Kayıtların bölümleri",
+        "library": "Biten",
+        "running": "Şu anda kaydediliyor",
+        "upcoming": "Planlanan",
+        "rules": "Dizi kuralları"
+      },
+      "empty": {
+        "library": {
+          "title": "Henüz kayıt yok",
+          "body": "Kayıtları program rehberinden ya da kanal listesindeki “Kaydet” düğmesiyle planlayın."
+        },
+        "running": {
+          "title": "Kaydedilen bir şey yok"
+        },
+        "upcoming": {
+          "title": "Planlanmış kayıt yok"
+        },
+        "rules": {
+          "title": "Dizi kuralı yok",
+          "body": "Dizi kuralı, program rehberinde “Diziyi kaydet” ile oluşur."
+        }
+      },
+      "emptyFilter": "Bu seçime uyan kayıt yok.",
+      "area": {
+        "all": "Tüm kayıtlar",
+        "skip": "Kayıtlara geç",
+        "showAll": "Tümü",
+        "showAllLabel": "Tümünü göster: {{section}}",
+        "running": "Şu anda kaydediliyor",
+        "runningCount_one": "{{count, number}} etkin",
+        "runningCount_other": "{{count, number}} etkin",
+        "upcoming": "Planlanan",
+        "rules": "Dizi kayıtları",
+        "recent": "Son kaydedilenler",
+        "recentEmpty": "Henüz biten kayıt yok",
+        "failed": "“{{section}}” yüklenemedi.",
+        "summaryRunning_one": "{{count, number}} sürüyor",
+        "summaryRunning_other": "{{count, number}} sürüyor",
+        "summaryUpcoming_one": "{{count, number}} planlandı",
+        "summaryUpcoming_other": "{{count, number}} planlandı",
+        "summaryUsed": "%{{percent}} dolu"
+      },
+      "storage": {
+        "title": "Hesabın depolaması",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "{{quota}} içinden {{used}} kullanılıyor",
+        "used": "Kullanılan: {{used}}",
+        "free": "{{free}} boş",
+        "allProfiles": "Tüm profiller",
+        "near": "Depolama neredeyse dolu",
+        "reached": "Kota doldu: yeni kayıtlar ancak yer açılınca başlar.",
+        "unavailable": {
+          "title": "Kayıt klasörü kullanılamıyor",
+          "body": "Planlanan kayıtlar kalır ve klasöre yeniden erişilene kadar bekler. Mevcut kayıtlar okunabildiği ölçüde oynatılabilir."
+        }
+      },
+      "state": {
+        "planned": "Planlandı",
+        "waiting": "Bekliyor",
+        "recording": "Kaydediliyor",
+        "completed": "Tamamlandı",
+        "incomplete": "Eksik",
+        "failed": "Başarısız",
+        "cancelled": "Yarıda kesildi"
+      },
+      "kind": {
+        "single": "Tek kayıt",
+        "series": "Dizi kaydı",
+        "instant": "Anlık kayıt"
+      },
+      "waitReason": {
+        "no_slot": "Sağlayıcıda boş yuva bekliyor.",
+        "quota": "Kotada yer açılmasını bekliyor.",
+        "storage_unavailable": "Kayıt klasörünü bekliyor.",
+        "disk_full": "Diskte boş alan bekliyor."
+      },
+      "reason": {
+        "stopped_by_user": "Elle durduruldu.",
+        "sandbox": "Test modunda kaydedilmedi.",
+        "no_right": "Hesabın kanalı alma izni kalmamıştı.",
+        "channel_gone": "Kanal artık yok.",
+        "source_refused": "Sağlayıcı alımı reddetti.",
+        "disk_full": "Disk doluydu.",
+        "write_error": "Dosya yazılamadı.",
+        "storage_unavailable": "Kayıt klasörü kullanılamıyordu.",
+        "quota": "Kota dolmuştu.",
+        "no_slot": "Sağlayıcıda boş yuva yoktu.",
+        "missed": "Yayın saatinde sunucu çalışmıyordu.",
+        "source_failed": "Kanal görüntü vermedi.",
+        "gap": "Alım kesildi.",
+        "late_start": "Kayıt geç başladı; başı eksik."
+      },
+      "hint": {
+        "fileMissing": "Dosya eksik",
+        "programmeLost": "Program artık program verilerinde yok",
+        "notRunHere": "Bu sunucuda çalışmaz"
+      },
+      "createdBy": "Oluşturan: {{name}}",
+      "minutesOf": "{{done, number}} / {{total, number}} dk · bitiş {{end}}",
+      "lateBy_one": "{{count, number}} dk geç başladı. Başı eksik.",
+      "lateBy_other": "{{count, number}} dk geç başladı. Başı eksik.",
+      "since": "Başlangıç",
+      "today": "Bugün",
+      "tomorrow": "Yarın",
+      "episodes_one": "{{count, number}} bölüm",
+      "episodes_other": "{{count, number}} bölüm",
+      "rule": {
+        "state": {
+          "active": "Etkin",
+          "resting": "Beklemede",
+          "channelMissing": "Kanal yok",
+          "limitReached": "Sınıra ulaşıldı",
+          "notRunHere": "Bu sunucuda çalışmaz"
+        },
+        "next": "Sonraki bölüm: {{when}}",
+        "noNext": "Planlanmış bölüm yok",
+        "recorded_one": "{{count, number}} bölüm kaydedildi",
+        "recorded_other": "{{count, number}} bölüm kaydedildi",
+        "hint": {
+          "active": "Her yeni bölümü kendisi planlar.",
+          "resting": "Test modunda beklemede ve artık hiçbir şey planlamıyor.",
+          "channelMissing": "Kanal kaldırılmış ya da kapatılmış. Kural hiçbir şey planlamaz.",
+          "limitReached": "Planlanmış kayıt sınırına ulaşıldı. Yeni bölümler planlanmaz.",
+          "notRunHere": "Diğer modda oluşturulmuş. Bu sunucu onu hiç uygulamaz."
+        }
+      },
+      "row": {
+        "record": "Kaydet: {{name}}",
+        "stop": "Kaydı durdur: {{name}}",
+        "open": "Kaydı aç: {{name}}",
+        "cancel": "Kaydı iptal et: {{name}}"
+      },
+      "dialog": {
+        "title": "Programı kaydet",
+        "untilEnd": "Şimdiden programın bitiminden 5 dk sonrasına kadar",
+        "noGuide": "Program verisi yok",
+        "what": "Ne kaydedilsin?",
+        "once": "Yalnızca bu program",
+        "onceHelp": "Kayıt hemen başlar",
+        "series": "Diziyi kaydet",
+        "seriesHelp": "Her bölüm bir kez · yalnızca {{channel}}. Bu bölüm şu andan itibaren başlar; aynı bölümün sonraki yayını yeniden kaydedilir.",
+        "duration": "Süre",
+        "minutes_one": "{{count, number}} dk",
+        "minutes_other": "{{count, number}} dk",
+        "quality": "Özgün kalite · hesabın ortak kotası",
+        "quotaReached": "Şu anda kayıt başlatılamıyor. Yer açmak için bir kaydı silin.",
+        "submit": "Kaydet",
+        "submitting": "İsteniyor…",
+        "quotaReachedTitle": "Kota doldu",
+        "durationHelp": "Kayıt şimdi başlar ve seçtiğiniz sürenin sonunda biter.",
+        "planTitle": "Kayıt planla",
+        "onceHelpPlan": "5 dk önce ve sonra pay",
+        "seriesHelpPlan": "Her bölüm bir kez · yalnızca {{channel}}",
+        "quotaReachedPlan": "Kayıt ancak yer olduğunda başlar.",
+        "plan": "Planla"
+      },
+      "done": {
+        "started": "“{{title}}” kaydediliyor.",
+        "hidden": "Kayıt istendi; bu profil onu göremez.",
+        "series": "Dizi kuralı oluşturuldu; süren bölüm kaydediliyor.",
+        "seriesHalf": "Dizi kuralı oluşturuldu, ancak süren bölüm kaydedilmiyor: {{reason}}",
+        "stopped": "Kayıt durduruldu.",
+        "cancelled": "Kayıt iptal edildi.",
+        "planned": "“{{title}}” planlandı.",
+        "rule": "Dizi kuralı oluşturuldu: “{{title}}” kaydedilecek.",
+        "cancelledRule": "Plandan kaldırıldı. Dizi kuralı bu bölümü yeniden planlamaz.",
+        "removed": "Plandan kaldırıldı.",
+        "ruleDeleted": "Dizi kuralı silindi.",
+        "deleted": "Kayıt silindi."
+      },
+      "stop": {
+        "title": "Kayıt durdurulsun mu?",
+        "body": "“{{title}}”: şimdiye kadar kaydedilen kısım “Yarıda kesildi” durumunda oynatılabilir kalır.",
+        "confirm": "Durdur",
+        "cancelTitle": "Kayıt iptal edilsin mi?",
+        "cancelBody": "“{{title}}” kaydedilmeyecek.",
+        "cancelConfirm": "Kaydı iptal et",
+        "confirmFor": "Durdur: {{title}}"
+      },
+      "mark": {
+        "planned": "Planlandı",
+        "running": "Sürüyor",
+        "series": "Dizi"
+      },
+      "guide": {
+        "legend": "Kayıt işaretleri",
+        "hint": "İzlemek ya da kaydetmek için bir program seçin."
+      },
+      "choice": {
+        "label": "Seçim: {{title}}",
+        "watch": "İzle",
+        "watchHelp": "{{channel}} canlı",
+        "record": "Kaydet",
+        "recordHelp": "Yalnızca bu program veya dizi",
+        "recordNow": "Şimdiden: yalnızca bu program veya dizi",
+        "recordNoGuide": "Şimdiden, program verisi olmadan: süre seçin",
+        "open": "Kaydı aç",
+        "stop": "Kaydı durdur",
+        "stopHelp": "Şimdiye kadar kaydedilen kalır",
+        "cancel": "Kaydı iptal et",
+        "cancelHelp": "Ek onay sorulmadan",
+        "cancelRuleHelp": "Dizi kuralı bu bölümü yeniden planlamaz",
+        "rule": "Dizi kuralını aç",
+        "ruleHelp": "Her bölüm bir kez · yalnızca {{channel}}",
+        "alreadyRecorded": "Bu program zaten kaydediliyor.",
+        "ended": "Bu program sona erdi.",
+        "alreadyPlanned": "Bu program zaten planlanmış.",
+        "openHelp": "Kaydın ayrıntıları"
+      },
+      "sandbox": {
+        "recording": "Bu kayıt diğer moddan geliyor. Bu sunucu onu değiştirmez.",
+        "rule": "Bu dizi kuralı diğer moddan geliyor. Bu sunucu onu değiştirmez.",
+        "delete": "Test modunda kayıtlar silinmez."
+      },
+      "planned": {
+        "title": "Planlanmış kayıt",
+        "titleWaiting": "Bekleyen kayıt",
+        "channel": "Kanal",
+        "day": "Gün",
+        "time": "Saat",
+        "kind": "Tür",
+        "createdBy": "Oluşturan",
+        "seriesNote": "Bu bölümü iptal ederseniz dizi kuralı onu yeniden planlamaz. Kuralın kendisi kalır.",
+        "notYours": "Planı yalnızca oluşturan ve ana profil değiştirebilir.",
+        "remove": "Plandan kaldır",
+        "menu": "Seçenekler: {{name}}"
+      },
+      "kindLong": {
+        "single": "Tek kayıt",
+        "series": "Dizi kaydı",
+        "instant": "Anlık kayıt"
+      },
+      "ruleDelete": {
+        "title": "Dizi kuralı silinsin mi?",
+        "body": "“{{title}}” için planlanan bölümler kalkar. Süren ve mevcut kayıtlar kalır.",
+        "confirm": "Sil",
+        "button": "Dizi kuralını sil",
+        "buttonFor": "Dizi kuralını sil: {{title}}"
+      },
+      "page": {
+        "path": "Yol",
+        "filters": "Kayıt filtreleri",
+        "filterLabel": "Göster",
+        "search": "Kayıtlarda ara",
+        "searchHint": "En az iki karakter",
+        "media": {
+          "all": "Tümü",
+          "movie": "Filmler",
+          "show": "Diziler",
+          "programme": "Programlar"
+        },
+        "everyEpisode": "Her bölüm bir kez · Yalnızca bu kanal"
+      },
+      "delete": {
+        "button": "Sil",
+        "title": "Kayıt silinsin mi?",
+        "body": "“{{title}}” tüm hesap için silinir. Boşalacak alan: {{size}}. İstatistikler kalır.",
+        "episodeNote": "Dizinin diğer bölümleri kalır.",
+        "confirm": "Kalıcı olarak sil"
+      },
+      "detail": {
+        "notFound": "Bu kayıt yok ya da artık yok.",
+        "toRecordings": "Kayıtlara git",
+        "allEpisodes": "Dizinin tüm bölümleri",
+        "quality": "Özgün kalite",
+        "notYours": "Bu kaydı yalnızca oluşturan ve ana profil değiştirebilir.",
+        "missingNote_one": "{{count, number}} dakika eksik",
+        "missingNote_other": "{{count, number}} dakika eksik",
+        "seamsNote_one": "{{count, number}} kesinti",
+        "seamsNote_other": "{{count, number}} kesinti",
+        "since": "başlangıç: {{time}}",
+        "info": "Kayıt bilgileri",
+        "date": "Kayıt tarihi",
+        "size": "Depolama",
+        "margins": "Önce / sonra",
+        "marginsValue": "{{before}} / {{after}} dk",
+        "marginsInstant": "Şimdiden / {{after}} dk",
+        "recorded": "Kayıt süresi",
+        "broadcast": "Yayın saati",
+        "missing": "Eksik süre",
+        "missingNone": "yok",
+        "seams": "Kesintiler",
+        "media": {
+          "movie": "Film",
+          "show": "Dizi",
+          "programme": "Program"
+        },
+        "metadata": {
+          "label": "Meta veri",
+          "matched": "Eşleştirildi",
+          "programme": "Program verileri",
+          "removed": "Eşleşme kaldırıldı"
+        },
+        "recordedNone": "–"
+      },
+      "series": {
+        "episode": "B{{number}} · {{title}}",
+        "season": "Sezon {{number}}",
+        "otherEpisodes": "Diğer bölümler",
+        "empty": "Bu dizinin hiçbir bölümü tam olarak kaydedilmedi.",
+        "notFound": "Bu dizi yok ya da artık yok.",
+        "rule": "Dizi kuralı · yalnızca {{channel}}",
+        "ruleBy": "Dizi kuralı ({{name}}) · yalnızca {{channel}}",
+        "moved": "Eşleşme kaydedildi. Bölüm artık bu diziye ait değil.",
+        "episodeNumber": "B{{number}}"
+      },
+      "episodeMenu": {
+        "scope": "Yalnızca bu bölüm için geçerli",
+        "deleteHelp": "Diğer bölümler kalır"
+      },
+      "match": {
+        "button": "Eşleşmeyi düzelt",
+        "title": "Meta veriyi düzelt",
+        "recording": "Kayıt",
+        "assigned": "Eşleştirildi",
+        "assignedNone": "Eşleşme yok (program verileri)",
+        "assignedRemoved": "Eşleşme kaldırıldı (program verileri)",
+        "query": "Arama terimi",
+        "search": "Ara",
+        "searching": "Aranıyor…",
+        "hits": "Sonuçlar",
+        "none": "“{{query}}” için sonuç yok. Eşleşme olmadan kayıt program verileriyle kalır.",
+        "keep": "Program verilerini koru",
+        "keepRemoves": "Mevcut eşleşmeyi kaldırır",
+        "keepNone": "Eşleşme yok",
+        "required": "Bir sonuç ya da “Program verilerini koru” seçeneğini seçin.",
+        "scopeRecording": "Düzeltme yalnızca bu kayıt için geçerlidir.",
+        "scopeEpisode": "Düzeltme yalnızca bu bölüm için geçerlidir.",
+        "save": "Kaydet",
+        "saving": "Kaydediliyor…",
+        "done": {
+          "matched": "Eşleşme kaydedildi.",
+          "unmatched": "Eşleşme kaldırıldı."
+        },
+        "noMatchNote": "Program verileri · meta veri hizmetlerinde sonuç yok",
+        "removedNote": "Program verileri · eşleşme elle kaldırıldı"
+      },
+      "play": {
+        "play": "Oynat",
+        "resume": "Sürdür",
+        "fromStart": "Baştan izle",
+        "fromStartFor": "Baştan izle: {{title}}",
+        "labelFor": "{{label}}: {{name}}"
+      },
+      "player": {
+        "running": "Süren kayıt",
+        "runningNote": "Şimdiye kadar kaydedilen yere kadar ileri sarabilirsiniz. Sağlayıcıda ek bir yuva kullanılmaz.",
+        "endsAt": "Kayıt bitişi: {{time}}",
+        "recordedUntil": "{{recorded}} saatine kadar kaydedildi · {{planned}} saatine kadar planlandı",
+        "toEnd": "Kaydedilen sona git",
+        "liveMark": "Kayıt"
+      }
+    }
   }
 }

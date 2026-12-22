@@ -781,7 +781,8 @@
     "wishes": "Ønsker",
     "wishesLabel_one": "{{name}}, {{count}} åpent ønske",
     "wishesLabel_other": "{{name}}, {{count}} åpne ønsker",
-    "liveTv": "TV"
+    "liveTv": "TV",
+    "liveTvRecordings": "Opptak"
   },
   "system": {
     "server": {
@@ -1000,7 +1001,39 @@
       "account_expired": "Tilgangen hos leverandøren er utløpt.",
       "not_syncable": "Denne kilden kan ikke synkroniseres.",
       "number_taken": "En annen kanal har allerede dette nummeret.",
-      "keep_warm_exceeds_slots": "Så mange kanaler kan ikke holdes klare: Det er ikke nok mottaksplasser."
+      "keep_warm_exceeds_slots": "Så mange kanaler kan ikke holdes klare: Det er ikke nok mottaksplasser.",
+      "recording_quota_reached": "Opptakskvoten for kontoen er nådd. Det tas opp igjen først når det er plass.",
+      "recording_storage_unavailable": "Opptaksmappen er ikke tilgjengelig akkurat nå. Det kan ikke tas opp.",
+      "recording_active": "Opptaket pågår fortsatt. Stopp det før du sletter det.",
+      "recording_not_playable": "Dette opptaket kan ikke spilles av.",
+      "programme_changed": "Dette programmet finnes ikke lenger i programdataene.",
+      "recording_not_yours": "Bare profilen som opprettet opptaket og hovedprofilen kan endre det.",
+      "programme_too_long": "Et opptak varer høyst 12 timer.",
+      "recording_folder_invalid": "Denne mappen kan ikke brukes som opptaksmappe.",
+      "companion_switching": "Multicast-hjelperen blir eller er nettopp blitt slått av eller på. Prøv igjen om litt.",
+      "updater_unavailable": "Oppdateringshjelperen svarer ikke.",
+      "updater_outdated": "Oppdateringshjelperen er utdatert og kjenner ikke dette oppdraget ennå."
+    },
+    "companion": {
+      "already_on": "Multicast-hjelperen er allerede slått på.",
+      "already_off": "Multicast-hjelperen er allerede slått av.",
+      "busy": "Oppdateringshjelperen er fortsatt opptatt. Om omtrent ett minutt kan du slå multicast-hjelperen av eller på her igjen.",
+      "no_compose_labels": "Slouchcat ble ikke startet med Docker Compose, så oppdateringshjelperen kan ikke slå multicast-hjelperen av eller på. Veiledningen forklarer hvordan du setter den opp.",
+      "outside_deploy_dir": "En Compose-fil eller .env for Slouchcat ligger utenfor SLOUCHCAT_DEPLOY_DIR.",
+      "compose_file_not_in_env": "Linjen COMPOSE_FILE mangler i .env. Uten den ville neste docker compose up fjerne multicast-hjelperen igjen.",
+      "compose_file_unsupported": "Linjen COMPOSE_FILE i .env er ikke en vanlig liste over filnavn skilt med kolon, så oppdateringshjelperen endrer den ikke.",
+      "compose_file_mismatch": "Linjen COMPOSE_FILE i .env nevner andre filer enn dem Slouchcat kjører med nå. Skriv inn nøyaktig filene som kjører der. Deretter kan du slå multicast-hjelperen av eller på her.",
+      "env_drift": "Med opplysningene i .env og Compose-filene ville en omstart starte en annen versjon av Slouchcat. Skriv inn versjonen som kjører, ved SLOUCHCAT_VERSION i .env. Deretter kan du slå multicast-hjelperen av eller på her.",
+      "container_name_taken": "En annen container heter allerede slouchcat-multicast. Fjern den eller gi den et annet navn. Deretter kan du slå multicast-hjelperen av eller på her.",
+      "deploy_files": "compose.multicast.yaml eller mappen multicast kunne ikke gjøres tilgjengelig.",
+      "companion_refused": "Oppdateringshjelperen nektet og oppga en grunn som Slouchcat ikke kan lese.",
+      "probe_failed": "Docker Compose godtar ikke de endrede Compose-filene.",
+      "companion_not_running": "Multicast-hjelperen stoppet igjen med en gang. Ofte er grensesnittet i SLOUCHCAT_MULTICAST_INTERFACES feil.",
+      "command_failed": "En Docker-kommando mislyktes.",
+      "unhealthy": "Slouchcat ble ikke frisk etter omstarten.",
+      "rollback_failed": "Veien tilbake mislyktes også. Sjekk på verten med docker compose ps hva som kjører.",
+      "interrupted": "Oppdateringshjelperen ble avbrutt midt i oppdraget.",
+      "other": "Oppdateringshjelperen oppga ingen grunn."
     },
     "field": {
       "required": "Påkrevd.",
@@ -1033,7 +1066,9 @@
       "not_own": "Bare en egen stasjon kan endre dette.",
       "not_matched": "Denne lydboken er ikke koblet til en kilde.",
       "not_found": "Kilden har ingen slik oppføring.",
-      "seerr_url_invalid": "Oppgi en adresse med http:// eller https://, uten bruker, passord, spørring eller anker."
+      "seerr_url_invalid": "Oppgi en adresse med http:// eller https://, uten bruker, passord, spørring eller anker.",
+      "planned_limit_reached": "Kontoen har allerede 500 planlagte opptak. Flere er ikke mulig.",
+      "rule_limit_reached": "Kontoen har allerede 100 serieregler. Flere er ikke mulig."
     }
   },
   "setup": {
@@ -1278,7 +1313,8 @@
       "inLibrary": "Tilhører biblioteket {{name}}",
       "folder": "Mappe",
       "goTo": "Gå til",
-      "notUnderRoot": "Denne stien ligger under ingen av mappene som kan bla gjennom, så listen blir stående. «OK» sender den videre likevel; serveren avgjør hva som skjer når skjemaet sendes inn. {{name}} bestemmer hvilke mapper det kan bla gjennom."
+      "notUnderRoot": "Denne stien ligger under ingen av mappene som kan bla gjennom, så listen blir stående. «OK» sender den videre likevel; serveren avgjør hva som skjer når skjemaet sendes inn. {{name}} bestemmer hvilke mapper det kan bla gjennom.",
+      "notUnderSource": "Stien ligger ikke under noen delt mappe. Velg en mappe under en av rotmappene i {{name}}."
     },
     "provider": {
       "tmdb": "TMDB",
@@ -1688,7 +1724,9 @@
     "seconds": "{{seconds}} s",
     "or": " eller ",
     "listSeparator": ", ",
-    "bookLength": "{{hours}} t {{minutes}} min"
+    "bookLength": "{{hours}} t {{minutes}} min",
+    "sentences": "{{first}} {{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "Videospiller",
@@ -1934,6 +1972,7 @@
       "exitPictureInPicture": "Avslutt bilde i bilde",
       "help": "Hurtigtaster",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / {{recorded}} tatt opp · {{planned}} planlagt",
       "timeRemaining": "−{{remaining}} · slutter {{end}}",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -5232,7 +5271,11 @@
         "title": "Fjerne kontoen {{email}}?",
         "body": "Kontoen, profilene og fremdriften slettes. Pågående økter og avspilling avsluttes med en gang. Nedlastinger på enhetene til kontoen forsvinner neste gang de når serveren. En enhet som aldri kommer på nett igjen, beholder dem.",
         "confirm": "Fjern kontoen",
-        "done": "Kontoen {{email}} er fjernet."
+        "done": "Kontoen {{email}} er fjernet.",
+        "recordings_one": "Samtidig slettes {{count}} opptak for kontoen, {{size}}, i opptaksmappen. Pågående opptak avsluttes straks.",
+        "recordings_other": "Samtidig slettes {{count}} opptak for kontoen, {{size}}, i opptaksmappen. Pågående opptak avsluttes straks.",
+        "recordingsNone": "Kontoen har ingen opptak.",
+        "recordingsUnread": "Kontoens opptak i opptaksmappen slettes også."
       },
       "invitations": {
         "intro": "En lenke fungerer én gang og i sju dager. Den som åpner den, oppretter sin egen konto.",
@@ -5530,6 +5573,93 @@
         "grid": "Uke og time",
         "gridChart": "Seertid etter ukedag og time",
         "peak": "Topp: {{day}}, {{hour}}"
+      },
+      "tabs": {
+        "label": "Områder i statistikken",
+        "overview": "Oversikt",
+        "recordings": "Opptak"
+      },
+      "recordings": {
+        "storageLink": "Opptakslagring",
+        "unset": "Uten en opptaksmappe finnes det ingen opptak. Du angir mappen under Administrasjon › TV › Opptak.",
+        "none": "Det finnes ingen tall om opptak.",
+        "usage": "Bruk i perioden",
+        "tiles": {
+          "total": "Opptak",
+          "totalNote": "Fullførte, ufullstendige og mislykkede",
+          "activeAccounts": "Aktive kontoer",
+          "activeAccountsNote": "Opptak eller avspilling",
+          "recorded": "Opptakstid",
+          "recordedNote": "Faktisk tatt opp",
+          "played": "Avspillingstid",
+          "playedNote": "Spilt av, alle profiler",
+          "watchedShare": "Andel sett",
+          "watchedShareNote": "{{watched}} av {{withData}} opptak med data er sett",
+          "completedShare": "Andel vellykkede",
+          "completedShareNote": "{{completed}} av {{total}} fullført"
+        },
+        "history": "Opptak over tid",
+        "per": {
+          "day": "{{period}}, per dag",
+          "week": "{{period}}, per uke",
+          "month": "{{period}}, per måned"
+        },
+        "chart": {
+          "day": "Opptak per dag, stablet etter utfall",
+          "week": "Opptak per uke, stablet etter utfall",
+          "month": "Opptak per måned, stablet etter utfall"
+        },
+        "unit": {
+          "day": "Dag",
+          "week": "Uke",
+          "month": "Måned"
+        },
+        "weekLabel": "Uken fra {{date}}",
+        "tooltip": "{{label}}: {{completed}} fullført, {{incomplete}} ufullstendige, {{failed}} mislykkede",
+        "tableFold": "De samme tallene som tabell",
+        "tableRows_one": "{{count}} rad",
+        "tableRows_other": "{{count}} rader",
+        "outcomes": "Resultater av opptak",
+        "outcome": {
+          "completed": "Fullført",
+          "incomplete": "Ufullstendig",
+          "failed": "Mislyktes",
+          "cancelled": "Avbrutt (teller ikke i andelen)"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "Nåværende beholdning",
+        "stockHelp": "Uavhengig av perioden",
+        "stored": "Lagrede opptak",
+        "storedNote": "Med data, alle kontoer",
+        "bytes": "Brukt lagringsplass",
+        "bytesNote": "{{free}} ledig av {{total}}",
+        "bytesNoteFree": "{{free}} ledig",
+        "bytesNoteUnknown": "Ledig plass ukjent",
+        "rules": "Serieregler",
+        "rulesNote": "Alle kontoer",
+        "running": "Pågående opptak",
+        "runningNote": "Nå, alle kontoer",
+        "accounts": "Lagringsbruk per konto",
+        "columns": {
+          "account": "Konto",
+          "used": "Brukt / kvote",
+          "share": "Utnyttelse",
+          "channel": "Kanal",
+          "recordings": "Opptak"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "Utnyttelse for {{email}}",
+        "accountsEmpty": "Det finnes ingen kontoer ennå.",
+        "channels": "Kanaler med flest opptak",
+        "channelsMeta": "Opptil ti, {{period}}",
+        "channelsEmpty": "Ingen opptak med data ble avsluttet i perioden.",
+        "note": "Historikken beholdes når et opptak slettes. Opptakstid er ikke seertid.",
+        "noneEnded": "Ingen opptak ble avsluttet i perioden.",
+        "tableHead": {
+          "completed": "Full­ført",
+          "incomplete": "Ufull­stendig",
+          "failed": "Mis­lyktes"
+        }
       }
     },
     "announcements": {
@@ -6119,6 +6249,16 @@
           "name": "Hent kanallogoer",
           "description": "Henter logoene til TV-kanalene som ennå ikke har noen, og legger dem i hurtigbufferen.",
           "trigger": "daglig og etter hver synkronisering av TV-kildene"
+        },
+        "recording_maintain": {
+          "name": "Vedlikehold opptak",
+          "description": "Går gjennom slettelisten for opptak, sjekker opptaksmappen, sammenligner den med databasen og fjerner gamle oppføringer i historikken. Sletter aldri et opptak av seg selv.",
+          "trigger": "daglig og kort tid etter start"
+        },
+        "recording_match": {
+          "name": "Match opptak",
+          "description": "Slår opp tittel, beskrivelse, bilder og aldersgrense for opptak hos metadatatjenestene og tar bare over entydige treff. En manuell tilordning blir stående. Skriver ingenting i biblioteket.",
+          "trigger": "ved bestilling, når et opptak uten treff avsluttes, og daglig i inntil sju dager etterpå"
         }
       },
       "tabs": {
@@ -7032,7 +7172,7 @@
         "encrypted": "Kryptert",
         "grant_missing": "Tillatelse mangler",
         "address_changed": "Adressen er endret",
-        "companion_missing": "Multicast-hjelpetjeneste mangler",
+        "companion_missing": "Multicast-hjelper mangler",
         "no_multicast_data": "Ingen multicast-data",
         "multicast_stopped": "Multicast stoppet",
         "some_groups_silent": "Noen grupper er stille",
@@ -7109,7 +7249,8 @@
         "settings": "Innstillinger",
         "guide": "Programdata",
         "overview": "Oversikt",
-        "groups": "Grupper"
+        "groups": "Grupper",
+        "recordings": "Opptak"
       },
       "kinds": {
         "stream": "Strøm",
@@ -7424,6 +7565,127 @@
         "revoked": "Tillatelsen {{target}} er trukket tilbake.",
         "lifted": "Avvisningen {{target}} er opphevet. Målet foreslås igjen."
       },
+      "companion": {
+        "title": "Multicast-hjelper",
+        "help": "Bare for kanaler som leverandøren din sender inn i hjemmenettverket via multicast. Adressene deres begynner med udp:// eller rtp://. For alle andre kanaler trenger du ikke multicast-hjelperen.",
+        "switchHelp": "Slouchcat starter kort på nytt når den slås av eller på. Pågående avspillinger stopper.",
+        "interfaces": "Grensesnitt",
+        "states": {
+          "off": "Av",
+          "silent": "Svarer ikke",
+          "running": "Kjører",
+          "byHand": "Kjører (styres manuelt)",
+          "outside": "Kjører, ikke satt opp av Slouchcat",
+          "stuck": "Slått på, svarer ikke"
+        },
+        "switching": {
+          "on": "Slås på",
+          "off": "Slås av"
+        },
+        "is": {
+          "unread": "Slouchcat har ikke meldt ennå om multicast-hjelperen kjører. Siden fortsetter å spørre.",
+          "unknown": "Multicast-hjelperen svarer ikke.",
+          "unclear": "Slouchcat kan ikke slå multicast-hjelperen av eller på fordi oppdateringshjelperen ikke melder om den står i Compose-filene.",
+          "off": "Multicast-hjelperen er av.",
+          "silent": "Multicast-hjelperen svarer ikke. Uten oppdateringshjelperen setter du den opp manuelt. Har du allerede gjort det, viser docker compose logs multicast årsaken.",
+          "running": "Multicast-hjelperen kjører.",
+          "byHand": "Multicast-hjelperen kjører. Slouchcat kan ikke slå den av eller på selv fordi oppdateringshjelperen mangler.",
+          "outside": "Multicast-hjelperen kjører, men står ikke i Compose-filene til Slouchcat, så Slouchcat kan ikke slå den av.",
+          "stuck": "Multicast-hjelperen er slått på, men svarer ikke. Loggen viser årsaken; ofte er grensesnittet i SLOUCHCAT_MULTICAST_INTERFACES feil."
+        },
+        "outdated": "Oppdateringshjelperen er utdatert og kjenner ikke multicast-hjelperen ennå.",
+        "cannot": {
+          "on": "Oppdateringshjelperen kan ikke slå på multicast-hjelperen",
+          "off": "Oppdateringshjelperen kan ikke slå av multicast-hjelperen"
+        },
+        "enable": "Slå på",
+        "disable": "Slå av",
+        "pending": {
+          "action": "Oppdateringshjelperen sjekker…",
+          "status": "Oppdateringshjelperen sjekker… Det kan ta opptil ett minutt.",
+          "body": "Oppdateringshjelperen sjekker om det går. Det kan ta opptil ett minutt."
+        },
+        "confirm": {
+          "onTitle": "Slå på multicast-hjelperen?",
+          "offTitle": "Slå av multicast-hjelperen?",
+          "body": "Slouchcat starter kort på nytt for dette. Pågående avspillinger stopper.",
+          "someSources": "Kilder med multicast-kanaler mottar deretter ingenting.",
+          "sources_one": "{{count}} kilde mottar deretter ingenting.",
+          "sources_other": "{{count}} kilder mottar deretter ingenting."
+        },
+        "ask": {
+          "title": "Denne kilden trenger multicast-hjelperen",
+          "titleGranted": "Tillatte kanaler trenger multicast-hjelperen",
+          "body": "Kanalene fra kilden kommer via multicast. Multicast-hjelperen mottar dem i nettverket til verten. Slouchcat starter kort på nytt for dette. Pågående avspillinger stopper.",
+          "bodyGranted": "De kommer via multicast. Multicast-hjelperen mottar dem i nettverket til verten. Slouchcat starter kort på nytt for dette. Pågående avspillinger stopper.",
+          "grantLater": "Du kan gi tillatelsen etterpå.",
+          "action": "Slå på multicast-hjelperen",
+          "show": "Vis multicast-hjelperen"
+        },
+        "manual": {
+          "title": "Manuelle trinn",
+          "titleOff": "Slå av manuelt",
+          "intro": "På verten, i mappen med compose.yaml og .env:",
+          "files": "Opprett tilleggsfilen og mappen",
+          "filesHelp": "1000:1000 står for PUID og PGID. Har .env andre verdier, bruk dem.",
+          "env": "Linjen COMPOSE_FILE i .env",
+          "envHelp": "Linjen må nevne alle Compose-filene du starter Slouchcat med, også dem som hittil er angitt med -f, for eksempel compose.intel.yaml. Det som mangler her, faller bort ved start. Legg til compose.multicast.yaml, før compose.updater.yaml hvis den står der. Uten andre filer ser linjen slik ut:",
+          "up": "Start multicast-hjelperen",
+          "upHelp": "Med denne linjen trenger du ikke -f lenger.",
+          "envOff": "Fjern compose.multicast.yaml fra linjen COMPOSE_FILE i .env. Starter du Slouchcat med -f, finnes det ingen slik linje; hopp da over dette trinnet.",
+          "upOff": "Start Slouchcat uten multicast-hjelperen",
+          "upOffHelp": "Starter du med -f, bruk den vanlige kommandoen din med alle andre filer og utelat bare -f compose.multicast.yaml.",
+          "remove": "Fjern multicast-hjelperen",
+          "logs": "Loggen til multicast-hjelperen",
+          "docs": "Veiledning: TV via multicast"
+        },
+        "progress": {
+          "on": "Multicast-hjelperen slås på",
+          "off": "Multicast-hjelperen slås av",
+          "above": "Fremdriften vises øverst på siden.",
+          "stepsLabel": "Trinn i omkoblingen",
+          "steps": {
+            "prepare": "Forberedelse",
+            "companion": "Start multicast-hjelperen",
+            "restart": "Omstart",
+            "health": "Helsesjekk",
+            "remove": "Fjern multicast-hjelperen"
+          },
+          "phase": {
+            "checking": "Oppdateringshjelperen sjekker om det går.",
+            "preparing": "Oppdateringshjelperen fører inn endringen i .env.",
+            "starting": "Oppdateringshjelperen starter multicast-hjelperen og sjekker at den kjører.",
+            "restarting": "Slouchcat starter på nytt; pågående avspillinger stopper.",
+            "waiting": "Oppdateringshjelperen venter til Slouchcat er frisk igjen.",
+            "removing": "Oppdateringshjelperen fjerner multicast-hjelperen."
+          },
+          "silent": {
+            "title": "Slouchcat har ikke svart på over {{minutes}} minutter",
+            "body": "Så lang tid tar det ikke. Sjekk på verten med docker compose ps og docker compose logs om Slouchcat og oppdateringshjelperen kjører."
+          }
+        },
+        "done": {
+          "on": "Multicast-hjelperen er slått på.",
+          "off": "Multicast-hjelperen er slått av.",
+          "note": "Merknad fra oppdateringshjelperen"
+        },
+        "failed": {
+          "on": "Kunne ikke slå på multicast-hjelperen",
+          "off": "Kunne ikke slå av multicast-hjelperen",
+          "more": "Du finner mer på kortet «Multicast-hjelper» under «Innstillinger».",
+          "rolledBack": "Slouchcat kjører igjen som før."
+        },
+        "refused": {
+          "on": "Oppdateringshjelperen slo ikke på multicast-hjelperen",
+          "off": "Oppdateringshjelperen slo ikke av multicast-hjelperen"
+        },
+        "unanswered": {
+          "title": "Ikke noe svar på oppdraget",
+          "asking": "Oppdraget kan kjøre likevel. Siden fortsetter å spørre til Slouchcat svarer.",
+          "none": "Slouchcat melder om ingen nye oppdrag.",
+          "retry": "Prøv igjen."
+        }
+      },
       "networkTitle": "{{name}}: {{problem}}",
       "networkProblems": {
         "grant_missing": "Nettverkstillatelsen mangler: De berørte kanalene forblir av til du gir tillatelsen eller opphever en avvisning under Innstillinger.",
@@ -7556,7 +7818,8 @@
         "reasons": {
           "keep_warm": "Hold klar er slått på",
           "linger": "Etterløp etter siste seer",
-          "neighbour": "Nabo til en kanal som ses"
+          "neighbour": "Nabo til en kanal som ses",
+          "recording": "Opptak"
         },
         "end": "Avslutt",
         "endLabel": "Avslutt TV for {{profile}} på {{channel}}",
@@ -8470,7 +8733,109 @@
         "position": "Denne plassen finnes ikke. Velg en plass fra 1 til {{max, number}}.",
         "q": "Dette søket fungerer ikke: høyst 200 tegn og 10 ord.",
         "selection": "Dette utvalget fungerer ikke. Velg på nytt, og prøv igjen."
+      },
+      "recordings": {
+        "stats": "Statistikk",
+        "storage": "Opptakslagring",
+        "folder": "Opptaksmappe",
+        "folderUnset": "Ikke angitt",
+        "choose": "Velg mappe",
+        "chooseOther": "Velg en annen mappe",
+        "folderHelp": "Hver konto får sin egen undermappe der. Stien vises bare; du velger den blant de delte rotmappene.",
+        "states": {
+          "ok": "I orden",
+          "unset": "Ikke angitt",
+          "unavailable": "Ikke tilgjengelig",
+          "readonly": "Skrivebeskyttet",
+          "foreign": "Annen installasjon"
+        },
+        "unsetNotice": "Uten en opptaksmappe er opptak slått av: nettappen og appene viser ingenting om opptak før en mappe er angitt.",
+        "unavailableNotice": "Opptaksmappen kan ikke nås. Planlagte opptak venter; pågående avsluttes med grunnen «Opptaksmappe». Eksisterende kan spilles av så langt de kan leses.",
+        "recheck": "Sjekk på nytt",
+        "readonlyTitle": "Mappe fra produksjon (testmodus)",
+        "readonlyNotice": "Samme installasjon, annen modus: her leses mappen bare, ingenting skrives eller slettes. Eksisterende opptak kan spilles av; nye opptak starter ikke.",
+        "foreignTitle": "Mappe fra en annen installasjon",
+        "foreignNotice": "Merket i denne mappen hører ikke til denne serveren. Nye opptak starter ikke; eksisterende kan spilles av så langt filene kan leses. Velg en egen, tom mappe.",
+        "checksLabel": "Kontroller",
+        "checks": {
+          "below_root": "Ligger under en delt rotmappe (symbolske lenker løst opp)",
+          "not_reserved": "Ikke konfigurasjons-, cache- eller pausemappen og ikke over dem",
+          "not_library": "Ikke i, lik eller over et bibliotek",
+          "directory": "Finnes og er en ekte mappe",
+          "empty_or_marked": "Tom eller med passende merke; ingen lagring over",
+          "writable": "Skrivbar ut fra rettigheter og montering"
+        },
+        "checkResult": {
+          "passed": "{{check}}: bestått",
+          "failed": "{{check}}: ikke bestått",
+          "skipped": "{{check}}: ikke sjekket"
+        },
+        "warningTitle": "Advarsel",
+        "warnings": {
+          "shared_writable": "Gruppen eller andre kan skrive i mappen. Det er vanlig på en NAS-deling; andre programmer kan endre filer der.",
+          "same_filesystem": "Mappen ligger på samme filsystem som konfigurasjons- eller cachemappen. Hvis opptakene fyller disken, kan det ramme serveren; reserven på 2 GB beskytter den bare så langt."
+        },
+        "quotaDefault": "Standardkvote per konto (GB)",
+        "quotaDefaultHelp": "50 GB fra start. Pågående opptak kan overskride kvoten; nye starter først når det er plass.",
+        "quotaRange": "Et helt tall fra 1 til 100 000.",
+        "folderSet": "Opptaksmappen er angitt.",
+        "folderInvalid": "Mappen egner seg ikke som opptaksmappe. Ikke bestått: {{checks}}.",
+        "folderSandbox": "I testmodus kan mappen fra produksjon ikke brukes: en kopi skriver aldri dit.",
+        "folderActive": "Opptaksmappen kan ikke byttes mens et opptak pågår. Vent til det er ferdig.",
+        "physical": "Fysisk lagring",
+        "physicalUnset": "Vises når en opptaksmappe er angitt.",
+        "used": "Brukt av opptak",
+        "filesystem": "Filsystem",
+        "filesystemValue": "{{total}}, hvorav {{free}} ledig",
+        "filesystemFree": "{{free}} ledig",
+        "filesystemUnknown": "Kan ikke nås",
+        "running": "Pågående opptak",
+        "unknown": "Ukjente filer",
+        "unknownValue_one": "{{count}} oppføring, {{size}}",
+        "unknownValue_other": "{{count}} oppføringer, {{size}}",
+        "unknownNone": "Ingen",
+        "unknownHelp": "Oppføringer i opptaksmappen som serveren ikke kjenner. Ingenting av det slettes.",
+        "folderState": "Mappens tilstand",
+        "quotas": "Kvote per konto",
+        "quotasHelp": "Tomt betyr standardverdien ({{gb}} GB). «Lagre» lagrer bare endrede rader; feil vises ved raden.",
+        "columns": {
+          "account": "Konto",
+          "used": "Brukt",
+          "quota": "Kvote (GB)",
+          "load": "Utnyt­telse",
+          "channel": "Kanal",
+          "time": "Tid",
+          "state": "Tilstand"
+        },
+        "quotaOf": "Kvote for {{email}} i GB",
+        "quotaRowRange": "Et helt tall fra 1 til 100 000, eller tomt for standardverdien.",
+        "loadOf": "Utnyttelse for {{email}}",
+        "quotasEmpty": "Det finnes ingen kontoer ennå.",
+        "saved": "Lagret.",
+        "savedPartly": "Ikke alt ble lagret: feilene vises ved raden.",
+        "situation": "Nåværende status",
+        "situationHelp": "Uten titler. Bare kontoene selv kan avslutte og slette opptakene sine.",
+        "active": "Pågående og ventende",
+        "planned": "Neste planlagte",
+        "problems": "Problemer",
+        "activeEmpty": "Ingen opptak pågår eller venter akkurat nå.",
+        "plannedEmpty": "Ingen opptak er planlagt.",
+        "problemsEmpty": "Ingen problemer de siste 24 timene.",
+        "plannedSummary": "Neste: {{when}} på {{channel}}",
+        "problemsSummary": "{{channel}}, {{when}}: {{state}}",
+        "notRunHere": "Kjører ikke på denne serveren",
+        "activeRunning_one": "{{number}} pågår",
+        "activeRunning_other": "{{number}} pågår",
+        "activeWaiting": "{{number}} venter",
+        "savedPartlyFirst": "Ikke lagret: {{first}}.",
+        "savedPartlyMore_one": "Ikke lagret: {{first}} og {{count}} rad til.",
+        "savedPartlyMore_other": "Ikke lagret: {{first}} og {{count}} rader til."
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · over­skredet",
+      "overShare": "{{percent}} · overskredet"
     }
   },
   "language": {
@@ -9014,7 +9379,16 @@
     "wish_season_available": "En sesong av ønsket ditt er her",
     "wish_approved": "Ønsket ditt er godkjent",
     "wish_declined": "Ønsket ditt ble avslått",
-    "wish_failed": "Ønsket ditt mislyktes"
+    "wish_failed": "Ønsket ditt mislyktes",
+    "recording_failed": "Opptaket mislyktes",
+    "recording_incomplete": "Ufullstendig opptak",
+    "recordingAlone": "TV-opptak",
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{line}} · {{reason}}",
+    "recordingMissing_one": "{{line}} · {{count, number}} minutt mangler.",
+    "recordingMissing_other": "{{line}} · {{count, number}} minutter mangler.",
+    "recordingReasonMissing_one": "{{line}} · {{reason}} {{count, number}} minutt mangler.",
+    "recordingReasonMissing_other": "{{line}} · {{reason}} {{count, number}} minutter mangler."
   },
   "settings": {
     "devices": {
@@ -9135,6 +9509,9 @@
         "wish_available": "Ønsker: tilgjengelig",
         "wish_status": "Ønsker: godkjent, avslått, mislyktes",
         "wish_review": "Ønsker: godkjenning nødvendig",
+        "recording_failed": "Opptak: mislykkede",
+        "recording_incomplete": "Opptak: ufullstendige",
+        "other": "Annen hendelse",
         "help": "Hva en melding sendes for.",
         "helpAdmin": "Hva en melding sendes for. «Feil» er bare for administratorer."
       },
@@ -9816,6 +10193,16 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "Menyknapp eller hold OK: flere handlinger",
+      "guideDays": "Velg dag og gruppe",
+      "guideHint": "OK: se · Hold OK: dag og gruppe",
+      "guideHintRecord": "OK: se eller ta opp · Hold OK: dag og gruppe",
+      "menu": "Meny: {{name}}",
+      "recentEmptyBody": "Du planlegger opptak i TV-guiden eller i menyen på en kanallinje.",
+      "recordingsOff": "TV-opptak er ikke satt opp for denne profilen.",
+      "recordingsFailed": "Opptakene kunne ikke lastes inn."
+    },
     "shell": {
       "media": "Medier",
       "switchProfile": "Bytt profil",
@@ -10086,9 +10473,12 @@
     "nextChannel": "Neste kanal",
     "guide": "TV-guide",
     "guideClose": "Lukk TV-guiden",
+    "lastWatched": "Sist sett",
+    "programme": "Program",
     "guideNow": "Nå",
     "guideEarlier": "Tidligere program",
     "guideLater": "Senere program",
+    "guideDayShown": "Programmer for {{day}}",
     "watchChannel": "Se denne kanalen",
     "slotsBusyWatch": "Alle mottaksplassene er opptatt. Disse kanalene går allerede, og du kan se dem også:",
     "notPlayableHere": "Kan ikke spilles av her",
@@ -10113,6 +10503,363 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "Ingen kanal er tilgjengelig her akkurat nå. Noen kanaler finnes bare i hjemmenettverket.",
     "favoriteLabel": "{{name}}: favoritt",
-    "favoriteFailed": "Stjernen for «{{name}}» kunne ikke endres. Prøv igjen."
+    "favoriteFailed": "Stjernen for «{{name}}» kunne ikke endres. Prøv igjen.",
+    "recordings": {
+      "title": "Opptak",
+      "overview": "Alle opptak på kontoen din",
+      "tabs": {
+        "label": "Deler av opptakene",
+        "library": "Ferdige",
+        "running": "Tar opp nå",
+        "upcoming": "Planlagte",
+        "rules": "Serieregler"
+      },
+      "empty": {
+        "library": {
+          "title": "Ingen opptak ennå",
+          "body": "Planlegg opptak i TV-guiden eller med knappen «Ta opp» i kanallisten."
+        },
+        "running": {
+          "title": "Ingenting tas opp"
+        },
+        "upcoming": {
+          "title": "Ingen planlagte opptak"
+        },
+        "rules": {
+          "title": "Ingen serieregler",
+          "body": "En serieregel opprettes i TV-guiden med «Ta opp serien»."
+        }
+      },
+      "emptyFilter": "Ingen opptak passer til dette valget.",
+      "area": {
+        "all": "Alle opptak",
+        "skip": "Hopp til opptakene",
+        "showAll": "Alle",
+        "showAllLabel": "Vis alle: {{section}}",
+        "running": "Tar opp nå",
+        "runningCount_one": "{{count, number}} aktivt",
+        "runningCount_other": "{{count, number}} aktive",
+        "upcoming": "Planlagte",
+        "rules": "Serieopptak",
+        "recent": "Nylig tatt opp",
+        "recentEmpty": "Ingen ferdige opptak ennå",
+        "failed": "«{{section}}» kunne ikke lastes inn.",
+        "summaryRunning_one": "{{count, number}} pågår",
+        "summaryRunning_other": "{{count, number}} pågår",
+        "summaryUpcoming_one": "{{count, number}} planlagt",
+        "summaryUpcoming_other": "{{count, number}} planlagte",
+        "summaryUsed": "{{percent}} % brukt"
+      },
+      "storage": {
+        "title": "Lagringen til kontoen",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "{{used}} av {{quota}} brukt",
+        "used": "Brukt: {{used}}",
+        "free": "{{free}} ledig",
+        "allProfiles": "Alle profiler",
+        "near": "Lagringen er nesten full",
+        "reached": "Kvoten er nådd: nye opptak starter først når det er plass.",
+        "unavailable": {
+          "title": "Opptaksmappen er ikke tilgjengelig",
+          "body": "Planlagte opptak beholdes og venter til mappen kan nås igjen. Eksisterende opptak kan spilles av så langt de kan leses."
+        }
+      },
+      "state": {
+        "planned": "Planlagt",
+        "waiting": "Venter",
+        "recording": "Tar opp",
+        "completed": "Fullført",
+        "incomplete": "Ufullstendig",
+        "failed": "Mislyktes",
+        "cancelled": "Avbrutt"
+      },
+      "kind": {
+        "single": "Enkeltopptak",
+        "series": "Serieopptak",
+        "instant": "Straksopptak"
+      },
+      "waitReason": {
+        "no_slot": "Venter på en ledig plass hos leverandøren.",
+        "quota": "Venter til det er plass i kvoten.",
+        "storage_unavailable": "Venter på opptaksmappen.",
+        "disk_full": "Venter på ledig plass på disken."
+      },
+      "reason": {
+        "stopped_by_user": "Stoppet manuelt.",
+        "sandbox": "Ble ikke tatt opp i testmodus.",
+        "no_right": "Kontoen fikk ikke lenger motta kanalen.",
+        "channel_gone": "Kanalen finnes ikke lenger.",
+        "source_refused": "Leverandøren nektet mottaket.",
+        "disk_full": "Disken var full.",
+        "write_error": "Filen kunne ikke skrives.",
+        "storage_unavailable": "Opptaksmappen var ikke tilgjengelig.",
+        "quota": "Kvoten var nådd.",
+        "no_slot": "Ingen plass var ledig hos leverandøren.",
+        "missed": "Serveren kjørte ikke på sendetidspunktet.",
+        "source_failed": "Kanalen leverte ikke noe bilde.",
+        "gap": "Mottaket ble avbrutt.",
+        "late_start": "Opptaket startet for sent; begynnelsen mangler."
+      },
+      "hint": {
+        "fileMissing": "Filen mangler",
+        "programmeLost": "Programmet finnes ikke lenger i programdataene",
+        "notRunHere": "Kjører ikke på denne serveren"
+      },
+      "createdBy": "Opprettet av {{name}}",
+      "minutesOf": "{{done, number}} av {{total, number}} min · til {{end}}",
+      "lateBy_one": "Startet {{count, number}} min for sent. Begynnelsen mangler.",
+      "lateBy_other": "Startet {{count, number}} min for sent. Begynnelsen mangler.",
+      "since": "Siden",
+      "today": "I dag",
+      "tomorrow": "I morgen",
+      "episodes_one": "{{count, number}} episode",
+      "episodes_other": "{{count, number}} episoder",
+      "rule": {
+        "state": {
+          "active": "Aktiv",
+          "resting": "Hviler",
+          "channelMissing": "Kanal mangler",
+          "limitReached": "Grensen nådd",
+          "notRunHere": "Kjører ikke på denne serveren"
+        },
+        "next": "Neste episode {{when}}",
+        "noNext": "Ingen episode planlagt",
+        "recorded_one": "{{count, number}} episode tatt opp",
+        "recorded_other": "{{count, number}} episoder tatt opp",
+        "hint": {
+          "active": "Planlegger hver nye episode selv.",
+          "resting": "Hviler i testmodus og planlegger ikke noe mer.",
+          "channelMissing": "Kanalen er borte eller slått av. Regelen planlegger ingenting.",
+          "limitReached": "Grensen for planlagte opptak er nådd. Flere episoder planlegges ikke.",
+          "notRunHere": "Opprettet i den andre modusen. Denne serveren bruker den aldri."
+        }
+      },
+      "row": {
+        "record": "Ta opp {{name}}",
+        "stop": "Stopp opptaket: {{name}}",
+        "open": "Åpne opptaket: {{name}}",
+        "cancel": "Avlys opptaket: {{name}}"
+      },
+      "dialog": {
+        "title": "Ta opp program",
+        "untilEnd": "Fra nå til 5 min etter at programmet er slutt",
+        "noGuide": "Ingen programdata",
+        "what": "Hva skal tas opp?",
+        "once": "Bare dette programmet",
+        "onceHelp": "Opptaket starter med en gang",
+        "series": "Ta opp serien",
+        "seriesHelp": "Hver episode én gang · bare {{channel}}. Denne episoden tas opp fra nå; en senere sending av samme episode tas opp på nytt.",
+        "duration": "Varighet",
+        "minutes_one": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "quality": "Originalkvalitet · felles kvote for kontoen",
+        "quotaReached": "Ingen opptak kan starte akkurat nå. Slett et opptak for å få plass.",
+        "submit": "Ta opp",
+        "submitting": "Bestiller…",
+        "quotaReachedTitle": "Kvoten er nådd",
+        "durationHelp": "Opptaket starter nå og slutter etter varigheten du velger.",
+        "planTitle": "Planlegg opptak",
+        "onceHelpPlan": "5 min før og etter",
+        "seriesHelpPlan": "Hver episode én gang · bare {{channel}}",
+        "quotaReachedPlan": "Opptaket starter først når det er plass.",
+        "plan": "Planlegg"
+      },
+      "done": {
+        "started": "«{{title}}» tas opp.",
+        "hidden": "Opptaket er bestilt; denne profilen får ikke se det.",
+        "series": "Serieregel opprettet; den gjeldende episoden tas opp.",
+        "seriesHalf": "Serieregel opprettet, men den gjeldende episoden tas ikke opp: {{reason}}",
+        "stopped": "Opptaket er stoppet.",
+        "cancelled": "Opptaket er avlyst.",
+        "planned": "«{{title}}» er planlagt.",
+        "rule": "Serieregel opprettet: «{{title}}» blir tatt opp.",
+        "cancelledRule": "Fjernet fra planen. Serieregelen planlegger ikke denne episoden på nytt.",
+        "removed": "Fjernet fra planen.",
+        "ruleDeleted": "Serieregelen er slettet.",
+        "deleted": "Opptaket er slettet."
+      },
+      "stop": {
+        "title": "Stoppe opptaket?",
+        "body": "«{{title}}»: det som er tatt opp så langt, kan fortsatt spilles av som «Avbrutt».",
+        "confirm": "Stopp",
+        "cancelTitle": "Avlyse opptaket?",
+        "cancelBody": "«{{title}}» blir ikke tatt opp.",
+        "cancelConfirm": "Avlys opptaket",
+        "confirmFor": "Stopp: {{title}}"
+      },
+      "mark": {
+        "planned": "Planlagt",
+        "running": "Tar opp",
+        "series": "Serie"
+      },
+      "guide": {
+        "legend": "Opptaksmerker",
+        "hint": "Velg et program for å se det eller ta det opp."
+      },
+      "choice": {
+        "label": "Valg: {{title}}",
+        "watch": "Se",
+        "watchHelp": "{{channel}} live",
+        "record": "Ta opp",
+        "recordHelp": "Bare dette programmet eller serien",
+        "recordNow": "Fra nå: bare dette programmet eller serien",
+        "recordNoGuide": "Fra nå, uten programdata: velg varighet",
+        "open": "Åpne opptaket",
+        "stop": "Stopp opptaket",
+        "stopHelp": "Det som er tatt opp så langt, beholdes",
+        "cancel": "Avlys opptaket",
+        "cancelHelp": "Uten å spørre igjen",
+        "cancelRuleHelp": "Serieregelen planlegger ikke denne episoden på nytt",
+        "rule": "Åpne serieregelen",
+        "ruleHelp": "Hver episode én gang · bare {{channel}}",
+        "alreadyRecorded": "Dette programmet tas opp allerede.",
+        "ended": "Dette programmet er slutt.",
+        "alreadyPlanned": "Dette programmet er allerede planlagt.",
+        "openHelp": "Detaljer om opptaket"
+      },
+      "sandbox": {
+        "recording": "Dette opptaket stammer fra den andre modusen. Denne serveren endrer det ikke.",
+        "rule": "Denne serieregelen stammer fra den andre modusen. Denne serveren endrer den ikke.",
+        "delete": "I testmodus slettes ingen opptak."
+      },
+      "planned": {
+        "title": "Planlagt opptak",
+        "titleWaiting": "Ventende opptak",
+        "channel": "Kanal",
+        "day": "Dag",
+        "time": "Tid",
+        "kind": "Type",
+        "createdBy": "Opprettet av",
+        "seriesNote": "Avlyser du denne episoden, planlegger serieregelen den ikke på nytt. Selve regelen beholdes.",
+        "notYours": "Bare den som opprettet opptaket og hovedprofilen kan endre planleggingen.",
+        "remove": "Fjern fra planen",
+        "menu": "Alternativer: {{name}}"
+      },
+      "kindLong": {
+        "single": "Enkeltopptak",
+        "series": "Serieopptak",
+        "instant": "Straksopptak"
+      },
+      "ruleDelete": {
+        "title": "Slette serieregelen?",
+        "body": "De planlagte episodene av «{{title}}» faller bort. Pågående og eksisterende opptak beholdes.",
+        "confirm": "Slett",
+        "button": "Slett serieregelen",
+        "buttonFor": "Slett serieregelen: {{title}}"
+      },
+      "page": {
+        "path": "Sti",
+        "filters": "Filtre for opptakene",
+        "filterLabel": "Vis",
+        "search": "Søk i opptak",
+        "searchHint": "Minst to tegn",
+        "media": {
+          "all": "Alle",
+          "movie": "Filmer",
+          "show": "Serier",
+          "programme": "Programmer"
+        },
+        "everyEpisode": "Hver episode én gang · Bare denne kanalen"
+      },
+      "delete": {
+        "button": "Slett",
+        "title": "Slette opptaket?",
+        "body": "«{{title}}» slettes for hele kontoen. {{size}} frigjøres. Statistikken beholdes.",
+        "episodeNote": "De andre episodene i serien beholdes.",
+        "confirm": "Slett permanent"
+      },
+      "detail": {
+        "notFound": "Dette opptaket finnes ikke her, eller ikke lenger.",
+        "toRecordings": "Til opptakene",
+        "allEpisodes": "Alle episodene i serien",
+        "quality": "Originalkvalitet",
+        "notYours": "Bare den som opprettet opptaket og hovedprofilen kan endre det.",
+        "missingNote_one": "{{count, number}} minutt mangler",
+        "missingNote_other": "{{count, number}} minutter mangler",
+        "seamsNote_one": "{{count, number}} avbrudd",
+        "seamsNote_other": "{{count, number}} avbrudd",
+        "since": "siden {{time}}",
+        "info": "Informasjon om opptaket",
+        "date": "Opptaksdato",
+        "size": "Lagring",
+        "margins": "Før / etter",
+        "marginsValue": "{{before}} / {{after}} min",
+        "marginsInstant": "Fra nå / {{after}} min",
+        "recorded": "Opptakstid",
+        "broadcast": "Sendetid",
+        "missing": "Manglende tid",
+        "missingNone": "ingen",
+        "seams": "Avbrudd",
+        "media": {
+          "movie": "Film",
+          "show": "Serie",
+          "programme": "Program"
+        },
+        "metadata": {
+          "label": "Metadata",
+          "matched": "Tilordnet",
+          "programme": "Programdata",
+          "removed": "Tilordningen fjernet"
+        },
+        "recordedNone": "–"
+      },
+      "series": {
+        "episode": "E{{number}} · {{title}}",
+        "season": "Sesong {{number}}",
+        "otherEpisodes": "Flere episoder",
+        "empty": "Ingen episode i denne serien er ferdig tatt opp.",
+        "notFound": "Denne serien finnes ikke her, eller ikke lenger.",
+        "rule": "Serieregel · bare {{channel}}",
+        "ruleBy": "Serieregel av {{name}} · bare {{channel}}",
+        "moved": "Tilordningen er lagret. Episoden hører ikke lenger til denne serien.",
+        "episodeNumber": "E{{number}}"
+      },
+      "episodeMenu": {
+        "scope": "Gjelder bare denne episoden",
+        "deleteHelp": "De andre episodene beholdes"
+      },
+      "match": {
+        "button": "Rett tilordningen",
+        "title": "Rett metadata",
+        "recording": "Opptak",
+        "assigned": "Tilordnet",
+        "assignedNone": "Ingen tilordning (programdata)",
+        "assignedRemoved": "Tilordningen fjernet (programdata)",
+        "query": "Søkeord",
+        "search": "Søk",
+        "searching": "Søker…",
+        "hits": "Treff",
+        "none": "Ingen treff for «{{query}}». Uten tilordning beholder opptaket programdataene sine.",
+        "keep": "Behold programdata",
+        "keepRemoves": "Fjerner den nåværende tilordningen",
+        "keepNone": "Ingen tilordning",
+        "required": "Velg et treff eller «Behold programdata».",
+        "scopeRecording": "Rettelsen gjelder bare dette opptaket.",
+        "scopeEpisode": "Rettelsen gjelder bare denne episoden.",
+        "save": "Lagre",
+        "saving": "Lagrer…",
+        "done": {
+          "matched": "Tilordningen er lagret.",
+          "unmatched": "Tilordningen er fjernet."
+        },
+        "noMatchNote": "Programdata · ingen treff hos metadatatjenestene",
+        "removedNote": "Programdata · tilordningen fjernet manuelt"
+      },
+      "play": {
+        "play": "Spill av",
+        "resume": "Fortsett",
+        "fromStart": "Se fra begynnelsen",
+        "fromStartFor": "Se fra begynnelsen: {{title}}",
+        "labelFor": "{{label}}: {{name}}"
+      },
+      "player": {
+        "running": "Opptak pågår",
+        "runningNote": "Du kan spole frem til det som er tatt opp så langt. Det brukes ingen ekstra plass hos leverandøren.",
+        "endsAt": "Opptaket slutter kl. {{time}}",
+        "recordedUntil": "tatt opp til {{recorded}} · planlagt til {{planned}}",
+        "toEnd": "Til slutten av det som er tatt opp",
+        "liveMark": "Opptak"
+      }
+    }
   }
 }

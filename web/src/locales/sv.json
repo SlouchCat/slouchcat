@@ -781,7 +781,8 @@
     "wishes": "Önskemål",
     "wishesLabel_one": "{{name}}, {{count}} öppet önskemål",
     "wishesLabel_other": "{{name}}, {{count}} öppna önskemål",
-    "liveTv": "Tv"
+    "liveTv": "Tv",
+    "liveTvRecordings": "Inspelningar"
   },
   "system": {
     "server": {
@@ -1000,7 +1001,39 @@
       "account_expired": "Inloggningen hos leverantören har gått ut.",
       "not_syncable": "Den här källan kan inte synkroniseras.",
       "number_taken": "Numret används redan av en annan kanal.",
-      "keep_warm_exceeds_slots": "Så många kanaler kan inte hållas redo: mottagningsplatserna räcker inte."
+      "keep_warm_exceeds_slots": "Så många kanaler kan inte hållas redo: mottagningsplatserna räcker inte.",
+      "recording_quota_reached": "Kontots inspelningskvot är nådd. Inspelning startar igen först när det finns plats.",
+      "recording_storage_unavailable": "Inspelningsmappen är inte tillgänglig just nu. Det går inte att spela in.",
+      "recording_active": "Inspelningen pågår fortfarande. Stoppa den innan du tar bort den.",
+      "recording_not_playable": "Den här inspelningen går inte att spela upp.",
+      "programme_changed": "Det här programmet finns inte längre i programdata.",
+      "recording_not_yours": "Endast profilen som skapade inspelningen och huvudprofilen får ändra den.",
+      "programme_too_long": "En inspelning får vara högst 12 timmar.",
+      "recording_folder_invalid": "Den här mappen går inte att använda som inspelningsmapp.",
+      "companion_switching": "Multicast-hjälparen håller på att slås på eller av, eller har just gjort det. Försök igen om en liten stund.",
+      "updater_unavailable": "Uppdateraren svarar inte.",
+      "updater_outdated": "Uppdateraren är föråldrad och känner inte till det här uppdraget än."
+    },
+    "companion": {
+      "already_on": "Multicast-hjälparen är redan påslagen.",
+      "already_off": "Multicast-hjälparen är redan avstängd.",
+      "busy": "Uppdateraren är fortfarande upptagen. Om ungefär en minut kan du slå på eller av hjälparen här igen.",
+      "no_compose_labels": "Slouchcat startades inte med Docker Compose, så uppdateraren kan inte slå på eller av multicast-hjälparen. I guiden står hur du ställer in den.",
+      "outside_deploy_dir": "En Compose-fil eller .env för Slouchcat ligger utanför SLOUCHCAT_DEPLOY_DIR.",
+      "compose_file_not_in_env": "Raden COMPOSE_FILE saknas i .env. Utan den skulle nästa docker compose up förlora multicast-hjälparen igen.",
+      "compose_file_unsupported": "Raden COMPOSE_FILE i .env är inte en vanlig lista med filnamn skilda av kolon, så uppdateraren ändrar den inte.",
+      "compose_file_mismatch": "Raden COMPOSE_FILE i .env anger andra filer än de som Slouchcat körs med nu. Skriv in exakt de filer som används. Därefter kan du slå på eller av hjälparen här.",
+      "env_drift": "Med uppgifterna i .env och Compose-filerna skulle en omstart starta en annan version av Slouchcat. Skriv in den version som körs vid SLOUCHCAT_VERSION i .env. Därefter kan du slå på eller av hjälparen här.",
+      "container_name_taken": "En annan container heter redan slouchcat-multicast. Ta bort den eller byt namn på den. Därefter kan du slå på eller av hjälparen här.",
+      "deploy_files": "compose.multicast.yaml eller mappen multicast gick inte att tillhandahålla.",
+      "companion_refused": "Uppdateraren vägrade och angav en orsak som Slouchcat inte kan läsa.",
+      "probe_failed": "Docker Compose godtar inte de ändrade Compose-filerna.",
+      "companion_not_running": "Multicast-hjälparen stannade direkt igen. Ofta är gränssnittet i SLOUCHCAT_MULTICAST_INTERFACES fel.",
+      "command_failed": "Ett Docker-kommando misslyckades.",
+      "unhealthy": "Slouchcat blev inte frisk efter omstarten.",
+      "rollback_failed": "Även återställningen misslyckades. Kontrollera på värden vad som körs med docker compose ps.",
+      "interrupted": "Uppdateraren avbröts mitt i uppdraget.",
+      "other": "Uppdateraren angav ingen orsak."
     },
     "field": {
       "required": "Obligatoriskt.",
@@ -1033,7 +1066,9 @@
       "not_own": "Bara en egen station kan ändra detta.",
       "not_matched": "Den här ljudboken är inte matchad mot någon källa.",
       "not_found": "Källan har ingen sådan post.",
-      "seerr_url_invalid": "Ange en adress med http:// eller https://, utan användare, lösenord, frågesträng eller fragment."
+      "seerr_url_invalid": "Ange en adress med http:// eller https://, utan användare, lösenord, frågesträng eller fragment.",
+      "planned_limit_reached": "Kontot har redan 500 schemalagda inspelningar. Fler går inte.",
+      "rule_limit_reached": "Kontot har redan 100 serieregler. Fler går inte."
     }
   },
   "setup": {
@@ -1278,7 +1313,8 @@
       "inLibrary": "Tillhör biblioteket {{name}}",
       "folder": "Mapp",
       "goTo": "Gå till",
-      "notUnderRoot": "Den här sökvägen ligger under ingen av de mappar som går att bläddra i, så listan står kvar. ”OK” skickar den vidare ändå. Servern avgör om den godtas när formuläret skickas. {{name}} anger vilka mappar som går att bläddra i."
+      "notUnderRoot": "Den här sökvägen ligger under ingen av de mappar som går att bläddra i, så listan står kvar. ”OK” skickar den vidare ändå. Servern avgör om den godtas när formuläret skickas. {{name}} anger vilka mappar som går att bläddra i.",
+      "notUnderSource": "Sökvägen ligger inte under någon delad mapp. Välj en mapp under någon av rötterna för {{name}}."
     },
     "provider": {
       "tmdb": "TMDB",
@@ -1688,7 +1724,9 @@
     "seconds": "{{seconds}} s",
     "or": " eller ",
     "listSeparator": ", ",
-    "bookLength": "{{hours}} tim {{minutes}} min"
+    "bookLength": "{{hours}} tim {{minutes}} min",
+    "sentences": "{{first}} {{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "Videospelare",
@@ -1934,6 +1972,7 @@
       "exitPictureInPicture": "Avsluta bild i bild",
       "help": "Kortkommandon",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / {{recorded}} inspelat · {{planned}} planerat",
       "timeRemaining": "−{{remaining}} · slutar kl. {{end}}",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -5232,7 +5271,11 @@
         "title": "Ta bort kontot {{email}}?",
         "body": "Kontot, dess profiler och dess framsteg tas bort. Pågående sessioner och uppspelningar avslutas direkt. Nedladdningar på kontots enheter försvinner nästa gång de når servern. En enhet som aldrig kommer online igen behåller dem.",
         "confirm": "Ta bort konto",
-        "done": "Kontot {{email}} har tagits bort."
+        "done": "Kontot {{email}} har tagits bort.",
+        "recordings_one": "Samtidigt tas {{count}} inspelning för kontot, {{size}}, bort från inspelningsmappen. Pågående inspelningar avbryts direkt.",
+        "recordings_other": "Samtidigt tas {{count}} inspelningar för kontot, {{size}}, bort från inspelningsmappen. Pågående inspelningar avbryts direkt.",
+        "recordingsNone": "Kontot har inga inspelningar.",
+        "recordingsUnread": "Kontots inspelningar i inspelningsmappen tas också bort."
       },
       "invitations": {
         "intro": "En länk fungerar en gång och i sju dagar. Den som öppnar den skapar sitt eget konto.",
@@ -5530,6 +5573,93 @@
         "grid": "Vecka och timme",
         "gridChart": "Tittartid efter veckodag och timme",
         "peak": "Topp: {{day}}, {{hour}}"
+      },
+      "tabs": {
+        "label": "Områden i statistiken",
+        "overview": "Översikt",
+        "recordings": "Inspelningar"
+      },
+      "recordings": {
+        "storageLink": "Inspelningslagring",
+        "unset": "Utan inspelningsmapp finns inga inspelningar. Du ställer in mappen under Administration › Tv › Inspelningar.",
+        "none": "Det finns inga siffror om inspelningar.",
+        "usage": "Användning under perioden",
+        "tiles": {
+          "total": "Inspelningar",
+          "totalNote": "Slutförda, ofullständiga och misslyckade",
+          "activeAccounts": "Aktiva konton",
+          "activeAccountsNote": "Inspelning eller uppspelning",
+          "recorded": "Inspelningstid",
+          "recordedNote": "Faktiskt inspelat",
+          "played": "Uppspelningstid",
+          "playedNote": "Uppspelat, alla profiler",
+          "watchedShare": "Andel sedda",
+          "watchedShareNote": "{{watched}} av {{withData}} inspelningar med data har setts",
+          "completedShare": "Andel lyckade",
+          "completedShareNote": "{{completed}} av {{total}} slutförda"
+        },
+        "history": "Inspelningar över tid",
+        "per": {
+          "day": "{{period}}, per dag",
+          "week": "{{period}}, per vecka",
+          "month": "{{period}}, per månad"
+        },
+        "chart": {
+          "day": "Inspelningar per dag, staplade efter utfall",
+          "week": "Inspelningar per vecka, staplade efter utfall",
+          "month": "Inspelningar per månad, staplade efter utfall"
+        },
+        "unit": {
+          "day": "Dag",
+          "week": "Vecka",
+          "month": "Månad"
+        },
+        "weekLabel": "Veckan från {{date}}",
+        "tooltip": "{{label}}: {{completed}} slutförda, {{incomplete}} ofullständiga, {{failed}} misslyckade",
+        "tableFold": "Samma siffror som tabell",
+        "tableRows_one": "{{count}} rad",
+        "tableRows_other": "{{count}} rader",
+        "outcomes": "Inspelningarnas utfall",
+        "outcome": {
+          "completed": "Slutförda",
+          "incomplete": "Ofullständiga",
+          "failed": "Misslyckade",
+          "cancelled": "Avbrutna (räknas inte i andelen)"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "Nuvarande bestånd",
+        "stockHelp": "Oberoende av perioden",
+        "stored": "Sparade inspelningar",
+        "storedNote": "Med data, alla konton",
+        "bytes": "Använt lagringsutrymme",
+        "bytesNote": "{{free}} ledigt av {{total}}",
+        "bytesNoteFree": "{{free}} ledigt",
+        "bytesNoteUnknown": "Ledigt utrymme okänt",
+        "rules": "Serieregler",
+        "rulesNote": "Alla konton",
+        "running": "Pågående inspelningar",
+        "runningNote": "Just nu, alla konton",
+        "accounts": "Lagringsanvändning per konto",
+        "columns": {
+          "account": "Konto",
+          "used": "Använt / kvot",
+          "share": "Nyttjande",
+          "channel": "Kanal",
+          "recordings": "Inspelningar"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "Nyttjande för {{email}}",
+        "accountsEmpty": "Det finns inga konton än.",
+        "channels": "Mest inspelade kanaler",
+        "channelsMeta": "Upp till tio, {{period}}",
+        "channelsEmpty": "Ingen inspelning med data avslutades under perioden.",
+        "note": "Historiken finns kvar när en inspelning tas bort. Inspelningstid är inte tittartid.",
+        "noneEnded": "Ingen inspelning avslutades under perioden.",
+        "tableHead": {
+          "completed": "Slut­förda",
+          "incomplete": "Ofull­ständiga",
+          "failed": "Miss­lyckade"
+        }
       }
     },
     "announcements": {
@@ -6119,6 +6249,16 @@
           "name": "Hämta kanallogotyper",
           "description": "Hämtar logotyperna för de tv-kanaler som ännu saknar en och sparar dem i cachen.",
           "trigger": "dagligen och efter varje synkronisering av tv-källorna"
+        },
+        "recording_maintain": {
+          "name": "Underhåll inspelningar",
+          "description": "Går igenom inspelningarnas borttagningslista, kontrollerar inspelningsmappen, jämför den med databasen och rensar gamla poster i historiken. Tar aldrig bort en inspelning på egen hand.",
+          "trigger": "dagligen och strax efter start"
+        },
+        "recording_match": {
+          "name": "Matcha inspelningar",
+          "description": "Söker titel, beskrivning, bilder och åldersgräns för inspelningar hos metadatatjänsterna och tar bara över entydiga träffar. En manuell matchning ligger kvar. Skriver ingenting i biblioteket.",
+          "trigger": "vid beställning, när en inspelning utan träff tar slut och dagligen i upp till sju dagar efteråt"
         }
       },
       "tabs": {
@@ -7032,7 +7172,7 @@
         "encrypted": "Krypterad",
         "grant_missing": "Godkännande saknas",
         "address_changed": "Adressen har ändrats",
-        "companion_missing": "Multicast-hjälptjänst saknas",
+        "companion_missing": "Multicast-hjälparen saknas",
         "no_multicast_data": "Inga multicast-data",
         "multicast_stopped": "Multicast avbruten",
         "some_groups_silent": "Enstaka grupper tysta",
@@ -7109,7 +7249,8 @@
         "settings": "Inställningar",
         "guide": "Programdata",
         "overview": "Översikt",
-        "groups": "Grupper"
+        "groups": "Grupper",
+        "recordings": "Inspelningar"
       },
       "kinds": {
         "stream": "Ström",
@@ -7424,6 +7565,127 @@
         "revoked": "Godkännandet {{target}} har återkallats.",
         "lifted": "Avvisningen {{target}} har hävts. Målet föreslås igen."
       },
+      "companion": {
+        "title": "Multicast-hjälpare",
+        "help": "Endast för kanaler som din leverantör skickar in i hemnätverket via multicast. Deras adresser börjar med udp:// eller rtp://. För alla andra kanaler behöver du inte hjälparen.",
+        "switchHelp": "Slouchcat startar om en kort stund när hjälparen slås på eller av. Pågående uppspelningar stoppas.",
+        "interfaces": "Gränssnitt",
+        "states": {
+          "off": "Av",
+          "silent": "Svarar inte",
+          "running": "Körs",
+          "byHand": "Körs (hanteras manuellt)",
+          "outside": "Körs, inte inställd av Slouchcat",
+          "stuck": "Påslagen, svarar inte"
+        },
+        "switching": {
+          "on": "Slås på",
+          "off": "Stängs av"
+        },
+        "is": {
+          "unread": "Slouchcat har inte rapporterat än om multicast-hjälparen körs. Sidan fortsätter att fråga.",
+          "unknown": "Multicast-hjälparen svarar inte.",
+          "unclear": "Slouchcat kan inte slå på eller av multicast-hjälparen eftersom uppdateraren inte meddelar om den står i Compose-filerna.",
+          "off": "Multicast-hjälparen är av.",
+          "silent": "Multicast-hjälparen svarar inte. Utan uppdateraren ställer du in den manuellt. Om du redan har gjort det visar docker compose logs multicast orsaken.",
+          "running": "Multicast-hjälparen körs.",
+          "byHand": "Multicast-hjälparen körs. Slouchcat kan inte själv slå på eller av den eftersom uppdateraren saknas.",
+          "outside": "Multicast-hjälparen körs men står inte i Slouchcats Compose-filer, så Slouchcat kan inte stänga av den.",
+          "stuck": "Multicast-hjälparen är påslagen men svarar inte. Loggen visar orsaken; ofta är gränssnittet i SLOUCHCAT_MULTICAST_INTERFACES fel."
+        },
+        "outdated": "Uppdateraren är föråldrad och känner inte till multicast-hjälparen än.",
+        "cannot": {
+          "on": "Uppdateraren kan inte slå på multicast-hjälparen",
+          "off": "Uppdateraren kan inte stänga av multicast-hjälparen"
+        },
+        "enable": "Slå på",
+        "disable": "Stäng av",
+        "pending": {
+          "action": "Uppdateraren kontrollerar…",
+          "status": "Uppdateraren kontrollerar… Det kan ta upp till en minut.",
+          "body": "Uppdateraren kontrollerar om det går. Det kan ta upp till en minut."
+        },
+        "confirm": {
+          "onTitle": "Slå på multicast-hjälparen?",
+          "offTitle": "Stänga av multicast-hjälparen?",
+          "body": "Slouchcat startar om en kort stund för detta. Pågående uppspelningar stoppas.",
+          "someSources": "Källor med multicast-kanaler tar sedan inte emot något.",
+          "sources_one": "{{count}} källa tar sedan inte emot något.",
+          "sources_other": "{{count}} källor tar sedan inte emot något."
+        },
+        "ask": {
+          "title": "Den här källan behöver multicast-hjälparen",
+          "titleGranted": "Godkända kanaler behöver multicast-hjälparen",
+          "body": "Källans kanaler kommer via multicast. Hjälparen tar emot dem i värdens nätverk. Slouchcat startar om en kort stund för detta. Pågående uppspelningar stoppas.",
+          "bodyGranted": "De kommer via multicast. Hjälparen tar emot dem i värdens nätverk. Slouchcat startar om en kort stund för detta. Pågående uppspelningar stoppas.",
+          "grantLater": "Du kan ge godkännandet efteråt.",
+          "action": "Slå på hjälparen",
+          "show": "Visa hjälparen"
+        },
+        "manual": {
+          "title": "Manuella steg",
+          "titleOff": "Stäng av manuellt",
+          "intro": "På värden, i mappen med compose.yaml och .env:",
+          "files": "Skapa extrafilen och mappen",
+          "filesHelp": "1000:1000 står för PUID och PGID. Har .env andra värden, använd dem.",
+          "env": "Raden COMPOSE_FILE i .env",
+          "envHelp": "Raden måste ange alla Compose-filer som du startar Slouchcat med, även de som hittills angetts med -f, till exempel compose.intel.yaml. Det som saknas här försvinner vid start. Lägg till compose.multicast.yaml, före compose.updater.yaml om den finns där. Utan andra filer ser raden ut så här:",
+          "up": "Starta hjälparen",
+          "upHelp": "Med den här raden behöver du inte längre -f.",
+          "envOff": "Ta bort compose.multicast.yaml från raden COMPOSE_FILE i .env. Startar du Slouchcat med -f finns ingen sådan rad; hoppa då över det här steget.",
+          "upOff": "Starta Slouchcat utan hjälparen",
+          "upOffHelp": "Startar du med -f, använd ditt vanliga kommando med alla andra filer och utelämna bara -f compose.multicast.yaml.",
+          "remove": "Ta bort hjälparen",
+          "logs": "Hjälparens logg",
+          "docs": "Guide: tv via multicast"
+        },
+        "progress": {
+          "on": "Multicast-hjälparen slås på",
+          "off": "Multicast-hjälparen stängs av",
+          "above": "Förloppet visas högst upp på sidan.",
+          "stepsLabel": "Steg i omställningen",
+          "steps": {
+            "prepare": "Förberedelse",
+            "companion": "Starta hjälparen",
+            "restart": "Omstart",
+            "health": "Hälsokontroll",
+            "remove": "Ta bort hjälparen"
+          },
+          "phase": {
+            "checking": "Uppdateraren kontrollerar om det går.",
+            "preparing": "Uppdateraren för in ändringen i .env.",
+            "starting": "Uppdateraren startar hjälparen och kontrollerar att den körs.",
+            "restarting": "Slouchcat startar om; pågående uppspelningar stoppas.",
+            "waiting": "Uppdateraren väntar tills Slouchcat är frisk igen.",
+            "removing": "Uppdateraren tar bort hjälparen."
+          },
+          "silent": {
+            "title": "Slouchcat har inte svarat på över {{minutes}} minuter",
+            "body": "Så lång tid tar det inte. Kontrollera på värden med docker compose ps och docker compose logs att Slouchcat och uppdateraren körs."
+          }
+        },
+        "done": {
+          "on": "Multicast-hjälparen är påslagen.",
+          "off": "Multicast-hjälparen är avstängd.",
+          "note": "Meddelande från uppdateraren"
+        },
+        "failed": {
+          "on": "Det gick inte att slå på multicast-hjälparen",
+          "off": "Det gick inte att stänga av multicast-hjälparen",
+          "more": "Mer information finns på kortet ”Multicast-hjälpare” under ”Inställningar”.",
+          "rolledBack": "Slouchcat körs igen som förut."
+        },
+        "refused": {
+          "on": "Uppdateraren slog inte på multicast-hjälparen",
+          "off": "Uppdateraren stängde inte av multicast-hjälparen"
+        },
+        "unanswered": {
+          "title": "Inget svar på uppdraget",
+          "asking": "Uppdraget kan köras ändå. Sidan fortsätter att fråga tills Slouchcat svarar.",
+          "none": "Slouchcat rapporterar inget nytt uppdrag.",
+          "retry": "Försök igen."
+        }
+      },
       "networkTitle": "{{name}}: {{problem}}",
       "networkProblems": {
         "grant_missing": "Nätverksgodkännandet saknas: de berörda kanalerna förblir av tills du godkänner eller häver en avvisning under Inställningar.",
@@ -7556,7 +7818,8 @@
         "reasons": {
           "keep_warm": "Håll redo är på",
           "linger": "Hålls kvar efter sista tittaren",
-          "neighbour": "Granne till en kanal som visas"
+          "neighbour": "Granne till en kanal som visas",
+          "recording": "Inspelning"
         },
         "end": "Avsluta",
         "endLabel": "Avsluta tv för {{profile}} på {{channel}}",
@@ -8470,7 +8733,109 @@
         "position": "Den här platsen finns inte. Välj en plats från 1 till {{max, number}}.",
         "q": "Den här sökningen fungerar inte: högst 200 tecken och 10 ord.",
         "selection": "Markeringen fungerar inte. Markera på nytt och försök igen."
+      },
+      "recordings": {
+        "stats": "Statistik",
+        "storage": "Inspelningslagring",
+        "folder": "Inspelningsmapp",
+        "folderUnset": "Inte inställd",
+        "choose": "Välj mapp",
+        "chooseOther": "Välj en annan mapp",
+        "folderHelp": "Varje konto får en egen undermapp där. Sökvägen visas bara; du väljer den bland de delade rötterna.",
+        "states": {
+          "ok": "I ordning",
+          "unset": "Inte inställd",
+          "unavailable": "Inte tillgänglig",
+          "readonly": "Skrivskyddad",
+          "foreign": "Annan installation"
+        },
+        "unsetNotice": "Utan inspelningsmapp är inspelning avstängd: webbappen och apparna visar inget om inspelningar förrän en mapp har ställts in.",
+        "unavailableNotice": "Det går inte att nå inspelningsmappen. Schemalagda inspelningar väntar; pågående avslutas med orsaken ”Inspelningsmapp”. Befintliga går att spela upp så långt de kan läsas.",
+        "recheck": "Kontrollera igen",
+        "readonlyTitle": "Produktionens mapp (testläge)",
+        "readonlyNotice": "Samma installation, annat läge: här läses mappen bara, inget skrivs eller tas bort. Befintliga inspelningar går att spela upp; nya inspelningar startar inte.",
+        "foreignTitle": "Mapp från en annan installation",
+        "foreignNotice": "Markeringen i mappen hör inte till den här servern. Nya inspelningar startar inte; befintliga går att spela upp så långt filerna kan läsas. Välj en egen, tom mapp.",
+        "checksLabel": "Kontroller",
+        "checks": {
+          "below_root": "Ligger under en delad rot (symboliska länkar upplösta)",
+          "not_reserved": "Inte konfigurations-, cache- eller pausmappen och inte ovanför dem",
+          "not_library": "Inte i, lika med eller ovanför ett bibliotek",
+          "directory": "Finns och är en riktig mapp",
+          "empty_or_marked": "Tom eller med matchande markering; ingen lagring ovanför",
+          "writable": "Skrivbar enligt behörigheter och montering"
+        },
+        "checkResult": {
+          "passed": "{{check}}: godkänd",
+          "failed": "{{check}}: inte godkänd",
+          "skipped": "{{check}}: inte kontrollerad"
+        },
+        "warningTitle": "Varning",
+        "warnings": {
+          "shared_writable": "Gruppen eller andra får skriva i mappen. Det är vanligt på en NAS-resurs; andra program skulle kunna ändra filer där.",
+          "same_filesystem": "Mappen ligger på samma filsystem som konfigurations- eller cachemappen. Om inspelningarna fyller disken kan det påverka servern; reserven på 2 GB skyddar den bara så långt."
+        },
+        "quotaDefault": "Standardkvot per konto (GB)",
+        "quotaDefaultHelp": "50 GB från början. Pågående inspelningar får överskrida kvoten; nya startar först när det finns plats.",
+        "quotaRange": "Ett heltal från 1 till 100 000.",
+        "folderSet": "Inspelningsmappen har ställts in.",
+        "folderInvalid": "Mappen passar inte som inspelningsmapp. Inte godkänt: {{checks}}.",
+        "folderSandbox": "I testläge går det inte att använda produktionens mapp: en kopia skriver aldrig dit.",
+        "folderActive": "Inspelningsmappen kan inte bytas medan en inspelning pågår. Vänta tills den är klar.",
+        "physical": "Fysisk lagring",
+        "physicalUnset": "Visas när en inspelningsmapp har ställts in.",
+        "used": "Används av inspelningar",
+        "filesystem": "Filsystem",
+        "filesystemValue": "{{total}}, varav {{free}} ledigt",
+        "filesystemFree": "{{free}} ledigt",
+        "filesystemUnknown": "Går inte att nå",
+        "running": "Pågående inspelningar",
+        "unknown": "Okända filer",
+        "unknownValue_one": "{{count}} post, {{size}}",
+        "unknownValue_other": "{{count}} poster, {{size}}",
+        "unknownNone": "Inga",
+        "unknownHelp": "Poster i inspelningsmappen som servern inte känner till. Inget av dem tas bort.",
+        "folderState": "Mappens tillstånd",
+        "quotas": "Kvot per konto",
+        "quotasHelp": "Tomt betyder standardvärdet ({{gb}} GB). ”Spara” sparar bara ändrade rader; fel visas vid raden.",
+        "columns": {
+          "account": "Konto",
+          "used": "Använt",
+          "quota": "Kvot (GB)",
+          "load": "Nytt­jande",
+          "channel": "Kanal",
+          "time": "Tid",
+          "state": "Tillstånd"
+        },
+        "quotaOf": "Kvot för {{email}} i GB",
+        "quotaRowRange": "Ett heltal från 1 till 100 000, eller tomt för standardvärdet.",
+        "loadOf": "Nyttjande för {{email}}",
+        "quotasEmpty": "Det finns inga konton än.",
+        "saved": "Sparat.",
+        "savedPartly": "Allt sparades inte: felen visas vid raden.",
+        "situation": "Aktuellt läge",
+        "situationHelp": "Utan titlar. Endast kontona själva kan avsluta och ta bort sina inspelningar.",
+        "active": "Pågående och väntande",
+        "planned": "Schemalagda härnäst",
+        "problems": "Problem",
+        "activeEmpty": "Ingen inspelning pågår eller väntar just nu.",
+        "plannedEmpty": "Ingen inspelning är schemalagd.",
+        "problemsEmpty": "Inga problem under de senaste 24 timmarna.",
+        "plannedSummary": "Nästa: {{when}} på {{channel}}",
+        "problemsSummary": "{{channel}}, {{when}}: {{state}}",
+        "notRunHere": "Körs inte på den här servern",
+        "activeRunning_one": "{{number}} pågår",
+        "activeRunning_other": "{{number}} pågår",
+        "activeWaiting": "{{number}} väntar",
+        "savedPartlyFirst": "Inte sparat: {{first}}.",
+        "savedPartlyMore_one": "Inte sparat: {{first}} och {{count}} rad till.",
+        "savedPartlyMore_other": "Inte sparat: {{first}} och {{count}} rader till."
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · över­skriden",
+      "overShare": "{{percent}} · överskriden"
     }
   },
   "language": {
@@ -9014,7 +9379,16 @@
     "wish_season_available": "En säsong av ditt önskemål är här",
     "wish_approved": "Ditt önskemål är godkänt",
     "wish_declined": "Ditt önskemål har avvisats",
-    "wish_failed": "Ditt önskemål misslyckades"
+    "wish_failed": "Ditt önskemål misslyckades",
+    "recording_failed": "Inspelningen misslyckades",
+    "recording_incomplete": "Ofullständig inspelning",
+    "recordingAlone": "Tv-inspelning",
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{line}} · {{reason}}",
+    "recordingMissing_one": "{{line}} · {{count, number}} minut saknas.",
+    "recordingMissing_other": "{{line}} · {{count, number}} minuter saknas.",
+    "recordingReasonMissing_one": "{{line}} · {{reason}} {{count, number}} minut saknas.",
+    "recordingReasonMissing_other": "{{line}} · {{reason}} {{count, number}} minuter saknas."
   },
   "settings": {
     "devices": {
@@ -9135,6 +9509,9 @@
         "wish_available": "Önskemål: tillgängliga",
         "wish_status": "Önskemål: godkända, avvisade, misslyckade",
         "wish_review": "Önskemål: godkännande krävs",
+        "recording_failed": "Inspelningar: misslyckade",
+        "recording_incomplete": "Inspelningar: ofullständiga",
+        "other": "Annan händelse",
         "help": "Vad ett meddelande skickas för.",
         "helpAdmin": "Vad ett meddelande skickas för. ”Fel” är bara för administratörer."
       },
@@ -9816,6 +10193,16 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "Menyknappen eller håll OK: fler åtgärder",
+      "guideDays": "Välj dag och grupp",
+      "guideHint": "OK: titta · Håll OK: dag och grupp",
+      "guideHintRecord": "OK: titta eller spela in · Håll OK: dag och grupp",
+      "menu": "Meny: {{name}}",
+      "recentEmptyBody": "Du schemalägger inspelningar i programguiden eller i menyn på en kanalrad.",
+      "recordingsOff": "Tv-inspelningar är inte inställda för den här profilen.",
+      "recordingsFailed": "Det gick inte att läsa in inspelningarna."
+    },
     "shell": {
       "media": "Medier",
       "switchProfile": "Byt profil",
@@ -10086,9 +10473,12 @@
     "nextChannel": "Nästa kanal",
     "guide": "Programguide",
     "guideClose": "Stäng programguiden",
+    "lastWatched": "Senast sedd",
+    "programme": "Program",
     "guideNow": "Nu",
     "guideEarlier": "Tidigare program",
     "guideLater": "Senare program",
+    "guideDayShown": "Program för {{day}}",
     "watchChannel": "Titta på den här kanalen",
     "slotsBusyWatch": "Alla mottagningsplatser är upptagna. De här kanalerna körs redan och går att titta på:",
     "notPlayableHere": "Kan inte spelas upp här",
@@ -10113,6 +10503,363 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "Ingen kanal är tillgänglig här just nu. Vissa kanaler finns bara i hemnätverket.",
     "favoriteLabel": "{{name}}: favorit",
-    "favoriteFailed": "Stjärnan för ”{{name}}” kunde inte ändras. Försök igen."
+    "favoriteFailed": "Stjärnan för ”{{name}}” kunde inte ändras. Försök igen.",
+    "recordings": {
+      "title": "Inspelningar",
+      "overview": "Alla inspelningar på ditt konto",
+      "tabs": {
+        "label": "Delar av inspelningarna",
+        "library": "Klara",
+        "running": "Spelar in nu",
+        "upcoming": "Schemalagda",
+        "rules": "Serieregler"
+      },
+      "empty": {
+        "library": {
+          "title": "Inga inspelningar än",
+          "body": "Schemalägg inspelningar i programguiden eller med knappen ”Spela in” i kanallistan."
+        },
+        "running": {
+          "title": "Inget spelas in"
+        },
+        "upcoming": {
+          "title": "Inga schemalagda inspelningar"
+        },
+        "rules": {
+          "title": "Inga serieregler",
+          "body": "En serieregel skapar du i programguiden med ”Spela in serien”."
+        }
+      },
+      "emptyFilter": "Ingen inspelning matchar det här valet.",
+      "area": {
+        "all": "Alla inspelningar",
+        "skip": "Hoppa till inspelningarna",
+        "showAll": "Alla",
+        "showAllLabel": "Visa alla: {{section}}",
+        "running": "Spelar in nu",
+        "runningCount_one": "{{count, number}} aktiv",
+        "runningCount_other": "{{count, number}} aktiva",
+        "upcoming": "Schemalagda",
+        "rules": "Serieinspelningar",
+        "recent": "Nyligen inspelat",
+        "recentEmpty": "Inga klara inspelningar än",
+        "failed": "”{{section}}” kunde inte läsas in.",
+        "summaryRunning_one": "{{count, number}} pågår",
+        "summaryRunning_other": "{{count, number}} pågår",
+        "summaryUpcoming_one": "{{count, number}} schemalagd",
+        "summaryUpcoming_other": "{{count, number}} schemalagda",
+        "summaryUsed": "{{percent}} % använt"
+      },
+      "storage": {
+        "title": "Kontots lagring",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "{{used}} av {{quota}} använt",
+        "used": "Använt: {{used}}",
+        "free": "{{free}} ledigt",
+        "allProfiles": "Alla profiler",
+        "near": "Lagringen är nästan full",
+        "reached": "Kvoten är nådd: nya inspelningar startar först när det finns plats.",
+        "unavailable": {
+          "title": "Inspelningsmappen är inte tillgänglig",
+          "body": "Schemalagda inspelningar finns kvar och väntar tills mappen går att nå igen. Befintliga inspelningar går att spela upp så långt de kan läsas."
+        }
+      },
+      "state": {
+        "planned": "Schemalagd",
+        "waiting": "Väntar",
+        "recording": "Spelar in",
+        "completed": "Slutförd",
+        "incomplete": "Ofullständig",
+        "failed": "Misslyckad",
+        "cancelled": "Avbruten"
+      },
+      "kind": {
+        "single": "Enstaka inspelning",
+        "series": "Serieinspelning",
+        "instant": "Snabbinspelning"
+      },
+      "waitReason": {
+        "no_slot": "Väntar på en ledig plats hos leverantören.",
+        "quota": "Väntar tills det finns plats i kvoten.",
+        "storage_unavailable": "Väntar på inspelningsmappen.",
+        "disk_full": "Väntar på ledigt utrymme på disken."
+      },
+      "reason": {
+        "stopped_by_user": "Stoppad manuellt.",
+        "sandbox": "Spelades inte in i testläge.",
+        "no_right": "Kontot fick inte längre ta emot kanalen.",
+        "channel_gone": "Kanalen finns inte längre.",
+        "source_refused": "Leverantören nekade mottagningen.",
+        "disk_full": "Disken var full.",
+        "write_error": "Filen gick inte att skriva.",
+        "storage_unavailable": "Inspelningsmappen var inte tillgänglig.",
+        "quota": "Kvoten var nådd.",
+        "no_slot": "Ingen plats var ledig hos leverantören.",
+        "missed": "Servern kördes inte vid sändningstiden.",
+        "source_failed": "Kanalen levererade ingen bild.",
+        "gap": "Mottagningen avbröts.",
+        "late_start": "Inspelningen startade för sent; början saknas."
+      },
+      "hint": {
+        "fileMissing": "Filen saknas",
+        "programmeLost": "Programmet finns inte längre i programdata",
+        "notRunHere": "Körs inte på den här servern"
+      },
+      "createdBy": "Skapad av {{name}}",
+      "minutesOf": "{{done, number}} av {{total, number}} min · till {{end}}",
+      "lateBy_one": "Startade {{count, number}} min för sent. Början saknas.",
+      "lateBy_other": "Startade {{count, number}} min för sent. Början saknas.",
+      "since": "Sedan",
+      "today": "I dag",
+      "tomorrow": "I morgon",
+      "episodes_one": "{{count, number}} avsnitt",
+      "episodes_other": "{{count, number}} avsnitt",
+      "rule": {
+        "state": {
+          "active": "Aktiv",
+          "resting": "Vilar",
+          "channelMissing": "Kanal saknas",
+          "limitReached": "Gränsen nådd",
+          "notRunHere": "Körs inte på den här servern"
+        },
+        "next": "Nästa avsnitt {{when}}",
+        "noNext": "Inget avsnitt schemalagt",
+        "recorded_one": "{{count, number}} avsnitt inspelat",
+        "recorded_other": "{{count, number}} avsnitt inspelade",
+        "hint": {
+          "active": "Schemalägger varje nytt avsnitt av sig själv.",
+          "resting": "Vilar i testläge och schemalägger inget mer.",
+          "channelMissing": "Kanalen är borta eller avstängd. Regeln schemalägger inget.",
+          "limitReached": "Gränsen för schemalagda inspelningar är nådd. Fler avsnitt schemaläggs inte.",
+          "notRunHere": "Skapad i det andra läget. Den här servern tillämpar den aldrig."
+        }
+      },
+      "row": {
+        "record": "Spela in {{name}}",
+        "stop": "Stoppa inspelningen: {{name}}",
+        "open": "Öppna inspelningen: {{name}}",
+        "cancel": "Avboka inspelningen: {{name}}"
+      },
+      "dialog": {
+        "title": "Spela in program",
+        "untilEnd": "Från och med nu till 5 min efter programmets slut",
+        "noGuide": "Inga programdata",
+        "what": "Vad ska spelas in?",
+        "once": "Bara det här programmet",
+        "onceHelp": "Inspelningen startar direkt",
+        "series": "Spela in serien",
+        "seriesHelp": "Varje avsnitt en gång · bara {{channel}}. Det här avsnittet spelas in från och med nu; en senare sändning av samma avsnitt spelas in igen.",
+        "duration": "Längd",
+        "minutes_one": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "quality": "Originalkvalitet · kontots gemensamma kvot",
+        "quotaReached": "Ingen inspelning kan starta just nu. Ta bort en inspelning för att frigöra plats.",
+        "submit": "Spela in",
+        "submitting": "Beställer…",
+        "quotaReachedTitle": "Kvoten är nådd",
+        "durationHelp": "Inspelningen startar nu och slutar efter den längd du väljer.",
+        "planTitle": "Schemalägg inspelning",
+        "onceHelpPlan": "5 min före och efter",
+        "seriesHelpPlan": "Varje avsnitt en gång · bara {{channel}}",
+        "quotaReachedPlan": "Inspelningen startar först när det finns plats.",
+        "plan": "Schemalägg"
+      },
+      "done": {
+        "started": "”{{title}}” spelas in.",
+        "hidden": "Inspelningen är beställd; den här profilen får inte se den.",
+        "series": "Serieregeln har skapats; det aktuella avsnittet spelas in.",
+        "seriesHalf": "Serieregeln har skapats, men det aktuella avsnittet spelas inte in: {{reason}}",
+        "stopped": "Inspelningen har stoppats.",
+        "cancelled": "Inspelningen har avbokats.",
+        "planned": "”{{title}}” är schemalagd.",
+        "rule": "Serieregeln har skapats: ”{{title}}” kommer att spelas in.",
+        "cancelledRule": "Borttagen från schemat. Serieregeln schemalägger inte det här avsnittet igen.",
+        "removed": "Borttagen från schemat.",
+        "ruleDeleted": "Serieregeln har tagits bort.",
+        "deleted": "Inspelningen har tagits bort."
+      },
+      "stop": {
+        "title": "Stoppa inspelningen?",
+        "body": "”{{title}}”: det som hittills spelats in går att spela upp som ”Avbruten”.",
+        "confirm": "Stoppa",
+        "cancelTitle": "Avboka inspelningen?",
+        "cancelBody": "”{{title}}” kommer inte att spelas in.",
+        "cancelConfirm": "Avboka",
+        "confirmFor": "Stoppa: {{title}}"
+      },
+      "mark": {
+        "planned": "Schemalagd",
+        "running": "Spelar in",
+        "series": "Serie"
+      },
+      "guide": {
+        "legend": "Inspelningsmarkeringar",
+        "hint": "Välj ett program för att titta eller spela in."
+      },
+      "choice": {
+        "label": "Val: {{title}}",
+        "watch": "Titta",
+        "watchHelp": "{{channel}} live",
+        "record": "Spela in",
+        "recordHelp": "Bara det här programmet eller serien",
+        "recordNow": "Från och med nu: bara det här programmet eller serien",
+        "recordNoGuide": "Från och med nu, utan programdata: välj längd",
+        "open": "Öppna inspelningen",
+        "stop": "Stoppa inspelningen",
+        "stopHelp": "Det som hittills spelats in finns kvar",
+        "cancel": "Avboka inspelningen",
+        "cancelHelp": "Utan ytterligare fråga",
+        "cancelRuleHelp": "Serieregeln schemalägger inte det här avsnittet igen",
+        "rule": "Öppna serieregeln",
+        "ruleHelp": "Varje avsnitt en gång · bara {{channel}}",
+        "alreadyRecorded": "Det här programmet spelas redan in.",
+        "ended": "Det här programmet är slut.",
+        "alreadyPlanned": "Det här programmet är redan schemalagt.",
+        "openHelp": "Information om inspelningen"
+      },
+      "sandbox": {
+        "recording": "Inspelningen kommer från det andra läget. Den här servern ändrar den inte.",
+        "rule": "Serieregeln kommer från det andra läget. Den här servern ändrar den inte.",
+        "delete": "I testläge tas inga inspelningar bort."
+      },
+      "planned": {
+        "title": "Schemalagd inspelning",
+        "titleWaiting": "Väntande inspelning",
+        "channel": "Kanal",
+        "day": "Dag",
+        "time": "Tid",
+        "kind": "Typ",
+        "createdBy": "Skapad av",
+        "seriesNote": "Om du avbokar det här avsnittet schemalägger serieregeln det inte igen. Själva regeln finns kvar.",
+        "notYours": "Endast den som skapade den och huvudprofilen får ändra planeringen.",
+        "remove": "Ta bort från schemat",
+        "menu": "Alternativ: {{name}}"
+      },
+      "kindLong": {
+        "single": "Enstaka inspelning",
+        "series": "Serieinspelning",
+        "instant": "Snabbinspelning"
+      },
+      "ruleDelete": {
+        "title": "Ta bort serieregeln?",
+        "body": "De schemalagda avsnitten av ”{{title}}” försvinner. Pågående och befintliga inspelningar finns kvar.",
+        "confirm": "Ta bort",
+        "button": "Ta bort serieregeln",
+        "buttonFor": "Ta bort serieregeln: {{title}}"
+      },
+      "page": {
+        "path": "Sökväg",
+        "filters": "Filter för inspelningarna",
+        "filterLabel": "Visa",
+        "search": "Sök bland inspelningar",
+        "searchHint": "Minst två tecken",
+        "media": {
+          "all": "Alla",
+          "movie": "Filmer",
+          "show": "Serier",
+          "programme": "Program"
+        },
+        "everyEpisode": "Varje avsnitt en gång · Bara den här kanalen"
+      },
+      "delete": {
+        "button": "Ta bort",
+        "title": "Ta bort inspelningen?",
+        "body": "”{{title}}” tas bort för hela kontot. {{size}} frigörs. Statistiken finns kvar.",
+        "episodeNote": "Seriens övriga avsnitt finns kvar.",
+        "confirm": "Ta bort permanent"
+      },
+      "detail": {
+        "notFound": "Inspelningen finns inte här, eller inte längre.",
+        "toRecordings": "Till inspelningarna",
+        "allEpisodes": "Seriens alla avsnitt",
+        "quality": "Originalkvalitet",
+        "notYours": "Endast den som skapade inspelningen och huvudprofilen får ändra den.",
+        "missingNote_one": "{{count, number}} minut saknas",
+        "missingNote_other": "{{count, number}} minuter saknas",
+        "seamsNote_one": "{{count, number}} avbrott",
+        "seamsNote_other": "{{count, number}} avbrott",
+        "since": "sedan {{time}}",
+        "info": "Information om inspelningen",
+        "date": "Inspelningsdatum",
+        "size": "Lagring",
+        "margins": "Före / efter",
+        "marginsValue": "{{before}} / {{after}} min",
+        "marginsInstant": "Från och med nu / {{after}} min",
+        "recorded": "Inspelningstid",
+        "broadcast": "Sändningstid",
+        "missing": "Tid som saknas",
+        "missingNone": "ingen",
+        "seams": "Avbrott",
+        "media": {
+          "movie": "Film",
+          "show": "Serie",
+          "programme": "Program"
+        },
+        "metadata": {
+          "label": "Metadata",
+          "matched": "Matchad",
+          "programme": "Programdata",
+          "removed": "Matchningen borttagen"
+        },
+        "recordedNone": "–"
+      },
+      "series": {
+        "episode": "E{{number}} · {{title}}",
+        "season": "Säsong {{number}}",
+        "otherEpisodes": "Fler avsnitt",
+        "empty": "Inget avsnitt av den här serien är färdiginspelat.",
+        "notFound": "Serien finns inte här, eller inte längre.",
+        "rule": "Serieregel · bara {{channel}}",
+        "ruleBy": "Serieregel av {{name}} · bara {{channel}}",
+        "moved": "Matchningen har sparats. Avsnittet hör inte längre till den här serien.",
+        "episodeNumber": "E{{number}}"
+      },
+      "episodeMenu": {
+        "scope": "Gäller bara det här avsnittet",
+        "deleteHelp": "Övriga avsnitt finns kvar"
+      },
+      "match": {
+        "button": "Rätta matchningen",
+        "title": "Rätta metadata",
+        "recording": "Inspelning",
+        "assigned": "Matchad",
+        "assignedNone": "Ingen matchning (programdata)",
+        "assignedRemoved": "Matchningen borttagen (programdata)",
+        "query": "Sökord",
+        "search": "Sök",
+        "searching": "Söker…",
+        "hits": "Träffar",
+        "none": "Inga träffar för ”{{query}}”. Utan matchning behåller inspelningen sina programdata.",
+        "keep": "Behåll programdata",
+        "keepRemoves": "Tar bort den befintliga matchningen",
+        "keepNone": "Ingen matchning",
+        "required": "Välj en träff eller ”Behåll programdata”.",
+        "scopeRecording": "Rättelsen gäller bara den här inspelningen.",
+        "scopeEpisode": "Rättelsen gäller bara det här avsnittet.",
+        "save": "Spara",
+        "saving": "Sparar…",
+        "done": {
+          "matched": "Matchningen har sparats.",
+          "unmatched": "Matchningen har tagits bort."
+        },
+        "noMatchNote": "Programdata · ingen träff hos metadatatjänsterna",
+        "removedNote": "Programdata · matchningen borttagen manuellt"
+      },
+      "play": {
+        "play": "Spela upp",
+        "resume": "Fortsätt",
+        "fromStart": "Titta från början",
+        "fromStartFor": "Titta från början: {{title}}",
+        "labelFor": "{{label}}: {{name}}"
+      },
+      "player": {
+        "running": "Inspelning pågår",
+        "runningNote": "Du kan spola fram till det som hittills spelats in. Ingen extra plats hos leverantören används.",
+        "endsAt": "Inspelningen slutar kl. {{time}}",
+        "recordedUntil": "inspelat till {{recorded}} · schemalagt till {{planned}}",
+        "toEnd": "Till slutet av det inspelade",
+        "liveMark": "Inspelning"
+      }
+    }
   }
 }
