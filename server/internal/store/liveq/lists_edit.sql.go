@@ -300,7 +300,7 @@ func (q *Queries) ListLiveListsOfChannels(ctx context.Context, ids []int64) ([]L
 
 const listLiveRefEntries = `-- name: ListLiveRefEntries :many
 SELECT e.id, e.source_id, CAST(e.missing_since IS NOT NULL AS INTEGER) AS missing,
-       CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup
+       CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id, CAST(coalesce(e.former_channel_id, 0) AS INTEGER) AS former_channel_id, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup
 FROM live_source_entries AS e
 JOIN live_sources AS s ON s.id = e.source_id
 LEFT JOIN live_channels AS c ON c.entry_id = e.id
@@ -308,15 +308,17 @@ WHERE e.id IN (/*SLICE:ids*/?)
 `
 
 type ListLiveRefEntriesRow struct {
-	ID        int64
-	SourceID  int64
-	Missing   int64
-	ChannelID int64
-	HasSetup  int64
+	ID              int64
+	SourceID        int64
+	Missing         int64
+	ChannelID       int64
+	FormerChannelID int64
+	HasSetup        int64
 }
 
 // Entries by id with what putting them into a channel list needs: their channel (0: not in
-// television), whether the source still lists them and whether the source has a draft.
+// television), the one that had the entry before its quality was switched (0: none), whether the
+// source still lists them and whether the source has a draft.
 func (q *Queries) ListLiveRefEntries(ctx context.Context, ids []int64) ([]ListLiveRefEntriesRow, error) {
 	query := listLiveRefEntries
 	var queryParams []interface{}
@@ -341,6 +343,7 @@ func (q *Queries) ListLiveRefEntries(ctx context.Context, ids []int64) ([]ListLi
 			&i.SourceID,
 			&i.Missing,
 			&i.ChannelID,
+			&i.FormerChannelID,
 			&i.HasSetup,
 		); err != nil {
 			return nil, err

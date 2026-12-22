@@ -40,6 +40,11 @@ SET entry_id = @entry_id, source_key = @source_key, name = @name, tvg_id = @tvg_
     epg_mode = CASE WHEN epg_mode IN ('id', 'name') AND epg_source_id IS NOT NULL THEN 'manual' ELSE epg_mode END
 WHERE id = @id;
 
+-- name: SetLiveEntryFormerChannel :exec
+-- The entry a channel had before the switch of its quality keeps the channel, for a browser that still
+-- names the entry.
+UPDATE live_source_entries SET former_channel_id = @channel_id WHERE id = @id;
+
 -- name: ListLiveQualitySiblings :many
 -- The entries of the source group of an entry, for the qualities of its tile (tileKeyOf decides which
 -- belong together), with the channel in television that has each (0: none).

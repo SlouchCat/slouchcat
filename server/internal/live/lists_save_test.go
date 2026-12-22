@@ -766,16 +766,78 @@ func TestSaveListsAfterQualitySwitch(t *testing.T) {
 	if got := channels(); got != both {
 		t.Fatalf("second quality: %s, want %s", got, both)
 	}
-	// With two channels of the tile the old reference may mean either and changes nothing.
-	saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Remove: entryRefs(201)})
-	if got := channels(); got != both {
-		t.Fatalf("old reference with two channels: %s, want %s", got, both)
+	// The second quality never had the old entry, however often the request comes.
+	for range 2 {
+		saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Remove: entryRefs(201)}, model.LiveListChange{LiveListKey: inList(21), Remove: entryRefs(201)})
+		if got := channels(); got != second+":212@20" {
+			t.Fatalf("taken out: %s", got)
+		}
 	}
-	saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Remove: entryRefs(212)})
-	res = saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Remove: entryRefs(201)}, model.LiveListChange{LiveListKey: inList(21), Remove: entryRefs(201)})
-	if got := channels(); got != "" || res.Removed != 1 {
-		t.Fatalf("taken out: %s, %+v", got, res)
+}
+
+// TestSaveListsRepeated: two qualities of a tile are channels of their own; a request to take one out
+// that comes twice never means the other one.
+func TestSaveListsRepeated(t *testing.T) {
+	e := savingFixture(t)
+	// Channel 1004 is «DE: Kino Eins HD» (entry 201) in the lists 20 and 21, the SD one joins it in 20.
+	dbExec(t, e, `INSERT INTO live_source_entries (id, source_id, source_key, source_group_id, name, stream_url_enc, created_at)
+		SELECT 212, 1, 'k212', 2, 'DE: Kino Eins SD', stream_url_enc, 1 FROM live_source_entries WHERE id = 201`)
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Add: entryRefs(212)})
+	const left = `SELECT coalesce(group_concat(entry_id, ' '), '') FROM live_channels WHERE entry_id IN (201, 212)`
+	removeHD := []model.LiveListChange{{LiveListKey: inList(20), Remove: entryRefs(201)}, {LiveListKey: inList(21), Remove: entryRefs(201)}}
+	for i, removed := range []int{1, 0} {
+		if res := saveLists(t, e, removeHD...); res.Removed != removed || sqlText(t, e, left) != "212" {
+			t.Fatalf("time %d: %+v, left %s", i+1, res, sqlText(t, e, left))
+		}
 	}
+}
+
+// TestFormerEntry: a channel is known by every entry it had, until that entry is a channel again; then it
+// means only that one, also after it left television.
+func TestFormerEntry(t *testing.T) {
+	e := savingFixture(t)
+	dbExec(t, e, `INSERT INTO live_source_entries (id, source_id, source_key, source_group_id, name, stream_url_enc, created_at)
+		SELECT 211, 1, 'k211', 2, 'DE: Kino Eins FHD', stream_url_enc, 1 FROM live_source_entries WHERE id = 201`)
+	dbExec(t, e, `INSERT INTO live_source_entries (id, source_id, source_key, source_group_id, name, stream_url_enc, created_at)
+		SELECT 212, 1, 'k212', 2, 'DE: Kino Eins SD', stream_url_enc, 1 FROM live_source_entries WHERE id = 201`)
+	switchTo := func(entryID int64) {
+		t.Helper()
+		if _, err := e.s.UpdateChannel(t.Context(), 1004, model.LiveChannelInput{EntryID: &entryID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	former := func(want string) {
+		t.Helper()
+		if got := sqlText(t, e, `SELECT coalesce(group_concat(id || ':' || former_channel_id, ' '), '') FROM (SELECT * FROM live_source_entries
+			WHERE former_channel_id IS NOT NULL ORDER BY id)`); got != want {
+			t.Fatalf("former entries %q, want %q", got, want)
+		}
+	}
+	lists := func(want string) {
+		t.Helper()
+		if got := sqlText(t, e, `SELECT coalesce(group_concat(group_id, ' '), '') FROM (SELECT * FROM live_channel_groups WHERE channel_id = 1004 ORDER BY group_id)`); got != want {
+			t.Fatalf("lists of the channel %q, want %q", got, want)
+		}
+	}
+	switchTo(211)
+	switchTo(212)
+	former("201:1004 211:1004")
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Remove: entryRefs(201)}) // two switches ago
+	lists("21")
+	switchTo(211) // back: the entry is the channel itself
+	former("201:1004 212:1004")
+	// Entry 201 becomes a channel of its own and leaves again: from now on it never means channel 1004.
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Add: entryRefs(201)})
+	former("212:1004")
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Remove: entryRefs(201)})
+	if res := saveLists(t, e, model.LiveListChange{LiveListKey: inList(21), Remove: entryRefs(201)}); res.Removed != 0 {
+		t.Fatalf("taken out: %+v", res)
+	}
+	lists("21")
+	// A channel that left television is no longer known by its entries, its id may come back.
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(21), Remove: entryRefs(212)})
+	lists("")
+	former("")
 }
 
 // TestSaveListsSwitchesOn: a channel that is off and in no list goes on when it is put into one; off by
