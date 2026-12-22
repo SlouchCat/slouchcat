@@ -257,6 +257,7 @@
 /* The groups of the channel dialog: its own groups as boxes, the picker for one more below. */
 .groupSet {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sc-space-3);
 }
 

@@ -286,6 +286,7 @@ async function toProgramme(page: Page, file: string): Promise<void> {
 
   await expectFocusOn(page, stepTitle(page, 'Was läuft auf deinen Kanälen?'));
   const none = page.getByRole('radio', { name: /^Ohne Programm/ });
+  await expect(none).toBeVisible();
   // One stop of Tab for the choice; the arrows choose.
   await tabTo(page, page.getByRole('radio', { name: /^Eigene Programmquelle/ }), 10);
   await page.keyboard.press('ArrowDown');
