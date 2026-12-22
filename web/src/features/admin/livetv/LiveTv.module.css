@@ -45,6 +45,20 @@
   gap: var(--sc-space-4);
 }
 
+/* Steps in their order; the number stands beside the first line of each. */
+.numbered {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  margin: 0;
+  padding-inline-start: var(--sc-space-5);
+  font-size: var(--sc-font-size-sm);
+}
+
+.numbered > li {
+  padding-inline-start: var(--sc-space-1);
+}
+
 .dialogActions {
   display: flex;
   justify-content: flex-end;

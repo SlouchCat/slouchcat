@@ -7,12 +7,10 @@ import { AriaButton, BandPanel } from '@/ui/aria';
 import type { CompanionView } from './companion';
 import { useCompanion, type CompanionPlace } from './companionContext';
 import {
+  CompanionHelpBlock,
   CompanionLogs,
   CompanionReason,
   CompanionRefusalNotice,
-  CompanionRemove,
-  CompanionSteps,
-  CompanionStepsGroup,
   CompanionUpdaterLift,
   refusedForGood,
 } from './companionParts';
@@ -31,7 +29,7 @@ interface CompanionCardProps {
  * «Multicast-Begleiter» in «Einstellungen» (concept 33, 7.1, 7.2 and 7.5): folded away like the
  * cards beside it, its state at the end of the band. Open, it says who needs the companion, how
  * the last order ended when it failed, the state with the updater's reason, and offers the one
- * button that fits or the steps by hand.
+ * button that fits or the way by hand.
  */
 export function CompanionCard({ arrive = false, onArrived }: CompanionCardProps) {
   const { t } = useTranslation();
@@ -83,7 +81,7 @@ export function CompanionCard({ arrive = false, onArrived }: CompanionCardProps)
 function CardBody({ view, data }: { view: CompanionView; data: LiveMulticast }) {
   const { t } = useTranslation();
   const { pending, refusal, ask } = useCompanion();
-  const { state, action, obstacle, running } = view;
+  const { state, action, obstacle, help, running } = view;
   if (running) {
     return (
       <Notice live={false} title={t(`admin.tv.companion.progress.${running.direction}`)}>
@@ -103,7 +101,7 @@ function CardBody({ view, data }: { view: CompanionView; data: LiveMulticast }) 
         </Notice>
       )}
       {state === 'silent' && obstacle !== 'busy' && (
-        <Notice tone="warning" live={false}>
+        <Notice tone={obstacle === 'missing' ? 'info' : 'warning'} live={false}>
           {t(
             obstacle === 'missing'
               ? 'admin.tv.companion.is.silent'
@@ -163,19 +161,9 @@ function CardBody({ view, data }: { view: CompanionView; data: LiveMulticast }) 
           </span>
         </div>
       )}
-      {!action && !refusedForGood(here) && <Manual view={view} />}
+      {!refusedForGood(here) && <CompanionHelpBlock help={help} direction={down ? 'on' : 'off'} />}
     </>
   );
-}
-
-/** The steps by hand: open where nothing else helps, folded away where the companion runs. */
-function Manual({ view: { state, obstacle } }: { view: CompanionView }) {
-  if (obstacle === 'busy') return null;
-  if (state === 'off' || state === 'silent') {
-    // The outdated updater has its own command above.
-    return obstacle === 'outdated' ? null : <CompanionSteps direction="on" />;
-  }
-  return state === 'outside' ? <CompanionRemove /> : <CompanionStepsGroup direction="off" />;
 }
 
 /** How the last order ended, until a new one starts: a failure in full, else the updater's note. */

@@ -4,21 +4,29 @@ import type { LiveMulticast } from './queries';
 
 /**
  * Where an order was asked for. A refusal stands there, and the page returns there after the
- * order: to the source with a `sourceId`, else to the card in «Einstellungen».
+ * order: to the source with a `sourceId`, else to the card in «Einstellungen». `dialog` is the
+ * step with the proposals of a source, `source` its line in «Quellen».
  */
 export interface CompanionPlace {
-  at: 'card' | 'grants' | 'overview' | 'source';
+  at: 'card' | 'dialog' | 'grants' | 'overview' | 'source';
   sourceId?: number;
 }
 
 export const samePlace = (a: CompanionPlace, b: CompanionPlace): boolean =>
   a.at === b.at && a.sourceId === b.sourceId;
 
-/** An order the server or the updater did not take, at the place it was asked for. */
+/**
+ * An order that did not start as far as the page knows, at the place it was asked for.
+ *
+ * - `refused`: the server or the updater said no, for the reason in `error`
+ * - `asking`: no answer came back (the connection broke, a proxy gave up); the page asks on
+ * - `none`: the server answers again and reports no such order
+ */
 export interface CompanionRefusal {
   direction: CompanionDirection;
   place: CompanionPlace;
   error: unknown;
+  outcome: 'refused' | 'asking' | 'none';
 }
 
 export interface Companion {
@@ -36,8 +44,16 @@ export interface Companion {
   silent: boolean;
   /** Asks «Einschalten?» or «Ausschalten?» and starts the order on a yes. */
   ask: (direction: CompanionDirection, place: CompanionPlace) => void;
-  /** Starts without asking: the question stood where the button is. False when refused. */
-  start: (direction: CompanionDirection, place: CompanionPlace) => Promise<boolean>;
+  /**
+   * Starts without asking: the question stood where the button is. True once the order runs, also
+   * when its answer got lost; false when it did not start. `isOpen` tells whether that place is
+   * still there: if not, the page's status line says why it did not start.
+   */
+  start: (
+    direction: CompanionDirection,
+    place: CompanionPlace,
+    isOpen?: () => boolean,
+  ) => Promise<boolean>;
   /** Opens the card «Multicast-Begleiter» in «Einstellungen». */
   showCard: () => void;
   /** Moves the focus to the panel of the running order once every dialog is closed. */

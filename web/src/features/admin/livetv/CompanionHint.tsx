@@ -1,13 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Notice, Text } from '@/ui';
+import { Notice, Skeleton, Text } from '@/ui';
 import { AriaButton } from '@/ui/aria';
 import { samePlace, useCompanion, type CompanionPlace } from './companionContext';
 import {
+  CompanionHelpBlock,
   CompanionLogs,
   CompanionRefusalNotice,
   companionSentence,
-  CompanionStepsGroup,
   CompanionUpdaterLift,
   refusedForGood,
 } from './companionParts';
@@ -34,7 +34,8 @@ interface CompanionHintProps {
  */
 export function CompanionHint({ place, title, actions, onSwitching }: CompanionHintProps) {
   const { t } = useTranslation();
-  const { data, view, pending, refusal, ask, start, showCard, focusProgress } = useCompanion();
+  const companion = useCompanion();
+  const { data, view, error, pending, refusal, ask, start, showCard, focusProgress } = companion;
   const inDialog = onSwitching !== undefined;
   const mounted = useRef(false);
   useEffect(() => {
@@ -51,7 +52,8 @@ export function CompanionHint({ place, title, actions, onSwitching }: CompanionH
       return;
     }
     // Closed meanwhile (the checks take up to a minute): the page's panel shows the rest.
-    if (!(await start('on', place)) || !mounted.current) return;
+    const isOpen = () => mounted.current;
+    if (!(await start('on', place, isOpen)) || !isOpen()) return;
     onSwitching();
     await focusProgress();
   };
@@ -61,12 +63,9 @@ export function CompanionHint({ place, title, actions, onSwitching }: CompanionH
   const canSwitch = view?.action === 'on';
   const granted = place.at === 'grants';
   const answers = data?.companion === 'running';
-  const byHand =
-    inDialog &&
-    !waits &&
-    (view?.state === 'off' || view?.state === 'silent') &&
-    (view.obstacle === 'refuses' || view.obstacle === 'missing') &&
-    !refusedForGood(here);
+  // The way by hand in the dialog; the card has it for the other places.
+  const help =
+    inDialog && !answers && view?.state !== 'stuck' && !refusedForGood(here) ? view?.help : null;
 
   const question = t(
     granted ? 'admin.tv.companion.ask.titleGranted' : 'admin.tv.companion.ask.title',
@@ -102,13 +101,16 @@ export function CompanionHint({ place, title, actions, onSwitching }: CompanionH
         }
       >
         <div className={styles.form}>
-          <span>
-            {canSwitch
-              ? t(granted ? 'admin.tv.companion.ask.bodyGranted' : 'admin.tv.companion.ask.body')
-              : view && data
-                ? companionSentence(t, view, data)
-                : t('admin.tv.companion.is.unknown')}
-          </span>
+          {canSwitch ? (
+            <span>
+              {t(granted ? 'admin.tv.companion.ask.bodyGranted' : 'admin.tv.companion.ask.body')}
+              {inDialog && ` ${t('admin.tv.companion.ask.grantLater')}`}
+            </span>
+          ) : view && data ? (
+            <span>{companionSentence(t, view, data)}</span>
+          ) : (
+            <CompanionUnread error={error} />
+          )}
           {view?.running && <span>{t('admin.tv.companion.progress.above')}</span>}
           {canSwitch && pending && (
             <Text tone="secondary" variant="caption">
@@ -117,18 +119,24 @@ export function CompanionHint({ place, title, actions, onSwitching }: CompanionH
           )}
           {inDialog && view?.obstacle === 'outdated' && <CompanionUpdaterLift />}
           {inDialog && !waits && view?.state === 'stuck' && <CompanionLogs />}
-          {byHand && <CompanionStepsGroup direction="on" />}
+          {help && <CompanionHelpBlock help={help} direction="on" />}
         </div>
       </Notice>
     </>
   );
 }
 
+/** Before the first answer: nothing is known about the companion, so nothing is said about it. */
+function CompanionUnread({ error }: { error: unknown }) {
+  const { t } = useTranslation();
+  return error ? <span>{t('admin.tv.companion.is.unread')}</span> : <Skeleton />;
+}
+
 /** «Was tun» of a problem line that misses the companion: one sentence and the button for it. */
 export function CompanionTodo({ sourceId }: { sourceId?: number }) {
   const { t } = useTranslation();
-  const { data, view, pending, ask, showCard } = useCompanion();
-  if (!data || !view) return t('admin.tv.companion.is.unknown');
+  const { data, view, error, pending, ask, showCard } = useCompanion();
+  if (!data || !view) return <CompanionUnread error={error} />;
   const waits = view.running !== null || view.obstacle === 'busy';
   return (
     <span className={styles.kindCell}>

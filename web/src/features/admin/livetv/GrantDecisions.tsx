@@ -56,7 +56,7 @@ export function GrantDecisions({ source, onSwitching, onDecided }: GrantDecision
   return (
     <div className={styles.form}>
       {proposals.some((proposal) => proposal.kind === 'multicast') && (
-        <CompanionHint place={{ at: 'source', sourceId: source.id }} onSwitching={onSwitching} />
+        <CompanionHint place={{ at: 'dialog', sourceId: source.id }} onSwitching={onSwitching} />
       )}
       {proposals.map((proposal) => (
         <Proposal

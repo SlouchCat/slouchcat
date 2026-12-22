@@ -133,7 +133,22 @@ const groups = (card: HTMLElement) =>
     .map((group) => group.getAttribute('aria-label'))
     .filter(Boolean);
 
-const STEPS_ON = ['Zusatzdatei und Ordner anlegen', 'Zeile in .env', 'Begleiter starten'];
+const STEPS_ON = [
+  'Zusatzdatei und Ordner anlegen',
+  'Zeile COMPOSE_FILE in .env',
+  'Begleiter starten',
+];
+
+/** Presses the button of the card and says yes to the question. */
+async function press(user: ReturnType<typeof userEvent.setup>, card: HTMLElement, name: string) {
+  await user.click(await within(card).findByRole('button', { name }));
+  const confirm = await screen.findByRole('alertdialog');
+  await user.click(within(confirm).getByRole('button', { name }));
+}
+
+const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const getsOf = (calls: { method: string; path: string }[]) =>
+  calls.filter((call) => call.method === 'GET' && call.path === '/admin/live/multicast').length;
 
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => {
@@ -148,7 +163,8 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
     data: LiveMulticast;
     state: string;
     button?: string;
-    shows?: string[];
+    shows?: (string | RegExp)[];
+    guide?: boolean;
     commands?: string[];
     folded?: string;
   }
@@ -161,15 +177,34 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       shows: [
         'Der Updater kann den Multicast-Begleiter nicht einschalten',
         'recreating the server would change its image',
+        /Trage in \.env bei SLOUCHCAT_VERSION die laufende Version ein\. Danach kannst du/,
       ],
-      commands: STEPS_ON,
+    },
+    {
+      name: 'off, .env names other files than those that run',
+      data: { ...off, switch: { state: 'refuses', code: 'compose_file_mismatch' } },
+      state: 'Aus',
+      shows: [/Trage dort genau die laufenden Dateien ein\. Danach kannst du/],
+    },
+    {
+      name: 'off, another container has the name',
+      data: { ...off, switch: { state: 'refuses', code: 'container_name_taken' } },
+      state: 'Aus',
+      shows: [/Entferne ihn oder benenne ihn um\. Danach kannst du/],
+    },
+    {
+      name: 'off, started with -f',
+      data: { ...off, switch: { state: 'refuses', code: 'compose_file_not_in_env' } },
+      state: 'Aus',
+      shows: [/^In \.env fehlt die Zeile COMPOSE_FILE\./],
+      folded: 'Schritte von Hand',
     },
     {
       name: 'off, a reason this client does not know',
       data: { ...off, switch: { state: 'refuses', code: 'brand_new', message: 'a new reason' } },
       state: 'Aus',
       shows: ['a new reason'],
-      commands: STEPS_ON,
+      folded: 'Schritte von Hand',
     },
     {
       name: 'off, the updater is outdated',
@@ -182,7 +217,8 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       name: 'off, no updater',
       data: { ...off, configured: 'unknown', switch: { state: 'missing' } },
       state: 'Antwortet nicht',
-      commands: STEPS_ON,
+      shows: ['Es läuft kein Multicast-Begleiter. Ohne den Updater richtest du ihn von Hand ein.'],
+      folded: 'Schritte von Hand',
     },
     {
       name: 'off, started without Compose',
@@ -193,7 +229,7 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       },
       state: 'Antwortet nicht',
       shows: ['Der Multicast-Begleiter antwortet nicht.', 'no labels'],
-      commands: STEPS_ON,
+      guide: true,
     },
     {
       name: 'running',
@@ -207,6 +243,11 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       data: { ...on, switch: refuses },
       state: 'Läuft',
       shows: ['Der Updater kann den Multicast-Begleiter nicht ausschalten'],
+    },
+    {
+      name: 'running, started with -f',
+      data: { ...on, switch: { state: 'refuses', code: 'compose_file_not_in_env' } },
+      state: 'Läuft',
       folded: 'Von Hand ausschalten',
     },
     {
@@ -231,13 +272,14 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       },
       state: 'Läuft (von Hand verwaltet)',
       shows: ['no labels'],
-      folded: 'Von Hand ausschalten',
+      guide: true,
     },
     {
       name: 'running outside the project',
       data: { ...on, configured: 'no' },
-      state: 'Läuft, ausserhalb der Zusammenstellung',
+      state: 'Läuft, nicht von Slouchcat eingerichtet',
       commands: ['Begleiter entfernen'],
+      guide: true,
     },
     {
       name: 'switched on, does not answer',
@@ -253,23 +295,27 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       state: 'Eingeschaltet, antwortet nicht',
       shows: ['recreating the server would change its image'],
       commands: ['Protokoll des Begleiters'],
-      folded: 'Von Hand ausschalten',
     },
   ];
 
-  it.each(rows)('$name', async ({ data, state, button, shows = [], commands = [], folded }) => {
+  it.each(rows)('$name', async (row) => {
+    const { data, state, button, shows = [], commands = [], folded, guide = false } = row;
     server(data);
     const user = setup();
     const card = await openCard(user);
     expect(await within(card).findByText(state)).toBeVisible();
     expect(
-      within(card).getByText(/^Nur für Sender, die dein Anbieter per Multicast/),
+      within(card).getByText(
+        'Nur für Sender, die dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp:// oder rtp://. Für alle anderen Sender brauchst du den Begleiter nicht.',
+      ),
     ).toBeVisible();
     if (button) expect(within(card).getByRole('button', { name: button })).toBeVisible();
     else expect(within(card).queryByRole('button', { name: /^(Ein|Aus)schalten$/ })).toBeNull();
     for (const text of shows) expect(await within(card).findByText(text)).toBeVisible();
     if (commands.length > 0) await within(card).findByRole('group', { name: commands[0] });
     expect(groups(card)).toEqual(commands);
+    const link = { name: /^Anleitung: Fernsehen über Multicast/ };
+    expect(within(card).queryAllByRole('link', link)).toHaveLength(guide ? 1 : 0);
     if (!folded) {
       expect(within(card).queryByRole('button', { name: /von Hand/i })).toBeNull();
       return;
@@ -277,7 +323,40 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
     const steps = within(card).getByRole('button', { name: folded });
     expect(steps).toHaveAttribute('aria-expanded', 'false');
     await user.click(steps);
-    expect(within(card).getByText('docker rm -f slouchcat-multicast')).toBeVisible();
+    const list = within(card).getByRole('list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(card).getByRole('link', link)).toBeVisible();
+    if (folded === 'Schritte von Hand') expect(groups(list)).toEqual(STEPS_ON);
+    else expect(within(list).getByText('docker rm -f slouchcat-multicast')).toBeVisible();
+  });
+
+  const isBefore = (first: HTMLElement, second: HTMLElement) =>
+    Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('says before each block what to know when Slouchcat starts with more files or -f', async () => {
+    server({ ...off, configured: 'unknown', switch: { state: 'missing' } });
+    const user = setup();
+    const card = await openCard(user);
+    await user.click(await within(card).findByRole('button', { name: 'Schritte von Hand' }));
+    const files = within(card).getByText(
+      /^Die Zeile muss alle Compose-Dateien nennen, mit denen du Slouchcat startest, auch die bisher mit -f genannten, zum Beispiel compose\.intel\.yaml\./,
+    );
+    const line = within(card).getByText('COMPOSE_FILE=compose.yaml:compose.multicast.yaml');
+    expect(files).toBeVisible();
+    expect(isBefore(files, line)).toBe(true);
+    const ids = within(card).getByText(/^1000:1000 steht für PUID und PGID\./);
+    expect(isBefore(ids, within(card).getByText(/mkdir multicast/))).toBe(true);
+  });
+
+  it('says for switching off by hand what is different with -f', async () => {
+    server({ ...on, configured: 'unknown', switch: { state: 'missing' } });
+    const user = setup();
+    const card = await openCard(user);
+    await user.click(await within(card).findByRole('button', { name: 'Von Hand ausschalten' }));
+    const env = within(card).getByText(/Startest du Slouchcat mit -f, gibt es dort keine solche/);
+    const up = within(card).getByText(/und lass nur -f compose\.multicast\.yaml weg\.$/);
+    expect(isBefore(env, up)).toBe(true);
+    expect(isBefore(up, within(card).getByText('docker compose up -d'))).toBe(true);
   });
 
   it.each([
@@ -292,7 +371,7 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       const card = await openCard(user);
       expect(
         await within(card).findByText(
-          'Der Updater ist gerade noch beschäftigt. Das geht gleich wieder.',
+          'Der Updater ist noch beschäftigt. In etwa einer Minute kannst du den Begleiter hier wieder schalten.',
         ),
       ).toBeVisible();
       expect(within(card).queryByRole('button', { name: button })).toBeNull();
@@ -303,7 +382,7 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       state.multicast = data.companion === 'running' ? on : off;
       await act(() => vi.advanceTimersByTimeAsync(5_000));
       expect(await within(card).findByRole('button', { name: button })).toBeVisible();
-      expect(within(card).queryByText(/gerade noch beschäftigt/)).toBeNull();
+      expect(within(card).queryByText(/noch beschäftigt/)).toBeNull();
     },
   );
 
@@ -329,7 +408,7 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
     expect(within(card).getByText(/^Beendet: /)).toBeVisible();
     // The server already runs without it: nothing claims that all is as before.
     expect(within(card).queryByText('Slouchcat läuft wieder wie vorher.')).toBeNull();
-    expect(within(card).getByText('Läuft, ausserhalb der Zusammenstellung')).toBeVisible();
+    expect(within(card).getByText('Läuft, nicht von Slouchcat eingerichtet')).toBeVisible();
   });
 
   it('shows a failure without code and times with its message, and one without either', async () => {
@@ -416,7 +495,7 @@ describe('switching the companion', () => {
     expect(panel).not.toBeInTheDocument();
     const toggle = within(card).getByRole('button', { name: 'Multicast-Begleiter' });
     await waitFor(() => expect(toggle).toHaveFocus());
-    expect(within(card).getByText(/gerade noch beschäftigt/)).toBeVisible();
+    expect(within(card).getByText(/noch beschäftigt/)).toBeVisible();
     state.multicast = { ...on, order: order('done') };
     await act(() => vi.advanceTimersByTimeAsync(5_000));
     expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
@@ -435,7 +514,9 @@ describe('switching the companion', () => {
       name: 'Multicast-Begleiter ausschalten?',
     });
     expect(
-      await within(confirm).findByText('2 Quellen empfangen danach nichts mehr.'),
+      await within(confirm).findByText(
+        /Wiedergaben brechen ab\. 2 Quellen empfangen danach nichts mehr\.$/,
+      ),
     ).toBeVisible();
     state.multicast = { ...on, order: order('removing', { direction: 'off' }) };
     await user.click(within(confirm).getByRole('button', { name: 'Ausschalten' }));
@@ -458,7 +539,9 @@ describe('switching the companion', () => {
       within(alert).getByText('Der Updater hat den Multicast-Begleiter nicht eingeschaltet'),
     ).toBeVisible();
     expect(
-      within(alert).getByText(/^Die Datei compose\.multicast\.yaml fehlt auf dem Rechner/),
+      within(alert).getByText(
+        'compose.multicast.yaml oder der Ordner multicast liess sich nicht bereitstellen.',
+      ),
     ).toBeVisible();
     expect(within(alert).getByText('compose.multicast.yaml: no network')).toBeVisible();
     await user.click(within(alert).getByRole('button', { name: 'Schritte von Hand' }));
@@ -485,8 +568,11 @@ describe('switching the companion', () => {
       expect(within(card).queryByRole('button', { name: /^(Einschalten|Updater)/ })).toBeNull(),
     );
     await waitFor(() => expect(alert.parentElement).toHaveFocus());
-    // The reason and the steps stand there once, not again in the state below.
-    expect(within(card).getAllByRole('button', { name: 'Schritte von Hand' })).toHaveLength(1);
+    // The reason stands there once, not again in the state below. It says what to put right: the
+    // steps by hand would start the other version.
+    expect(within(card).getAllByText(/^Mit den Angaben in \.env/)).toHaveLength(1);
+    expect(within(card).queryByRole('button', { name: /von Hand/i })).toBeNull();
+    expect(groups(card)).toEqual([]);
     expect(
       within(card).queryByText('Der Updater kann den Multicast-Begleiter nicht einschalten'),
     ).toBeNull();
@@ -530,7 +616,7 @@ describe('switching the companion', () => {
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(
       await screen.findByText(
-        'Einschalten des Multicast-Begleiters fehlgeschlagen: Slouchcat wurde nach dem Neustart nicht gesund.',
+        'Einschalten des Multicast-Begleiters fehlgeschlagen: Slouchcat wurde nach dem Neustart nicht gesund. Mehr dazu steht unter «Einstellungen» auf der Karte «Multicast-Begleiter».',
       ),
     ).toBeVisible();
     await waitFor(() =>
@@ -555,6 +641,278 @@ describe('switching the companion', () => {
   });
 });
 
+describe('orders told apart (startedAt), and answers that got lost', () => {
+  const T1 = '2026-12-22T08:00:00Z';
+  const T2 = '2026-12-22T10:00:00Z';
+  const earlier = order('done', { startedAt: T1, finishedAt: '2026-12-22T08:01:00Z' });
+  const LOST = 'Keine Antwort auf den Auftrag';
+  const toggleOf = (card: HTMLElement) =>
+    within(card).getByRole('button', { name: 'Multicast-Begleiter' });
+  const lostOrder =
+    (state: { multicast: LiveMulticast | null }, next: LiveMulticast | null) => () => {
+      state.multicast = next;
+      throw new TypeError('Failed to fetch');
+    };
+
+  it('keeps the refusal when the checks of the order were seen and the one before comes back', async () => {
+    let refuse = () => undefined as void;
+    const { state } = server(
+      { ...on, order: earlier },
+      {
+        'POST /admin/live/multicast/disable': () =>
+          new Promise<Response>((resolve) => {
+            state.multicast = {
+              ...on,
+              switch: busy,
+              order: order('checking', { direction: 'off', startedAt: T2 }),
+            };
+            refuse = () => {
+              state.multicast = { ...on, switch: refuses, order: earlier };
+              resolve(problem(422, 'env_drift', { detail: 'drift' }));
+            };
+          }),
+      },
+    );
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Ausschalten');
+    await advance(500);
+    window.dispatchEvent(new Event('visibilitychange'));
+    await advance(6_000);
+    // The order it only checks yet changes nothing: the button goes on saying that.
+    expect(within(card).getByRole('button', { name: 'Updater prüft …' })).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Schritte des Umschaltens' })).toBeNull();
+    refuse();
+    expect(
+      await within(card).findByText('Der Updater hat den Multicast-Begleiter nicht ausgeschaltet'),
+    ).toBeVisible();
+    await advance(10_000);
+    expect(within(card).getByText('drift')).toBeVisible();
+    expect(screen.queryByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeNull();
+  });
+
+  it('stops quietly in another window when the updater refuses the order it saw checked', async () => {
+    const { state } = server({
+      ...on,
+      switch: busy,
+      order: order('checking', { direction: 'off', startedAt: T2 }),
+    });
+    const card = await openCard(setup());
+    expect(await screen.findByText('Der Updater prüft, ob es geht.')).toBeVisible();
+    state.multicast = { ...on, order: earlier };
+    await advance(2_000);
+    expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    await advance(1_000);
+    expect(screen.queryByText(/^Der Multicast-Begleiter ist (ein|aus)geschaltet\.$/)).toBeNull();
+  });
+
+  it('takes a new order for its own when the answer got lost and it already ended', async () => {
+    const lost = server(
+      { ...off, order: earlier },
+      {
+        'POST /admin/live/multicast/enable': () => lostOrder(lost.state, null)(),
+      },
+    );
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    expect(await within(card).findByText(LOST)).toBeVisible();
+    expect(
+      within(card).getByText(
+        'Der Auftrag kann trotzdem laufen. Die Seite fragt weiter, bis Slouchcat antwortet.',
+      ),
+    ).toBeVisible();
+    expect(within(card).queryByText(/nicht eingeschaltet/)).toBeNull();
+    // Longer away than the minute the updater is busy: the page goes on asking.
+    await advance(100_000);
+    lost.state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
+    await advance(5_000);
+    expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
+    expect(within(card).queryByText(LOST)).toBeNull();
+    expect(within(card).getByText('Läuft')).toBeVisible();
+    // No panel took the focus here: it stays on the button of the card, or comes to its heading.
+    await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
+  });
+
+  it('says that no such order runs when the server answers without one', async () => {
+    const app = server(
+      { ...off, order: earlier },
+      {
+        'POST /admin/live/multicast/enable': () => lostOrder(app.state, app.state.multicast)(),
+      },
+    );
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    await advance(5_000);
+    expect(
+      await within(card).findByText(
+        'Slouchcat meldet keinen neuen Auftrag. Versuche es noch einmal.',
+      ),
+    ).toBeVisible();
+    expect(within(card).getByRole('button', { name: 'Einschalten' })).toBeVisible();
+    await advance(20_000);
+    expect(within(card).getByText(LOST)).toBeVisible();
+    expect(screen.queryByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeNull();
+  });
+
+  it('takes a gateway timeout for a lost answer: the panel has the focus, then the way back', async () => {
+    const { state } = server(off, {
+      'POST /admin/live/multicast/enable': () => {
+        state.multicast = { ...off, order: order('checking', { startedAt: T2 }) };
+        return new Response('<html>504</html>', {
+          status: 504,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      },
+    });
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    const title = await screen.findByText('Der Multicast-Begleiter wird eingeschaltet', {
+      selector: '[role=status] p',
+    });
+    await waitFor(() => expect(title.closest('[tabindex="-1"]')).toHaveFocus());
+    expect(within(card).queryByText(/nicht eingeschaltet/)).toBeNull();
+    state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
+    await advance(2_000);
+    expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
+    await waitFor(() => expect(toggleOf(card)).toHaveFocus());
+  });
+
+  it('comes back to the notice when the updater refuses an order whose answer got lost', async () => {
+    const { state } = server(
+      { ...off, order: earlier },
+      {
+        'POST /admin/live/multicast/enable': () => {
+          state.multicast = { ...off, switch: busy, order: order('checking', { startedAt: T2 }) };
+          return new Response('<html>504</html>', { status: 504 });
+        },
+      },
+    );
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    expect(await screen.findByText('Der Updater prüft, ob es geht.')).toBeVisible();
+    state.multicast = { ...off, switch: refuses, order: earlier };
+    await advance(2_000);
+    const notice = await within(card).findByText(LOST);
+    await waitFor(() => expect(notice.closest('[tabindex="-1"]')).toHaveFocus());
+    expect(within(card).getByText('recreating the server would change its image')).toBeVisible();
+    expect(screen.queryByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeNull();
+  });
+
+  it('asks on when the first question fails, and claims nothing until then', async () => {
+    const { state, calls } = server(off);
+    state.multicast = null;
+    state.sources = [source];
+    renderApp('/admin/tv?tab=quellen');
+    expect(await screen.findByText('Kabel Multicast: Multicast-Begleiter fehlt')).toBeVisible();
+    expect(
+      await screen.findByText(
+        'Slouchcat hat noch nicht gemeldet, ob der Multicast-Begleiter läuft. Die Seite fragt weiter.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/^Der Multicast-Begleiter (ist|antwortet)/)).toBeNull();
+    const before = getsOf(calls);
+    await advance(10_000);
+    expect(getsOf(calls)).toBeGreaterThanOrEqual(before + 2);
+    state.multicast = { ...off, order: order('waiting') };
+    await advance(5_000);
+    expect(
+      await screen.findByText('Der Updater wartet, bis Slouchcat wieder gesund ist.'),
+    ).toBeVisible();
+  });
+
+  it('drops a refusal once the companion is as wanted, here switched on by hand', async () => {
+    const { state } = server(off, {
+      'POST /admin/live/multicast/enable': () => {
+        state.multicast = { ...off, switch: { state: 'refuses', code: 'compose_file_not_in_env' } };
+        return problem(422, 'compose_file_not_in_env', { detail: 'started with -f' });
+      },
+    });
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    expect(await within(card).findByText('started with -f')).toBeVisible();
+    await advance(80_000);
+    expect(within(card).getByText('started with -f')).toBeVisible();
+    // By now the page asks slowly, and still notices it.
+    state.multicast = on;
+    await advance(30_000);
+    expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    expect(within(card).queryByText('started with -f')).toBeNull();
+    expect(within(card).queryByText(/nicht eingeschaltet/)).toBeNull();
+  });
+
+  it('drops a calm refusal once the updater is ready again', async () => {
+    const { state } = server(off, {
+      'POST /admin/live/multicast/enable': () => {
+        state.multicast = { ...off, switch: busy };
+        return problem(409, 'companion_switching');
+      },
+    });
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    const calm = /wird oder wurde gerade umgeschaltet/;
+    expect(await within(card).findByText(calm)).toBeVisible();
+    await advance(10_000);
+    expect(within(card).getByText(calm)).toBeVisible();
+    state.multicast = off;
+    await advance(5_000);
+    expect(await within(card).findByRole('button', { name: 'Einschalten' })).toBeVisible();
+    expect(within(card).queryByText(calm)).toBeNull();
+  });
+
+  it('says in the status line that it already is as wanted', async () => {
+    const { state } = server(off, {
+      'POST /admin/live/multicast/enable': () => {
+        state.multicast = on;
+        return problem(422, 'already_on');
+      },
+    });
+    const user = setup();
+    const card = await openCard(user);
+    await press(user, card, 'Einschalten');
+    expect(
+      await screen.findByText('Der Multicast-Begleiter ist schon eingeschaltet.'),
+    ).toBeVisible();
+    expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    expect(within(card).queryByRole('alert')).toBeNull();
+  });
+
+  it('asks slowly without an order, and not at all while the page is out of sight', async () => {
+    const { calls } = server(on);
+    await openCard(setup());
+    const before = getsOf(calls);
+    await advance(31_000);
+    expect(getsOf(calls)).toBe(before + 1);
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      await advance(120_000);
+      expect(getsOf(calls)).toBe(before + 1);
+    } finally {
+      hidden.mockRestore();
+    }
+  });
+
+  it('warns in general before switching off until the number of sources is there', async () => {
+    server(on, {
+      'GET /admin/live/grants': () => problem(500, 'internal'),
+    });
+    const user = setup();
+    const card = await openCard(user);
+    await user.click(await within(card).findByRole('button', { name: 'Ausschalten' }));
+    const confirm = await screen.findByRole('alertdialog');
+    expect(
+      within(confirm).getByText(
+        /ab\. Quellen mit Multicast-Sendern empfangen danach nichts mehr\.$/,
+      ),
+    ).toBeVisible();
+  });
+});
+
 describe('where a source needs the companion', () => {
   it('starts from the question in the dialog without a second one, and returns to the source', async () => {
     const { state, calls } = server(off, {
@@ -576,7 +934,7 @@ describe('where a source needs the companion', () => {
     ).toBeVisible();
     expect(
       within(dialog).getByText(
-        'Ihre Sender kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu.',
+        'Ihre Sender kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen ab. Die Freigabe kannst du danach erteilen.',
       ),
     ).toBeVisible();
     state.multicast = { ...off, order: order('starting') };
@@ -597,7 +955,7 @@ describe('where a source needs the companion', () => {
     const { state } = server(off, {
       'POST /admin/live/multicast/enable': () => {
         state.multicast = { ...off, switch: refuses };
-        return problem(422, 'env_drift', { detail: 'drift' });
+        return problem(422, 'compose_file_not_in_env', { detail: 'drift' });
       },
     });
     state.sources = [{ ...source, state: 'idle', problem: undefined }];
@@ -618,6 +976,40 @@ describe('where a source needs the companion', () => {
       expect(within(dialog).queryByRole('button', { name: /einschalten|prüft/ })).toBeNull(),
     );
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  });
+
+  it('shows a refusal of the dialog only there, and in the status line once it is closed', async () => {
+    let refuse = () => undefined as void;
+    const { state } = server(off, {
+      'POST /admin/live/multicast/enable': () =>
+        new Promise<Response>((resolve) => {
+          refuse = () => resolve(problem(422, 'deploy_files', { detail: 'no network' }));
+        }),
+    });
+    state.sources = [source];
+    state.proposals = [proposal];
+    renderApp('/admin/tv?tab=quellen');
+    const user = setup();
+    const open = await screen.findByRole('button', {
+      name: 'Freigabe für Kabel Multicast ansehen',
+    });
+    await user.click(open);
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('button', { name: 'Begleiter einschalten' }));
+    refuse();
+    expect(await within(dialog).findByText('no network')).toBeVisible();
+    expect(screen.getAllByText('no network')).toHaveLength(1);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Begleiter einschalten' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    refuse();
+    expect(
+      await screen.findByText(
+        'Der Updater hat den Multicast-Begleiter nicht eingeschaltet: compose.multicast.yaml oder der Ordner multicast liess sich nicht bereitstellen.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText('no network')).toBeNull();
   });
 
   it('asks from the problem line of a source, and leads to the card without an updater', async () => {

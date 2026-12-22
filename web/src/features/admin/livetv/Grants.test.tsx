@@ -251,7 +251,7 @@ describe('the network grants of live TV', () => {
     expect(screen.getByText('Zweite Gruppe: Multicast-Begleiter fehlt')).toBeVisible();
     expect(
       screen.getByText(
-        'Der Multicast-Begleiter antwortet nicht, und Slouchcat erreicht keinen Updater-Begleiter, der ihn einschalten könnte.',
+        'Es läuft kein Multicast-Begleiter. Ohne den Updater richtest du ihn von Hand ein.',
       ),
     ).toBeVisible();
 

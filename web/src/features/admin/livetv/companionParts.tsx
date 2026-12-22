@@ -7,7 +7,12 @@ import { useHealth } from '@/features/system/useHealth';
 import { Notice, Text, TextLink } from '@/ui';
 import { DisclosureGroup, focusLost } from '@/ui/aria';
 import { Command, UpdaterLift } from '../server/parts';
-import type { CompanionDirection, CompanionView } from './companion';
+import {
+  companionHelp,
+  type CompanionDirection,
+  type CompanionHelp,
+  type CompanionView,
+} from './companion';
 import { useCompanion, type CompanionRefusal } from './companionContext';
 import styles from './LiveTv.module.css';
 import type { LiveMulticast } from './queries';
@@ -25,40 +30,67 @@ const UP_COMMAND = 'docker compose up -d';
 const REMOVE_COMMAND = 'docker rm -f slouchcat-multicast';
 const LOGS_COMMAND = 'docker compose logs multicast';
 
-/** One step: what it is, then the lines to copy (their block only has a spoken name). */
-function Step({ label, code }: { label: string; code: string }) {
+/** One command: what it does, what to know before copying it, then the lines. */
+function Step({ label, help, code }: { label: string; help?: string; code: string }) {
   return (
     <div className={styles.kindCell}>
       <Text variant="caption">{label}</Text>
+      {help && (
+        <Text tone="secondary" variant="caption">
+          {help}
+        </Text>
+      )}
       <Command code={code} label={label} />
     </div>
   );
 }
 
 /** Switching the companion on or off by hand, in commands to copy (concept 33, 7.5). */
-export function CompanionSteps({ direction }: { direction: CompanionDirection }) {
+function CompanionSteps({ direction }: { direction: CompanionDirection }) {
   const { t } = useTranslation();
   return (
     <div className={styles.form}>
       <Text variant="caption">{t('admin.tv.companion.manual.intro')}</Text>
       {direction === 'on' ? (
-        <>
-          <Step label={t('admin.tv.companion.manual.files')} code={FILES_COMMAND} />
-          <Text tone="secondary" variant="caption">
-            {t('admin.tv.companion.manual.filesHelp')}
-          </Text>
-          <Step label={t('admin.tv.companion.manual.env')} code={ENV_LINE} />
-          <Text tone="secondary" variant="caption">
-            {t('admin.tv.companion.manual.envHelp')}
-          </Text>
-          <Step label={t('admin.tv.companion.manual.up')} code={UP_COMMAND} />
-        </>
+        <ol className={styles.numbered}>
+          <li>
+            <Step
+              label={t('admin.tv.companion.manual.files')}
+              help={t('admin.tv.companion.manual.filesHelp')}
+              code={FILES_COMMAND}
+            />
+          </li>
+          <li>
+            <Step
+              label={t('admin.tv.companion.manual.env')}
+              help={t('admin.tv.companion.manual.envHelp')}
+              code={ENV_LINE}
+            />
+          </li>
+          <li>
+            <Step
+              label={t('admin.tv.companion.manual.up')}
+              help={t('admin.tv.companion.manual.upHelp')}
+              code={UP_COMMAND}
+            />
+          </li>
+        </ol>
       ) : (
-        <>
-          <Text variant="caption">{t('admin.tv.companion.manual.envOff')}</Text>
-          <Step label={t('admin.tv.companion.manual.upOff')} code={UP_COMMAND} />
-          <Step label={t('admin.tv.companion.manual.remove')} code={REMOVE_COMMAND} />
-        </>
+        <ol className={styles.numbered}>
+          <li>
+            <Text variant="caption">{t('admin.tv.companion.manual.envOff')}</Text>
+          </li>
+          <li>
+            <Step
+              label={t('admin.tv.companion.manual.upOff')}
+              help={t('admin.tv.companion.manual.upOffHelp')}
+              code={UP_COMMAND}
+            />
+          </li>
+          <li>
+            <Step label={t('admin.tv.companion.manual.remove')} code={REMOVE_COMMAND} />
+          </li>
+        </ol>
       )}
       <Guide />
     </div>
@@ -74,20 +106,28 @@ function Guide() {
   );
 }
 
-/** A companion outside the project: nothing of it stands in .env, only its container goes. */
-export function CompanionRemove() {
+/**
+ * The way without the button, as `companionHelp` decides it: the steps by hand folded away, only
+ * the guide, or the one command that removes a companion of which nothing stands in .env.
+ */
+export function CompanionHelpBlock({
+  help,
+  direction,
+}: {
+  help: CompanionHelp | null;
+  direction: CompanionDirection;
+}) {
   const { t } = useTranslation();
-  return (
-    <div className={styles.form}>
-      <Step label={t('admin.tv.companion.manual.remove')} code={REMOVE_COMMAND} />
-      <Guide />
-    </div>
-  );
-}
-
-/** The steps by hand, folded away: where the page has something better, or in a dialog. */
-export function CompanionStepsGroup({ direction }: { direction: CompanionDirection }) {
-  const { t } = useTranslation();
+  if (help === null) return null;
+  if (help === 'guide') return <Guide />;
+  if (help === 'remove') {
+    return (
+      <div className={styles.form}>
+        <Step label={t('admin.tv.companion.manual.remove')} code={REMOVE_COMMAND} />
+        <Guide />
+      </div>
+    );
+  }
   return (
     <DisclosureGroup
       title={t(
@@ -110,7 +150,13 @@ export function CompanionLogs() {
 /** The command that lifts an updater which does not know the companion, to this server's release. */
 export function CompanionUpdaterLift() {
   const version = useHealth().data?.version;
-  return version ? <UpdaterLift version={version} /> : null;
+  return (
+    version && (
+      <div className={styles.form}>
+        <UpdaterLift version={version} />
+      </div>
+    )
+  );
 }
 
 /** A reason of the updater: the sentence of its code, and its own message as it wrote it. */
@@ -144,37 +190,59 @@ export function companionSentence(t: TFunction, view: CompanionView, data: LiveM
 /** Refusals that pass by themselves, or because the companion is already as wanted. */
 const CALM = ['busy', 'companion_switching', 'already_on', 'already_off'];
 
-/** Whether a refusal leaves only the way by hand: the updater said no, and not just for now. */
+export const isCalm = (error: unknown): boolean => isApiError(error) && CALM.includes(error.code);
+
+/** Whether the updater said no, and not just for now: only its reason leads on. */
 export const refusedForGood = (refusal: CompanionRefusal | null): boolean =>
-  refusal !== null && isApiError(refusal.error, 422) && !CALM.includes(refusal.error.code);
+  refusal?.outcome === 'refused' && isApiError(refusal.error, 422) && !isCalm(refusal.error);
+
+/** An order without an answer in one line, for the page's status line. */
+export const unansweredSentence = (t: TFunction, outcome: 'asking' | 'none'): string =>
+  `${t('admin.tv.companion.unanswered.title')}: ${t(`admin.tv.companion.unanswered.${outcome}`)}`;
+
+/** A refusal in one line, for the page's status line when the place it belongs to is gone. */
+export function refusalSentence(t: TFunction, refusal: CompanionRefusal): string {
+  const { direction, error, outcome } = refusal;
+  if (outcome !== 'refused') return unansweredSentence(t, outcome);
+  const reason = isApiError(error, 422)
+    ? companionReason(t, error.code, error.problem?.detail)
+    : problemMessage(t, error);
+  return isCalm(error) ? reason : `${t(`admin.tv.companion.refused.${direction}`)}: ${reason}`;
+}
 
 /**
- * Why the order did not start, where it was asked for; then the steps by hand if only they help.
- * The updater may refuse from then on, which takes the button away: the focus it had comes here.
+ * Why the order did not start, where it was asked for; then the way by hand if only that helps.
+ * The button goes when the updater refuses from then on, and the panel when it refused an order
+ * whose answer got lost: the focus either of them had comes here.
  */
 export function CompanionRefusalNotice({ refusal }: { refusal: CompanionRefusal }) {
   const { t } = useTranslation();
   const action = useCompanion().view?.action;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!action && focusLost()) box.current?.focus();
+    if (focusLost()) box.current?.focus();
   }, [action]);
-  const { direction, error } = refusal;
+  const { direction, error, outcome } = refusal;
   const code = isApiError(error) ? error.code : undefined;
-  const refused = isApiError(error, 422);
   return (
     <div ref={box} tabIndex={-1}>
-      {code !== undefined && CALM.includes(code) ? (
-        <Notice>{refused ? companionReason(t, code) : problemMessage(t, error)}</Notice>
+      {outcome !== 'refused' ? (
+        <Notice tone="warning" title={t('admin.tv.companion.unanswered.title')}>
+          {t(`admin.tv.companion.unanswered.${outcome}`)}
+        </Notice>
+      ) : isCalm(error) ? (
+        <Notice>{refusalSentence(t, refusal)}</Notice>
       ) : (
         <Notice tone="danger" title={t(`admin.tv.companion.refused.${direction}`)}>
           <div className={styles.form}>
-            {refused ? (
+            {isApiError(error, 422) ? (
               <CompanionReason code={code} message={error.problem?.detail} />
             ) : (
               problemMessage(t, error)
             )}
-            {refusedForGood(refusal) && <CompanionStepsGroup direction={direction} />}
+            {refusedForGood(refusal) && (
+              <CompanionHelpBlock help={companionHelp(code)} direction={direction} />
+            )}
           </div>
         </Notice>
       )}

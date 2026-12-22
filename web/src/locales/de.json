@@ -1011,24 +1011,24 @@
       "programme_too_long": "Eine Aufnahme dauert höchstens 12 Stunden.",
       "recording_folder_invalid": "Dieser Ordner eignet sich nicht als Aufnahmeordner.",
       "companion_switching": "Der Multicast-Begleiter wird oder wurde gerade umgeschaltet. Das geht gleich wieder.",
-      "updater_unavailable": "Der Updater-Begleiter antwortet nicht.",
+      "updater_unavailable": "Der Updater antwortet nicht.",
       "updater_outdated": "Der Updater ist veraltet und kennt diesen Auftrag noch nicht."
     },
     "companion": {
       "already_on": "Der Multicast-Begleiter ist schon eingeschaltet.",
       "already_off": "Der Multicast-Begleiter ist schon ausgeschaltet.",
-      "busy": "Der Updater ist gerade noch beschäftigt. Das geht gleich wieder.",
-      "no_compose_labels": "Slouchcat wurde nicht mit Docker Compose gestartet, darum kann der Updater den Multicast-Begleiter nicht schalten.",
+      "busy": "Der Updater ist noch beschäftigt. In etwa einer Minute kannst du den Begleiter hier wieder schalten.",
+      "no_compose_labels": "Slouchcat wurde nicht mit Docker Compose gestartet, darum kann der Updater den Multicast-Begleiter nicht schalten. Wie du ihn einrichtest, steht in der Anleitung.",
       "outside_deploy_dir": "Eine Compose-Datei oder .env von Slouchcat liegt ausserhalb von SLOUCHCAT_DEPLOY_DIR.",
       "compose_file_not_in_env": "In .env fehlt die Zeile COMPOSE_FILE. Ohne sie ginge der Multicast-Begleiter beim nächsten docker compose up wieder verloren.",
       "compose_file_unsupported": "Die Zeile COMPOSE_FILE in .env ist keine einfache Liste von Dateinamen mit Doppelpunkt dazwischen, darum ändert der Updater sie nicht.",
-      "compose_file_mismatch": "Die Zeile COMPOSE_FILE in .env nennt andere Dateien als die, mit denen Slouchcat gerade läuft. Gleiche sie zuerst ab.",
-      "env_drift": "Mit den Angaben in .env und den Compose-Dateien würde beim Neustart eine andere Fassung von Slouchcat starten. Bring zuerst das in Ordnung.",
-      "container_name_taken": "Ein anderer Container heisst schon slouchcat-multicast. Entferne ihn zuerst.",
-      "deploy_files": "Die Datei compose.multicast.yaml fehlt auf dem Rechner und liess sich nicht laden oder prüfen.",
+      "compose_file_mismatch": "Die Zeile COMPOSE_FILE in .env nennt andere Dateien als die, mit denen Slouchcat gerade läuft. Trage dort genau die laufenden Dateien ein. Danach kannst du den Begleiter hier schalten.",
+      "env_drift": "Mit den Angaben in .env und den Compose-Dateien würde beim Neustart eine andere Version von Slouchcat starten. Trage in .env bei SLOUCHCAT_VERSION die laufende Version ein. Danach kannst du den Begleiter hier schalten.",
+      "container_name_taken": "Ein anderer Container heisst schon slouchcat-multicast. Entferne ihn oder benenne ihn um. Danach kannst du den Begleiter hier schalten.",
+      "deploy_files": "compose.multicast.yaml oder der Ordner multicast liess sich nicht bereitstellen.",
       "companion_refused": "Der Updater hat abgelehnt und einen Grund genannt, den Slouchcat nicht lesen kann.",
-      "probe_failed": "Docker Compose nimmt die geänderte Zusammenstellung nicht an.",
-      "companion_not_running": "Der Multicast-Begleiter blieb nicht am Laufen. Oft stimmt die Schnittstelle in SLOUCHCAT_MULTICAST_INTERFACES nicht.",
+      "probe_failed": "Docker Compose nimmt die geänderten Compose-Dateien nicht an.",
+      "companion_not_running": "Der Multicast-Begleiter ist gleich wieder ausgegangen. Oft stimmt die Schnittstelle in SLOUCHCAT_MULTICAST_INTERFACES nicht.",
       "command_failed": "Ein Docker-Befehl ist gescheitert.",
       "unhealthy": "Slouchcat wurde nach dem Neustart nicht gesund.",
       "rollback_failed": "Auch der Weg zurück ist gescheitert. Prüfe auf dem Rechner mit docker compose ps, was läuft.",
@@ -7567,14 +7567,14 @@
       },
       "companion": {
         "title": "Multicast-Begleiter",
-        "help": "Nur für Sender, die dein Anbieter per Multicast ins Heimnetz liefert. Für Listen, HLS und Xtream brauchst du ihn nicht.",
+        "help": "Nur für Sender, die dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp:// oder rtp://. Für alle anderen Sender brauchst du den Begleiter nicht.",
         "interfaces": "Schnittstellen",
         "states": {
           "off": "Aus",
           "silent": "Antwortet nicht",
           "running": "Läuft",
           "byHand": "Läuft (von Hand verwaltet)",
-          "outside": "Läuft, ausserhalb der Zusammenstellung",
+          "outside": "Läuft, nicht von Slouchcat eingerichtet",
           "stuck": "Eingeschaltet, antwortet nicht"
         },
         "switching": {
@@ -7582,12 +7582,13 @@
           "off": "Wird ausgeschaltet"
         },
         "is": {
+          "unread": "Slouchcat hat noch nicht gemeldet, ob der Multicast-Begleiter läuft. Die Seite fragt weiter.",
           "unknown": "Der Multicast-Begleiter antwortet nicht.",
           "off": "Der Multicast-Begleiter ist aus.",
-          "silent": "Der Multicast-Begleiter antwortet nicht, und Slouchcat erreicht keinen Updater-Begleiter, der ihn einschalten könnte.",
+          "silent": "Es läuft kein Multicast-Begleiter. Ohne den Updater richtest du ihn von Hand ein.",
           "running": "Der Multicast-Begleiter läuft.",
           "byHand": "Der Multicast-Begleiter läuft. Slouchcat kann ihn nicht selbst ausschalten.",
-          "outside": "Der Multicast-Begleiter läuft, gehört aber nicht zur Compose-Zusammenstellung von Slouchcat. Slouchcat kann ihn darum nicht ausschalten.",
+          "outside": "Der Multicast-Begleiter läuft, steht aber nicht in den Compose-Dateien von Slouchcat. Slouchcat kann ihn darum nicht ausschalten.",
           "stuck": "Der Multicast-Begleiter ist eingeschaltet, antwortet aber nicht. Sein Protokoll nennt den Grund; oft stimmt die Schnittstelle in SLOUCHCAT_MULTICAST_INTERFACES nicht."
         },
         "outdated": "Der Updater ist veraltet und kennt den Multicast-Begleiter noch nicht.",
@@ -7605,14 +7606,16 @@
           "onTitle": "Multicast-Begleiter einschalten?",
           "offTitle": "Multicast-Begleiter ausschalten?",
           "body": "Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen ab.",
+          "someSources": "Quellen mit Multicast-Sendern empfangen danach nichts mehr.",
           "sources_one": "{{count}} Quelle empfängt danach nichts mehr.",
           "sources_other": "{{count}} Quellen empfangen danach nichts mehr."
         },
         "ask": {
           "title": "Diese Quelle braucht den Multicast-Begleiter",
           "titleGranted": "Freigegebene Sender brauchen den Multicast-Begleiter",
-          "body": "Ihre Sender kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu.",
-          "bodyGranted": "Sie kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu.",
+          "body": "Ihre Sender kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen ab.",
+          "bodyGranted": "Sie kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen ab.",
+          "grantLater": "Die Freigabe kannst du danach erteilen.",
           "action": "Begleiter einschalten",
           "show": "Begleiter ansehen"
         },
@@ -7621,12 +7624,14 @@
           "titleOff": "Von Hand ausschalten",
           "intro": "Auf dem Rechner, im Ordner mit compose.yaml und .env:",
           "files": "Zusatzdatei und Ordner anlegen",
-          "filesHelp": "1000:1000 steht für deine Werte aus PUID und PGID.",
-          "env": "Zeile in .env",
-          "envHelp": "Hast du schon eine Zeile COMPOSE_FILE, ergänze nur compose.multicast.yaml, und zwar vor compose.updater.yaml, falls die dort steht.",
+          "filesHelp": "1000:1000 steht für PUID und PGID. Hast du in .env andere Werte, nimm diese.",
+          "env": "Zeile COMPOSE_FILE in .env",
+          "envHelp": "Die Zeile muss alle Compose-Dateien nennen, mit denen du Slouchcat startest, auch die bisher mit -f genannten, zum Beispiel compose.intel.yaml. Was hier fehlt, fällt beim Start weg. compose.multicast.yaml kommt dazu, vor compose.updater.yaml, falls die dort steht. Ohne weitere Dateien lautet sie so:",
           "up": "Begleiter starten",
-          "envOff": "Streiche compose.multicast.yaml aus der Zeile COMPOSE_FILE in .env. Danach:",
+          "upHelp": "Mit dieser Zeile brauchst du -f nicht mehr.",
+          "envOff": "Streiche compose.multicast.yaml aus der Zeile COMPOSE_FILE in .env. Startest du Slouchcat mit -f, gibt es dort keine solche Zeile; dann entfällt dieser Schritt.",
           "upOff": "Slouchcat ohne den Begleiter starten",
+          "upOffHelp": "Startest du mit -f, nimm deinen gewohnten Befehl mit allen anderen Dateien und lass nur -f compose.multicast.yaml weg.",
           "remove": "Begleiter entfernen",
           "logs": "Protokoll des Begleiters",
           "docs": "Anleitung: Fernsehen über Multicast"
@@ -7653,7 +7658,7 @@
           },
           "silent": {
             "title": "Slouchcat antwortet seit über {{minutes}} Minuten nicht",
-            "body": "So lange dauert das nicht. Prüfe auf dem Rechner mit docker compose ps und docker compose logs, ob Slouchcat und der Updater-Begleiter laufen."
+            "body": "So lange dauert das nicht. Prüfe auf dem Rechner mit docker compose ps und docker compose logs, ob Slouchcat und der Updater laufen."
           }
         },
         "done": {
@@ -7664,11 +7669,17 @@
         "failed": {
           "on": "Einschalten des Multicast-Begleiters fehlgeschlagen",
           "off": "Ausschalten des Multicast-Begleiters fehlgeschlagen",
+          "more": "Mehr dazu steht unter «Einstellungen» auf der Karte «Multicast-Begleiter».",
           "rolledBack": "Slouchcat läuft wieder wie vorher."
         },
         "refused": {
           "on": "Der Updater hat den Multicast-Begleiter nicht eingeschaltet",
           "off": "Der Updater hat den Multicast-Begleiter nicht ausgeschaltet"
+        },
+        "unanswered": {
+          "title": "Keine Antwort auf den Auftrag",
+          "asking": "Der Auftrag kann trotzdem laufen. Die Seite fragt weiter, bis Slouchcat antwortet.",
+          "none": "Slouchcat meldet keinen neuen Auftrag. Versuche es noch einmal."
         }
       },
       "networkTitle": "{{name}}: {{problem}}",
