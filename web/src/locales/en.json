@@ -754,6 +754,7 @@
       "noPassword": "The code holds only the server's address, no password.",
       "localHint": "This code only works on this network. To use Slouchcat elsewhere, the other phone later enters the address for everywhere and signs in again.",
       "ownHint": "This is the address you are connected through right now. Elsewhere it only works if the server can be reached from there.",
+      "loopback": "This app is connected through an address that only works on this device. For a code the server needs a public address.",
       "tooLong": "This address is too long for a QR code. Type it on the other phone.",
       "noKey": "The server names no valid key. Without it there is no code.",
       "failed": "The server does not answer. Try again.",
