@@ -281,3 +281,33 @@ func TestEntryLogoLimit(t *testing.T) {
 		t.Fatalf("an evicted logo: %v, %d requests", err, g.count("/0.png"))
 	}
 }
+
+// TestEntryLogoRevalidated: the ids of entries come back after a source is deleted, so the browser asks
+// again every time: 304 while the logo of the id is the same, the other logo at once when it is not.
+func TestEntryLogoRevalidated(t *testing.T) {
+	e, _, _, id := entryLogoEnv(t, "http://198.51.100.21/alt.png", "http://198.51.100.21/neu.png")
+	ask := func(etag string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodGet, "/logo", nil)
+		r.Header.Set("If-None-Match", etag)
+		w := httptest.NewRecorder()
+		if err := e.s.ServeEntryLogo(w, r, id("E0")); err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	first := ask("")
+	etag := first.Header().Get("ETag")
+	if first.Code != http.StatusOK || etag == "" || first.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Fatalf("first: %d %v", first.Code, first.Header())
+	}
+	if w := ask(etag); w.Code != http.StatusNotModified || w.Body.Len() != 0 {
+		t.Fatalf("the same logo: %d", w.Code)
+	}
+	if _, err := e.db.Write.Exec(`UPDATE live_source_entries SET logo_url_enc = (SELECT logo_url_enc FROM live_source_entries WHERE name = 'E1') WHERE name = 'E0'`); err != nil {
+		t.Fatal(err)
+	}
+	if w := ask(etag); w.Code != http.StatusOK || w.Header().Get("ETag") == etag {
+		t.Fatalf("another logo under the id: %d %v", w.Code, w.Header())
+	}
+}

@@ -632,6 +632,9 @@ func (s *Service) tx(ctx context.Context, fn func(q *liveq.Queries) error) error
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("live: commit: %w", err)
 	}
+	if f := s.txDone.Swap(nil); f != nil {
+		(*f)()
+	}
 	return nil
 }
 

@@ -30,9 +30,9 @@ const (
 	entryLogoFailedMax = 50_000
 	// entryLogoLimit is the most the files hold.
 	entryLogoLimit = 200 << 20
-	// entryLogoControl: the page asks for the same logo again and again while it is scrolled; the
-	// address of an entry may change with a sync.
-	entryLogoControl = "private, max-age=3600"
+	// entryLogoControl: the browser keeps the logo but asks each time (ETag, 304): the address of an
+	// entry may change with a sync, and the id of a deleted entry may come back for another one.
+	entryLogoControl = "private, no-cache"
 )
 
 // entryLogos are the fetches of entry logos under way and what they left in memory.

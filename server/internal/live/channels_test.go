@@ -261,3 +261,28 @@ func TestChecksInsideTheWrite(t *testing.T) {
 		t.Errorf("number taken meanwhile: %v", err)
 	}
 }
+
+// TestUpdateChannelKeepsOthers: a change writes only its own field: what another request stored right
+// before the write stays.
+func TestUpdateChannelKeepsOthers(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	row := func() string {
+		t.Helper()
+		return sqlText(t, e, `SELECT coalesce(own_name, '-') || ' ' || number || ' ' || enabled || ' ' || keep_warm FROM live_channels WHERE id = 1002`)
+	}
+	dbExec(t, e, `UPDATE live_channels SET enabled = 0 WHERE id = 1002`)
+	meanwhileWrite(t, e, `UPDATE live_channels SET enabled = 1, number = 77, keep_warm = 1 WHERE id = 1002`)
+	got, err := e.s.UpdateChannel(ctx, 1002, model.LiveChannelInput{Name: ptr("Neu")})
+	if err != nil || row() != "Neu 77 1 1" || !got.Enabled {
+		t.Fatalf("renamed: %s, %+v %v", row(), got, err)
+	}
+	meanwhileWrite(t, e, `UPDATE live_channels SET own_name = 'Anders' WHERE id = 1002`)
+	if _, err := e.s.UpdateChannel(ctx, 1002, model.LiveChannelInput{Enabled: ptr(false)}); err != nil || row() != "Anders 77 0 1" {
+		t.Fatalf("switched off: %s %v", row(), err)
+	}
+	meanwhileWrite(t, e, `DELETE FROM live_channels WHERE id = 1002`)
+	if _, err := e.s.UpdateChannel(ctx, 1002, model.LiveChannelInput{Name: ptr("Weg")}); !isNotFound(err) {
+		t.Fatalf("gone right before the write: %v", err)
+	}
+}

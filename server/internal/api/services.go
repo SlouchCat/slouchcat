@@ -852,9 +852,9 @@ type LiveService interface {
 	// model.ErrLiveSetupDone, *model.ValidationError, *model.LiveFieldError (name taken,
 	// too_many_groups).
 	SaveLists(ctx context.Context, in model.LiveListsSave) (model.LiveListsSaved, error)
-	// MatchEntries maps channels to programme data without storing it (guideSourceID 0: no choice);
-	// *model.ValidationError.
-	MatchEntries(ctx context.Context, refs []model.LiveEntryRef, guideSourceID int64) (model.LiveEntryMatches, error)
+	// MatchEntries maps channels to programme data without storing it (guideSourceID 0: no choice), with
+	// removed out of television; *model.ValidationError.
+	MatchEntries(ctx context.Context, refs, removed []model.LiveEntryRef, guideSourceID int64) (model.LiveEntryMatches, error)
 	// SetGrantInterface moves the granted multicast groups of a source to another interface;
 	// *model.ValidationError (interface unknown_interface, no_grants).
 	SetGrantInterface(ctx context.Context, sourceID int64, name string) error

@@ -177,7 +177,7 @@ func (s *server) MatchLiveEntries(ctx context.Context, req gen.MatchLiveEntriesR
 	if req.Body == nil {
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
-	res, err := s.opts.Live.MatchEntries(ctx, fromLiveEntryRefs(req.Body.Refs), deref(req.Body.GuideSourceId))
+	res, err := s.opts.Live.MatchEntries(ctx, fromLiveEntryRefs(req.Body.Refs), fromLiveEntryRefs(deref(req.Body.Removed)), deref(req.Body.GuideSourceId))
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}

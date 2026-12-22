@@ -4,9 +4,9 @@
 
 -- name: InsertLiveSourceFull :one
 -- A source of any kind built so far with its settings (createLiveSource, createLiveSourceFile).
-INSERT INTO live_sources (kind, name, address_enc, origin, slots, shares_slots_with, lock_ms, only_home,
+INSERT INTO live_sources (id, kind, name, address_enc, origin, slots, shares_slots_with, lock_ms, only_home,
                           user_agent, guide_timezone, created_at, updated_at)
-VALUES (@kind, @name, @address_enc, @origin, @slots, @shares_slots_with, @lock_ms, @only_home,
+VALUES ((SELECT last + 1 FROM live_source_ids), @kind, @name, @address_enc, @origin, @slots, @shares_slots_with, @lock_ms, @only_home,
         @user_agent, @guide_timezone, @now, @now)
 RETURNING *;
 

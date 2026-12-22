@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 	"unicode/utf8"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -20,12 +21,13 @@ import (
 
 // SaveLists answers saveLiveLists: everything of in in one transaction, or with in.DryRun only what it
 // would do. A channel leaves television only when this request takes its last list (deleting a list
-// included): an entry through takeOutTx, a single address is switched off; put into a list again it is
-// switched on. New channels get numbers behind the last one in the order of the lists and their places.
+// included): an entry through takeOutTx, a single address is switched off. A channel that is off and in no
+// list is switched on when it is put into one (one with DRM stays off); off by hand in a list it stays off. New channels get numbers behind the last one in the order of the lists and their places.
 // Unknown references, and missing entries not in television, are left out. The channels of a source with
 // a draft come into a list only with that source as in.SourceID (changes invalid_value).
 //
-// Afterwards the catalog is reloaded and the grants of the sources concerned adopted, the logos of
+// Afterwards, also when the request ended meanwhile and without an error of its own (afterSave), the
+// catalog is reloaded and the grants of the sources concerned adopted, the logos of
 // removed channels go, and with new channels, mappings or the end of a draft every programme source is
 // read anew (byHand: an unchanged file would bring the new channels no programmes) and the logo job runs.
 // list_version of a source goes up with a channel that came or left and with the end of its draft.
@@ -67,45 +69,64 @@ func (s *Service) SaveLists(ctx context.Context, in model.LiveListsSave) (model.
 	}
 	out := p.saved()
 	out.Created = done.created
-	return out, s.afterSave(ctx, p, done, &out)
+	s.afterSave(ctx, p, done, &out)
+	return out, nil
 }
 
-// afterSave does what follows the commit of SaveLists and fills the open network proposals.
-func (s *Service) afterSave(ctx context.Context, p *listsPlan, done listsDone, out *model.LiveListsSaved) error {
+// afterSaveTime bounds what follows the commit of a save.
+const afterSaveTime = 30 * time.Second
+
+// afterCommit is the context of what follows a commit: the request may have ended, what is stored still
+// needs its jobs, the catalog and the grants.
+func afterCommit(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), afterSaveTime)
+}
+
+// logAfterSave logs a step after the commit that failed; the answer stays that of the save. No address
+// reaches the log.
+func (s *Service) logAfterSave(ctx context.Context, step string, err error) {
+	s.log.WarnContext(ctx, "after saving the channel lists: "+step+" failed", "err", urlShaped.ReplaceAllString(err.Error(), redacted))
+}
+
+// afterSave does what follows the commit of SaveLists and fills the open network proposals. The jobs
+// come first: nothing that fails later, nor a request that ended, keeps the new channels without
+// programmes and logos.
+func (s *Service) afterSave(ctx context.Context, p *listsPlan, done listsDone, out *model.LiveListsSaved) {
+	ctx, cancel := afterCommit(ctx)
+	defer cancel()
 	s.list.touch()
-	s.removeLogos(ctx, done.removed)
-	s.dropSuggestions(done.mapped, nil)
-	if len(p.sources) == 0 { // only names, order and places
-		if err := s.reload(ctx); err != nil {
-			return err
-		}
-	}
-	for _, id := range p.sources {
-		if err := s.reloadAdopting(ctx, id); err != nil {
-			return err
-		}
-	}
-	if len(done.mapped) > 0 {
-		s.refreshNowNext(ctx) // «Ohne Programm lassen» at once, the rest with the load
-	}
+	s.removeLogos(ctx, done.removed) // before the logo job: a new channel may have the id of a removed one
 	if out.Added > 0 || len(done.mapped) > 0 || p.endsDraft {
 		if err := s.loadGuidesAfterSave(ctx); err != nil {
-			return err
+			s.logAfterSave(ctx, "queueing the programme load", err)
 		}
 	}
 	if out.Added > 0 {
 		s.queueLogos(ctx)
 	}
+	s.dropSuggestions(done.mapped, nil)
+	if len(p.sources) == 0 { // only names, order and places
+		if err := s.reload(ctx); err != nil {
+			s.logAfterSave(ctx, "the reload", err)
+		}
+	}
+	for _, id := range p.sources {
+		if err := s.reloadAdopting(ctx, id); err != nil {
+			s.logAfterSave(ctx, "adopting the grants", err)
+		}
+	}
+	if len(done.mapped) > 0 {
+		s.refreshNowNext(ctx) // «Ohne Programm lassen» at once, the rest with the load
+	}
 	grants, err := s.ListGrants(ctx)
 	if err != nil {
-		return err
+		s.logAfterSave(ctx, "reading the grants", err)
 	}
 	for _, g := range grants.Proposals {
 		if slices.Contains(p.sources, g.SourceID) {
 			out.NetworkOpen = append(out.NetworkOpen, model.LiveOpenGrant{SourceID: g.SourceID, Kind: g.Kind, Count: len(g.Items)})
 		}
 	}
-	return nil
 }
 
 // withoutDrafts leaves out the channels of sources with a draft: until it is saved, nothing but SaveLists
@@ -212,7 +233,7 @@ type listsPlan struct {
 	deleted   []int64
 	fresh     []listMember    // the entries that come into television, in the order of their numbers
 	entryFrom map[int64]int64 // the source of an entry, by the id of the entry
-	switchOn  []int64         // single addresses
+	switchOn  []int64         // channels that are off and come into their first list, or their draft ends
 	leaving   []liveq.ListLiveTakeOutChannelsRow
 	mappings  []plannedMapping
 	sources   []int64 // with a channel that comes or leaves, and the source whose draft ends
@@ -281,6 +302,9 @@ func (s *Service) planLists(ctx context.Context, q *liveq.Queries, in model.Live
 			after[m] = true
 		}
 	}
+	if err := numbersFor(ctx, q, len(p.fresh)); err != nil {
+		return nil, err
+	}
 	sources := map[int64]bool{}
 	if in.SourceID != 0 {
 		sources[in.SourceID] = true
@@ -288,11 +312,27 @@ func (s *Service) planLists(ctx context.Context, q *liveq.Queries, in model.Live
 	for _, m := range p.fresh {
 		sources[refs.entryFrom[-m]] = true
 	}
-	for _, r := range refs.singles {
-		// Switched off by hand it stays off in the list it was in; the draft made its channel off.
-		if after[r.ID] && r.Enabled == 0 && (!before[r.ID] || r.SourceID == in.SourceID) {
+	// Switched off by hand a channel stays off in the list it was in; one in no list goes on.
+	var first []int64
+	for m := range after {
+		if m > 0 && !before[m] {
+			first = append(first, m)
+		}
+	}
+	slices.Sort(first)
+	for part := range slices.Chunk(first, bulkMax) {
+		off, err := q.ListLiveChannelsOff(ctx, part)
+		if err != nil {
+			return nil, fmt.Errorf("live: channels switched off: %w", err)
+		}
+		for _, r := range off {
 			p.switchOn = append(p.switchOn, r.ID)
 			sources[r.SourceID] = true
+		}
+	}
+	for _, r := range refs.singles { // the draft made its channel off, whatever list has it
+		if after[r.ID] && r.Enabled == 0 && before[r.ID] && r.SourceID == in.SourceID {
+			p.switchOn = append(p.switchOn, r.ID)
 		}
 	}
 	slices.Sort(p.switchOn)
@@ -333,6 +373,24 @@ func (s *Service) planLists(ctx context.Context, q *liveq.Queries, in model.Live
 		p.mappings = append(p.mappings, plannedMapping{member: member, source: m.EpgSourceID, channelID: m.EpgChannelID})
 	}
 	return p, nil
+}
+
+// numbersFor checks that n new channels get a number (offerFresh): *model.ValidationError (changes
+// too_many) when every number up to 99999 is taken before.
+func numbersFor(ctx context.Context, q *liveq.Queries, n int) error {
+	if n == 0 {
+		return nil
+	}
+	numbers, err := newOfferNumbers(ctx, q, 0, nil)
+	if err != nil {
+		return err
+	}
+	for range n {
+		if _, err := numbers.take(0); err != nil {
+			return (&model.ValidationError{}).Add("changes", model.LiveTooMany)
+		}
+	}
+	return nil
 }
 
 // planNames fills the lists of the plan in their order afterwards, with names and hidden, and returns
@@ -473,8 +531,12 @@ type resolvedRefs struct {
 	singles   []liveq.ListLiveRefSinglesRow
 }
 
+// resolveRefs reads what the references of a request stand for. A browser that loaded the lists before a
+// channel took another quality still names the old one: an entry the request takes out of a list, which
+// has no channel itself, means the one channel of its tile, everywhere in the request, so moving it does
+// not make a second channel. An entry only put in is that quality.
 func resolveRefs(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) (*resolvedRefs, error) {
-	entries, channels := map[int64]bool{}, map[int64]bool{}
+	entries, channels, removed := map[int64]bool{}, map[int64]bool{}, map[int64]bool{}
 	note := func(r model.LiveEntryRef) {
 		if r.EntryID != 0 {
 			entries[r.EntryID] = true
@@ -488,7 +550,11 @@ func resolveRefs(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) 
 				note(r)
 			}
 		}
+		for _, r := range l.Remove {
+			removed[r.EntryID] = true
+		}
 	}
+	tiles := tileChannels{tile: map[int64]tileKey{}, channels: map[tileKey][]int64{}}
 	for _, m := range in.Mappings {
 		note(m.Ref)
 	}
@@ -500,6 +566,11 @@ func resolveRefs(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) 
 		}
 		for _, r := range rows {
 			m := r.ChannelID
+			if m == 0 && removed[r.ID] {
+				if m, err = tiles.only(ctx, q, r.ID); err != nil {
+					return nil, err
+				}
+			}
 			if m == 0 {
 				if r.Missing == 1 {
 					continue
@@ -526,6 +597,33 @@ func resolveRefs(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) 
 		out.singles = append(out.singles, rows...)
 	}
 	return out, nil
+}
+
+// tileChannels are the channels of the tiles of the source groups read so far.
+type tileChannels struct {
+	tile     map[int64]tileKey // of every entry read; the zero key for one that is a tile of its own
+	channels map[tileKey][]int64
+}
+
+// only returns the channel of the tile of an entry when it has exactly one, else 0.
+func (t *tileChannels) only(ctx context.Context, q *liveq.Queries, entryID int64) (int64, error) {
+	if _, read := t.tile[entryID]; !read {
+		rows, err := q.ListLiveQualitySiblings(ctx, entryID)
+		if err != nil {
+			return 0, fmt.Errorf("live: qualities: %w", err)
+		}
+		for _, r := range rows {
+			k, ok := tileKeyOf(r.SourceGroupID, r.Name)
+			t.tile[r.ID] = k
+			if ok && r.ChannelID != 0 {
+				t.channels[k] = append(t.channels[k], r.ChannelID)
+			}
+		}
+	}
+	if c := t.channels[t.tile[entryID]]; len(c) == 1 {
+		return c[0], nil
+	}
+	return 0, nil
 }
 
 // listsDone is what a save needs after its commit.
@@ -564,7 +662,7 @@ func (s *Service) applyLists(ctx context.Context, q *liveq.Queries, in model.Liv
 	}{{off, false}, {p.switchOn, true}} {
 		for part := range slices.Chunk(sw.ids, bulkMax) {
 			if _, err := q.UpdateLiveChannelsEnabled(ctx, liveq.UpdateLiveChannelsEnabledParams{Enabled: boolInt(sw.on), Ids: part}); err != nil {
-				return done, fmt.Errorf("switch single addresses: %w", err)
+				return done, fmt.Errorf("switch channels: %w", err)
 			}
 		}
 	}
@@ -694,10 +792,6 @@ func (s *Service) offerFresh(ctx context.Context, q *liveq.Queries, p *listsPlan
 		}
 		channels, err := s.offerEntries(ctx, q, source, run, numbers, true, offerTarget{}, now)
 		if err != nil {
-			var verr *model.ValidationError
-			if errors.As(err, &verr) { // the only refusal: every number up to 99999 is taken
-				return nil, (&model.ValidationError{}).Add("changes", model.LiveTooMany)
-			}
 			return nil, err
 		}
 		for i, id := range channels {

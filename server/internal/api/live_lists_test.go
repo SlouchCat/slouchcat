@@ -25,6 +25,7 @@ type liveListsFake struct {
 	save    model.LiveListsSave
 	saved   model.LiveListsSaved
 	refs    []model.LiveEntryRef
+	removed []model.LiveEntryRef
 	guide   int64
 	matches model.LiveEntryMatches
 	channel model.LiveChannelInput
@@ -57,8 +58,8 @@ func (l *liveListsFake) SaveLists(_ context.Context, in model.LiveListsSave) (mo
 	return l.saved, l.err
 }
 
-func (l *liveListsFake) MatchEntries(_ context.Context, refs []model.LiveEntryRef, guide int64) (model.LiveEntryMatches, error) {
-	l.refs, l.guide = refs, guide
+func (l *liveListsFake) MatchEntries(_ context.Context, refs, removed []model.LiveEntryRef, guide int64) (model.LiveEntryMatches, error) {
+	l.refs, l.removed, l.guide = refs, removed, guide
 	return l.matches, l.err
 }
 
@@ -161,10 +162,10 @@ func TestLiveListsOverHTTP(t *testing.T) {
 
 	fake.matches = model.LiveEntryMatches{NeedsLoad: true, Matches: []model.LiveEntryMatch{{Ref: model.LiveEntryRef{EntryID: 5}, Mode: model.LiveEpgByName,
 		Hit: &model.LiveEpgCandidate{EpgSourceID: 8, EpgChannelID: "rtl", Name: "RTL"}, Pin: true}}}
-	jsonEqual(t, liveCall(t, h, http.MethodPost, "/admin/live/epg/match", `{"refs":[{"entryId":5}],"guideSourceId":8}`, http.StatusOK),
+	jsonEqual(t, liveCall(t, h, http.MethodPost, "/admin/live/epg/match", `{"refs":[{"entryId":5}],"removed":[{"entryId":7}],"guideSourceId":8}`, http.StatusOK),
 		`{"loading":false,"needsLoad":true,"matches":[{"ref":{"entryId":5},"mode":"name","pin":true,"candidates":[],
 		"hit":{"epgSourceId":8,"epgChannelId":"rtl","name":"RTL"}}]}`)
-	if fake.guide != 8 || len(fake.refs) != 1 {
+	if fake.guide != 8 || len(fake.refs) != 1 || len(fake.removed) != 1 || fake.removed[0].EntryID != 7 {
 		t.Fatalf("match %v %d", fake.refs, fake.guide)
 	}
 }

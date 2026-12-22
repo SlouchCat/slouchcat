@@ -7719,7 +7719,7 @@ export interface paths {
          * Store the draft of a source that is not saved yet (contract 1.62.0)
          * @description Since contract 1.62.0 (concept 34, section 5.1). Replaces the draft; nothing comes into
          *     television. Entries a sync took away since stay in the draft and are left out by `saveLiveLists`.
-         *     Discarding the draft is `deleteLiveSource`.
+         *     Discarding the draft is `deleteLiveSource` with `onlySetup=true`.
          */
         put: operations["saveLiveSetup"];
         post?: never;
@@ -8121,7 +8121,8 @@ export interface paths {
          *     fetches the logo when the administration shows it, guarded like every logo (no network grant, no
          *     credentials, encoded anew), and keeps it in a cache of its own. An entry without a logo, a
          *     failed fetch (not repeated for an hour) and an unknown entry answer 404; the tile then shows
-         *     the name. The address of the logo never appears.
+         *     the name. The address of the logo never appears. The answer is `Cache-Control: private, no-cache`
+         *     with an `ETag`; a request with `If-None-Match` gets 304 while the logo is the same.
          */
         get: operations["getAdminLiveEntryLogo"];
         put?: never;
@@ -8156,9 +8157,13 @@ export interface paths {
          *     What is in a channel list is in television. A channel put into its first list gets a number behind
          *     the last one; the numbers of the others never change. A channel whose last list this request takes
          *     away leaves television (a single address is switched off instead and comes back when it is put into
-         *     a list again); a channel that was in no list before stays. A channel of a list the request does not
+         *     a list again); a channel that was in no list before stays. A channel that is switched off and in no
+         *     list goes on when it is put into one, except one with DRM; switched off by hand in a list it stays
+         *     off when it is put into another. A channel of a list the request does not
          *     name stays in it, behind the ones in `order`. References of unknown entries, and of missing ones that
-         *     are not in television, are left out.
+         *     are not in television, are left out. An entry in `remove` that is no channel itself stands for the one
+         *     channel its tile has in another quality, in the whole request (a browser that loaded the lists before
+         *     the quality was switched).
          *
          *     The channels of a source with a draft come into a list only with that source as `sourceId`; else the
          *     request answers 422 (`changes`, `invalid_value`).
@@ -8527,8 +8532,8 @@ export interface paths {
         /**
          * Map chosen channels to programme data before saving (contract 1.62.0)
          * @description Since contract 1.62.0 (concept 34, section 4.4). Works out what the next load would map, by the same
-         *     rules (section 13.3 of concept 31) and against all channels in television plus `refs`; nothing is
-         *     stored. Of several programme sources that carry a channel, the hit of `guideSourceId` counts; `pin`
+         *     rules (section 13.3 of concept 31) and against all channels in television plus `refs` and without
+         *     `removed`; nothing is stored. Of several programme sources that carry a channel, the hit of `guideSourceId` counts; `pin`
          *     then says that the browser has to send it as a mapping to `saveLiveLists`, since the load would not
          *     find it by itself.
          */
@@ -17717,7 +17722,10 @@ export interface components {
         LiveListsSaved: {
             /** @description The new channel lists; empty with `dryRun`. */
             created: components["schemas"]["LiveListCreated"][];
-            /** @description Channels that came into television. */
+            /**
+             * @description Channels that came into television, those switched on because they came into their first list
+             *     included.
+             */
             added: number;
             /** @description Channels that left television, single addresses switched off included. */
             removed: number;
@@ -17747,6 +17755,12 @@ export interface components {
         /** @description Since contract 1.62.0 (concept 34). The body of `matchLiveEntries`. */
         LiveEntryMatchRequest: {
             refs: components["schemas"]["LiveEntryRef"][];
+            /**
+             * @description The channels the same change takes out of television, that is out of their last list. They no
+             *     longer count, so a name or an id they share with a channel of `refs` can be unique. Without it the
+             *     channels in television now count.
+             */
+            removed?: components["schemas"]["LiveEntryRef"][];
             /**
              * Format: int64
              * @description The programme source chosen; its hit counts before those of the others.
@@ -34741,6 +34755,13 @@ export interface operations {
                     "image/webp": string;
                 };
             };
+            /** @description The logo did not change (`If-None-Match`). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
@@ -35431,8 +35452,8 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             /**
-             * @description A value is invalid (`validation_failed`): `refs` empty, invalid or more than 5000, `guideSourceId` no
-             *     programme source (`invalid_value`).
+             * @description A value is invalid (`validation_failed`): `refs` empty, invalid or more than 5000, `removed` invalid or
+             *     more than 5000, `guideSourceId` no programme source (`invalid_value`).
              */
             422: {
                 headers: {

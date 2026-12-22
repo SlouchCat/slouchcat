@@ -151,8 +151,8 @@ func (q *Queries) InsertLiveChannel(ctx context.Context, arg InsertLiveChannelPa
 
 const insertLiveSource = `-- name: InsertLiveSource :one
 
-INSERT INTO live_sources (kind, name, address_enc, origin, created_at, updated_at)
-VALUES ('stream', ?1, ?2, ?3, ?4, ?4)
+INSERT INTO live_sources (id, kind, name, address_enc, origin, created_at, updated_at)
+VALUES ((SELECT last + 1 FROM live_source_ids), 'stream', ?1, ?2, ?3, ?4, ?4)
 RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report, setup
 `
 
@@ -167,6 +167,8 @@ type InsertLiveSourceParams struct {
 // imports it (depguard rule "liveq"); it never touches items, media_files or tracks (CLAUDE.md
 // rule 2). Addresses are stored encrypted (address_enc, stream_url_enc); the queries never decrypt.
 // Times are Unix milliseconds.
+// The id of a deleted source never comes back (live_source_ids, migration 00118), here and in every
+// other insert of a source.
 func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourceParams) (LiveSource, error) {
 	row := q.db.QueryRowContext(ctx, insertLiveSource,
 		arg.Name,

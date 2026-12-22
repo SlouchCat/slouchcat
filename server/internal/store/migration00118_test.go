@@ -6,7 +6,7 @@ import (
 )
 
 // Migration 00118 (concept 34, W-2) on testdata/db/kanaele-hinzufuegen.sql, the state at 00117: every
-// source counts as set up (setup NULL), no group of a source is followed any more, and the channels in
+// source counts as set up (setup NULL), the counter of the source ids starts at the highest one, no group of a source is followed any more, and the channels in
 // the offer, their viewers' groups, the entries and the targets of the groups stay as they were.
 func TestMigration00118LiveSetup(t *testing.T) {
 	t.Parallel()
@@ -57,10 +57,11 @@ func TestMigration00118LiveSetup(t *testing.T) {
 		}
 	}
 	for query, want := range map[string]string{
-		`SELECT count(*) FROM goose_db_version WHERE version_id = 118 AND is_applied = 1`: "1",
-		`SELECT count(*) FROM pragma_foreign_key_check`:                                   "0",
-		`SELECT sum(chosen) FROM live_source_groups`:                                      "0",
-		`SELECT count(*) FROM live_sources WHERE setup IS NOT NULL`:                       "0",
+		`SELECT count(*) FROM goose_db_version WHERE version_id = 118 AND is_applied = 1`:      "1",
+		`SELECT count(*) FROM pragma_foreign_key_check`:                                        "0",
+		`SELECT sum(chosen) FROM live_source_groups`:                                           "0",
+		`SELECT count(*) FROM live_sources WHERE setup IS NOT NULL`:                            "0",
+		`SELECT count(*) FROM live_source_ids WHERE last = (SELECT max(id) FROM live_sources)`: "1",
 	} {
 		if got := text(db, query); got != want {
 			t.Errorf("%s = %s, want %s", query, got, want)
@@ -69,5 +70,12 @@ func TestMigration00118LiveSetup(t *testing.T) {
 	mustExec(t, db.Write, `UPDATE live_sources SET setup = '{"step":2}' WHERE id = 2`)
 	if _, err := db.Write.ExecContext(ctx, `UPDATE live_sources SET setup = 'no json' WHERE id = 2`); err == nil {
 		t.Error("a draft that is no JSON was stored")
+	}
+	// The counter follows every insert and never goes back.
+	mustExec(t, db.Write, `INSERT INTO live_sources (id, kind, name, address_enc, origin, created_at, updated_at) VALUES (500, 'stream', 'Neu', 'enc', 'https://tv.example', 1, 1)`)
+	mustExec(t, db.Write, `DELETE FROM live_sources WHERE id = 500`)
+	mustExec(t, db.Write, `INSERT INTO live_sources (id, kind, name, address_enc, origin, created_at, updated_at) VALUES (400, 'stream', 'Neu', 'enc', 'https://tv.example', 1, 1)`)
+	if got := text(db, `SELECT last FROM live_source_ids`); got != "500" {
+		t.Errorf("counter %s, want 500", got)
 	}
 }

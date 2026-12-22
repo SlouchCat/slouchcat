@@ -1,9 +1,12 @@
 package live
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -623,5 +626,174 @@ func TestDeleteOnlySetup(t *testing.T) {
 	}
 	if err := e.s.DeleteSource(ctx, 1, false); err != nil || there(1) {
 		t.Fatalf("saved source without onlySetup: %v", err)
+	}
+}
+
+// abandonedSave is a fixture whose source 1 has the group of entry 501 granted at another source, with
+// the logo job on, and a context that ends right after the commit that brings entry 501 in.
+func abandonedSave(t *testing.T) (*env, context.Context) {
+	t.Helper()
+	e := listFixture(t, WithCacheDir(t.TempDir()), WithLogoRecoder(&fakeRecoder{}))
+	e.s.o.queue = jobs.NewQueue(e.db.Write, time.Now)
+	addr, err := e.s.keys.Encrypt("udp://@239.1.1.1:5000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dbExec(t, e, `UPDATE live_source_entries SET stream_url_enc = ? WHERE id = 501`, addr)
+	dbExec(t, e, `INSERT INTO live_grants (source_id, kind, state, ip, port, scheme, decided_at) VALUES (3, 'multicast', 'granted', '239.1.1.1', 5000, 'udp', 1)`)
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	var stop func()
+	stop = func() {
+		var n int
+		if err := e.db.Read.QueryRow(`SELECT count(*) FROM live_channels WHERE entry_id = 501`).Scan(&n); err != nil || n == 0 {
+			e.s.txDone.Store(&stop) // a write of the service itself, not the save
+			return
+		}
+		cancel()
+	}
+	e.s.txDone.Store(&stop)
+	return e, ctx
+}
+
+// wantFollowUps: the jobs of a save wait, and its source took over the grant.
+func wantFollowUps(t *testing.T, e *env) {
+	t.Helper()
+	for _, typ := range []string{JobEpgLoad, JobLogosFetch} {
+		if n := sqlText(t, e, `SELECT count(*) FROM jobs WHERE type = ? AND state = 'queued'`, typ); n != "1" {
+			t.Errorf("%s jobs %s, want 1", n, typ)
+		}
+	}
+	if n := sqlText(t, e, `SELECT count(*) FROM live_grants WHERE source_id = 1 AND state = 'granted'`); n != "1" {
+		t.Errorf("%s adopted grants, want 1", n)
+	}
+	if e.s.channelOf(1100) == nil || len(e.s.cat.Load().bySource[1]) != 6 {
+		t.Error("the catalog is the old one")
+	}
+}
+
+// TestSaveListsAbandoned: a request that ends right after the commit is saved: the answer says so, the
+// jobs wait and the grants are adopted.
+func TestSaveListsAbandoned(t *testing.T) {
+	e, ctx := abandonedSave(t)
+	res, err := e.s.SaveLists(ctx, model.LiveListsSave{Changes: model.LiveListChanges{
+		Lists: []model.LiveListChange{{LiveListKey: inList(21), Add: entryRefs(501)}}}})
+	if err != nil || res.Added != 1 || ctx.Err() == nil {
+		t.Fatalf("saved: %+v %v, request %v", res, err, ctx.Err())
+	}
+	wantFollowUps(t, e)
+}
+
+// TestApplyAbandoned is the same for «Übernehmen» of the channel list.
+func TestApplyAbandoned(t *testing.T) {
+	e, ctx := abandonedSave(t)
+	res, err := e.s.ApplySourceList(ctx, 1, model.LiveListApply{Steps: []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{501}}}})
+	if err != nil || res.Added != 1 {
+		t.Fatalf("applied: %+v %v", res, err)
+	}
+	wantFollowUps(t, e)
+}
+
+// TestSaveListsFollowUpFails: what fails after the commit is logged, without an address; the answer is
+// that of the save and the jobs wait.
+func TestSaveListsFollowUpFails(t *testing.T) {
+	e, _ := abandonedSave(t)
+	var log bytes.Buffer
+	e.s.log = slog.New(slog.NewTextHandler(&log, nil))
+	dbExec(t, e, `CREATE TRIGGER refuse BEFORE INSERT ON live_grants BEGIN SELECT RAISE(ABORT, 'udp://geheim.example:5000 refused'); END`)
+	res, err := e.s.SaveLists(t.Context(), model.LiveListsSave{Changes: model.LiveListChanges{
+		Lists: []model.LiveListChange{{LiveListKey: inList(21), Add: entryRefs(501)}}}})
+	if err != nil || res.Added != 1 {
+		t.Fatalf("saved: %+v %v", res, err)
+	}
+	if n := sqlText(t, e, `SELECT count(*) FROM jobs WHERE type IN (?, ?) AND state = 'queued'`, JobEpgLoad, JobLogosFetch); n != "2" {
+		t.Errorf("%s jobs, want 2", n)
+	}
+	if !strings.Contains(log.String(), "after saving the channel lists") || strings.Contains(log.String(), "geheim.example") {
+		t.Errorf("log %q", log.String())
+	}
+}
+
+// TestSaveListsAfterQualitySwitch: a browser that still names the quality a channel had before means that
+// channel: taking it out or moving it makes no second one. A second quality put in on purpose is one.
+func TestSaveListsAfterQualitySwitch(t *testing.T) {
+	e := savingFixture(t)
+	ctx := t.Context()
+	// Channel 1004 is «DE: Kino Eins HD» (entry 201); the source has it in FHD and SD too.
+	dbExec(t, e, `INSERT INTO live_source_entries (id, source_id, source_key, source_group_id, name, stream_url_enc, created_at)
+		SELECT 211, 1, 'k211', 2, 'DE: Kino Eins FHD', stream_url_enc, 1 FROM live_source_entries WHERE id = 201`)
+	dbExec(t, e, `INSERT INTO live_source_entries (id, source_id, source_key, source_group_id, name, stream_url_enc, created_at)
+		SELECT 212, 1, 'k212', 2, 'DE: Kino Eins SD', stream_url_enc, 1 FROM live_source_entries WHERE id = 201`)
+	if _, err := e.s.UpdateChannel(ctx, 1004, model.LiveChannelInput{EntryID: ptr(int64(211))}); err != nil {
+		t.Fatal(err)
+	}
+	channels := func() string {
+		t.Helper()
+		return sqlText(t, e, `SELECT coalesce(group_concat(id || ':' || entry_id || '@' || coalesce((SELECT group_concat(group_id, '+') FROM
+			(SELECT group_id FROM live_channel_groups WHERE channel_id = c.id ORDER BY group_id)), ''), ' '), '')
+			FROM (SELECT * FROM live_channels WHERE entry_id IN (201, 211, 212) ORDER BY id) AS c`)
+	}
+	// From list 20 to list 10; also when the source no longer lists the old quality.
+	dbExec(t, e, `UPDATE live_source_entries SET missing_since = 1 WHERE id = 201`)
+	res := saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Add: entryRefs(201)}, model.LiveListChange{LiveListKey: inList(20), Remove: entryRefs(201)})
+	if got := channels(); got != "1004:211@10+21" || res.Added != 0 || res.Removed != 0 {
+		t.Fatalf("moved: %s, %+v", got, res)
+	}
+	// Without the old reference the add is a second quality.
+	if res = saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Add: entryRefs(212)}); res.Added != 1 {
+		t.Fatalf("second quality: %+v", res)
+	}
+	second := sqlText(t, e, `SELECT id FROM live_channels WHERE entry_id = 212`)
+	both := "1004:211@10+21 " + second + ":212@20"
+	if got := channels(); got != both {
+		t.Fatalf("second quality: %s, want %s", got, both)
+	}
+	// With two channels of the tile the old reference may mean either and changes nothing.
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Remove: entryRefs(201)})
+	if got := channels(); got != both {
+		t.Fatalf("old reference with two channels: %s, want %s", got, both)
+	}
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Remove: entryRefs(212)})
+	res = saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Remove: entryRefs(201)}, model.LiveListChange{LiveListKey: inList(21), Remove: entryRefs(201)})
+	if got := channels(); got != "" || res.Removed != 1 {
+		t.Fatalf("taken out: %s, %+v", got, res)
+	}
+}
+
+// TestSaveListsSwitchesOn: a channel that is off and in no list goes on when it is put into one; off by
+// hand in a list it stays off, and so does one with DRM.
+func TestSaveListsSwitchesOn(t *testing.T) {
+	e := savingFixture(t)
+	dbExec(t, e, `DELETE FROM live_channel_groups WHERE channel_id IN (1001, 1002)`)
+	dbExec(t, e, `UPDATE live_channels SET enabled = 0 WHERE id IN (1001, 1002, 1005, 1100)`)
+	dbExec(t, e, `UPDATE live_channels SET unplayable = 'drm' WHERE id = 1002`)
+	res := saveLists(t, e, model.LiveListChange{LiveListKey: inList(21), Add: append(entryRefs(101, 102, 401), singleRef)})
+	if res.Added != 2 {
+		t.Fatalf("saved: %+v", res)
+	}
+	if got := sqlText(t, e, `SELECT group_concat(id || ':' || enabled, ' ') FROM (SELECT * FROM live_channels WHERE id IN (1001, 1002, 1005, 1100) ORDER BY id)`); got !=
+		"1001:1 1002:0 1005:0 1100:1" {
+		t.Fatalf("channels %s", got)
+	}
+	if n := sqlText(t, e, `SELECT count(*) FROM jobs WHERE type = ? AND state = 'queued'`, JobEpgLoad); n != "1" {
+		t.Fatalf("%s programme loads", n)
+	}
+}
+
+// TestSaveListsNoNumberLeft: with every number taken the dry run refuses as the save does.
+func TestSaveListsNoNumberLeft(t *testing.T) {
+	e := savingFixture(t)
+	dbExec(t, e, `INSERT INTO live_channels (source_id, source_key, name, number, stream_url_enc, enabled, created_at)
+		WITH RECURSIVE n(v) AS (SELECT 1 UNION ALL SELECT v + 1 FROM n WHERE v < 99998)
+		SELECT 1, 'n' || v, 'N', v, 'x', 0, 1 FROM n WHERE v NOT IN (SELECT number FROM live_channels)`)
+	for _, dry := range []bool{true, false} {
+		in := model.LiveListsSave{DryRun: dry, Changes: model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(21), Add: entryRefs(501, 502)}}}}
+		if _, err := e.s.SaveLists(t.Context(), in); fieldCode(err) != "changes/too_many" {
+			t.Errorf("dry run %t: %v", dry, err)
+		}
+		in.DryRun, in.Changes.Lists[0].Add = true, entryRefs(501) // 99999 is free
+		if res, err := e.s.SaveLists(t.Context(), in); err != nil || res.Added != 1 {
+			t.Errorf("one number left: %+v %v", res, err)
+		}
 	}
 }

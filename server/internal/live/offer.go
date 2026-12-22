@@ -95,10 +95,10 @@ func (n *offerNumbers) take(listNumber int) (int, error) {
 // the time now; then all of them go to the end of the target group, by number. A channel keeps no
 // own name, mapping or keeping warm here.
 //
-// Callers: the sync for new entries of chosen groups (syncLocked; until package 14.2 for every new
-// entry) and «Übernehmen» for marked entries (package 14.3). Do not write a second copy. After the
-// commit the caller reloads the catalog (reloadAdopting) and queues the logo job (queueLogos), as the
-// callers of syncLocked do: neither may run inside the transaction.
+// Callers: saving the channel lists (offerFresh), «Übernehmen» for marked entries (offerDraft) and the
+// first sync of a source created with everything (syncLocked with syncCreateAll); a later sync offers
+// nothing (concept 34, W-2). Do not write a second copy. After the commit the caller queues the logo job
+// (queueLogos) and reloads the catalog (reloadAdopting): neither may run inside the transaction.
 func (s *Service) offerEntries(ctx context.Context, q *liveq.Queries, sourceID int64, entries []offerEntry, numbers *offerNumbers,
 	enabled bool, target offerTarget, now int64) ([]int64, error) {
 	ids := make([]int64, 0, len(entries))

@@ -3,10 +3,13 @@ package live
 import (
 	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
@@ -82,7 +85,7 @@ func TestMatchEntries(t *testing.T) {
 	}
 	match := func(guide int64) (map[model.LiveEntryRef]string, model.LiveEntryMatches) {
 		t.Helper()
-		got, err := e.s.MatchEntries(t.Context(), refs, guide)
+		got, err := e.s.MatchEntries(t.Context(), refs, nil, guide)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -219,12 +222,140 @@ func TestMatchEntries(t *testing.T) {
 		t.Fatal("an old read says what runs now")
 	}
 
+	if _, err := e.s.MatchEntries(t.Context(), refs, []model.LiveEntryRef{{}}, 0); !hasField(err, "removed", "invalid_value") {
+		t.Fatalf("invalid removed: %v", err)
+	}
 	for _, bad := range [][]model.LiveEntryRef{nil, {{}}, {{EntryID: 1, ChannelID: 1}}, make([]model.LiveEntryRef, model.LiveRefsMax+1)} {
-		if _, err := e.s.MatchEntries(t.Context(), bad, 0); !hasField(err, "refs", "invalid_value") {
+		if _, err := e.s.MatchEntries(t.Context(), bad, nil, 0); !hasField(err, "refs", "invalid_value") {
 			t.Fatalf("%d refs: %v", len(bad), err)
 		}
 	}
-	if _, err := e.s.MatchEntries(t.Context(), refs, list.ID); !hasField(err, "guideSourceId", "invalid_value") {
+	if _, err := e.s.MatchEntries(t.Context(), refs, nil, list.ID); !hasField(err, "guideSourceId", "invalid_value") {
 		t.Fatalf("a list as programme source: %v", err)
+	}
+}
+
+// TestMatchEntriesAsLoad: what the step «Programm» shows is what the channels have after the change is
+// saved, with the mappings of the pins, and the programme data are loaded.
+func TestMatchEntriesAsLoad(t *testing.T) {
+	const listA, listB = "http://198.51.100.20/a.xml", "http://198.51.100.20/b.xml"
+	files := guideFiles{
+		"/a.xml": guideOf("eins.a|Kanal Eins|E", "zwei.a|Zwei|Z", "drei.a|Drei|D", "vier.a|Vier|V", "vier.b|Vier|W", "heim.a|Heim|H"),
+		"/b.xml": guideOf("eins.a|Eins|F", "zwei.b|Zwei|Y", "fuenf.b|Fuenf|G"),
+	}
+	const channels = "#EXTM3U\n" +
+		"#EXTINF:-1 tvg-id=\"eins.a\",Erstes HD\nhttp://198.51.100.7/1.ts\n" +
+		"#EXTINF:-1,Zwei HD\nhttp://198.51.100.7/2.ts\n" +
+		"#EXTINF:-1,Drei HD\nhttp://198.51.100.7/3.ts\n" +
+		"#EXTINF:-1,Drei FHD\nhttp://198.51.100.7/4.ts\n" +
+		"#EXTINF:-1,Vier HD\nhttp://198.51.100.7/5.ts\n" +
+		"#EXTINF:-1,Fuenf HD\nhttp://198.51.100.7/6.ts\n" +
+		"#EXTINF:-1,Heim HD\nhttp://198.51.100.7/7.ts\n"
+	for _, tc := range []struct {
+		what            string
+		guides          int    // how many of the two sources there are
+		choice          string // the source chosen
+		in, add, remove string // names by comma: in television before, put in, taken out; «Heim» is the single address
+		want            string // name=mode:source/channel of those put in, * for a pin
+	}{
+		{"id and name", 1, "", "", "Erstes HD,Zwei HD", "", "Erstes HD=id:A/eins.a Zwei HD=name:A/zwei.a"},
+		{"two channels, one name", 1, "", "", "Drei HD,Drei FHD", "", "Drei FHD=none Drei HD=none"},
+		{"one of them in television", 1, "", "Drei HD", "Drei FHD", "", "Drei FHD=none"},
+		{"that one taken out", 1, "", "Drei HD", "Drei FHD", "Drei HD", "Drei FHD=name:A/drei.a"},
+		{"a single address taken out still counts", 1, "", "Heim", "Heim HD", "Heim", "Heim HD=none"},
+		{"two programme channels, one name", 1, "", "", "Vier HD", "", "Vier HD=none"},
+		{"two sources, no choice", 2, "", "", "Erstes HD,Zwei HD,Fuenf HD", "", "Erstes HD=none Fuenf HD=name:B/fuenf.b Zwei HD=none"},
+		{"two sources, A", 2, "A", "", "Erstes HD,Zwei HD,Fuenf HD", "", "Erstes HD=id:A/eins.a* Fuenf HD=name:B/fuenf.b Zwei HD=name:A/zwei.a*"},
+		{"two sources, B, one taken out", 2, "B", "Drei HD,Zwei HD", "Erstes HD,Drei FHD", "Drei HD", "Drei FHD=name:A/drei.a Erstes HD=id:B/eins.a*"},
+	} {
+		t.Run(tc.what, func(t *testing.T) {
+			e, r := grantEnv(t)
+			e.s.o.queue = jobs.NewQueue(e.db.Write, time.Now) // without a worker: the loads are those below
+			up := livetest.NewUpstream(files)
+			t.Cleanup(up.Close)
+			r.set(guideHost, guideHost, up)
+			a := e.answer()
+			for address, body := range map[string]string{listA: files["/a.xml"], listB: files["/b.xml"], listAddress: channels} {
+				a.set(address, body)
+			}
+			e.createList("Liste", listAddress, model.LiveSourceInput{Choose: true})
+			single := e.addSource("Heim", testAddress(1)).ChannelID
+			source, nameOf := map[string]int64{}, map[int64]string{}
+			for i, name := range []string{"A", "B"}[:tc.guides] {
+				id := e.createList(name, []string{listA, listB}[i], model.LiveSourceInput{}).ID
+				source[name], nameOf[id] = id, name
+			}
+			refs := func(names string) []model.LiveEntryRef {
+				var out []model.LiveEntryRef
+				for _, n := range strings.FieldsFunc(names, func(r rune) bool { return r == ',' }) {
+					if n == "Heim" {
+						out = append(out, model.LiveEntryRef{ChannelID: single})
+						continue
+					}
+					id, err := strconv.ParseInt(e.text(`SELECT id FROM live_source_entries WHERE name = ?`, n), 10, 64)
+					if err != nil {
+						t.Fatal(err)
+					}
+					out = append(out, model.LiveEntryRef{EntryID: id})
+				}
+				return out
+			}
+			list := saveLists(t, e, model.LiveListChange{LiveListKey: newList("l"), Name: ptr("Liste"), Add: refs(tc.in)}).Created[0].GroupID
+			if err := e.s.LoadGuides(t.Context(), true); err != nil {
+				t.Fatal(err)
+			}
+
+			add, remove := refs(tc.add), refs(tc.remove)
+			got, err := e.s.MatchEntries(t.Context(), add, remove, source[tc.choice])
+			if err != nil || len(got.Matches) != len(add) {
+				t.Fatalf("%+v %v", got, err)
+			}
+			var shown, after []string
+			var pins []model.LiveEntryMapping
+			for _, m := range got.Matches {
+				line := e.text(`SELECT name FROM live_source_entries WHERE id = ?`, m.Ref.EntryID) + "=" + m.Mode
+				if m.Hit != nil {
+					line += ":" + nameOf[m.Hit.EpgSourceID] + "/" + m.Hit.EpgChannelID
+				}
+				if m.Pin {
+					line += "*"
+					pins = append(pins, model.LiveEntryMapping{Ref: m.Ref, EpgSourceID: m.Hit.EpgSourceID, EpgChannelID: m.Hit.EpgChannelID})
+				}
+				shown = append(shown, line)
+			}
+			slices.Sort(shown)
+			if s := strings.Join(shown, " "); s != tc.want {
+				t.Errorf("shown %s\nwant  %s", s, tc.want)
+			}
+
+			save(t, e, model.LiveListsSave{Mappings: pins, Changes: model.LiveListChanges{
+				Lists: []model.LiveListChange{{LiveListKey: inList(list), Add: add, Remove: remove}}}})
+			if err := e.s.LoadGuides(t.Context(), true); err != nil {
+				t.Fatal(err)
+			}
+			for i, m := range got.Matches {
+				var name, mode, id string
+				var from int64
+				if err := e.db.Read.QueryRow(`SELECT name, epg_mode, coalesce(epg_source_id, 0), coalesce(epg_channel_id, '') FROM live_channels WHERE entry_id = ?`,
+					m.Ref.EntryID).Scan(&name, &mode, &from, &id); err != nil {
+					t.Fatal(i, err)
+				}
+				line := name + "=" + mode
+				if m.Pin && mode == model.LiveEpgManual {
+					line = name + "=" + m.Mode // by hand is what the pin asks for
+				}
+				if from != 0 {
+					line += ":" + nameOf[from] + "/" + id
+				}
+				if m.Pin {
+					line += "*"
+				}
+				after = append(after, line)
+			}
+			slices.Sort(after)
+			if !slices.Equal(after, shown) {
+				t.Errorf("after saving and loading %v\nshown before             %v", after, shown)
+			}
+		})
 	}
 }

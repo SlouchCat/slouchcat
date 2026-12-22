@@ -67,3 +67,9 @@ WHERE state IN ('planned', 'waiting', 'recording') AND deleting = 0 AND channel_
 -- name: CountLiveChannelsRecordingRules :one
 -- Section 3 point 5: the series rules on channels, of all accounts.
 SELECT count(*) FROM recording_rules WHERE channel_id IN (sqlc.slice('ids'));
+
+-- name: ListLiveChannelsOff :many
+-- The channels among the ids that are switched off and can be on: one with DRM never plays here.
+SELECT id, source_id FROM live_channels
+WHERE enabled = 0 AND (unplayable IS NULL OR unplayable <> 'drm') AND id IN (sqlc.slice('ids'))
+ORDER BY id;

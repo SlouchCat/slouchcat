@@ -616,6 +616,7 @@ type LiveGrant struct {
 	Interface string
 	AccountID sql.NullInt64
 	DecidedAt int64
+	Exact     int64
 }
 
 type LiveGroup struct {
@@ -710,6 +711,11 @@ type LiveSourceGroup struct {
 	GroupID   sql.NullInt64
 	GroupName sql.NullString
 	CreatedAt int64
+}
+
+type LiveSourceID struct {
+	One  int64
+	Last int64
 }
 
 type LiveWatchTime struct {

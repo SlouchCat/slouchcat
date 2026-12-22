@@ -85,11 +85,18 @@ type epgKey struct {
 // before those of the others and is pinned when the ordinary run would not find it. A stored mapping by
 // hand stays; one whose programme channel is gone is matched like a channel without a mapping, and its
 // hit is pinned, since a load never changes a mapping by hand. The order is that of refs; unknown
-// references are left out. *model.ValidationError (refs, guideSourceId).
-func (s *Service) MatchEntries(ctx context.Context, refs []model.LiveEntryRef, guideSourceID int64) (model.LiveEntryMatches, error) {
+// references are left out. removed are the channels the same change takes out of television: they no
+// longer make a name or an id ambiguous. *model.ValidationError (refs, removed, guideSourceId).
+func (s *Service) MatchEntries(ctx context.Context, refs, removed []model.LiveEntryRef, guideSourceID int64) (model.LiveEntryMatches, error) {
 	var verr *model.ValidationError
-	if len(refs) == 0 || len(refs) > model.LiveRefsMax || slices.ContainsFunc(refs, func(r model.LiveEntryRef) bool { return !r.Valid() }) {
+	invalid := func(refs []model.LiveEntryRef) bool {
+		return len(refs) > model.LiveRefsMax || slices.ContainsFunc(refs, func(r model.LiveEntryRef) bool { return !r.Valid() })
+	}
+	if len(refs) == 0 || invalid(refs) {
 		verr = verr.Add("refs", "invalid_value")
+	}
+	if invalid(removed) {
+		verr = verr.Add("removed", "invalid_value")
 	}
 	q := liveq.New(s.db.Read)
 	guides, err := q.ListLiveGuideSources(ctx)
@@ -121,7 +128,7 @@ func (s *Service) MatchEntries(ctx context.Context, refs []model.LiveEntryRef, g
 	if err != nil {
 		return model.LiveEntryMatches{}, err
 	}
-	ours, byRef, repin, err := matchOurs(ctx, q, refs, names)
+	ours, byRef, repin, err := matchOurs(ctx, q, refs, removed, names)
 	if err != nil {
 		return model.LiveEntryMatches{}, err
 	}
@@ -205,10 +212,11 @@ func matchTheirs(ctx context.Context, q *liveq.Queries, reads map[int64]*guideSn
 }
 
 // matchOurs are the channels in television as mapGuides takes them plus those of refs that are not, as
-// saving would bring them in. byRef has the ChannelID of each known reference (negative for an entry that
+// saving would bring them in, without those of removed; a single address stays, since it is only switched
+// off and a load maps it all the same. byRef has the ChannelID of each known reference (negative for an entry that
 // is no channel yet); repin the channels whose mapping by hand names a programme channel that is gone:
 // they are matched as unmapped.
-func matchOurs(ctx context.Context, q *liveq.Queries, refs []model.LiveEntryRef, present map[epgKey]string) (ours []epg.Ours, byRef map[model.LiveEntryRef]int64, repin map[int64]bool, err error) {
+func matchOurs(ctx context.Context, q *liveq.Queries, refs, removed []model.LiveEntryRef, present map[epgKey]string) (ours []epg.Ours, byRef map[model.LiveEntryRef]int64, repin map[int64]bool, err error) {
 	rows, err := q.ListLiveMatchChannels(ctx)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("live: list mappings: %w", err)
@@ -216,6 +224,10 @@ func matchOurs(ctx context.Context, q *liveq.Queries, refs []model.LiveEntryRef,
 	wanted := make(map[model.LiveEntryRef]bool, len(refs))
 	for _, r := range refs {
 		wanted[r] = true
+	}
+	leaving := make(map[model.LiveEntryRef]bool, len(removed))
+	for _, r := range removed {
+		leaving[r] = true
 	}
 	byRef, repin = make(map[model.LiveEntryRef]int64, len(refs)), map[int64]bool{}
 	add := func(o epg.Ours) {
@@ -232,7 +244,7 @@ func matchOurs(ctx context.Context, q *liveq.Queries, refs []model.LiveEntryRef,
 		}
 		if wanted[ref] {
 			byRef[ref] = r.ID
-		} else if r.Missing == 1 {
+		} else if r.Missing == 1 || (r.EntryID != 0 && leaving[ref]) {
 			continue
 		}
 		o := epg.Ours{ChannelID: r.ID, TvgID: r.TvgID.String, Name: r.Name, Mode: r.EpgMode, SourceID: r.EpgSourceID.Int64, EpgID: r.EpgChannelID.String}
