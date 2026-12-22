@@ -1,8 +1,8 @@
 # Konzept: Server teilen – die Handy-App per QR-Code einrichten
 
-- **Status: Fassung 2 (23. Dezember 2026), Entwurf.** Nicht freigegeben, kein Bauauftrag. Drei Weichen
-  hat Marco am 22. Dezember 2026 über Rückfragen entschieden (Abschnitt 9), drei Punkte sind offen
-  (Abschnitt 10). Fassung 1 hat ein Kritiker gegen den Code gelesen (REVISE, kein Blocker, 5 Major,
+- **Status: Fassung 2 (23. Dezember 2026), freigegeben von Marco am 23. Dezember 2026 («Konzept
+  freigeben»).** Noch kein Bauauftrag. Drei Weichen hat Marco am 22. Dezember 2026 über Rückfragen
+  entschieden (Abschnitt 9), O-1 bis O-3 mit der Freigabe nach Vorschlag (Abschnitt 10). Fassung 1 hat ein Kritiker gegen den Code gelesen (REVISE, kein Blocker, 5 Major,
   5 Minor); Fassung 2 arbeitet die Befunde ein (Abschnitt 12).
 - **Auslöser:** Marco am 22. Dezember 2026: «Ich möchte, wenn ich als Server Betreiber einen User auf
   meinen Server einlade folgenden Ablauf anbieten», darin die Schritte «Ich generiere auf meinem Phone
@@ -81,7 +81,7 @@ Heimnetz liegt: Ein Browser kann das an einem Namen nicht erkennen. Einzige Ausn
 Adresse `localhost`, `127.0.0.1` oder `[::1]`, gibt es weder Code noch «Nur hier im Netz». Fehlt dann
 auch die öffentliche Adresse, steht dort der Hinweis, sie einzutragen.
 
-**Wahl der Adresse (Vorschlag, O-1).** Schritt 5 findet oft beim Betreiber zu Hause statt. In manchen
+**Wahl der Adresse (O-1).** Schritt 5 findet oft beim Betreiber zu Hause statt. In manchen
 Heimnetzen ist die öffentliche Adresse von innen nicht erreichbar (kein NAT-Loopback), dann scheitert
 der Scan. Unterscheiden sich die öffentliche und die eigene Adresse, steht über dem Code darum eine
 Wahl: «Überall» (Vorgabe) und «Nur hier im Netz». Sie gilt für «Server teilen» und für das Bauteil
@@ -252,9 +252,12 @@ Eine neue Operation, rein lesend, keine Migration:
 | W-2 | Wo erscheint er ausserdem? | «Nach ‹Zugang erstellt›» und «In der Verwaltung» |
 | W-3 | Was geschieht beim Scan mit der normalen Kamera? | «Nichts Brauchbares», der Code ist reiner Text für die App |
 
-## 10. Offen
+## 10. Mit der Freigabe entschieden (23. Dezember 2026)
 
-| Nr. | Frage | Vorschlag |
+Marco hat auf die Frage «Gibst du das Konzept mit meinen Vorschlägen zu O-1 bis O-3 frei?» mit «Konzept
+freigeben» geantwortet. Damit gelten die drei Vorschläge.
+
+| Nr. | Frage | Entscheid |
 |---|---|---|
 | O-1 | Wahl «Überall» / «Nur hier im Netz», wenn sich die zwei Adressen unterscheiden (3.2)? | ja, sonst scheitert der Scan zu Hause ohne NAT-Loopback. Preis: Wer «Nur hier im Netz» scannt, meldet sich beim späteren Wechsel neu an |
 | O-2 | Was steht auf «Zugang erstellt», solange die App nicht im Play Store ist? | «Die App bekommst du von der Person, die dich eingeladen hat.» Mit der Veröffentlichung kommt der Store-Link |
