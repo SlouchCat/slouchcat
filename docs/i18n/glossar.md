@@ -411,7 +411,13 @@ einem zweiten Leser je Sprache geprüft; die Tabelle hält fest, was dabei gepr�
 - **Sender** ist der Fernsehsender. Er trägt das Wort, das die Fernseh-Apps der Sprache verwenden
   (meist «Kanal»), nie das Wort für Radiosender. Die Kanäle der Programmdaten (XMLTV) heissen in vielen
   Sprachen gleich; wo es darauf ankommt, steht «Kanal der Programmdaten».
-- **Senderliste** und **Angebot** sind zweierlei: Die Senderliste ist alles, was eine Quelle bringt; im
+- **Kanal und Kanalliste (seit Konzept 34):** Auf Deutsch heisst der Fernsehsender in der Oberfläche «Kanal», das Radio
+  behält «Sender». Eine **Kanalliste** ist, was der Administrator füllt: Was darin liegt, ist im Fernsehen. Sie ersetzt
+  die Gruppe der Zuschauer. «Gruppe» heisst nur noch, was der Anbieter in seiner Liste mitbringt. Die Kanalliste
+  bekommt in jeder Sprache ein festes Wort, bevor übersetzt wird; auf Englisch «channel list». Viele Sprachen haben
+  dieses Wort bisher für die Senderliste des Anbieters benutzt: Diese heisst jetzt «M3U-Liste». **Vorgemerkt, noch
+  nicht übersetzt.**
+- Bis Konzept 34 waren **Senderliste** und **Angebot** zweierlei: Die Senderliste ist alles, was eine Quelle bringt; im
   Angebot ist, was der Administrator übernommen hat und was Zuschauer sehen. Wo der Bereich Radio schon
   ein Wort für das Angebot hat, gilt dieses (ja, ko, zh-CN, zh-TW).
 - **Zugang** ist das Konto beim Anbieter. Er heisst nie wie das Slouchcat-**Konto** und nie wie die
@@ -433,6 +439,7 @@ einem zweiten Leser je Sprache geprüft; die Tabelle hält fest, was dabei gepr�
 | Fernsehen | TV | TV | TV | TV | Tv | TV | TV | TV | Tv | TV | TV | TV | TV | TV | TV | ТВ | Телебачення | テレビ | TV | 电视 | 電視 |
 | Sender (Mehrzahl; Fernsehsender, nie das Wort für Radiosender) | Channels | Chaînes | Canales | Canali | Zenders | Canais | Canais | Kanały | Kanaler | Kanaler | Kanaler | Kanavat | Kanály | Csatornák | Kanallar | Каналы | Канали | チャンネル | 채널 | 频道 | 頻道 |
 | Quelle | Source | Source | Fuente | Sorgente | Bron | Fonte | Fonte | Źródło | Källa | Kilde | Kilde | Lähde | Zdroj | Forrás | Kaynak | Источник | Джерело | ソース | 소스 | 来源 | 來源 |
+| **Kanalliste** (was der Administrator füllt; vorgemerkt, vor dem Übersetzen bestätigen) | Channel list | Liste de chaînes | Lista de canales | Elenco canali | Zenderlijst | Lista de canais | Lista de canais | Lista kanałów | Kanallista | Kanalliste | Kanalliste | Kanavaluettelo | Seznam kanálů | Csatornalista | Kanal listesi | Список каналов | Список каналів | チャンネルリスト | 채널 목록 | 频道列表 | 頻道目錄 |
 | Senderliste (alles, was eine Quelle bringt) | Channel list | Liste de chaînes | Lista de canales | Elenco canali | Zenderlijst | Lista de canais | Lista de canais | Lista kanałów | Kanallista | Kanalliste | Kanalliste | Kanavaluettelo | Seznam kanálů | Csatornalista | Kanal listesi | Список каналов | Список каналів | チャンネルリスト | 채널 목록 | 频道列表 | 頻道目錄 |
 | Im Angebot (was Zuschauer sehen) | In the offer | Dans l’offre | En la oferta | Nell’offerta | In het aanbod | No catálogo | Na oferta | W ofercie | I utbudet | I tilbuddet | I tilbudet | Tarjonnassa | V nabídce | A kínálatban | Katalogda | В подборке | У добірці | ラインナップ | 제공 목록 | 已上架 | 在頻道清單中 |
 | Gruppe | Group | Groupe | Grupo | Gruppo | Groep | Grupo | Grupo | Grupa | Grupp | Gruppe | Gruppe | Ryhmä | Skupina | Csoport | Grup | Группа | Група | グループ | 그룹 | 分组 | 群組 |

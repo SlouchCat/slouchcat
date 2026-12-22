@@ -258,7 +258,7 @@ auch nicht in einem schreibbaren Ordner.
 
 ### Fernsehen über Multicast (freiwillig)
 
-Fernsehen holt Sender von Adressen mit `http` oder `https`, aus Senderlisten (M3U), von Xtream-Zugängen
+Fernsehen holt Kanäle von Adressen mit `http` oder `https`, aus M3U-Listen, von Xtream-Zugängen
 und über Multicast (`udp://` und `rtp://`, das IPTV mancher Anbieter im Heimnetz). Nur für Multicast
 brauchst du diesen Abschnitt. Hast du schon ein Gerät, das Multicast in HTTP wandelt (udpxy, msd_lite,
 ein Router mit dieser Funktion), brauchst du ihn auch nicht: Dessen Adressen sind für Slouchcat
@@ -269,7 +269,7 @@ Darum gibt es den **Multicast-Begleiter**: dasselbe Image mit dem Unterbefehl `s
 Netz des Rechners. Bittet der Server um eine Gruppe, tritt der Begleiter ihr bei und reicht den offenen
 Socket über einen Unix-Socket im Ordner `multicast/` an den Server weiter. Den Strom liest der Server
 danach selbst; durch den Begleiter fliesst kein Paket. Ein Neustart des Begleiters unterbricht keinen
-laufenden Sender.
+laufenden Kanal.
 
 **Einschalten in der Verwaltung.** Hast du den Updater-Begleiter eingerichtet (Abschnitt 8, «Update per
 Knopf»), genügt der Schalter unter Verwaltung → Fernsehen → Einstellungen, Karte «Multicast-Begleiter».
@@ -334,7 +334,7 @@ prüft jede Anfrage selbst, unabhängig vom Server:
 Welche Gruppen der Server überhaupt anfragt, entscheidest du: Jede Multicast-Quelle braucht deine
 **Freigabe** (Verwaltung → Fernsehen), genau mit Gruppe, Port und Schnittstelle. Die Schnittstelle
 wählst du bei der Freigabe; vorgeschlagen ist die mit der Standardroute. Ohne Freigabe bleiben die
-Sender aus. Eine Adresse sieht zum Beispiel so aus: `udp://239.1.1.1:5000`, mit fester Quelle
+Kanäle aus. Eine Adresse sieht zum Beispiel so aus: `udp://239.1.1.1:5000`, mit fester Quelle
 `rtp://198.51.100.7@239.1.1.2:5000`.
 
 **Was du selbst einstellst.** Slouchcat ändert nichts an Router, Firewall, Rechner, Bridge oder
@@ -393,7 +393,7 @@ Der Ordner `multicast/` und die Zusatzdatei können danach weg.
 
 ### Pause beim Fernsehen: wo der Server speichert
 
-Pausiert jemand beim Fernsehen, speichert der Server den Sender ab dieser Stelle in einem Ordner, bis die Pause
+Pausiert jemand beim Fernsehen, speichert der Server den Kanal ab dieser Stelle in einem Ordner, bis die Pause
 endet (Konzept 31, Abschnitt 12; ADR 0060). Ohne Pause schreibt er dort nichts. Je Pause entsteht ein
 Unterordner `p-…`; am Ende der Pause löscht der Server ihn, beim Start löscht er alle Reste `p-*` und sonst
 nichts. Der Ordner kommt nur aus `.env`, nicht aus der Verwaltung:
@@ -403,9 +403,9 @@ nichts. Der Ordner kommt nur aus `.env`, nicht aus der Verwaltung:
 #SLOUCHCAT_LIVE_PAUSE_DIR=
 ```
 
-**Platzbedarf.** Er hängt von der Datenrate der Sender ab: Je Minute Pause etwa die Datenrate mal 60 s, bei
-einem HD-Sender mit 8 Mbit/s rund 60 MB je Minute und rund 1,8 GB für 30 Minuten (gerechnet, nicht gemessen).
-Zwei Pausen brauchen doppelt so viel, auch auf demselben Sender. Wie lange eine Pause höchstens dauert
+**Platzbedarf.** Er hängt von der Datenrate der Kanäle ab: Je Minute Pause etwa die Datenrate mal 60 s, bei
+einem HD-Kanal mit 8 Mbit/s rund 60 MB je Minute und rund 1,8 GB für 30 Minuten (gerechnet, nicht gemessen).
+Zwei Pausen brauchen doppelt so viel, auch auf demselben Kanal. Wie lange eine Pause höchstens dauert
 (Vorgabe 30 Minuten, 0 schaltet die Pause aus) und wie viel alle Pausen zusammen belegen dürfen (Budget,
 Vorgabe 10 GiB), stellst du in der Verwaltung unter Fernsehen → Einstellungen ein. Zusätzlich lässt der Server
 im Dateisystem des Ordners immer 2 GiB frei.
@@ -426,7 +426,7 @@ SLOUCHCAT_LIVE_PAUSE_DIR=/live-pause
 
 Der Ordner auf dem Rechner muss dem Benutzer aus `PUID`/`PGID` gehören, und Gruppe und andere dürfen darin
 nicht schreiben (etwa `chmod 0700`); sonst lehnt der Server ihn als «nicht brauchbar» ab. Eine lokale, schnelle Platte ist am
-besten: Je Pause schreibt der Server die Datenrate des Senders, beim Fortsetzen liest er ebenso viel. Ist der
+besten: Je Pause schreibt der Server die Datenrate des Kanals, beim Fortsetzen liest er ebenso viel. Ist der
 Ordner zu langsam, meldet die Pause früh «Pause-Speicher voll».
 
 **Im Arbeitsspeicher (tmpfs).** Einen eigenen Weg für den Arbeitsspeicher gibt es nicht; du legst ein tmpfs auf
@@ -509,13 +509,13 @@ Dateien, die schon in deiner `COMPOSE_FILE`-Zeile stehen. Geh danach die Schritt
 und ruf `docker compose up -d` auf. Ab dann gehört `compose.recordings.yaml` zu den Dateien, die der
 Updater-Begleiter kennt und bei späteren Updates nachzieht, sofern du sie nicht selbst geändert hast.
 
-**Plätze beim Anbieter.** Jeder Sender, den Slouchcat empfängt, belegt einen Empfangsplatz seiner Quelle,
-beim Schauen wie beim Aufnehmen. Wer denselben Sender schaut, der gerade aufgenommen wird, teilt den Empfang
+**Plätze beim Anbieter.** Jeder Kanal, den Slouchcat empfängt, belegt einen Empfangsplatz seiner Quelle,
+beim Schauen wie beim Aufnehmen. Wer denselben Kanal schaut, der gerade aufgenommen wird, teilt den Empfang
 und braucht keinen zweiten Platz. Viele Zugänge erlauben nur **einen** Platz. Dann gilt:
 
-- Solange eine Aufnahme läuft, lässt sich kein anderer Sender dieses Zugangs schauen; Slouchcat meldet, dass
+- Solange eine Aufnahme läuft, lässt sich kein anderer Kanal dieses Zugangs schauen; Slouchcat meldet, dass
   alle Plätze belegt sind.
-- Schaut beim Beginn einer Aufnahme jemand einen anderen Sender, wird er nicht verdrängt: Die Aufnahme wartet
+- Schaut beim Beginn einer Aufnahme jemand einen anderen Kanal, wird er nicht verdrängt: Die Aufnahme wartet
   auf den Platz, und der Anfang kann fehlen.
 - Eine laufende Aufnahme behält ihren Platz bis zu ihrem Ende, **auch wenn die Quelle gestört ist** und
   nichts ankommt. Der Server versucht es so lange weiter. Den Platz frei macht nur, wer die Aufnahme beendet:
@@ -666,7 +666,7 @@ Vorlage `.env` führt sie auskommentiert.
   Nachlauf, Nachbarsender, die Prüfung nach einer Multicast-Freigabe, Xtream und die Programmdaten nach
   Zeitplan laufen wie auf dem Original; die Zahl der Empfänge begrenzen nur die Plätze je Quelle. **Eine
   Kopie hat dieselben Zugänge wie das Original, und jeder Empfang dort belegt beim Anbieter einen Platz
-  des Haushalts**, auch ein bereitgehaltener Sender ohne Zuschauer. Bei einem Anbieter mit ein bis zwei
+  des Haushalts**, auch ein bereitgehaltener Kanal ohne Zuschauer. Bei einem Anbieter mit ein bis zwei
   Plätzen kann eine laufende Kopie den Haushalt aussperren. Die frühere Einstellung
   `SLOUCHCAT_SANDBOX_LIVE_SLOTS` gibt es nicht mehr; steht sie noch in `.env`, wirkt sie nicht und
   stört den Start nicht.
@@ -722,14 +722,14 @@ Das Volume `caddy_data` nicht löschen — darin liegen die Zertifikate. `docker
 
 ### Fernsehen hinter einem Reverse Proxy
 
-Ein Sender ist eine Antwort ohne Ende: Der Server schickt den Strom, solange jemand schaut, und in
+Ein Kanal ist eine Antwort ohne Ende: Der Server schickt den Strom, solange jemand schaut, und in
 Pausen der Quelle jede Sekunde ein Lebenszeichen. Der mitgelieferte Caddy reicht das ohne Puffer
 durch. Für einen eigenen Proxy (Nginx Proxy Manager, nginx, Traefik, ein anderer Caddy) gilt:
 
 - **Keine Pufferung** für `/api/v1/live/`. Der Server setzt dafür `X-Accel-Buffering: no`; nginx und
   Nginx Proxy Manager halten sich daran.
 - **Kein Lese-Timeout unter 60 Sekunden.**
-- **Anfragekörper bis 51 MiB**, wenn du Senderlisten als Datei hochlädst (die Liste darf 50 MiB gross
+- **Anfragekörper bis 51 MiB**, wenn du M3U-Listen als Datei hochlädst (die Liste darf 50 MiB gross
   sein, dazu kommt der Rahmen des Formulars). nginx lässt ab Werk nur 1 MB zu; dort heisst das
   `client_max_body_size 51m`.
 - **`X-Forwarded-For` setzen** und den Proxy in `SLOUCHCAT_TRUSTED_PROXIES` eintragen, wie oben.
@@ -748,7 +748,7 @@ zwischengeschalteten Proxy (bei Cloudflare «DNS only») oder ein eigener Tunnel
 Manche Anbieter erlauben den Empfang nur im eigenen Anschluss. Ob ihre Bedingungen das Schauen
 unterwegs erlauben, prüfst du. Dafür hat jede Quelle den Schalter «Nur im Heimnetz»: Bei
 Multicast-Quellen ist er ab Werk an, bei allen anderen aus. Ist er an, sehen Geräte ausser Haus die
-Sender dieser Quelle nicht; für sie gibt es die Sender nicht.
+Kanäle dieser Quelle nicht; für sie gibt es die Kanäle nicht.
 
 **Was «im Heimnetz» heisst.** Massgeblich ist die Adresse des Geräts, wie der Server sie sieht. Ab
 Werk zählen die privaten Bereiche (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
@@ -989,8 +989,8 @@ Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis s
 | Pause beim Fernsehen wird abgelehnt, der Pause-Speicher steht auf «Nicht brauchbar» | Der Ordner aus `SLOUCHCAT_LIVE_PAUSE_DIR` liegt unter `/config` oder in einer Bibliothek, oder er gehört nicht dem Benutzer aus `PUID`/`PGID`; das Protokoll nennt den Grund (Abschnitt «Pause beim Fernsehen») |
 | Pause beim Fernsehen ist schnell «voll» | Budget oder Höchstdauer in der Verwaltung zu klein, zu wenig Platz (der Server lässt 2 GiB frei; ein tmpfs braucht diese 2 GiB zusätzlich), oder der Ordner ist zu langsam |
 | Der Aufnahmeordner lässt sich nicht wählen | Er gehört `root` statt dem Benutzer aus `PUID`/`PGID`, er ist nicht leer, oder `/recordings` fehlt in `SLOUCHCAT_BROWSE_ROOTS` (Abschnitt «Aufnahmen von Fernsehen») |
-| Eine Aufnahme wartet, oder ein Sender meldet belegte Plätze | Der Zugang hat keinen freien Empfangsplatz; auch eine gestörte Aufnahme behält ihren bis zum Ende (Abschnitt «Aufnahmen von Fernsehen») |
-| Sender «Nur im Heimnetz» fehlen zu Hause | Der Reverse Proxy fehlt in `SLOUCHCAT_TRUSTED_PROXIES`, oder die Geräte gehen über einen fremden Proxy (Abschnitt «Fernsehen ‹Nur im Heimnetz›») |
+| Eine Aufnahme wartet, oder ein Kanal meldet belegte Plätze | Der Zugang hat keinen freien Empfangsplatz; auch eine gestörte Aufnahme behält ihren bis zum Ende (Abschnitt «Aufnahmen von Fernsehen») |
+| Kanäle «Nur im Heimnetz» fehlen zu Hause | Der Reverse Proxy fehlt in `SLOUCHCAT_TRUSTED_PROXIES`, oder die Geräte gehen über einen fremden Proxy (Abschnitt «Fernsehen ‹Nur im Heimnetz›») |
 | Passwort vergessen | Es gibt keinen Zurücksetz-Weg von aussen. Die Sicherung zurückspielen oder die Datenbank in `config/` neu anlegen lassen (dann ist die Sammlung neu einzulesen) |
 
 Fehler meldest du als Issue unter <https://github.com/SlouchCat/slouchcat/issues>. Hilfreich sind die

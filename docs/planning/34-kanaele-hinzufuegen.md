@@ -1,7 +1,8 @@
 # Konzept: Kanäle hinzufügen, geführt in fünf Schritten
 
-- **Status: Fassung 2, freigegeben von Marco am 22. Dezember 2026 («Konzept freigeben»), W-1 bis W-5 nach Empfehlung.**
-  Die Freigabe ist kein Bauauftrag. Ein unabhängiger Kritiker las
+- **Status: gebaut, noch nicht abgenommen** (Zweig `claude/kanaele-hinzufuegen`, Vertrag 1.62.0, Migration 00118,
+  ADR 0063). Fassung 2, freigegeben von Marco am 22. Dezember 2026 («Konzept freigeben»), W-1 bis W-5 nach Empfehlung;
+  Bauauftrag am selben Tag («Bauen und auf dev»). Abweichungen vom Mockup: Abschnitt 14. Ein unabhängiger Kritiker las
   Fassung 1 gegen den Code: REVISE, 1 Blocker, 8 Major, 7 Minor. Alle Befunde sind eingearbeitet (Abschnitt 13), die
   Einarbeitung selbst ist nicht nochmals unabhängig geprüft.
 - **Auslöser:** Marco am 22. Dezember 2026: «Ich bin noch nicht zufrieden wie ich Kanäle hinzufügen soll. Es ist
@@ -365,3 +366,35 @@ Marco hat das Papier auf die Frage «Gibst du das Konzept mit allen fünf Empfeh
 | Ersetzte Entscheide waren nicht benannt | 11, W-5 neu |
 | «Alle n hinzufügen» hatte keinen Weg im Vertrag | 4.2, 5.3 |
 | Sieben kleinere Punkte | 3, 4.1, 4.2, 4.5, 5.2, 8, 11 |
+
+## 14. Gebaut: Abweichungen vom Mockup und vom Papier
+
+**Vom Mockup, vom Papier so festgelegt:**
+
+- Vorgewählt ist FHD, nicht die höchste Qualität (W-3).
+- Der Netzwerkanschluss heisst «wird automatisch gewählt», solange der Begleiter aus ist (4.5).
+- Die Programmzeilen zeigen Logo, Name und laufende Sendung, keine Sendungsbilder (4.4). «Fertig» zeigt kein laufendes
+  Bild (4.6).
+
+**Beim Bau dazugekommen:**
+
+- Ohne Schritt 4 heisst der Knopf bei «Ohne Programm» «Speichern und fertigstellen» und speichert sofort. Mit Schritt 4
+  heisst er «Ohne Programm weiter» und führt dorthin.
+- `LiveEntryMapping` trägt im Entwurf den Namen des Programmkanals (`epgName`), damit nach dem Neuladen der Name statt der
+  Kennung dasteht.
+- Ein ausgeschalteter Kanal ohne Liste geht beim Hineinlegen an; ein Kanal in einer Liste, der von Hand aus ist, bleibt
+  aus (Entscheide des Koordinators).
+- Neue Kanäle bekommen immer die Nummer hinter der letzten (3, Punkt 9). Die Nummer der Quelle (`tvg-chno`) zählt nicht
+  mehr.
+- Die Gruppen, die der Anbieter liefert, heissen weiter «Gruppe», seine Liste «M3U-Liste». Kanalliste heisst nur, was
+  der Betreiber füllt.
+
+**Was mit den alten Seiten wegfiel und nirgends steht:** Sammelaktionen über viele Listen zugleich (suchen, ausblenden,
+löschen, «Verschieben an Platz n»). Einzeln geht alles unter «Kanallisten».
+
+**Wo die übrigen Fähigkeiten stehen:** Sammeländerungen an Kanälen und fehlende Kanäle unter «Alle Kanäle», Reihenfolge
+und Ausblenden der Listen unter «Kanallisten», Abgleichsbericht und «Trotzdem übernehmen» unter «Quellen», neue Kanäle
+auf der Übersicht und als Filter «Neue» in den Kanallisten, Programmquellen unter «Programmdaten».
+
+**Offen:** Übersetzung in die übrigen zwanzig Sprachen (nach Marcos Freigabe), Schalten des Begleiters und Empfang mit
+echtem Multicast, Dauer bei grossen Quellen (nicht gemessen).
