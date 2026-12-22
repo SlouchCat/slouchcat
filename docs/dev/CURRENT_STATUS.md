@@ -1,6 +1,24 @@
 # Aktueller Stand
 
-## Release 1.61.0: Aufnahmen, Programmführer mit 7 Tagen, Multicast-Schalter (22. Dezember 2026, Kandidat in Vorbereitung)
+## Release 1.61.0 ist «latest» (22. Dezember 2026)
+
+Freigegeben auf Marcos Wort nach der Abnahme auf test. Pull Request #290 (`4f64d1ec7`), Tag `v1.61.0`, Release-Lauf
+51059931331; `promote.yml` als Probelauf 51078586574 und scharf 51078844799, alle grün. `releases/latest` nennt
+`v1.61.0`, und `:latest` beider Images trägt die Digests aus dem Manifest. Auf produktiv installiert Marco selbst.
+
+- **Auf test belegt (Protokolle):** Update von 1.59.1 an einer frischen Kopie von produktiv (Schema 108 auf 117),
+  Multicast-Begleiter ein (12 s), aus (5 s) und wieder ein, eine Sofortaufnahme samt Wiedergabe während der Aufnahme
+  und danach.
+- **Eingefroren:** Der `x-clients`-Stand ist der von `v1.61.0` (153 Operationen); `TestXClientsCompatibility` prüft
+  künftig dagegen.
+- **Grenzen im Netz, nicht im Server:** Von acht beigetretenen Multicast-Gruppen liefert das Netz sieben, wie schon am
+  15. Dezember auf dev; die «Plätze» der Quelle gehören auf 7. In der Aufnahme fehlten einzelne Pakete; im
+  Netz-Namensraum des Begleiters standen 12 Datagramme mit falscher Prüfsumme und kein übergelaufener Puffer. Die Stelle
+  ist offen.
+- **Offen:** Wiedergabe von Aufnahmen auf einem Handy und auf Android TV (App 1.0.6 und TV-App 1.0.2 sind nicht
+  veröffentlicht); der Aufnahmeordner auf produktiv; Empfang nach dem letzten Einschalten des Begleiters.
+
+## Release 1.61.0: Aufnahmen, Programmführer mit 7 Tagen, Multicast-Schalter (22. Dezember 2026, erledigt, siehe oben)
 
 Marco hat den Stand auf dev (`6cca8dee8`) am 22. Dezember 2026 abgenommen und Merge und test verlangt. Der Zweig
 `claude/multicast-einschalten` enthält Konzept 32, Konzept 33 und die Programmführer-Arbeiten; ein Pull Request, Vertrag
