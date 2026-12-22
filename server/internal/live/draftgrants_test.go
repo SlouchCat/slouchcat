@@ -63,20 +63,9 @@ func TestDraftGrants(t *testing.T) {
 		}
 		return out
 	}
-	var names []string
-	rows, err := e.db.Read.Query(`SELECT name FROM live_source_entries WHERE source_id = ? ORDER BY id`, src.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		names = append(names, n)
-	}
-	if err := rows.Close(); err != nil || len(names) != 8 {
-		t.Fatalf("entries %v %v", names, err)
+	names := strings.Split(e.text(`SELECT group_concat(name, '|') FROM (SELECT name FROM live_source_entries WHERE source_id = ? ORDER BY id)`, src.ID), "|")
+	if len(names) != 8 {
+		t.Fatalf("entries %v", names)
 	}
 	draft := func(c model.LiveListChanges) {
 		t.Helper()
