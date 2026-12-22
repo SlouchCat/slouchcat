@@ -720,13 +720,14 @@ func (s *Service) adminRowsLoading(ctx context.Context, loading bool) ([]adminRo
 // adminFilter is a compiled model.LiveAdminChannelFilter: the search, the time and one set of values
 // per facet (nil = not narrowed).
 type adminFilter struct {
-	q     listQuery
-	since int64 // Unix ms, 0 = not narrowed
-	sets  [afCount]map[string]bool
+	q           listQuery
+	since       int64 // Unix ms, 0 = not narrowed
+	withoutList bool
+	sets        [afCount]map[string]bool
 }
 
 func compileAdminFilter(f model.LiveAdminChannelFilter) adminFilter {
-	out := adminFilter{q: parseListQuery(f.Q)}
+	out := adminFilter{q: parseListQuery(f.Q), withoutList: f.WithoutList}
 	if !f.AddedSince.IsZero() {
 		out.since = f.AddedSince.UnixMilli()
 	}
@@ -750,9 +751,10 @@ func compileAdminFilter(f model.LiveAdminChannelFilter) adminFilter {
 	return out
 }
 
-// base: the search and the time, which every facet count obeys.
+// base: the search, the time and «Ohne Liste», which every facet count obeys. «Ohne Liste» is the set
+// CountLiveChannelsWithoutList counts.
 func (f *adminFilter) base(a *adminRow) bool {
-	return (f.since == 0 || a.c.AddedAt.UnixMilli() >= f.since) && (f.q.empty() || f.q.match(a.text...))
+	return (!f.withoutList || (a.c.Enabled && len(a.c.GroupIDs) == 0)) && (f.since == 0 || a.c.AddedAt.UnixMilli() >= f.since) && (f.q.empty() || f.q.match(a.text...))
 }
 
 // facetOK: the row has one of the chosen values of facet k.

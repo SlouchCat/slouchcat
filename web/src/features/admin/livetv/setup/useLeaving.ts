@@ -1,8 +1,7 @@
-import { useQueries } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { LiveEntryRef } from '../queries';
-import { listMembersQuery } from './queries';
-import { keyOf, leavingKeys, refOf, type Edits } from './setupState';
+import { leavingKeys, refOf, type Edits } from './setupState';
+import { useMembers } from './useMembers';
 
 /**
  * The channels the changes take out of television, that is out of their last list; null while the
@@ -14,19 +13,15 @@ export function useLeaving(
   stored: readonly { id: number }[],
 ): readonly LiveEntryRef[] | null {
   const takesOut = edits.deleted.length > 0 || edits.lists.some((list) => list.remove.length > 0);
-  const lists = takesOut ? stored : [];
-  const { isPending, held } = useQueries({
-    queries: lists.map((list) => listMembersQuery(list.id)),
-    combine: (answers) => ({
-      isPending: answers.some((answer) => answer.isPending),
-      held: lists.map(({ id }, n): [number, string[]] => [
-        id,
-        (answers[n]?.data ?? []).map((member) => keyOf(member.ref)),
-      ]),
-    }),
-  });
+  const { isPending, members } = useMembers(takesOut ? stored.map((list) => list.id) : []);
   return useMemo(
-    () => (isPending ? null : leavingKeys(edits, new Map(held)).map(refOf)),
-    [edits, held, isPending],
+    () =>
+      isPending
+        ? null
+        : leavingKeys(
+            edits,
+            new Map(members.map(({ groupId, keys }) => [groupId, keys ?? []])),
+          ).map(refOf),
+    [edits, isPending, members],
   );
 }

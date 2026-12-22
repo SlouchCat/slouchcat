@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isApiError } from '@/api/client';
 import { paths } from '@/app/paths';
 import { AppLink, Notice, SelectField } from '@/ui';
 import {
@@ -14,8 +15,11 @@ import {
 import type { ListsSearch } from '../../address';
 import { liveSourcesQuery } from '../../queries';
 import setupStyles from '../Setup.module.css';
+import { liveListsQuery } from '../queries';
 import { isDirty, NO_EDITS, toChanges, type Edits } from '../setupState';
+import { useKnownLists } from '../useKnownLists';
 import type { ChannelInfoStore } from './channelInfo';
+import { ListGone } from './ListGone';
 import { ListsEditor } from './ListsEditor';
 import { changesErrorText } from './texts';
 import { isCancelled, useSaveLists } from './useSaveLists';
@@ -45,6 +49,7 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
   const { quelle, suche, neue }: ListsSearch = useSearch({ strict: false });
   const navigate = useNavigate();
   const [sourceId, setSourceId] = useState(quelle === undefined ? null : String(quelle));
+  const [dropped, setDropped] = useState(false);
   const dirty = isDirty(edits);
   const unsaved = useUnsavedChanges(dirty, { keep: ['quelle', 'suche', 'neue'] });
   const root = useRef<HTMLDivElement>(null);
@@ -77,9 +82,17 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
     root.current?.querySelector<HTMLElement>('[data-list][aria-pressed="true"]')?.focus();
   };
 
+  const lists = useQuery(liveListsQuery);
+  useKnownLists(edits, lists.data?.lists, saving, (left) => {
+    setDropped(true);
+    setFailure(null);
+    onEdits(left);
+  });
+
   const saveAll = async () => {
     setSaving(true);
     setFailure(null);
+    setDropped(false);
     try {
       const saved = await save({ changes: toChanges(edits) });
       onEdits(NO_EDITS);
@@ -94,6 +107,8 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
       void focusLists();
     } catch (error) {
       if (!isCancelled(error)) setFailure(error);
+      // Something is gone from the server: with the lists read anew its changes go too.
+      if (isApiError(error, 404)) void lists.refetch();
     } finally {
       setSaving(false);
     }
@@ -106,6 +121,7 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
           {changesErrorText(t, failure)}
         </Notice>
       )}
+      {dropped && <ListGone />}
       {sources.data && offered.length === 0 && (
         <Notice
           title={t('admin.tv.lists.noSourceTitle')}
@@ -114,33 +130,38 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
           {t('admin.tv.lists.noSource')}
         </Notice>
       )}
-      <ListsEditor
-        edits={edits}
-        onChange={(next) => {
-          setFailure(null);
-          onEdits(next);
-        }}
-        info={info}
-        source={source}
-        sources={sources.data ?? []}
-        start={isLinked ? { q: suche, isNew: neue } : undefined}
-        onStartLeft={isLinked ? leaveLink : undefined}
-        saved
-        sourcePicker={
-          offered.length > 1 && source ? (
-            <SelectField
-              label={t('admin.tv.lists.fromSource')}
-              value={String(source.id)}
-              options={offered.map((one) => ({ value: String(one.id), label: one.name }))}
-              onChange={setSourceId}
-            />
-          ) : undefined
-        }
-        onTakenOut={(count) => {
-          onMessage(t('admin.tv.lists.done.takenOut', { count }));
-          void focusLists();
-        }}
-      />
+      <div className={setupStyles.lockable} inert={saving}>
+        <ListsEditor
+          edits={edits}
+          onChange={(next) => {
+            // Not in the save under way, so it would be lost with its answer.
+            if (saving) return;
+            setFailure(null);
+            setDropped(false);
+            onEdits(next);
+          }}
+          info={info}
+          source={source}
+          sources={sources.data ?? []}
+          start={isLinked ? { q: suche, isNew: neue } : undefined}
+          onStartLeft={isLinked ? leaveLink : undefined}
+          saved
+          sourcePicker={
+            offered.length > 1 && source ? (
+              <SelectField
+                label={t('admin.tv.lists.fromSource')}
+                value={String(source.id)}
+                options={offered.map((one) => ({ value: String(one.id), label: one.name }))}
+                onChange={setSourceId}
+              />
+            ) : undefined
+          }
+          onTakenOut={(count) => {
+            onMessage(t('admin.tv.lists.done.takenOut', { count }));
+            void focusLists();
+          }}
+        />
+      </div>
       {dirty && (
         <div
           className={setupStyles.foot}
@@ -148,7 +169,9 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
           role="region"
           aria-label={t('admin.tv.lists.unsaved')}
         >
-          <p className={setupStyles.footInfo}>{t('admin.tv.lists.unsaved')}</p>
+          <p className={setupStyles.footInfo} role="status">
+            {t(saving ? 'common.saving' : 'admin.tv.lists.unsaved')}
+          </p>
           <div className={setupStyles.footButtons}>
             <AriaButton
               variant="ghost"

@@ -29,14 +29,17 @@ export interface SignalChecks {
   start: () => void;
 }
 
-/** The first channel of each list that can be received, each channel once if possible. */
+/**
+ * The first multicast channel of each list that can be received, each channel once if possible.
+ * One that comes by unicast says nothing about the network released here.
+ */
 async function channelsToCheck(
   lists: readonly { id: number; name: string; count: number; first: LiveListMember[] }[],
   sourceId: number,
   membersOf: (groupId: number) => Promise<LiveListMember[]>,
 ): Promise<ListCheck[]> {
   const usable = (member: LiveListMember) =>
-    member.sourceId === sourceId && member.enabled && !member.missing;
+    member.sourceId === sourceId && member.multicast && member.enabled && !member.missing;
   const taken = new Set<number>();
   const out: ListCheck[] = [];
   for (const list of lists) {

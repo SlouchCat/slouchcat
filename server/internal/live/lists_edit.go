@@ -41,7 +41,7 @@ func (s *Service) Lists(ctx context.Context) (model.LiveLists, error) {
 			ids = append(ids, a.ChannelID)
 		}
 	}
-	members, err := listMembers(ctx, q, ids)
+	members, err := s.listMembers(ctx, q, ids)
 	if err != nil {
 		return model.LiveLists{}, err
 	}
@@ -80,7 +80,7 @@ func (s *Service) ListMembers(ctx context.Context, groupID int64) ([]model.LiveL
 	for _, a := range assigned {
 		ids = append(ids, a.ChannelID)
 	}
-	members, err := listMembers(ctx, q, ids)
+	members, err := s.listMembers(ctx, q, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -91,8 +91,9 @@ func (s *Service) ListMembers(ctx context.Context, groupID int64) ([]model.LiveL
 	return out, nil
 }
 
-// listMembers reads channels as members of a channel list, by id.
-func listMembers(ctx context.Context, q *liveq.Queries, ids []int64) (map[int64]model.LiveListMember, error) {
+// listMembers reads channels as members of a channel list, by id. Whether one comes by multicast is read
+// from its address here, not from the catalog: that one may be older than the rows.
+func (s *Service) listMembers(ctx context.Context, q *liveq.Queries, ids []int64) (map[int64]model.LiveListMember, error) {
 	out := make(map[int64]model.LiveListMember, len(ids))
 	for part := range slices.Chunk(ids, bulkMax) {
 		rows, err := q.ListLiveListMemberRows(ctx, part)
@@ -103,6 +104,8 @@ func listMembers(ctx context.Context, q *liveq.Queries, ids []int64) (map[int64]
 			m := model.LiveListMember{Ref: model.LiveEntryRef{EntryID: r.EntryID.Int64}, ChannelID: r.ID, Name: r.Name,
 				Number: int(r.Number.Int64), SourceID: r.SourceID, SourceName: r.SourceName, Quality: r.Quality, EpgMode: r.EpgMode,
 				Enabled: r.Enabled == 1, Missing: r.Missing == 1, HasLogo: r.HasLogo == 1}
+			address, err := s.keys.Decrypt(r.StreamUrlEnc)
+			m.Multicast = err == nil && isMulticastAddress(address)
 			if !r.EntryID.Valid {
 				m.Ref = model.LiveEntryRef{ChannelID: r.ID}
 			}
@@ -115,15 +118,15 @@ func listMembers(ctx context.Context, q *liveq.Queries, ids []int64) (map[int64]
 	return out, nil
 }
 
-// setupOf returns the stored draft of a source, not valid when it has none; model.ErrNotFound for an
-// unknown source.
-func setupOf(ctx context.Context, q *liveq.Queries, sourceID int64) (sql.NullString, error) {
+// setupOf returns the stored draft of a source with its revision, not valid when it has none;
+// model.ErrNotFound for an unknown source.
+func setupOf(ctx context.Context, q *liveq.Queries, sourceID int64) (liveq.GetLiveSourceSetupRow, error) {
 	stored, err := q.GetLiveSourceSetup(ctx, sourceID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return sql.NullString{}, model.ErrNotFound
+		return stored, model.ErrNotFound
 	}
 	if err != nil {
-		return sql.NullString{}, fmt.Errorf("live: get draft: %w", err)
+		return stored, fmt.Errorf("live: get draft: %w", err)
 	}
 	return stored, nil
 }
@@ -135,23 +138,24 @@ func (s *Service) Setup(ctx context.Context, sourceID int64) (model.LiveSetup, e
 	if err != nil {
 		return model.LiveSetup{}, err
 	}
-	if !stored.Valid {
+	if !stored.Setup.Valid {
 		return model.LiveSetup{}, model.ErrLiveSetupDone
 	}
-	var out model.LiveSetup
-	if err := json.Unmarshal([]byte(stored.String), &out); err != nil {
+	out := model.LiveSetup{Revision: stored.SetupRevision}
+	if err := json.Unmarshal([]byte(stored.Setup.String), &out); err != nil {
 		return model.LiveSetup{}, fmt.Errorf("live: read draft: %w", err)
 	}
 	return out, nil
 }
 
 // SaveSetup answers saveLiveSetup: it replaces the draft of a source and changes nothing else; that the
-// source still has one is checked inside the write. Entries that are gone may stay in the draft, and
-// that a name is free is checked only by SaveLists. model.ErrNotFound, model.ErrLiveSetupDone,
+// source still has one, and still that of in.Revision, is checked inside the write. It returns the new
+// revision. Entries that are gone may stay in the draft, and that a name is free is checked only by
+// SaveLists. model.ErrNotFound, model.ErrLiveSetupDone, model.ErrLiveSetupChanged,
 // *model.ValidationError (step, changes, changes.lists.<index>.name, guide, mappings).
-func (s *Service) SaveSetup(ctx context.Context, sourceID int64, in model.LiveSetup) error {
-	if err := openSetup(ctx, liveq.New(s.db.Read), sourceID); err != nil {
-		return err
+func (s *Service) SaveSetup(ctx context.Context, sourceID int64, in model.LiveSetup) (int64, error) {
+	if err := openSetup(ctx, liveq.New(s.db.Read), sourceID, &in.Revision); err != nil {
+		return 0, err
 	}
 	verr := validateListChanges(nil, in.Changes)
 	verr = validateMappings(verr, in.Mappings)
@@ -163,14 +167,15 @@ func (s *Service) SaveSetup(ctx context.Context, sourceID int64, in model.LiveSe
 		verr = verr.Add("guide", "invalid_value")
 	}
 	if verr != nil {
-		return verr
+		return 0, verr
 	}
 	stored, err := json.Marshal(in)
 	if err != nil {
-		return fmt.Errorf("live: write draft: %w", err)
+		return 0, fmt.Errorf("live: write draft: %w", err)
 	}
-	return s.tx(ctx, func(q *liveq.Queries) error {
-		if err := openSetup(ctx, q, sourceID); err != nil {
+	var revision int64
+	err = s.tx(ctx, func(q *liveq.Queries) error {
+		if err := openSetup(ctx, q, sourceID, &in.Revision); err != nil {
 			return err
 		}
 		if g := in.Guide; g != nil && g.Kind == model.LiveSetupGuideSource {
@@ -182,21 +187,28 @@ func (s *Service) SaveSetup(ctx context.Context, sourceID int64, in model.LiveSe
 				return (&model.ValidationError{}).Add("guide", "invalid_value")
 			}
 		}
-		if _, err := q.SetLiveSourceSetup(ctx, liveq.SetLiveSourceSetupParams{Setup: sql.NullString{String: string(stored), Valid: true},
+		if revision, err = q.SetLiveSourceSetup(ctx, liveq.SetLiveSourceSetupParams{Setup: sql.NullString{String: string(stored), Valid: true},
 			Now: s.now().UnixMilli(), ID: sourceID}); err != nil {
 			return fmt.Errorf("store draft: %w", err)
 		}
 		return nil
 	})
+	return revision, err
 }
 
-// openSetup checks that a source has a draft: model.ErrNotFound, model.ErrLiveSetupDone.
-func openSetup(ctx context.Context, q *liveq.Queries, sourceID int64) error {
+// openSetup checks that a source has a draft, and with revision that of this revision:
+// model.ErrNotFound, model.ErrLiveSetupDone, model.ErrLiveSetupChanged.
+func openSetup(ctx context.Context, q *liveq.Queries, sourceID int64, revision *int64) error {
 	stored, err := setupOf(ctx, q, sourceID)
-	if err == nil && !stored.Valid {
+	switch {
+	case err != nil:
+		return err
+	case !stored.Setup.Valid:
 		return model.ErrLiveSetupDone
+	case revision != nil && *revision != stored.SetupRevision:
+		return model.ErrLiveSetupChanged
 	}
-	return err
+	return nil
 }
 
 // MarkSourceEntriesSeen answers markLiveSourceEntriesSeen («Nicht mehr zeigen», at once): every entry of

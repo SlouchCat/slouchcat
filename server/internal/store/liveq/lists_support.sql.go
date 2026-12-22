@@ -347,6 +347,22 @@ func (q *Queries) ListLiveQualitySiblings(ctx context.Context, id int64) ([]List
 	return items, nil
 }
 
+const setLiveEntryFormerChannel = `-- name: SetLiveEntryFormerChannel :exec
+UPDATE live_source_entries SET former_channel_id = ?1 WHERE id = ?2
+`
+
+type SetLiveEntryFormerChannelParams struct {
+	ChannelID sql.NullInt64
+	ID        int64
+}
+
+// The entry a channel had before the switch of its quality keeps the channel, for a browser that still
+// names the entry.
+func (q *Queries) SetLiveEntryFormerChannel(ctx context.Context, arg SetLiveEntryFormerChannelParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveEntryFormerChannel, arg.ChannelID, arg.ID)
+	return err
+}
+
 const setLiveGrantInterface = `-- name: SetLiveGrantInterface :exec
 UPDATE live_grants SET interface = ?1 WHERE id = ?2 AND kind = 'multicast'
 `

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
@@ -34,15 +34,17 @@ import {
   type GuideRow,
 } from './guideMatches';
 import { GuideMatchDialog } from './GuideMatchDialog';
-import { type LiveEntryTile, type LiveSetup, tileLogoUrl } from './queries';
+import { type LiveEntryTile, REFS_MAX, tileLogoUrl } from './queries';
 import { keyOf } from './setupState';
 import {
   entryMatchesQuery,
   GUIDE_POLL_MS,
   type GuideTarget,
   type LiveEntryMatch,
+  type LiveEntryMatches,
 } from './stepQueries';
 import styles from './Steps.module.css';
+import type { DraftContent } from './useDraftSave';
 import { useEntryTiles } from './useEntryTiles';
 
 /** Rows shown at first of what needs a look and of what is in order, and added with «Mehr zeigen». */
@@ -57,12 +59,12 @@ type GroupName = keyof typeof FIRST;
 interface StepGuideProps {
   source: LiveSource;
   /** The draft; the page of the steps holds and saves it. */
-  setup: LiveSetup;
+  setup: DraftContent;
   /** Every chosen channel. */
   refs: LiveEntryRef[];
   /** The channels the draft takes out of television; null while that is worked out. */
   removed?: readonly LiveEntryRef[] | null;
-  onChange: (next: LiveSetup) => void;
+  onChange: (next: DraftContent) => void;
   /** «Ohne Programm» was taken: nothing is left to do in this step. */
   onNone: () => void;
   /** What the button of «Ohne Programm» says: where it leads. */
@@ -93,22 +95,30 @@ export function StepGuide({
   const { t } = useTranslation();
   const titleRef = useRef<HTMLDivElement>(null);
   const [choosing, setChoosing] = useState(false);
-  // The hits of the source shown last, to tell its pins from what was chosen by hand.
-  const seen = useRef<readonly LiveEntryMatch[]>(NO_MATCHES);
   const { guide } = setup;
+  const refsKey = useMemo(
+    () => [refs, removed ?? []].map((some) => some.map(keyOf).join()).join('|'),
+    [refs, removed],
+  );
+  // Read also while another source is chosen: its hits tell its pins from what was chosen by hand.
+  const guideSourceId = guide?.kind === 'source' ? guide.sourceId : undefined;
+  const known = useQuery({
+    ...entryMatchesQuery(refs, removed, refsKey, guideSourceId ?? 0),
+    enabled: guideSourceId !== undefined && refs.length > 0 && removed !== null,
+  });
 
   const toTitle = async () => {
     await afterRender();
     focusTitleIfLost(titleRef);
   };
-  const onChosen = (next: NonNullable<LiveSetup['guide']>) => {
+  const onChosen = (next: NonNullable<DraftContent['guide']>) => {
     const isSame = guide?.kind === next.kind && guide.sourceId === next.sourceId;
     const mappings =
       next.kind === 'none'
         ? [] // «Ohne Programm» stores no mapping
         : isSame
           ? setup.mappings
-          : withoutPins(setup.mappings, seen.current);
+          : withoutPins(setup.mappings, known.data?.matches ?? NO_MATCHES, guide?.sourceId);
     onChange({ ...setup, guide: next, mappings });
     setChoosing(false);
     if (next.kind === 'none') onNone();
@@ -160,11 +170,9 @@ export function StepGuide({
           setup={setup}
           refs={refs}
           removed={removed}
+          query={known}
           onChange={onChange}
           onOther={() => setChoosing(true)}
-          onMatches={(matches) => {
-            seen.current = matches;
-          }}
         />
       )}
     </div>
@@ -173,8 +181,9 @@ export function StepGuide({
 
 interface GuideResultProps extends Omit<StepGuideProps, 'onNone' | 'noneLabel' | 'isAsking'> {
   guideSourceId: number;
+  /** What the server works out for the chosen channels. */
+  query: UseQueryResult<LiveEntryMatches>;
   onOther: () => void;
-  onMatches: (matches: readonly LiveEntryMatch[]) => void;
 }
 
 function GuideResult({
@@ -183,18 +192,13 @@ function GuideResult({
   setup,
   refs,
   removed = NONE,
+  query,
   onChange,
   onOther,
-  onMatches,
 }: GuideResultProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const queryClient = useQueryClient();
-  const refsKey = useMemo(
-    () => [refs, removed ?? []].map((some) => some.map(keyOf).join()).join('|'),
-    [refs, removed],
-  );
-  const query = useQuery(entryMatchesQuery(refs, removed, refsKey, guideSourceId));
   const { data } = query;
   const matches = data?.matches ?? NO_MATCHES;
   const isLoading = data?.loading ?? false;
@@ -225,10 +229,9 @@ function GuideResult({
   // What the ordinary load would not find goes along with the draft as if chosen by hand.
   useEffect(() => {
     if (isLoading) return;
-    onMatches(matches);
     const pins = missingPins(setup.mappings, matches);
     if (pins.length > 0) onChange({ ...setup, mappings: [...setup.mappings, ...pins] });
-  }, [isLoading, matches, onChange, onMatches, setup]);
+  }, [isLoading, matches, onChange, setup]);
 
   const [picked, setPicked] = useState<ReadonlyMap<string, GuideTarget>>(new Map());
   const groups = useMemo(
@@ -419,6 +422,11 @@ function GuideResult({
         </AriaButton>
       </div>
       <StatusRegion message={status} />
+      {removed !== null && removed.length > REFS_MAX && (
+        <Notice tone="warning" live={false}>
+          {t('admin.tv.setupGuide.manyRemoved', { count: REFS_MAX })}
+        </Notice>
+      )}
       {load.error ? (
         <LoadFault reason={problemMessage(t, load.error)} onRetry={again} />
       ) : (

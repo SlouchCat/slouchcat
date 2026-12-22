@@ -84,18 +84,23 @@ func (q *Queries) CountLiveChannelsWithoutList(ctx context.Context) (int64, erro
 
 const getLiveSourceSetup = `-- name: GetLiveSourceSetup :one
 
-SELECT setup FROM live_sources WHERE id = ?1
+SELECT setup, setup_revision FROM live_sources WHERE id = ?1
 `
+
+type GetLiveSourceSetupRow struct {
+	Setup         sql.NullString
+	SetupRevision int64
+}
 
 // Channel lists in guided steps, concept 34 sections 4.2, 5.1 and 5.2 (package store/liveq,
 // internal/live/lists_edit.go): the draft of a source that is not saved yet, the marks "neu" and
 // saving the lists. Keep these comments ASCII: sqlc counts bytes.
 // The draft of a source (NULL: its channel lists were saved, or it never had one).
-func (q *Queries) GetLiveSourceSetup(ctx context.Context, id int64) (sql.NullString, error) {
+func (q *Queries) GetLiveSourceSetup(ctx context.Context, id int64) (GetLiveSourceSetupRow, error) {
 	row := q.db.QueryRowContext(ctx, getLiveSourceSetup, id)
-	var setup sql.NullString
-	err := row.Scan(&setup)
-	return setup, err
+	var i GetLiveSourceSetupRow
+	err := row.Scan(&i.Setup, &i.SetupRevision)
+	return i, err
 }
 
 const listLiveChannelsOff = `-- name: ListLiveChannelsOff :many
@@ -172,7 +177,7 @@ func (q *Queries) ListLiveDraftSingles(ctx context.Context) ([]int64, error) {
 }
 
 const listLiveListMemberRows = `-- name: ListLiveListMemberRows :many
-SELECT c.id, c.entry_id, c.source_id, s.name AS source_name, c.name, c.own_name, c.number, c.epg_mode, c.enabled,
+SELECT c.id, c.entry_id, c.source_id, c.stream_url_enc, s.name AS source_name, c.name, c.own_name, c.number, c.epg_mode, c.enabled,
        CAST(coalesce(e.quality, '') AS TEXT) AS quality,
        CAST(c.missing_since IS NOT NULL AS INTEGER) AS missing,
        CAST(c.logo_state = 'ok' AND c.logo_hash IS NOT NULL AS INTEGER) AS has_logo
@@ -183,18 +188,19 @@ WHERE c.id IN (/*SLICE:ids*/?)
 `
 
 type ListLiveListMemberRowsRow struct {
-	ID         int64
-	EntryID    sql.NullInt64
-	SourceID   int64
-	SourceName string
-	Name       string
-	OwnName    sql.NullString
-	Number     sql.NullInt64
-	EpgMode    string
-	Enabled    int64
-	Quality    string
-	Missing    int64
-	HasLogo    int64
+	ID           int64
+	EntryID      sql.NullInt64
+	SourceID     int64
+	StreamUrlEnc string
+	SourceName   string
+	Name         string
+	OwnName      sql.NullString
+	Number       sql.NullInt64
+	EpgMode      string
+	Enabled      int64
+	Quality      string
+	Missing      int64
+	HasLogo      int64
 }
 
 // The channels of channel lists as the administration shows them there (LiveListMember).
@@ -221,6 +227,7 @@ func (q *Queries) ListLiveListMemberRows(ctx context.Context, ids []int64) ([]Li
 			&i.ID,
 			&i.EntryID,
 			&i.SourceID,
+			&i.StreamUrlEnc,
 			&i.SourceName,
 			&i.Name,
 			&i.OwnName,
@@ -293,7 +300,7 @@ func (q *Queries) ListLiveListsOfChannels(ctx context.Context, ids []int64) ([]L
 
 const listLiveRefEntries = `-- name: ListLiveRefEntries :many
 SELECT e.id, e.source_id, CAST(e.missing_since IS NOT NULL AS INTEGER) AS missing,
-       CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup
+       CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id, CAST(coalesce(e.former_channel_id, 0) AS INTEGER) AS former_channel_id, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup
 FROM live_source_entries AS e
 JOIN live_sources AS s ON s.id = e.source_id
 LEFT JOIN live_channels AS c ON c.entry_id = e.id
@@ -301,15 +308,17 @@ WHERE e.id IN (/*SLICE:ids*/?)
 `
 
 type ListLiveRefEntriesRow struct {
-	ID        int64
-	SourceID  int64
-	Missing   int64
-	ChannelID int64
-	HasSetup  int64
+	ID              int64
+	SourceID        int64
+	Missing         int64
+	ChannelID       int64
+	FormerChannelID int64
+	HasSetup        int64
 }
 
 // Entries by id with what putting them into a channel list needs: their channel (0: not in
-// television), whether the source still lists them and whether the source has a draft.
+// television), the one that had the entry before its quality was switched (0: none), whether the
+// source still lists them and whether the source has a draft.
 func (q *Queries) ListLiveRefEntries(ctx context.Context, ids []int64) ([]ListLiveRefEntriesRow, error) {
 	query := listLiveRefEntries
 	var queryParams []interface{}
@@ -334,6 +343,7 @@ func (q *Queries) ListLiveRefEntries(ctx context.Context, ids []int64) ([]ListLi
 			&i.SourceID,
 			&i.Missing,
 			&i.ChannelID,
+			&i.FormerChannelID,
 			&i.HasSetup,
 		); err != nil {
 			return nil, err
@@ -402,8 +412,9 @@ func (q *Queries) ListLiveRefSingles(ctx context.Context, ids []int64) ([]ListLi
 	return items, nil
 }
 
-const setLiveSourceSetup = `-- name: SetLiveSourceSetup :execrows
-UPDATE live_sources SET setup = ?1, updated_at = ?2 WHERE id = ?3
+const setLiveSourceSetup = `-- name: SetLiveSourceSetup :one
+UPDATE live_sources SET setup = ?1, setup_revision = setup_revision + 1, updated_at = ?2 WHERE id = ?3
+RETURNING setup_revision
 `
 
 type SetLiveSourceSetupParams struct {
@@ -412,11 +423,10 @@ type SetLiveSourceSetupParams struct {
 	ID    int64
 }
 
-// Stores the draft, or ends it with NULL.
+// Stores the draft, or ends it with NULL; the answer is its new revision.
 func (q *Queries) SetLiveSourceSetup(ctx context.Context, arg SetLiveSourceSetupParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setLiveSourceSetup, arg.Setup, arg.Now, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+	row := q.db.QueryRowContext(ctx, setLiveSourceSetup, arg.Setup, arg.Now, arg.ID)
+	var setup_revision int64
+	err := row.Scan(&setup_revision)
+	return setup_revision, err
 }

@@ -103,8 +103,8 @@ func (s *Service) SetGrantInterface(ctx context.Context, sourceID int64, name st
 
 // switchQuality is updateLiveChannel with entryId, inside the write of UpdateChannel: the channel r takes
 // entry_id, source_key and every value of the source of another quality of its tile (tileKeyOf) and keeps
-// its id, number, lists, favourites and recording rules; its programme mapping becomes one by hand and
-// list_version goes up. The entry the channel stands for already changes nothing.
+// its id, number, lists, favourites and recording rules; its programme mapping becomes one by hand, the
+// entry it had remembers it (resolveRefs) and list_version goes up. The entry the channel stands for already changes nothing.
 // *model.ValidationError (entryId invalid_value) for an entry that is no other quality of the channel;
 // *model.LiveQualityInUseError when the quality is in television as a channel of its own.
 func (s *Service) switchQuality(ctx context.Context, q *liveq.Queries, r liveq.ListLiveAdminChannelsRow, entryID int64) error {
@@ -151,6 +151,9 @@ func (s *Service) switchQuality(ctx context.Context, q *liveq.Queries, r liveq.L
 	}
 	if err := q.ClearLiveOfferedEntries(ctx, []int64{e.ID}); err != nil {
 		return fmt.Errorf("entry in television: %w", err)
+	}
+	if err := q.SetLiveEntryFormerChannel(ctx, liveq.SetLiveEntryFormerChannelParams{ChannelID: sql.NullInt64{Int64: r.ID, Valid: true}, ID: old.ID}); err != nil {
+		return fmt.Errorf("former entry: %w", err)
 	}
 	if err := q.ClearLiveSourceGroupsNew(ctx, e.SourceID); err != nil {
 		return fmt.Errorf("source groups not new: %w", err)

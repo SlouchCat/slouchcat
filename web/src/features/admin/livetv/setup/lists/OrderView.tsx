@@ -4,7 +4,7 @@ import { intlLocale } from '@/i18n';
 import { Chip, Icon, type PlaceSpan } from '@/ui';
 import { AriaButton, TextField } from '@/ui/aria';
 import { moved, refOf, type RefKey } from '../setupState';
-import type { ChannelInfo, InfoState } from './channelInfo';
+import { isUnread, type ChannelInfo, type InfoState } from './channelInfo';
 import { ROW_DRAG_TYPE } from './drag';
 import styles from './Lists.module.css';
 import { LogoPlate } from './LogoPlate';
@@ -71,7 +71,7 @@ export function OrderView({
   // The rows in view that are known by reference only.
   const need = keys
     .slice(span.start, span.end + 1)
-    .filter((key) => infoOf(key) === undefined)
+    .filter((key) => isUnread(infoOf(key)))
     .join(',');
   useEffect(() => {
     if (need !== '') onNeed(need.split(','));
@@ -104,20 +104,36 @@ export function OrderView({
     onRemove(keys[index]!);
   };
 
+  // Reading the names takes a while: what is sorted is the list as it is then.
+  const latest = useRef({ keys, infoOf, onOrder });
+  const unmounted = useRef(false);
+  useEffect(() => {
+    latest.current = { keys, infoOf, onOrder };
+  });
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+    };
+  }, []);
+
   const sortByName = async () => {
     setSorting('running');
-    if (!(await onNeedAll(keys))) {
+    const isRead = await onNeedAll(keys);
+    if (unmounted.current) return;
+    if (!isRead) {
       setSorting('failed');
       return;
     }
     setSorting(null);
+    const now = latest.current;
     const collator = new Intl.Collator(intlLocale(i18n.language), { numeric: true });
     const named = (key: RefKey) => {
-      const info = infoOf(key);
+      const info = now.infoOf(key);
       return typeof info === 'object' ? info.name : null;
     };
-    onOrder(
-      [...keys].sort((a, b) => {
+    now.onOrder(
+      [...now.keys].sort((a, b) => {
         const [x, y] = [named(a), named(b)];
         // Channels without a name (gone from the source) go to the end.
         if (x === null || y === null) return Number(x === null) - Number(y === null);

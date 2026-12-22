@@ -128,7 +128,9 @@ function NetworkSteps({
   const grants = useQuery({ ...liveGrantsQuery, refetchOnMount: 'always' });
   const checks = useSignalChecks(sourceId);
 
-  const [saved, setSaved] = useState(save === undefined);
+  // What this step had to do at its start; the page takes `save` away once it is done.
+  const [saves] = useState(save !== undefined);
+  const [saved, setSaved] = useState(!saves);
   const [busy, setBusy] = useState<'save' | 'grant' | null>(null);
   const [fault, setFault] = useState<{ at: 'save' | 'grant'; error: unknown } | null>(null);
   const [halt, setHalt] = useState<Halt | null>(null);
@@ -337,7 +339,7 @@ function NetworkSteps({
   if (grants.isPending) return <Skeleton shape="block" />;
 
   const steps = [
-    ...(save ? (['save'] as const) : []),
+    ...(saves ? (['save'] as const) : []),
     'grant' as const,
     ...(switched || isSwitching ? (['companion'] as const) : []),
     'check' as const,

@@ -12,7 +12,8 @@ import { listErrorText } from '../listErrors';
 import { invalidateLiveTv, liveSourcesQuery, type LiveSource } from '../queries';
 import { ChannelInfoStore } from './lists/channelInfo';
 import { ListsEditor } from './lists/ListsEditor';
-import { changesErrorText, setupDone } from './lists/texts';
+import { ListGone } from './lists/ListGone';
+import { changesErrorText, setupChanged, setupDone } from './lists/texts';
 import { isCancelled, useSaveLists } from './lists/useSaveLists';
 import {
   discardLiveSetup,
@@ -29,7 +30,6 @@ import {
   listViews,
   refOf,
   toChanges,
-  withoutGone,
   type Edits,
 } from './setupState';
 import { StepDone } from './StepDone';
@@ -38,7 +38,8 @@ import { StepNetwork } from './StepNetwork';
 import { Stepper, type StepEntry } from './Stepper';
 import { StepSource } from './StepSource';
 import { useDraftNetwork } from './useDraftNetwork';
-import { useDraftSave } from './useDraftSave';
+import { useDraftSave, type DraftContent } from './useDraftSave';
+import { useKnownLists } from './useKnownLists';
 import { useLeaving } from './useLeaving';
 
 const route = getRouteApi('/_authed/_active/_chrome/admin/tv/quelle/$sourceId/einrichten');
@@ -184,21 +185,29 @@ export function SetupPage() {
 function SetupOf({ sourceId }: { sourceId: number }) {
   const { t } = useTranslation();
   const { schritt } = route.useSearch();
-  const sources = useQuery(liveSourcesQuery);
+  // Known from the page before, both may be old: a new source not among them, a list still there
+  // that is gone. Neither «gibt es nicht mehr» nor a draft is made from that.
+  const sources = useQuery({ ...liveSourcesQuery, refetchOnMount: 'always' });
   const setup = useQuery(liveSetupQuery(sourceId));
-  const lists = useQuery(liveListsQuery);
+  const lists = useQuery({ ...liveListsQuery, refetchOnMount: 'always' });
+  const [isFresh, setIsFresh] = useState(false);
+  if (!isFresh && lists.isFetchedAfterMount && lists.isSuccess) setIsFresh(true);
   const source = sources.data?.find((one) => one.id === sourceId);
   const page = (children: ReactNode) => (
     <AdminPage title={t('admin.tv.setup.title')}>{children}</AdminPage>
   );
 
-  if (sources.isPending || setup.isPending || lists.isPending) {
+  const isWaiting =
+    sources.isPending ||
+    setup.isPending ||
+    (!isFresh && !lists.isFetchedAfterMount) ||
+    (!source && !sources.isFetchedAfterMount);
+  if (isWaiting) {
     return page(<Skeleton shape="block" />);
   }
-  const done = setup.data === undefined && setupDone(setup.error);
+  const done = setupDone(setup.error);
   if (done && source) return <SavedSource source={source} step={schritt} />;
-  const gone =
-    (sources.data !== undefined && !source) || (setup.isError && isApiError(setup.error, 404));
+  const gone = (sources.isSuccess && !source) || (setup.isError && isApiError(setup.error, 404));
   if (gone) {
     return page(
       <Notice
@@ -209,7 +218,7 @@ function SetupOf({ sourceId }: { sourceId: number }) {
       </Notice>,
     );
   }
-  if (!source || !setup.data || !lists.data) {
+  if (!source || !setup.data || !isFresh) {
     return page(
       <Notice
         tone="danger"
@@ -229,7 +238,19 @@ function SetupOf({ sourceId }: { sourceId: number }) {
       </Notice>,
     );
   }
-  return <Draft source={source} stored={setup.data} wanted={schritt} />;
+  return (
+    <Draft
+      // Read again is another draft: nothing of the one before stays.
+      key={setup.dataUpdatedAt}
+      source={source}
+      stored={setup.data}
+      wanted={schritt}
+      onReload={async () => {
+        await lists.refetch();
+        await setup.refetch();
+      }}
+    />
+  );
 }
 
 /**
@@ -318,6 +339,8 @@ interface DraftProps {
   stored: LiveSetup;
   /** The step the address names. */
   wanted: number | undefined;
+  /** Reads the draft again, which was changed elsewhere, and starts over with it. */
+  onReload: () => Promise<void>;
 }
 
 /**
@@ -325,7 +348,7 @@ interface DraftProps {
  * changes; nothing reaches television before `saveLiveLists`, which stores the lists, the mappings
  * and the end of the draft in one go.
  */
-function Draft({ source, stored, wanted }: DraftProps) {
+function Draft({ source, stored, wanted, onReload }: DraftProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -333,9 +356,9 @@ function Draft({ source, stored, wanted }: DraftProps) {
   const sources = useQuery(liveSourcesQuery);
   const lists = useQuery(liveListsQuery);
   const [info] = useState(() => new ChannelInfoStore(source.id));
-  const [edits, setEdits] = useState<Edits>(() =>
-    withoutGone(fromChanges(stored.changes), lists.data?.lists ?? []),
-  );
+  const [edits, setEdits] = useState<Edits>(() => fromChanges(stored.changes));
+  /** Changes went because their list is gone from the server. */
+  const [dropped, setDropped] = useState(false);
   const [guide, setGuide] = useState<Pick<LiveSetup, 'guide' | 'mappings'>>({
     ...(stored.guide ? { guide: stored.guide } : {}),
     mappings: stored.mappings,
@@ -358,7 +381,7 @@ function Draft({ source, stored, wanted }: DraftProps) {
     if (step === 5) step = 4;
     if (chosen.length === 0) step = 2;
   }
-  const setup: LiveSetup = {
+  const setup: DraftContent = {
     step: Math.min(4, step),
     changes: toChanges(edits),
     ...guide,
@@ -372,16 +395,25 @@ function Draft({ source, stored, wanted }: DraftProps) {
 
   const go = (to: Step) => void router.navigate({ href: paths.adminTvSetup(source.id, to) });
 
+  useKnownLists(edits, lists.data?.lists, saving || saved !== null, (left) => {
+    setDropped(true);
+    setFailure(null);
+    setEdits(left);
+  });
+
   // One save, however often it is asked for: the network step may try again after its own failure.
   const result = useRef<LiveListsSaved | null>(null);
   const saveAll = async (finishing = false, mappings = guide.mappings): Promise<LiveListsSaved> => {
     if (result.current) return result.current;
     setSaving(true);
     setFailure(null);
-    draft.hold(true);
+    setDropped(false);
     try {
+      // A draft on its way counts first: the save names the revision it makes.
+      const setupRevision = await draft.hold();
       const answer = await save({
         sourceId: source.id,
+        setupRevision,
         changes: toChanges(edits),
         mappings,
       });
@@ -397,13 +429,13 @@ function Draft({ source, stored, wanted }: DraftProps) {
       });
       return answer;
     } catch (error) {
-      draft.hold(false);
-      if (finishing) {
-        if (setupDone(error)) setDone(true);
-        else if (!isCancelled(error)) setFailure(error);
-      } else if (setupDone(error)) {
+      if (setupChanged(error)) draft.refuse(error);
+      else if (!setupDone(error)) {
+        draft.release();
+        if (finishing && !isCancelled(error)) setFailure(error);
+      } else if (finishing) setDone(true);
+      else {
         // Saved in another window: the network step goes on, and the end shows the stored lists.
-        draft.hold(true);
         setSaved({
           groupIds: (lists.data?.lists ?? []).filter((list) => list.count > 0).map(({ id }) => id),
         });
@@ -421,14 +453,20 @@ function Draft({ source, stored, wanted }: DraftProps) {
       () => undefined, // said by `failure`; a no in «Was wegfällt» stays here
     );
 
-  // The source was discarded elsewhere: the page above says so once the sources are read again.
-  const isGone = isApiError(draft.error, 404) || isApiError(failure, 404);
+  // Once saved, or while it is, the draft before it has nothing to say any more.
+  const draftError = saved || saving ? null : draft.error;
+  // The source was discarded elsewhere, or a list deleted: read again, the page above says the one,
+  // and the changes of the other go (useKnownLists).
+  const isGone = isApiError(draftError, 404) || isApiError(failure, 404);
   const { refetch: readSources } = sources;
+  const { refetch: readLists } = lists;
   useEffect(() => {
-    if (isGone) void readSources();
-  }, [isGone, readSources]);
+    if (!isGone) return;
+    void readSources();
+    void readLists();
+  }, [isGone, readLists, readSources]);
 
-  if (done || setupDone(draft.error)) {
+  if (done || setupDone(draftError)) {
     return (
       <AdminPage title={t('admin.tv.setup.title')}>
         <AlreadySaved name={source.name} />
@@ -478,7 +516,8 @@ function Draft({ source, stored, wanted }: DraftProps) {
     return <Finished steps={steps} sourceId={source.id} groupIds={saved.groupIds} />;
   }
 
-  const problem = failure ?? draft.error;
+  const isChanged = setupChanged(draftError);
+  const problem = isChanged ? null : (failure ?? draftError);
   const actions = saved ? (
     <AppLink href={paths.adminTv}>{t('admin.tv.setup.toTv')}</AppLink>
   ) : (
@@ -548,6 +587,8 @@ function Draft({ source, stored, wanted }: DraftProps) {
       }
       buttons={buttons}
     >
+      {isChanged && <ChangedElsewhere onReload={onReload} />}
+      {dropped && <ListGone />}
       {problem !== null && (
         <Notice
           tone="danger"
@@ -566,37 +607,43 @@ function Draft({ source, stored, wanted }: DraftProps) {
       {step === 2 && (
         <ListsEditor
           edits={edits}
-          onChange={setEdits}
+          onChange={(next) => {
+            setDropped(false);
+            setEdits(next);
+          }}
           info={info}
           source={source}
           sources={sources.data ?? [source]}
         />
       )}
       {step === 3 && (
-        <StepGuide
-          source={source}
-          setup={setup}
-          refs={chosen.map(refOf)}
-          removed={leaving}
-          onChange={({ guide: choice, mappings }) =>
-            setGuide({ ...(choice ? { guide: choice } : {}), mappings })
-          }
-          // «Ohne Programm» leaves nothing to do in this step, and stores no mapping.
-          onNone={() => (network === 'needed' ? go(4) : void finish([]))}
-          isAsking={network === 'asking'}
-          noneLabel={
-            network === 'needed' || network === 'asking'
-              ? t('admin.tv.setupGuide.takeNone')
-              : t('admin.tv.setup.saveAll')
-          }
-        />
+        <div className={styles.lockable} inert={saving}>
+          <StepGuide
+            source={source}
+            setup={setup}
+            refs={chosen.map(refOf)}
+            removed={leaving}
+            onChange={({ guide: choice, mappings }) => {
+              // Not in the save under way, so it would be lost with its answer.
+              if (!saving) setGuide({ ...(choice ? { guide: choice } : {}), mappings });
+            }}
+            // «Ohne Programm» leaves nothing to do in this step, and stores no mapping.
+            onNone={() => (network === 'needed' ? go(4) : void finish([]))}
+            isAsking={network === 'asking'}
+            noneLabel={
+              network === 'needed' || network === 'asking'
+                ? t('admin.tv.setupGuide.takeNone')
+                : t('admin.tv.setup.saveAll')
+            }
+          />
+        </div>
       )}
       {step === 4 && network === 'asking' && !saved && <Skeleton shape="block" />}
       {step === 4 && (network !== 'asking' || saved) && (
         <StepNetwork
           sourceId={source.id}
-          // Saved by «Speichern und fertigstellen» already: only the network is left.
-          save={saved?.next === undefined ? () => saveAll() : undefined}
+          // Saved already, here or by «Speichern und fertigstellen»: only the network is left.
+          save={saved ? undefined : () => saveAll()}
           onDone={() => go(5)}
           back={back(3)}
         />
@@ -606,11 +653,14 @@ function Draft({ source, stored, wanted }: DraftProps) {
         source={source}
         isOpen={asking}
         onOpenChange={setAsking}
-        onStart={() => draft.hold(true)}
+        onStart={() => void draft.hold()}
         onFailed={(error) => {
-          draft.hold(false);
-          if (setupDone(error)) setDone(true);
-          else setFailure(error);
+          if (setupDone(error)) {
+            setDone(true);
+            return;
+          }
+          draft.release();
+          setFailure(error);
         }}
         onGone={() => {
           void invalidateLiveTv(queryClient);
@@ -618,6 +668,33 @@ function Draft({ source, stored, wanted }: DraftProps) {
         }}
       />
     </Frame>
+  );
+}
+
+/** Another window or administrator stored this draft since: only its state goes on. */
+function ChangedElsewhere({ onReload }: { onReload: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const [isReading, setIsReading] = useState(false);
+  return (
+    <Notice
+      tone="warning"
+      title={t('admin.tv.setup.changedTitle')}
+      actions={
+        <AriaButton
+          variant="secondary"
+          size="sm"
+          isPending={isReading}
+          onPress={() => {
+            setIsReading(true);
+            void onReload().finally(() => setIsReading(false));
+          }}
+        >
+          {t('admin.tv.setup.changedReload')}
+        </AriaButton>
+      }
+    >
+      {t('admin.tv.setup.changedBody')}
+    </Notice>
   );
 }
 

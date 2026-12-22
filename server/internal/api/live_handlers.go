@@ -332,6 +332,8 @@ func (p problems) writeLive(w http.ResponseWriter, r *http.Request, err error) b
 		p.write(w, r, http.StatusConflict, "live_list_changed", "The channel list changed meanwhile; check the draft again.")
 	case errors.Is(err, model.ErrLiveSetupDone):
 		p.write(w, r, http.StatusConflict, "live_setup_done", "This source is set up already; it has no draft.")
+	case errors.Is(err, model.ErrLiveSetupChanged):
+		p.write(w, r, http.StatusConflict, "live_setup_changed", "The draft was stored elsewhere meanwhile; read it again.")
 	case errors.As(err, &inUse):
 		body := problemBody(r, http.StatusConflict, "live_quality_in_use", "This quality is a channel of its own already.", nil, nil)
 		body.Channels = &[]gen.LiveChannelRef{{Id: inUse.Channel.ID, Name: inUse.Channel.Name}}
@@ -805,6 +807,7 @@ func toAdminChannelFilter(f gen.LiveAdminChannelFilter) model.LiveAdminChannelFi
 	if f.AddedSince != nil {
 		out.AddedSince = *f.AddedSince
 	}
+	out.WithoutList = deref(f.WithoutList)
 	return out
 }
 

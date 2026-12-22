@@ -48,9 +48,9 @@ func (l *liveListsFake) SearchEntries(_ context.Context, _ int64, in model.LiveE
 
 func (l *liveListsFake) Setup(context.Context, int64) (model.LiveSetup, error) { return l.setup, l.err }
 
-func (l *liveListsFake) SaveSetup(_ context.Context, _ int64, in model.LiveSetup) error {
+func (l *liveListsFake) SaveSetup(_ context.Context, _ int64, in model.LiveSetup) (int64, error) {
 	l.setup = in
-	return l.err
+	return in.Revision + 1, l.err
 }
 
 func (l *liveListsFake) SaveLists(_ context.Context, in model.LiveListsSave) (model.LiveListsSaved, error) {
@@ -101,29 +101,31 @@ func TestLiveSetupOverHTTP(t *testing.T) {
 	t.Parallel()
 	h, fake := liveListsServer(t)
 	const path = "/admin/live/sources/1/setup"
-	const draft = `{"step":3,"changes":{
+	const draft = `{"revision":4,"step":3,"changes":{
 		"lists":[{"key":"n1","name":"Sport","add":[{"entryId":5},{"channelId":6}]},
 			{"groupId":7,"hidden":true,"remove":[{"entryId":8}],"order":[{"entryId":9}]}],
 		"deletedGroupIds":[10],"listOrder":[{"key":"n1"},{"groupId":7}]},
 		"guide":{"kind":"source","sourceId":11},
 		"mappings":[{"ref":{"entryId":5},"epgSourceId":11,"epgChannelId":"x"},{"ref":{"channelId":6}}]}`
-	liveCall(t, h, http.MethodPut, path, draft, http.StatusNoContent)
+	jsonEqual(t, liveCall(t, h, http.MethodPut, path, draft, http.StatusOK), `{"revision":5}`)
 	stored, err := json.Marshal(fake.setup)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fake.setup = model.LiveSetup{}
+	fake.setup = model.LiveSetup{Revision: fake.setup.Revision} // a column of its own, not in the JSON
 	if err := json.Unmarshal(stored, &fake.setup); err != nil {
 		t.Fatal(err)
 	}
 	jsonEqual(t, liveCall(t, h, http.MethodGet, path, "", http.StatusOK), draft)
 
 	fake.setup = model.LiveSetup{Step: model.LiveSetupLists}
-	jsonEqual(t, liveCall(t, h, http.MethodGet, path, "", http.StatusOK), `{"step":2,"changes":{},"mappings":[]}`)
+	jsonEqual(t, liveCall(t, h, http.MethodGet, path, "", http.StatusOK), `{"revision":0,"step":2,"changes":{},"mappings":[]}`)
 
 	fake.err = model.ErrLiveSetupDone
 	refusedWith(t, h, http.MethodGet, path, "", http.StatusConflict, "live_setup_done", "")
 	refusedWith(t, h, http.MethodPut, path, draft, http.StatusConflict, "live_setup_done", "")
+	fake.err = model.ErrLiveSetupChanged
+	refusedWith(t, h, http.MethodPut, path, draft, http.StatusConflict, "live_setup_changed", "")
 }
 
 // TestLiveListsOverHTTP: search, saving and mapping reach the service with every field and answer with
@@ -299,6 +301,6 @@ func TestLiveListsRealAnswers(t *testing.T) {
 		t.Fatalf("list deleted %+v", saved)
 	}
 	refusedWith(t, h, http.MethodGet, fmt.Sprintf("/admin/live/lists/%d/members", list), "", http.StatusNotFound, "not_found", "")
-	refusedWith(t, h, http.MethodPut, source+"/setup", `{"step":2,"changes":{},"mappings":[]}`, http.StatusConflict, "live_setup_done", "")
+	refusedWith(t, h, http.MethodPut, source+"/setup", `{"revision":1,"step":2,"changes":{},"mappings":[]}`, http.StatusConflict, "live_setup_done", "")
 	refusedWith(t, h, http.MethodPost, "/admin/live/lists", fmt.Sprintf(`{"sourceId":%d,"changes":{}}`, id), http.StatusConflict, "live_setup_done", "")
 }

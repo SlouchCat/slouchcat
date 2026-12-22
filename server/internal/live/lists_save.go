@@ -31,11 +31,11 @@ import (
 // removed channels go, and with new channels, mappings or the end of a draft every programme source is
 // read anew (byHand: an unchanged file would bring the new channels no programmes) and the logo job runs.
 // list_version of a source goes up with a channel that came or left and with the end of its draft.
-// model.ErrNotFound (source, list), model.ErrLiveSetupDone, *model.ValidationError (changes, mappings,
-// changes.lists.<index>.name), *model.LiveFieldError (name taken, too_many_groups on changes).
+// model.ErrNotFound (source, list), model.ErrLiveSetupDone, model.ErrLiveSetupChanged,
+// *model.ValidationError (changes, mappings, changes.lists.<index>.name), *model.LiveFieldError (name taken, too_many_groups on changes).
 func (s *Service) SaveLists(ctx context.Context, in model.LiveListsSave) (model.LiveListsSaved, error) {
 	if in.SourceID != 0 {
-		if err := openSetup(ctx, liveq.New(s.db.Read), in.SourceID); err != nil {
+		if err := openSetup(ctx, liveq.New(s.db.Read), in.SourceID, in.SetupRevision); err != nil {
 			return model.LiveListsSaved{}, err
 		}
 	}
@@ -260,7 +260,7 @@ func (p *listsPlan) saved() model.LiveListsSaved {
 // planLists reads the stored state through q and works out what in does. Errors as SaveLists.
 func (s *Service) planLists(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) (*listsPlan, error) {
 	if in.SourceID != 0 {
-		if err := openSetup(ctx, q, in.SourceID); err != nil {
+		if err := openSetup(ctx, q, in.SourceID, in.SetupRevision); err != nil {
 			return nil, err
 		}
 	}
@@ -537,8 +537,8 @@ type resolvedRefs struct {
 
 // resolveRefs reads what the references of a request stand for. A browser that loaded the lists before a
 // channel took another quality still names the old one: an entry the request takes out of a list, which
-// has no channel itself, means the one channel of its tile, everywhere in the request, so moving it does
-// not make a second channel. An entry only put in is that quality.
+// has no channel itself, means the channel that had it before (switchQuality), everywhere in the request,
+// so moving it does not make a second channel. An entry only put in is that quality.
 func resolveRefs(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) (*resolvedRefs, error) {
 	entries, channels, removed := map[int64]bool{}, map[int64]bool{}, map[int64]bool{}
 	note := func(r model.LiveEntryRef) {
@@ -558,7 +558,6 @@ func resolveRefs(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) 
 			removed[r.EntryID] = true
 		}
 	}
-	tiles := tileChannels{tile: map[int64]tileKey{}, channels: map[tileKey][]int64{}}
 	for _, m := range in.Mappings {
 		note(m.Ref)
 	}
@@ -571,9 +570,7 @@ func resolveRefs(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) 
 		for _, r := range rows {
 			m := r.ChannelID
 			if m == 0 && removed[r.ID] {
-				if m, err = tiles.only(ctx, q, r.ID); err != nil {
-					return nil, err
-				}
+				m = r.FormerChannelID
 			}
 			if m == 0 {
 				if r.Missing == 1 {
@@ -601,33 +598,6 @@ func resolveRefs(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) 
 		out.singles = append(out.singles, rows...)
 	}
 	return out, nil
-}
-
-// tileChannels are the channels of the tiles of the source groups read so far.
-type tileChannels struct {
-	tile     map[int64]tileKey // of every entry read; the zero key for one that is a tile of its own
-	channels map[tileKey][]int64
-}
-
-// only returns the channel of the tile of an entry when it has exactly one, else 0.
-func (t *tileChannels) only(ctx context.Context, q *liveq.Queries, entryID int64) (int64, error) {
-	if _, read := t.tile[entryID]; !read {
-		rows, err := q.ListLiveQualitySiblings(ctx, entryID)
-		if err != nil {
-			return 0, fmt.Errorf("live: qualities: %w", err)
-		}
-		for _, r := range rows {
-			k, ok := tileKeyOf(r.SourceGroupID, r.Name)
-			t.tile[r.ID] = k
-			if ok && r.ChannelID != 0 {
-				t.channels[k] = append(t.channels[k], r.ChannelID)
-			}
-		}
-	}
-	if c := t.channels[t.tile[entryID]]; len(c) == 1 {
-		return c[0], nil
-	}
-	return 0, nil
 }
 
 // listsDone is what a save needs after its commit.

@@ -17,6 +17,7 @@ import {
   deleteList,
   hideList,
   keyOf,
+  listIdOf,
   listViews,
   membersOf,
   moveList,
@@ -26,8 +27,8 @@ import {
   takeOut,
   type Edits,
   type ListView,
-  type RefKey,
 } from '../setupState';
+import { useMembers } from '../useMembers';
 import { AddView, type WallStart } from './AddView';
 import { infoOfMember, infoOfTile, useChannelInfo, type ChannelInfoStore } from './channelInfo';
 import { ListColumn } from './ListColumn';
@@ -36,6 +37,7 @@ import { LogoPlate } from './LogoPlate';
 import { NameForm } from './NameForm';
 import { OrderView } from './OrderView';
 import { themeName, themeOfName } from './texts';
+import { changedKeys, holdsTile, tileKeys } from './tiles';
 import { WithoutListView } from './WithoutListView';
 
 /** Suggestions offered at once. */
@@ -90,7 +92,24 @@ export function ListsEditor({
   useChannelInfo(info);
   const lists = useQuery(liveListsQuery);
   const stored = useMemo(() => lists.data?.lists ?? [], [lists.data]);
-  const views = listViews(edits, stored);
+  const changed = useMemo(() => changedKeys(edits), [edits]);
+  // Only the channels of a changed list say how many it holds with its changes.
+  const { members: changedMembers } = useMembers(
+    stored
+      .filter((list) => {
+        const own = changed.get(listIdOf(list.id));
+        return own !== undefined && own.add.size + own.remove.size > 0;
+      })
+      .map((list) => list.id),
+  );
+  const held = useMemo(
+    () =>
+      new Map(
+        changedMembers.flatMap(({ groupId: id, keys }) => (keys ? [[id, keys] as const] : [])),
+      ),
+    [changedMembers],
+  );
+  const views = listViews(edits, stored, held);
   const [picked, setPicked] = useState<string | null>(null);
   const [part, setPart] = useState<'add' | 'order'>('add');
   const [form, setForm] = useState<'new' | 'rename' | null>(null);
@@ -147,21 +166,7 @@ export function ListsEditor({
     );
   }
 
-  /** Every way a draft may name the channel of a tile: any of its qualities. */
-  const tileKeys = (tile: LiveEntryTile): RefKey[] => [
-    keyOf(tile.ref),
-    ...tile.qualities.map((quality) => keyOf({ entryId: quality.entryId })),
-  ];
-  /** Whether a list holds the tile: put in here, or stored and not taken out here. */
-  const tileIn = (view: ListView, tile: LiveEntryTile): boolean => {
-    const all = tileKeys(tile);
-    if (view.edit.add.some((key) => all.includes(key))) return true;
-    return (
-      view.groupId !== undefined &&
-      tile.groupIds.includes(view.groupId) &&
-      !view.edit.remove.some((key) => all.includes(key))
-    );
-  };
+  const tileIn = (view: ListView, tile: LiveEntryTile) => holdsTile(view, changed, tile);
   const change = (next: Edits) => {
     setUndo(null);
     onChange(next);
@@ -177,13 +182,13 @@ export function ListsEditor({
     const all = tileKeys(tile);
     if (put) {
       // Taken out before: back in as it was, whatever quality it had.
-      const removed = view.edit.remove.filter((key) => all.includes(key));
+      const removed = all.filter((key) => changed.get(view.id)?.remove.has(key));
       change(
         putIn(edits, view.id, removed.length > 0 ? removed : [keyOf(tile.ref)], () => inStored),
       );
       return;
     }
-    const added = view.edit.add.filter((key) => all.includes(key));
+    const added = all.filter((key) => changed.get(view.id)?.add.has(key));
     change(
       takeOut(edits, view.id, added.length > 0 ? added : [keyOf(tile.ref)], () =>
         added.length > 0 ? false : inStored,

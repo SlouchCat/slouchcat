@@ -93,6 +93,7 @@ const member = (channelId: number, name: string): LiveListMember => ({
   quality: 'HD',
   epgMode: 'none',
   enabled: true,
+  multicast: true,
   missing: false,
   hasLogo: false,
 });
@@ -299,6 +300,32 @@ describe('the step «Netzwerk» (concept 34, 4.5)', () => {
     await user.click(await button('Speichern und freigeben'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Es wurde nichts gespeichert');
     expect(second.order).toEqual([]);
+  });
+
+  it('receives the first multicast channel of a list; unicast says nothing about the network', async () => {
+    const unicast = { ...member(21, 'Aus dem Internet'), multicast: false };
+    const { save, onDone, order } = server(
+      {
+        lists: [
+          // The overview names only the first ones: the multicast channel is behind them.
+          { ...list(1, 'Gemischt', [unicast]), count: 2 },
+          list(2, 'Nur Internet', [{ ...member(23, 'Auch Internet'), multicast: false }]),
+        ],
+        outcome: { 21: { state: 'no_signal' }, 23: { state: 'no_signal' } },
+      },
+      {
+        'GET /admin/live/lists/1/members': () =>
+          json({ members: [unicast, member(22, 'Im Heimnetz')] }),
+        'GET /admin/live/lists/2/members': () => json({ members: [] }),
+      },
+    );
+    const user = setup();
+    renderPart(<StepNetwork sourceId={ID} save={save} onDone={onDone} />);
+    await user.click(await button('Speichern und freigeben'));
+    await waitFor(() => expect(order.some((entry) => entry.startsWith('check'))).toBe(true));
+    await advance(5_000);
+    expect(order.filter((entry) => entry.startsWith('check'))).toEqual(['check 22']);
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
   it('keeps what is saved when the grant fails, and goes on there', async () => {

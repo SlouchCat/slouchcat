@@ -71,7 +71,22 @@ describe('the pins of the draft', () => {
 
   it('drops them for another programme source and keeps the choices by hand', () => {
     const byHand = mappingOf({ entryId: 3 }, guide('drei'));
-    expect(withoutPins([mappingOf({ entryId: 2 }, guide('zwei')), byHand], all)).toEqual([byHand]);
+    expect(withoutPins([mappingOf({ entryId: 2 }, guide('zwei')), byHand], all, 3)).toEqual([
+      byHand,
+    ]);
+  });
+
+  it('takes the server’s own hit for no choice by hand once a load finds it by itself', () => {
+    const own = mappingOf({ entryId: 1 }, guide('eins'));
+    expect(keys(guideGroups(all, [own], none).auto)).toEqual(['e1', 'e2']);
+    expect(withoutPins([own], all, 3)).toEqual([]);
+  });
+
+  it('keeps nothing of the old source that nobody can tell from a pin', () => {
+    const elsewhere = { ref: { entryId: 8 }, epgSourceId: 9, epgChannelId: 'acht' };
+    const left = { ref: { entryId: 9 } };
+    const unknown = mappingOf({ entryId: 7 }, guide('sieben'));
+    expect(withoutPins([unknown, elsewhere, left], all, 3)).toEqual([elsewhere, left]);
   });
 
   it('replaces the mapping of the same channel', () => {

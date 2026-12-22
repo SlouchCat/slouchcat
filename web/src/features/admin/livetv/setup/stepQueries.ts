@@ -17,7 +17,10 @@ import { keyOf } from './setupState';
 export type LiveEntryMatch = components['schemas']['LiveEntryMatch'];
 export type LiveEntryMatches = components['schemas']['LiveEntryMatches'];
 
-/** The programme of the chosen channels, worked out against every channel in television. */
+/**
+ * The programme of the chosen channels, worked out against every channel in television. One request
+ * names at most REFS_MAX of `removed`; the step says so when there are more.
+ */
 async function matchLiveEntries(
   refs: readonly LiveEntryRef[],
   removed: readonly LiveEntryRef[],

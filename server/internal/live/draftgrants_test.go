@@ -70,7 +70,11 @@ func TestDraftGrants(t *testing.T) {
 	}
 	draft := func(id int64, c model.LiveListChanges) {
 		t.Helper()
-		if err := e.s.SaveSetup(ctx, id, model.LiveSetup{Step: model.LiveSetupNetwork, Changes: c}); err != nil {
+		before, err := e.s.Setup(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.s.SaveSetup(ctx, id, model.LiveSetup{Revision: before.Revision, Step: model.LiveSetupNetwork, Changes: c}); err != nil {
 			t.Fatal(err)
 		}
 	}

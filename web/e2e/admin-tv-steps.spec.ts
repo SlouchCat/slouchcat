@@ -50,9 +50,13 @@ async function addDraft(owner: APIRequestContext, step: number): Promise<number>
   expect(found.status(), await found.text()).toBe(200);
   const { entries } = (await found.json()) as { entries: { ref: object }[] };
   expect(entries).toHaveLength(3);
+  // The draft is stored on the revision it was read with.
+  const draft = await owner.get(`/api/v1/admin/live/sources/${id}/setup`);
+  const { revision } = (await draft.json()) as { revision: number };
   const stored = await owner.put(`/api/v1/admin/live/sources/${id}/setup`, {
     headers: CSRF,
     data: {
+      revision,
       step,
       changes: { lists: [{ key: '1', name: LIST, add: entries.map((entry) => entry.ref) }] },
       mappings: [],
@@ -156,9 +160,11 @@ test('«Programm» by keyboard: choose, confirm, correct by hand @keyboard', asy
     const id = await addDraft(owner, 3);
     await mockGuide(page);
     // The server does not know the programme source of the routes, so it cannot store the choice.
-    await page.route(`**/api/v1/admin/live/sources/${id}/setup`, (route) =>
-      route.request().method() === 'PUT' ? route.fulfill({ status: 204 }) : route.continue(),
-    );
+    await page.route(`**/api/v1/admin/live/sources/${id}/setup`, (route) => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const { revision } = route.request().postDataJSON() as { revision: number };
+      return route.fulfill({ json: { revision: revision + 1 } });
+    });
     await page.goto('/admin/tv');
     await page.goto(`/admin/tv/quelle/${id}/einrichten?schritt=3`);
     const group = page.getByRole('radiogroup', { name: 'Programm' });

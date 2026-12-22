@@ -42,6 +42,14 @@ describe('changed channel lists', () => {
     ]);
   });
 
+  it('counts a channel once that another administrator put into the list meanwhile', () => {
+    const edits = putIn(NO_EDITS, 'g1', ['e2', 'e3'], none);
+    expect(listViews(edits, stored, new Map([[1, ['e1', 'e2']]]))[0]!.count).toBe(3);
+    // Taken out here, and gone from the list already.
+    const less = takeOut(NO_EDITS, 'g1', ['e2'], inSport);
+    expect(listViews(less, stored, new Map([[1, ['e1']]]))[0]!.count).toBe(1);
+  });
+
   it('is no change once a channel went in and out again, or out and in', () => {
     const added = putIn(NO_EDITS, 'g1', ['e3'], inSport);
     expect(isDirty(added)).toBe(true);

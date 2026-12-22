@@ -31,9 +31,12 @@ const isTarget = (mapping: LiveEntryMapping, target: GuideTarget | undefined): b
   mapping.epgSourceId === target.epgSourceId &&
   mapping.epgChannelId === target.epgChannelId;
 
-/** Whether a mapping only pins the server's own hit, so nobody chose it by hand. */
+/**
+ * Whether a mapping only pins the server's own hit, so nobody chose it by hand. The hit alone says
+ * so: after another load the server may find it by itself (`pin` false), and the pin is still none.
+ */
 const isPin = (mapping: LiveEntryMapping, match: LiveEntryMatch | undefined): boolean =>
-  match?.pin === true && isTarget(mapping, match.hit);
+  isTarget(mapping, match?.hit);
 
 /** The contract's length of `epgName`. */
 const NAME_MAX = 200;
@@ -69,13 +72,21 @@ export function missingPins(
   );
 }
 
-/** What was chosen by hand: another programme source brings its own hits. */
+/**
+ * What was chosen by hand: another programme source brings its own hits. A mapping to the source
+ * before (`old`) whose match is not known, as shortly after a reload, may be a pin and goes too.
+ */
 export function withoutPins(
   mappings: readonly LiveEntryMapping[],
   matches: readonly LiveEntryMatch[],
+  old: number | undefined,
 ): LiveEntryMapping[] {
   const byRef = new Map(matches.map((match) => [keyOf(match.ref), match]));
-  return mappings.filter((mapping) => !isPin(mapping, byRef.get(keyOf(mapping.ref))));
+  return mappings.filter((mapping) => {
+    const match = byRef.get(keyOf(mapping.ref));
+    if (!match) return mapping.epgSourceId === undefined || mapping.epgSourceId !== old;
+    return !isPin(mapping, match);
+  });
 }
 
 /** `picked` knows the names of what was found by search, by `sourceId:channelId`. */
