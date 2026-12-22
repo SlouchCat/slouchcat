@@ -21,8 +21,8 @@ import (
 
 // SaveLists answers saveLiveLists: everything of in in one transaction, or with in.DryRun only what it
 // would do. A channel leaves television only when this request takes its last list (deleting a list
-// included): an entry through takeOutTx, a single address is switched off; put into a list again it is
-// switched on. New channels get numbers behind the last one in the order of the lists and their places.
+// included): an entry through takeOutTx, a single address is switched off. A channel that is off and in no
+// list is switched on when it is put into one (one with DRM stays off); off by hand in a list it stays off. New channels get numbers behind the last one in the order of the lists and their places.
 // Unknown references, and missing entries not in television, are left out. The channels of a source with
 // a draft come into a list only with that source as in.SourceID (changes invalid_value).
 //
@@ -233,7 +233,7 @@ type listsPlan struct {
 	deleted   []int64
 	fresh     []listMember    // the entries that come into television, in the order of their numbers
 	entryFrom map[int64]int64 // the source of an entry, by the id of the entry
-	switchOn  []int64         // single addresses
+	switchOn  []int64         // channels that are off and come into their first list, or their draft ends
 	leaving   []liveq.ListLiveTakeOutChannelsRow
 	mappings  []plannedMapping
 	sources   []int64 // with a channel that comes or leaves, and the source whose draft ends
@@ -309,11 +309,27 @@ func (s *Service) planLists(ctx context.Context, q *liveq.Queries, in model.Live
 	for _, m := range p.fresh {
 		sources[refs.entryFrom[-m]] = true
 	}
-	for _, r := range refs.singles {
-		// Switched off by hand it stays off in the list it was in; the draft made its channel off.
-		if after[r.ID] && r.Enabled == 0 && (!before[r.ID] || r.SourceID == in.SourceID) {
+	// Switched off by hand a channel stays off in the list it was in; one in no list goes on.
+	var first []int64
+	for m := range after {
+		if m > 0 && !before[m] {
+			first = append(first, m)
+		}
+	}
+	slices.Sort(first)
+	for part := range slices.Chunk(first, bulkMax) {
+		off, err := q.ListLiveChannelsOff(ctx, part)
+		if err != nil {
+			return nil, fmt.Errorf("live: channels switched off: %w", err)
+		}
+		for _, r := range off {
 			p.switchOn = append(p.switchOn, r.ID)
 			sources[r.SourceID] = true
+		}
+	}
+	for _, r := range refs.singles { // the draft made its channel off, whatever list has it
+		if after[r.ID] && r.Enabled == 0 && before[r.ID] && r.SourceID == in.SourceID {
+			p.switchOn = append(p.switchOn, r.ID)
 		}
 	}
 	slices.Sort(p.switchOn)
@@ -625,7 +641,7 @@ func (s *Service) applyLists(ctx context.Context, q *liveq.Queries, in model.Liv
 	}{{off, false}, {p.switchOn, true}} {
 		for part := range slices.Chunk(sw.ids, bulkMax) {
 			if _, err := q.UpdateLiveChannelsEnabled(ctx, liveq.UpdateLiveChannelsEnabledParams{Enabled: boolInt(sw.on), Ids: part}); err != nil {
-				return done, fmt.Errorf("switch single addresses: %w", err)
+				return done, fmt.Errorf("switch channels: %w", err)
 			}
 		}
 	}

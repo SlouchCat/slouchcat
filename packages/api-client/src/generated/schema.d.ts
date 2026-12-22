@@ -8157,7 +8157,9 @@ export interface paths {
          *     What is in a channel list is in television. A channel put into its first list gets a number behind
          *     the last one; the numbers of the others never change. A channel whose last list this request takes
          *     away leaves television (a single address is switched off instead and comes back when it is put into
-         *     a list again); a channel that was in no list before stays. A channel of a list the request does not
+         *     a list again); a channel that was in no list before stays. A channel that is switched off and in no
+         *     list goes on when it is put into one, except one with DRM; switched off by hand in a list it stays
+         *     off when it is put into another. A channel of a list the request does not
          *     name stays in it, behind the ones in `order`. References of unknown entries, and of missing ones that
          *     are not in television, are left out. An entry in `remove` that is no channel itself stands for the one
          *     channel its tile has in another quality, in the whole request (a browser that loaded the lists before
@@ -17720,7 +17722,10 @@ export interface components {
         LiveListsSaved: {
             /** @description The new channel lists; empty with `dryRun`. */
             created: components["schemas"]["LiveListCreated"][];
-            /** @description Channels that came into television. */
+            /**
+             * @description Channels that came into television, those switched on because they came into their first list
+             *     included.
+             */
             added: number;
             /** @description Channels that left television, single addresses switched off included. */
             removed: number;

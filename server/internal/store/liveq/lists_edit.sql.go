@@ -98,6 +98,51 @@ func (q *Queries) GetLiveSourceSetup(ctx context.Context, id int64) (sql.NullStr
 	return setup, err
 }
 
+const listLiveChannelsOff = `-- name: ListLiveChannelsOff :many
+SELECT id, source_id FROM live_channels
+WHERE enabled = 0 AND (unplayable IS NULL OR unplayable <> 'drm') AND id IN (/*SLICE:ids*/?)
+ORDER BY id
+`
+
+type ListLiveChannelsOffRow struct {
+	ID       int64
+	SourceID int64
+}
+
+// The channels among the ids that are switched off and can be on: one with DRM never plays here.
+func (q *Queries) ListLiveChannelsOff(ctx context.Context, ids []int64) ([]ListLiveChannelsOffRow, error) {
+	query := listLiveChannelsOff
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveChannelsOffRow{}
+	for rows.Next() {
+		var i ListLiveChannelsOffRow
+		if err := rows.Scan(&i.ID, &i.SourceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveDraftSingles = `-- name: ListLiveDraftSingles :many
 SELECT c.id FROM live_channels AS c JOIN live_sources AS s ON s.id = c.source_id WHERE s.setup IS NOT NULL
 `

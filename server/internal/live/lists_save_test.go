@@ -759,3 +759,23 @@ func TestSaveListsAfterQualitySwitch(t *testing.T) {
 		t.Fatalf("taken out: %s, %+v", got, res)
 	}
 }
+
+// TestSaveListsSwitchesOn: a channel that is off and in no list goes on when it is put into one; off by
+// hand in a list it stays off, and so does one with DRM.
+func TestSaveListsSwitchesOn(t *testing.T) {
+	e := savingFixture(t)
+	dbExec(t, e, `DELETE FROM live_channel_groups WHERE channel_id IN (1001, 1002)`)
+	dbExec(t, e, `UPDATE live_channels SET enabled = 0 WHERE id IN (1001, 1002, 1005, 1100)`)
+	dbExec(t, e, `UPDATE live_channels SET unplayable = 'drm' WHERE id = 1002`)
+	res := saveLists(t, e, model.LiveListChange{LiveListKey: inList(21), Add: append(entryRefs(101, 102, 401), singleRef)})
+	if res.Added != 2 {
+		t.Fatalf("saved: %+v", res)
+	}
+	if got := sqlText(t, e, `SELECT group_concat(id || ':' || enabled, ' ') FROM (SELECT * FROM live_channels WHERE id IN (1001, 1002, 1005, 1100) ORDER BY id)`); got !=
+		"1001:1 1002:0 1005:0 1100:1" {
+		t.Fatalf("channels %s", got)
+	}
+	if n := sqlText(t, e, `SELECT count(*) FROM jobs WHERE type = ? AND state = 'queued'`, JobEpgLoad); n != "1" {
+		t.Fatalf("%s programme loads", n)
+	}
+}
