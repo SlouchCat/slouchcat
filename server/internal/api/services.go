@@ -818,12 +818,12 @@ type LiveService interface {
 	// filter value on the first page; *model.ValidationError (package 14.4).
 	SearchAdminChannels(ctx context.Context, in model.LiveAdminChannelQuery) (model.LiveAdminChannelPage, error)
 	// UpdateChannel changes the set fields; model.ErrNotFound (also an unknown group),
-	// *model.ValidationError, *model.LiveFieldError (number_taken, keep_warm_exceeds_slots),
+	// *model.ValidationError, *model.LiveFieldError (number_taken, keep_warm_exceeds_slots, last_list),
 	// *model.LiveQualityInUseError (entryId, concept 34) (package 3, groups 10).
 	UpdateChannel(ctx context.Context, channelID int64, in model.LiveChannelInput) (model.LiveAdminChannel, error)
 	// UpdateChannels makes one change for several channels (ids or a selection), or with DryRun
 	// plans it; unknown ids are skipped; model.ErrNotFound for an unknown group,
-	// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups),
+	// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups, last_list),
 	// model.ErrLiveSelectionChanged (a selection found another number inside the write)
 	// (package 3, groups 10, bulk 14.4).
 	UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (model.LiveChannelsResult, error)

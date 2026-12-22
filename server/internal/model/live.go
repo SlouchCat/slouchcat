@@ -70,7 +70,7 @@ const (
 )
 
 // LiveFieldError is a refusal of a channel or source change with its own problem code (422 Code,
-// with Field as the field error): number_taken, keep_warm_exceeds_slots.
+// with Field as the field error): number_taken, keep_warm_exceeds_slots, last_list.
 type LiveFieldError struct {
 	Field, Code string
 	// SourceID and Slots name the source and its reception slots of keep_warm_exceeds_slots (package
@@ -87,6 +87,7 @@ const (
 	LiveKeepWarmExceedsSlots = "keep_warm_exceeds_slots"
 	LiveGroupTaken           = "taken"           // another group has the name (field name)
 	LiveTooManyGroups        = "too_many_groups" // there are 2000 groups already (field name)
+	LiveLastList             = "last_list"       // the change would leave a channel in no channel list (concept 34)
 )
 
 // Kinds of source (contract LiveSourceKind). LiveSourceStream is the one kind of package 1: a

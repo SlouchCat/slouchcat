@@ -93,7 +93,7 @@ func (s *server) GetLiveSetup(ctx context.Context, req gen.GetLiveSetupRequestOb
 	}
 	for _, m := range setup.Mappings {
 		out.Mappings = append(out.Mappings, gen.LiveEntryMapping{Ref: toLiveEntryRef(m.Ref), EpgSourceId: optID(m.EpgSourceID),
-			EpgChannelId: optString(m.EpgChannelID), EpgName: optString(m.EpgName)})
+			EpgChannelId: optString(m.EpgChannelID), EpgName: optString(m.EpgName), Pinned: trueOrNil(m.Pinned)})
 	}
 	return out, nil
 }
@@ -236,7 +236,7 @@ func fromLiveEntryMappings(list []gen.LiveEntryMapping) []model.LiveEntryMapping
 	out := make([]model.LiveEntryMapping, 0, len(list))
 	for _, m := range list {
 		out = append(out, model.LiveEntryMapping{Ref: model.LiveEntryRef{EntryID: deref(m.Ref.EntryId), ChannelID: deref(m.Ref.ChannelId)},
-			EpgSourceID: deref(m.EpgSourceId), EpgChannelID: deref(m.EpgChannelId), EpgName: deref(m.EpgName)})
+			EpgSourceID: deref(m.EpgSourceId), EpgChannelID: deref(m.EpgChannelId), EpgName: deref(m.EpgName), Pinned: deref(m.Pinned)})
 	}
 	return out
 }

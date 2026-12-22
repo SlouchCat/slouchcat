@@ -129,10 +129,9 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 		t.Fatalf("bulk into a group: %+v", updated)
 	}
 	change(`{"listOrder":[{"groupId":` + sportID + `},{"groupId":` + newsID + `}]}`)
-	if rec := send(t, h, http.MethodPatch, BasePath+"/admin/live/channels/"+one, "p18", `{"groupIds":[]}`, nil); rec.Code != http.StatusOK ||
-		!strings.Contains(rec.Body.String(), `"groupIds":[]`) {
-		t.Fatalf("no group: status %d (%s)", rec.Code, rec.Body.String())
-	}
+	refused(http.MethodPatch, "/admin/live/channels/"+one, `{"groupIds":[]}`, http.StatusUnprocessableEntity, "last_list", "groupIds", "last_list")
+	refused(http.MethodPatch, "/admin/live/channels", `{"ids":[`+one+`,`+two+`],"removeGroupId":`+newsID+`}`,
+		http.StatusUnprocessableEntity, "last_list", "removeGroupId", "last_list")
 	decodeJSON(t, call(http.MethodPost, "/admin/live/channels/search", `{"filter":{"q":"sport"}}`, http.StatusOK), &admin)
 	if len(admin.Channels) != 1 || strconv.FormatInt(admin.Channels[0].ID, 10) != two {
 		t.Fatalf("search by group name %+v", admin)
@@ -141,7 +140,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	var viewer channels
 	decodeJSON(t, call(http.MethodGet, "/live/channels", "", http.StatusOK), &viewer)
 	if len(viewer.Groups) != 2 || viewer.Groups[0].Name != "Sport" || viewer.Groups[1].Name != "News" ||
-		len(viewer.Channels) != 2 || viewer.Channels[0].GroupIDs == nil || len(viewer.Channels[0].GroupIDs) != 0 ||
+		len(viewer.Channels) != 2 || len(viewer.Channels[0].GroupIDs) != 1 || viewer.Channels[0].GroupIDs[0] != news.ID ||
 		len(viewer.Channels[1].GroupIDs) != 2 || viewer.Channels[1].GroupIDs[0] != sport.ID {
 		t.Fatalf("viewers' list %+v", viewer)
 	}
@@ -154,10 +153,10 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	}
 
 	decodeJSON(t, call(http.MethodPost, "/admin/live/channels/search", `{}`, http.StatusOK), &admin)
-	// News holds channel two only (one left it above). Channel one comes in front of it, the order of the
-	// list reaches the viewers in channelIds; hiding News turns off both channels.
-	refOne := `{"entryId":` + strconv.FormatInt(admin.Channels[0].EntryID, 10) + `}`
-	change(`{"lists":[{"groupId":` + newsID + `,"add":[` + refOne + `],"order":[` + refOne + `]}]}`)
+	// Channel two comes in front of channel one, the order of the list reaches the viewers in channelIds;
+	// hiding News turns off both channels.
+	refTwo := `{"entryId":` + strconv.FormatInt(admin.Channels[1].EntryID, 10) + `}`
+	change(`{"lists":[{"groupId":` + newsID + `,"order":[` + refTwo + `]}]}`)
 	var ordered struct {
 		Groups []struct {
 			ID         int64   `json:"id"`
@@ -165,7 +164,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 		} `json:"groups"`
 	}
 	decodeJSON(t, call(http.MethodGet, "/live/channels", "", http.StatusOK), &ordered)
-	if len(ordered.Groups) != 1 || len(ordered.Groups[0].ChannelIDs) != 2 || strconv.FormatInt(ordered.Groups[0].ChannelIDs[0], 10) != one {
+	if len(ordered.Groups) != 1 || len(ordered.Groups[0].ChannelIDs) != 2 || strconv.FormatInt(ordered.Groups[0].ChannelIDs[0], 10) != two {
 		t.Fatalf("viewers' ring of News %+v", ordered)
 	}
 	change(`{"lists":[{"groupId":` + newsID + `,"hidden":true}]}`)

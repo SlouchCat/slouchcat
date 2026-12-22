@@ -504,6 +504,41 @@ func TestSaveListsNetworkOpen(t *testing.T) {
 	}
 }
 
+// TestLastListOnlyThroughSaveLists: neither the change of one channel nor the bulk change takes a channel out
+// of its last list, also not in the dry run, and then nothing changes; a channel that is in no list
+// already is no reason to refuse.
+func TestLastListOnlyThroughSaveLists(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	alpin, other := int64(10), int64(21)
+	dbExec(t, e, `DELETE FROM live_channel_groups`)
+	dbExec(t, e, `INSERT INTO live_channel_groups (channel_id, group_id, position) VALUES (1001, 10, 1), (1002, 10, 2), (1001, 21, 1)`)
+	if err := e.s.reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	none := []int64{}
+	for _, dry := range []bool{true, false} {
+		in := model.LiveChannelsInput{IDs: []int64{1001, 1002, 1003}, RemoveGroupID: &alpin, DryRun: dry}
+		if _, err := e.s.UpdateChannels(ctx, in); fieldCode(err) != "removeGroupId/last_list" {
+			t.Fatalf("bulk, dry %v: %v", dry, err)
+		}
+	}
+	name := "Anders"
+	if _, err := e.s.UpdateChannel(ctx, 1002, model.LiveChannelInput{Name: &name, GroupIDs: &none}); fieldCode(err) != "groupIds/last_list" {
+		t.Fatalf("one channel: %v", err)
+	}
+	if got := groupOrder(t, e, alpin); !slices.Equal(got, []int64{1001, 1002}) || e.s.channelOf(1002).name == name {
+		t.Fatalf("a refused change stored something: %v", got)
+	}
+	out, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{1001, 1003}, RemoveGroupID: &alpin})
+	if err != nil || out.Updated != 1 || !slices.Equal(groupOrder(t, e, other), []int64{1001}) {
+		t.Fatalf("one that keeps a list, one in none: %+v %v", out, err)
+	}
+	if _, err := e.s.UpdateChannel(ctx, 1003, model.LiveChannelInput{GroupIDs: &none}); err != nil {
+		t.Fatalf("a channel in no list: %v", err)
+	}
+}
+
 // TestSetupDraft: the draft is stored as sent and only while the source has one, checked in the write;
 // saving ends it and brings the channel into television.
 func TestSetupDraft(t *testing.T) {
@@ -511,7 +546,7 @@ func TestSetupDraft(t *testing.T) {
 	ctx := t.Context()
 	draft := model.LiveSetup{Step: 3, Changes: model.LiveListChanges{Lists: []model.LiveListChange{
 		{LiveListKey: newList("a"), Name: ptr("Neu"), Add: append(entryRefs(9999), singleRef)}}},
-		Guide: &model.LiveSetupGuideChoice{Kind: model.LiveSetupGuideSource, SourceID: 2}, Mappings: []model.LiveEntryMapping{{Ref: singleRef, EpgSourceID: 2, EpgChannelID: "film.example", EpgName: "Film"}}}
+		Guide: &model.LiveSetupGuideChoice{Kind: model.LiveSetupGuideSource, SourceID: 2}, Mappings: []model.LiveEntryMapping{{Ref: singleRef, EpgSourceID: 2, EpgChannelID: "film.example", EpgName: "Film", Pinned: true}}}
 	if _, err := e.s.SaveSetup(ctx, 3, draft); !errors.Is(err, model.ErrLiveSetupDone) {
 		t.Fatalf("draft of a saved source: %v", err)
 	}

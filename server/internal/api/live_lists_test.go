@@ -106,7 +106,7 @@ func TestLiveSetupOverHTTP(t *testing.T) {
 			{"groupId":7,"hidden":true,"remove":[{"entryId":8}],"order":[{"entryId":9}]}],
 		"deletedGroupIds":[10],"listOrder":[{"key":"n1"},{"groupId":7}]},
 		"guide":{"kind":"source","sourceId":11},
-		"mappings":[{"ref":{"entryId":5},"epgSourceId":11,"epgChannelId":"x"},{"ref":{"channelId":6}}]}`
+		"mappings":[{"ref":{"entryId":5},"epgSourceId":11,"epgChannelId":"x","epgName":"X","pinned":true},{"ref":{"channelId":6}}]}`
 	jsonEqual(t, liveCall(t, h, http.MethodPut, path, draft, http.StatusOK), `{"revision":5}`)
 	stored, err := json.Marshal(fake.setup)
 	if err != nil {

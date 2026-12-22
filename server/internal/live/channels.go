@@ -117,8 +117,8 @@ func readAdminChannel(ctx context.Context, q *liveq.Queries, id int64) (liveq.Li
 }
 
 // UpdateChannel answers updateLiveChannel: the own name (empty: the name from the source), the
-// number (unique, 1 to 99999), the groups (replaced as a set, empty: none; an unknown group is
-// model.ErrNotFound; neither groups nor on for a source with a draft, SaveLists), on and off and keeping warm (at most the slots of the login minus one, none on
+// number (unique, 1 to 99999), the groups (replaced as a set; an unknown group is
+// model.ErrNotFound; none for a channel that has one is refused, lastListRefused; neither groups nor on for a source with a draft, SaveLists), on and off and keeping warm (at most the slots of the login minus one, none on
 // a login with one slot, 7.2 and 7.3), and the quality (EntryID, switchQuality). The row is read inside
 // the write, so a change another request stored just before stays.
 func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChannelInput) (model.LiveAdminChannel, error) {
@@ -193,6 +193,11 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 			if err := s.groupsExist(ctx, q, groupIDs); err != nil {
 				return err
 			}
+			if len(groupIDs) == 0 {
+				if err := lastListRefused(ctx, q, "groupIds", []int64{id}, 0); err != nil {
+					return err
+				}
+			}
 		}
 		if in.Number != nil {
 			other, err := q.LiveChannelWithNumber(ctx, p.Number)
@@ -248,6 +253,30 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 		s.queueLogos(ctx) // a channel switched on or to another quality gets a logo not fetched yet now, not with the daily run
 	}
 	return s.adminChannelOf(ctx, id)
+}
+
+// lastListRefused refuses on field (last_list) what would leave a channel of ids in no channel list: taking
+// them out of group, or with 0 out of every one. What is in no list is not in television, and only SaveLists
+// takes a channel out of it. A channel that is in no list already is none of them.
+func lastListRefused(ctx context.Context, q *liveq.Queries, field string, ids []int64, group int64) error {
+	members, err := q.ListLiveGroupMembers(ctx, 0)
+	if err != nil {
+		return fmt.Errorf("live: group members: %w", err)
+	}
+	leaves, stays := map[int64]bool{}, map[int64]bool{}
+	for _, m := range members {
+		if group == 0 || m.GroupID == group {
+			leaves[m.ChannelID] = true
+		} else {
+			stays[m.ChannelID] = true
+		}
+	}
+	for _, id := range ids {
+		if leaves[id] && !stays[id] {
+			return &model.LiveFieldError{Field: field, Code: model.LiveLastList}
+		}
+	}
+	return nil
 }
 
 // groupsExist returns model.ErrNotFound when one of the groups is unknown.
@@ -1063,7 +1092,7 @@ func validateBulk(in model.LiveChannelsInput) *model.ValidationError {
 // UpdateChannels answers updateLiveChannels (package 14.4, 20.3.6): one change for the channels of
 // ids or of a selection; with DryRun the plan without storing. A selection is resolved again inside
 // the write (selectionRecheck). Unknown ids are left out, an unknown group is model.ErrNotFound.
-// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups),
+// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups, last_list),
 // model.ErrLiveSelectionChanged.
 func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (model.LiveChannelsResult, error) {
 	if verr := validateBulk(in); verr != nil {
@@ -1124,7 +1153,8 @@ func (s *Service) knownChannels(ids []int64) []int64 {
 }
 
 // bulkSwitches is the change of on and off, keeping warm, into a group or out of one. The channel of a
-// source with a draft is neither switched on nor put into a group (withoutDrafts).
+// source with a draft is neither switched on nor put into a group (withoutDrafts); out of its last group
+// none goes (lastListRefused).
 func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveChannelsInput, recheck recheckFunc) (model.LiveChannelsResult, error) {
 	var out model.LiveChannelsResult
 	var groups []int64
@@ -1143,6 +1173,11 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 	if in.DryRun {
 		if err := s.groupsExist(ctx, liveq.New(s.db.Read), groups); err != nil {
 			return out, err
+		}
+		if in.RemoveGroupID != nil {
+			if err := lastListRefused(ctx, liveq.New(s.db.Read), "removeGroupId", ids, *in.RemoveGroupID); err != nil {
+				return out, err
+			}
 		}
 		if brings {
 			var err error
@@ -1174,6 +1209,11 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 		}
 		if err := s.groupsExist(ctx, q, groups); err != nil { // inside the write: a group deleted meanwhile is 404
 			return err
+		}
+		if in.RemoveGroupID != nil {
+			if err := lastListRefused(ctx, q, "removeGroupId", ids, *in.RemoveGroupID); err != nil {
+				return err
+			}
 		}
 		if brings {
 			if ids, err = withoutDrafts(ctx, q, ids); err != nil {

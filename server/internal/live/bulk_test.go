@@ -460,8 +460,11 @@ func TestBulkBySelectionChanges(t *testing.T) {
 		t.Fatalf("a third kept warm of three slots: %v", err)
 	}
 
-	// Out of a group: the dry run says what the write does.
-	sportAlpin := int64(10)
+	// Out of a group: the dry run says what the write does. Both are in another list too.
+	sportAlpin, news := int64(10), int64(21)
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{1001, 1002}, AddGroupID: &news}); err != nil {
+		t.Fatal(err)
+	}
 	sel := by(model.LiveAdminChannelFilter{Prefixes: []string{"CH"}}, 2)
 	sel.ExceptIDs = []int64{1003}
 	dry, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: sel, RemoveGroupID: &sportAlpin, DryRun: true})
@@ -509,6 +512,10 @@ func TestBulkGroupDryRunCounts(t *testing.T) {
 				t.Fatalf("dry run %d, write %+v %v; want 2 both", dry.Updated, res, err)
 			}
 		})
+	}
+	other := int64(21) // so 1001 keeps a list
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ids[:1], AddGroupID: &other}); err != nil {
+		t.Fatal(err)
 	}
 	dry, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ids, RemoveGroupID: &g, DryRun: true})
 	if err != nil {

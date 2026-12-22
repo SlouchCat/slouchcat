@@ -146,6 +146,13 @@ func TestChannelAdmin(t *testing.T) {
 	if got := e.s.channelOf(ch[0]).groups; !slices.Equal(got, []int64{fav.ID}) {
 		t.Fatalf("groups in the catalog after the bulk change: %v", got)
 	}
+	second, err := e.s.CreateGroup(ctx, "Zweite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2]}, AddGroupID: &second.ID}); err != nil || n.Updated != 2 {
+		t.Fatalf("bulk into a second group: %+v %v", n, err)
+	}
 	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2]}, RemoveGroupID: &fav.ID}); err != nil || n.Updated != 2 {
 		t.Fatalf("bulk out of a group: %+v %v", n, err)
 	}

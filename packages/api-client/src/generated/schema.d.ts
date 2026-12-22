@@ -7859,7 +7859,9 @@ export interface paths {
          *     - `addGroupId` (to the end of the group, by number) or `addGroupName` (the group of that name
          *       without regard to case, else a new own group at the end; 2000 groups already: 422
          *       `too_many_groups` on `addGroupName`);
-         *     - `removeGroupId`;
+         *     - `removeGroupId`; since contract 1.62.0 nothing changes when it would leave a channel in no
+         *       channel list (422 `last_list` on `removeGroupId`, also with `dryRun`): only `saveLiveLists`
+         *       takes a channel out of television;
          *     - `numberFrom` with `numberOrder` (`number`: as numbered so far, `name`): the channels get
          *       consecutive numbers from `numberFrom`, numbers of other channels are skipped; past 99999
          *       422 `validation_failed` (`numberFrom`, `numbers_exceed_max`);
@@ -7940,7 +7942,8 @@ export interface paths {
          *     its id, number, lists, favourites and recording rules and takes the values of the other entry; its
          *     programme data stay as a mapping by hand. The channel of a source with a draft is neither switched on
          *     (`enabled`) nor put into a list (`groupIds`): 422 `validation_failed` with `invalid_value`; only
-         *     `saveLiveLists` brings it into television.
+         *     `saveLiveLists` brings it into television. An empty `groupIds` for a channel that is in a list is
+         *     422 `last_list`: only `saveLiveLists` takes a channel out of television.
          */
         patch: operations["updateLiveChannel"];
         trace?: never;
@@ -16782,8 +16785,9 @@ export interface components {
             name?: string;
             number?: number;
             /**
-             * @description Since contract 1.59.0 (concept 31 package 10). Replaces the groups of the channel; empty = no
-             *     group. An unknown group answers 404 `not_found`.
+             * @description Since contract 1.59.0 (concept 31 package 10). Replaces the groups of the channel. An unknown
+             *     group answers 404 `not_found`; since contract 1.62.0 empty is only for a channel that is in none
+             *     (`last_list`).
              */
             groupIds?: number[];
             enabled?: boolean;
@@ -17167,7 +17171,9 @@ export interface components {
         /**
          * @description Since contract 1.62.0 (concept 34). Programme data by hand for a channel: `epgSourceId` and
          *     `epgChannelId`, or neither for «Ohne Programm lassen». `epgName` is the name of the programme
-         *     channel as it was chosen; a draft keeps it to show it again, saving the lists ignores it.
+         *     channel as it was chosen; a draft keeps it to show it again. `pinned` marks a mapping
+         *     nobody chose: the hit of the server that an ordinary load would not find again; a draft keeps it to
+         *     drop it with another programme source. Saving the lists ignores both.
          */
         LiveEntryMapping: {
             ref: components["schemas"]["LiveEntryRef"];
@@ -17175,6 +17181,7 @@ export interface components {
             epgSourceId?: number;
             epgChannelId?: string;
             epgName?: string;
+            pinned?: boolean;
         };
         /**
          * @description Since contract 1.62.0 (concept 34, section 5.1). The draft of a source that is not saved yet: the
@@ -18676,7 +18683,8 @@ export interface components {
          *     `numbers_exceed_max`), `numberOrder` and `epg`, `too_many_groups` on `addGroupName`, and
          *     `keep_warm_exceeds_slots` carries `extensions.sourceId` and `extensions.slots` of the source.
          *     Since contract 1.62.0 `entryId` (`invalid_value`) for an entry that is no other quality of the
-         *     channel, and `enabled` or `groupIds` (`invalid_value`) for the channel of a source with a draft.
+         *     channel, and `enabled` or `groupIds` (`invalid_value`) for the channel of a source with a draft; and
+         *     `last_list` on `groupIds` or `removeGroupId` for a change that would leave a channel in no list.
          */
         LiveChannelInvalid: {
             headers: {
