@@ -31,11 +31,11 @@ import (
 // removed channels go, and with new channels, mappings or the end of a draft every programme source is
 // read anew (byHand: an unchanged file would bring the new channels no programmes) and the logo job runs.
 // list_version of a source goes up with a channel that came or left and with the end of its draft.
-// model.ErrNotFound (source, list), model.ErrLiveSetupDone, *model.ValidationError (changes, mappings,
-// changes.lists.<index>.name), *model.LiveFieldError (name taken, too_many_groups on changes).
+// model.ErrNotFound (source, list), model.ErrLiveSetupDone, model.ErrLiveSetupChanged,
+// *model.ValidationError (changes, mappings, changes.lists.<index>.name), *model.LiveFieldError (name taken, too_many_groups on changes).
 func (s *Service) SaveLists(ctx context.Context, in model.LiveListsSave) (model.LiveListsSaved, error) {
 	if in.SourceID != 0 {
-		if err := openSetup(ctx, liveq.New(s.db.Read), in.SourceID); err != nil {
+		if err := openSetup(ctx, liveq.New(s.db.Read), in.SourceID, in.SetupRevision); err != nil {
 			return model.LiveListsSaved{}, err
 		}
 	}
@@ -256,7 +256,7 @@ func (p *listsPlan) saved() model.LiveListsSaved {
 // planLists reads the stored state through q and works out what in does. Errors as SaveLists.
 func (s *Service) planLists(ctx context.Context, q *liveq.Queries, in model.LiveListsSave) (*listsPlan, error) {
 	if in.SourceID != 0 {
-		if err := openSetup(ctx, q, in.SourceID); err != nil {
+		if err := openSetup(ctx, q, in.SourceID, in.SetupRevision); err != nil {
 			return nil, err
 		}
 	}

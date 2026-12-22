@@ -7718,7 +7718,9 @@ export interface paths {
         /**
          * Store the draft of a source that is not saved yet (contract 1.62.0)
          * @description Since contract 1.62.0 (concept 34, section 5.1). Replaces the draft; nothing comes into
-         *     television. Entries a sync took away since stay in the draft and are left out by `saveLiveLists`.
+         *     television. `revision` is the one read: when another browser stored the draft since, the answer is
+         *     409 `live_setup_changed` and nothing is written. Entries a sync took away since stay in the draft
+         *     and are left out by `saveLiveLists`.
          *     Discarding the draft is `deleteLiveSource` with `onlySetup=true`.
          */
         put: operations["saveLiveSetup"];
@@ -8161,9 +8163,9 @@ export interface paths {
          *     list goes on when it is put into one, except one with DRM; switched off by hand in a list it stays
          *     off when it is put into another. A channel of a list the request does not
          *     name stays in it, behind the ones in `order`. References of unknown entries, and of missing ones that
-         *     are not in television, are left out. An entry in `remove` that is no channel itself stands for the one
-         *     channel its tile has in another quality, in the whole request (a browser that loaded the lists before
-         *     the quality was switched).
+         *     are not in television, are left out. An entry in `remove` that a channel had before its quality was
+         *     switched stands for that channel, in the whole request (a browser that loaded the lists before), as
+         *     long as the entry has not become a channel itself since.
          *
          *     The channels of a source with a draft come into a list only with that source as `sourceId`; else the
          *     request answers 422 (`changes`, `invalid_value`).
@@ -17639,6 +17641,8 @@ export interface components {
             missing: boolean;
             /** @description A logo for `getAdminLiveChannelLogo` is in the cache. */
             hasLogo: boolean;
+            /** @description The channel comes by multicast. Its address is never in an answer. */
+            multicast: boolean;
         };
         /**
          * @description Since contract 1.62.0 (concept 34, section 5.2). Changed channel lists, for the draft and for
@@ -17693,10 +17697,24 @@ export interface components {
          *     choice of the programme data (absent: not chosen yet) and the mappings by hand.
          */
         LiveSetup: {
+            /**
+             * Format: int64
+             * @description Which state of the draft this is; it goes up with every saving. `saveLiveSetup` takes the one
+             *     that was read.
+             */
+            revision: number;
             step: number;
             changes: components["schemas"]["LiveListChanges"];
             guide?: components["schemas"]["LiveSetupGuide"];
             mappings: components["schemas"]["LiveEntryMapping"][];
+        };
+        /** @description Since contract 1.62.0 (concept 34). The answer of `saveLiveSetup`. */
+        LiveSetupSaved: {
+            /**
+             * Format: int64
+             * @description The draft as stored now, for the next `saveLiveSetup` and for `saveLiveLists`.
+             */
+            revision: number;
         };
         LiveSetupGuide: {
             /**
@@ -17714,6 +17732,12 @@ export interface components {
              * @description The source whose draft this ends.
              */
             sourceId?: number;
+            /**
+             * Format: int64
+             * @description With `sourceId`: the `LiveSetup.revision` this request comes from. Another one stored is 409
+             *     `live_setup_changed`, also with `dryRun`. Absent: not checked.
+             */
+            setupRevision?: number;
             changes: components["schemas"]["LiveListChanges"];
             mappings?: components["schemas"]["LiveEntryMapping"][];
             dryRun?: boolean;
@@ -17894,8 +17918,11 @@ export interface components {
          *     `manual`, `stale`, `suggested` (none, with a suggestion), `loading` (none, without a suggestion,
          *     while a programme load waits or runs), `none`. `logos` as `LiveAdminChannel.logo`.
          *     `addedSince` keeps the channels that came into the offer at or after it («Diese Sender zeigen»).
+         *     `withoutList` (since contract 1.62.0, concept 34) set to true keeps the channels that are switched
+         *     on and in no channel list, the ones `LiveLists.withoutList` counts; false is as absent.
          */
         LiveAdminChannelFilter: {
+            withoutList?: boolean;
             /** @description At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps). */
             q?: string;
             sourceIds?: number[];
@@ -34263,16 +34290,21 @@ export interface operations {
         };
         responses: {
             /** @description Stored. */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["LiveSetupSaved"];
+                };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
-            /** @description The source is saved already (`live_setup_done`): a draft exists only before the first saving. */
+            /**
+             * @description The source is saved already (`live_setup_done`): a draft exists only before the first saving.
+             *     The draft was stored anew since `revision` was read (`live_setup_changed`).
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -34822,7 +34854,10 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `sourceId` names a source that is saved already (`live_setup_done`). */
+            /**
+             * @description `sourceId` names a source that is saved already (`live_setup_done`), or its draft was stored
+             *     anew since `setupRevision` was read (`live_setup_changed`). Nothing is stored.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;

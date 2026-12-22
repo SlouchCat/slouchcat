@@ -1108,7 +1108,7 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 		}
 		if setup, err := setupOf(ctx, q, sourceID); err != nil {
 			return err
-		} else if setup.Valid {
+		} else if setup.Setup.Valid {
 			return (&model.ValidationError{}).Add("steps", "invalid_value")
 		}
 		if err := s.groupsExist(ctx, q, known); errors.Is(err, model.ErrNotFound) {

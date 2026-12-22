@@ -94,7 +94,7 @@ INSERT INTO live_sources (id, kind, name, address_enc, origin, slots, shares_slo
                           user_agent, guide_timezone, created_at, updated_at)
 VALUES ((SELECT last + 1 FROM live_source_ids), ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
         ?9, ?10, ?11, ?11)
-RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report, setup
+RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report, setup, setup_revision
 `
 
 type InsertLiveSourceFullParams struct {
@@ -159,6 +159,7 @@ func (q *Queries) InsertLiveSourceFull(ctx context.Context, arg InsertLiveSource
 		&i.ListVersion,
 		&i.SyncReport,
 		&i.Setup,
+		&i.SetupRevision,
 	)
 	return i, err
 }

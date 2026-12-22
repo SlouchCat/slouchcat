@@ -609,7 +609,7 @@ var adminRegistry = map[string]adminCall{
 	"getLiveSetup": {contract: "GET /admin/live/sources/{sourceId}/setup", path: "/admin/live/sources/9999/setup",
 		ownerStatus: http.StatusNotFound},
 	"saveLiveSetup": {contract: "PUT /admin/live/sources/{sourceId}/setup", path: "/admin/live/sources/9999/setup",
-		body: `{"step":2,"changes":{},"mappings":[]}`, ownerStatus: http.StatusNotFound},
+		body: `{"revision":1,"step":2,"changes":{},"mappings":[]}`, ownerStatus: http.StatusNotFound},
 	"listLiveLists": {contract: "GET /admin/live/lists", path: "/admin/live/lists", ownerStatus: http.StatusOK},
 	"saveLiveLists": {contract: "POST /admin/live/lists", path: "/admin/live/lists",
 		body: `{"sourceId":9999,"changes":{}}`, ownerStatus: http.StatusNotFound},

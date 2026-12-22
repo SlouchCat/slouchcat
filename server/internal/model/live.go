@@ -439,6 +439,7 @@ const (
 // within a field «or», between fields «and»; an empty field does not narrow. Q searches as
 // LiveChannelFilter.Q. GroupIDs 0 is «in no group». States, Guide and Logos take the LiveChannelState*,
 // LiveWay* and LiveLogo* values. A zero AddedSince does not narrow.
+// WithoutList keeps the channels switched on and in no list (LiveLists.WithoutList).
 type LiveAdminChannelFilter struct {
 	Q                                   string
 	SourceIDs, SourceGroupIDs, GroupIDs []int64
@@ -446,6 +447,7 @@ type LiveAdminChannelFilter struct {
 	KeepWarm, Backup                    []bool
 	Prefixes, Qualities                 []string
 	AddedSince                          time.Time
+	WithoutList                         bool
 }
 
 // The one state of a channel in the administration (LiveAdminChannelFilter.States), by priority.

@@ -4,11 +4,12 @@
 
 -- name: GetLiveSourceSetup :one
 -- The draft of a source (NULL: its channel lists were saved, or it never had one).
-SELECT setup FROM live_sources WHERE id = @id;
+SELECT setup, setup_revision FROM live_sources WHERE id = @id;
 
--- name: SetLiveSourceSetup :execrows
--- Stores the draft, or ends it with NULL.
-UPDATE live_sources SET setup = @setup, updated_at = @now WHERE id = @id;
+-- name: SetLiveSourceSetup :one
+-- Stores the draft, or ends it with NULL; the answer is its new revision.
+UPDATE live_sources SET setup = @setup, setup_revision = setup_revision + 1, updated_at = @now WHERE id = @id
+RETURNING setup_revision;
 
 -- name: ClearLiveSourceNew :execrows
 -- "Nicht mehr zeigen" for every entry of one source.
@@ -37,7 +38,7 @@ SELECT c.id FROM live_channels AS c JOIN live_sources AS s ON s.id = c.source_id
 
 -- name: ListLiveListMemberRows :many
 -- The channels of channel lists as the administration shows them there (LiveListMember).
-SELECT c.id, c.entry_id, c.source_id, s.name AS source_name, c.name, c.own_name, c.number, c.epg_mode, c.enabled,
+SELECT c.id, c.entry_id, c.source_id, c.stream_url_enc, s.name AS source_name, c.name, c.own_name, c.number, c.epg_mode, c.enabled,
        CAST(coalesce(e.quality, '') AS TEXT) AS quality,
        CAST(c.missing_since IS NOT NULL AS INTEGER) AS missing,
        CAST(c.logo_state = 'ok' AND c.logo_hash IS NOT NULL AS INTEGER) AS has_logo

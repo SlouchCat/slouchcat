@@ -673,6 +673,7 @@ type LiveSource struct {
 	ListVersion       int64
 	SyncReport        sql.NullString
 	Setup             sql.NullString
+	SetupRevision     int64
 }
 
 type LiveSourceEntry struct {
@@ -699,6 +700,7 @@ type LiveSourceEntry struct {
 	KeptEpgSourceID  sql.NullInt64
 	KeptEpgChannelID sql.NullString
 	CreatedAt        int64
+	FormerChannelID  sql.NullInt64
 }
 
 type LiveSourceGroup struct {

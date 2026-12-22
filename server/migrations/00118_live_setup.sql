@@ -4,6 +4,12 @@
 -- is followed any more, so a sync brings nothing into the offer by itself. The channels in the
 -- offer, their groups and every other value stay as they are.
 --
+-- live_sources.setup_revision counts the savings of the draft, so a browser with an older one does not
+-- replace it.
+--
+-- live_source_entries.former_channel_id is the channel that stood for this entry before its quality was
+-- switched, for a browser that still names the old entry. NULL again once the entry has a channel itself.
+--
 -- live_grants.exact: a path that ends in '/' is that address itself (1, the yes to read an address in the
 -- home network) or, as every row so far, the folder of the segments of an HLS playlist (0).
 --
@@ -18,6 +24,10 @@ PRAGMA foreign_keys=OFF;
 BEGIN;
 
 ALTER TABLE live_sources ADD COLUMN setup TEXT CHECK (setup IS NULL OR json_valid(setup));
+ALTER TABLE live_sources ADD COLUMN setup_revision INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE live_source_entries ADD COLUMN former_channel_id INTEGER REFERENCES live_channels (id) ON DELETE SET NULL;
+CREATE INDEX live_source_entries_former_channel ON live_source_entries (former_channel_id) WHERE former_channel_id IS NOT NULL;
 
 ALTER TABLE live_grants ADD COLUMN exact INTEGER NOT NULL DEFAULT 0 CHECK (exact IN (0, 1));
 

@@ -987,6 +987,7 @@
       "live_slots_busy": "Gerade sind alle Empfangsplätze belegt. Schau einen Sender, der schon läuft, oder versuch es später nochmals.",
       "live_no_signal": "Der Sender liefert gerade kein Bild.",
       "live_setup_done": "Diese Quelle ist bereits eingerichtet. Lade die Seite neu.",
+      "live_setup_changed": "Der Entwurf wurde inzwischen in einem anderen Fenster oder auf einem anderen Gerät geändert. Lade die Seite neu.",
       "live_quality_in_use": "Diese Qualität ist bereits ein eigener Sender im Fernsehen.",
       "live_too_many_requests": "Zu viele Anfragen. Einen Moment, bitte.",
       "live_not_playable": "Dieser Sender lässt sich auf diesem Gerät nicht abspielen.",

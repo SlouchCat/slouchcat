@@ -448,7 +448,7 @@ func mergeValidation(a error, b *model.ValidationError) error {
 func (s *Service) DeleteSource(ctx context.Context, sourceID int64, onlySetup bool) error {
 	err := s.tx(ctx, func(q *liveq.Queries) error {
 		if onlySetup {
-			if err := openSetup(ctx, q, sourceID); err != nil {
+			if err := openSetup(ctx, q, sourceID, nil); err != nil {
 				return err
 			}
 		}

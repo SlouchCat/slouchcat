@@ -11,6 +11,10 @@ import "errors"
 // live_setup_done); a draft exists only before the first saving.
 var ErrLiveSetupDone = errors.New("live source is set up already")
 
+// ErrLiveSetupChanged: the draft was stored anew since the revision of the request was read (409
+// live_setup_changed); nothing is written.
+var ErrLiveSetupChanged = errors.New("draft of the live source changed")
+
 // LiveQualityInUseError: the quality updateLiveChannel should switch to is in television as Channel,
 // a channel of its own (409 live_quality_in_use).
 type LiveQualityInUseError struct {
@@ -164,6 +168,7 @@ type LiveListMember struct {
 	Enabled    bool
 	Missing    bool
 	HasLogo    bool
+	Multicast  bool // the address is a multicast one
 }
 
 // LiveListChanges are changed channel lists, for the draft and for saving (concept 34, 5.2); what they
@@ -217,8 +222,10 @@ const (
 )
 
 // LiveSetup is the draft of a source that is not saved yet, stored as JSON in live_sources.setup; it
-// never holds an address or credentials. Guide nil: not chosen yet.
+// never holds an address or credentials. Guide nil: not chosen yet. Revision (its own column) is the
+// state that was read.
 type LiveSetup struct {
+	Revision int64                 `json:"-"`
 	Step     int                   `json:"step"`
 	Changes  LiveListChanges       `json:"changes"`
 	Guide    *LiveSetupGuideChoice `json:"guide,omitempty"`
@@ -231,12 +238,14 @@ type LiveSetupGuideChoice struct {
 	SourceID int64  `json:"sourceId,omitempty"`
 }
 
-// LiveListsSave is the body of saveLiveLists; SourceID (0: none) is the source whose draft it ends.
+// LiveListsSave is the body of saveLiveLists; SourceID (0: none) is the source whose draft it ends,
+// SetupRevision the revision of that draft the request comes from (nil: not checked).
 type LiveListsSave struct {
-	SourceID int64
-	Changes  LiveListChanges
-	Mappings []LiveEntryMapping
-	DryRun   bool
+	SourceID      int64
+	SetupRevision *int64
+	Changes       LiveListChanges
+	Mappings      []LiveEntryMapping
+	DryRun        bool
 }
 
 // LiveListsSaved is the answer of saveLiveLists; Removal is nil when no channel leaves television.
