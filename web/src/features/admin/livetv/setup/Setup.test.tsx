@@ -777,6 +777,29 @@ describe('the tab «Kanallisten»', () => {
     expect(history.location.href).toBe('/admin/tv?tab=kanallisten');
   });
 
+  it('starts with the source the link names, not with the first one', async () => {
+    const { calls } = await open(
+      {
+        'GET /admin/live/sources': () =>
+          json({
+            sources: [source({ setup: false }), source({ id: 8, name: 'zweite', setup: false })],
+          }),
+        'POST /admin/live/sources/8/entries/search': (call) =>
+          search(
+            (call.body as { onlyNew?: boolean }).onlyNew
+              ? [tile(3, 'Kinderkanal', { new: true })]
+              : tiles,
+          )(call),
+        'GET /admin/live/sources/8/suggestions': () => json({ suggestions: [] }),
+      },
+      '/admin/tv?tab=kanallisten&quelle=8&neue=true',
+    );
+    expect(await screen.findByRole('button', { name: /^Kinderkanal/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Neue 1/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('combobox', { name: 'Kanäle aus' })).toHaveValue('8');
+    expect(of(calls, 'POST', '/admin/live/sources/7/entries/search')).toHaveLength(0);
+  });
+
   it.each(['/admin/tv?tab=gruppen', '/admin/tv/sources/gone'])(
     'answers the old address %s',
     async (path) => {

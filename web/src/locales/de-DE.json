@@ -847,8 +847,7 @@
         },
         "groupDialog": {
           "removeCount_one": "In „{{name}}“ steht {{count, number}} der Auswahl.",
-          "removeCount_other": "In „{{name}}“ stehen {{count, number}} der Auswahl.",
-          "removeHint": "Nur Kanallisten, in denen ausgewählte Kanäle stehen. Die Kanäle bleiben im Fernsehen, bis du sie herausnimmst; ohne Kanalliste stehen sie nur unter „Alle“."
+          "removeCount_other": "In „{{name}}“ stehen {{count, number}} der Auswahl."
         },
         "guideDialog": {
           "neverLoaded": "„{{name}}“ ist noch nie geladen worden. Sie wird jetzt geladen; die Kanäle zeigen bis dahin „Wird geladen“."

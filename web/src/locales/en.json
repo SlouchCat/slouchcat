@@ -7305,7 +7305,8 @@
         },
         "errors": {
           "number_taken": "Another channel has this number already.",
-          "keep_warm_exceeds_slots": "A login can keep only as many channels warm as it has reception slots, less one."
+          "keep_warm_exceeds_slots": "A login can keep only as many channels warm as it has reception slots, less one.",
+          "last_list": "That would take a channel out of its last channel list. Reload the page and try again."
         },
         "check": {
           "action": "Check",
@@ -8144,7 +8145,7 @@
           "removeTitle_one": "Take {{count, number}} channel out of a channel list",
           "removeTitle_other": "Take {{count, number}} channels out of a channel list",
           "addHint": "A channel can be in several channel lists. New ones go to the end of the list. Typing a new name creates the channel list.",
-          "removeHint": "Only channel lists that hold selected channels. The channels stay in television until you take them out; without a channel list they are only in \"All\".",
+          "removeHint": "Only channel lists that hold selected channels. Channels that are in no channel list afterwards are no longer in television.",
           "removeCount_one": "{{count, number}} of the selection is in \"{{name}}\".",
           "removeCount_other": "{{count, number}} of the selection are in \"{{name}}\".",
           "noGroups": "None of the selected channels is in a channel list.",
@@ -8210,6 +8211,7 @@
         "channelDialog": {
           "sourceName": "Name in the source",
           "noGroup": "In no channel list: only in \"All\".",
+          "lastGroup": "Without a channel list the channel is no longer in television.",
           "groupsHint": "Viewers pick channels by channel list; a channel can be in several. Typing a new name creates the channel list.",
           "check": "Check channel"
         },

@@ -34,7 +34,13 @@ export type BulkKey =
   'on' | 'off' | 'addGroup' | 'removeGroup' | 'warmOn' | 'warmOff' | 'number' | 'guide' | 'takeOut';
 
 export type ChannelsDialog =
-  | { kind: 'group'; action: 'add' | 'remove'; target: BulkTarget; shares: GroupShare[] }
+  | {
+      kind: 'group';
+      action: 'add' | 'remove';
+      target: BulkTarget;
+      shares: GroupShare[];
+      known: LiveAdminChannel[];
+    }
   | { kind: 'number' | 'guide' | 'takeOut'; target: BulkTarget }
   | {
       kind: 'off';
@@ -293,6 +299,12 @@ export function useChannelBulk({
     return [...counts].map(([id, count]) => ({ id, count }));
   };
 
+  /** The channels chosen one by one; each was drawn once. */
+  const known = (): LiveAdminChannel[] =>
+    selection.mode === 'filter'
+      ? []
+      : [...selection.ids].flatMap((id) => seen.current.get(id) ?? []);
+
   /** An action of the bar, for the selection now with the number the bar shows. */
   const onBulk = (key: string) => {
     setRefusal(null);
@@ -307,9 +319,15 @@ export function useChannelBulk({
       case 'warmOff':
         return bulk.mutate({ key: 'warmOff', change: { keepWarm: false }, to });
       case 'addGroup':
-        return setDialog({ kind: 'group', action: 'add', target: to, shares: [] });
+        return setDialog({ kind: 'group', action: 'add', target: to, shares: [], known: [] });
       case 'removeGroup':
-        return setDialog({ kind: 'group', action: 'remove', target: to, shares: shares() });
+        return setDialog({
+          kind: 'group',
+          action: 'remove',
+          target: to,
+          shares: shares(),
+          known: known(),
+        });
       case 'number':
       case 'guide':
       case 'takeOut':

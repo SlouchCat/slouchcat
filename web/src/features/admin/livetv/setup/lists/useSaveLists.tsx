@@ -14,13 +14,15 @@ const mayLose = ({ changes }: LiveListsSave): boolean =>
   (changes.lists ?? []).some((list) => (list.remove?.length ?? 0) > 0);
 
 /**
- * Saving channel lists (concept 34, 5.2), for the guided steps and for «Kanallisten»: a request
+ * Saving channel lists (concept 34, 5.2), for the guided steps, «Kanallisten» and the dialogs of
+ * «Alle Kanäle»: a request
  * that takes something away is asked without storing first, and what leaves television is said in
  * «Was wegfällt» before it is stored. Saying no rejects with an `AbortError` (isCancelled) and
- * changes nothing. The holder renders `dialog`.
+ * changes nothing. `before` runs after the yes and before the lists are stored, for what else a
+ * form stores. The holder renders `dialog`.
  */
 export function useSaveLists(): {
-  save: (body: LiveListsSave) => Promise<LiveListsSaved>;
+  save: (body: LiveListsSave, before?: () => Promise<unknown>) => Promise<LiveListsSaved>;
   dialog: ReactNode;
 } {
   const queryClient = useQueryClient();
@@ -35,7 +37,7 @@ export function useSaveLists(): {
   useEffect(() => () => answer.current?.(false), []);
 
   const save = useCallback(
-    async (body: LiveListsSave) => {
+    async (body: LiveListsSave, before?: () => Promise<unknown>) => {
       if (mayLose(body)) {
         const { removal } = await saveLiveLists({ ...body, dryRun: true });
         if (removal && removal.channels > 0) {
@@ -46,6 +48,7 @@ export function useSaveLists(): {
           if (!yes) throw new DOMException('Cancelled', 'AbortError');
         }
       }
+      await before?.();
       const saved = await saveLiveLists(body);
       await invalidateLiveTv(queryClient);
       return saved;

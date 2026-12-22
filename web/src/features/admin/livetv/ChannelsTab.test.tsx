@@ -11,6 +11,7 @@ import type {
   LiveChannelsUpdate,
   LiveSource,
 } from './queries';
+import type { LiveListsSave } from './setup/queries';
 
 // «Alle Kanäle» (concept 31 package 14, 20.3.5 to 20.3.8): the offer read in windows from
 // `searchLiveAdminChannels`, the facets and chips, the selection by ids or by filter, the bulk bar
@@ -133,6 +134,32 @@ const routes = (extra: Routes = {}): Routes => ({
 
 const patches = (calls: Call[]) =>
   calls.filter((call) => call.method === 'PATCH').map((call) => call.body as LiveChannelsUpdate);
+
+/** Saving channel lists where nothing leaves television, and where one channel does. */
+const savedLists = () => json({ created: [], added: 0, removed: 0, networkOpen: [] });
+const leaving = () =>
+  json({
+    created: [],
+    added: 0,
+    removed: 1,
+    networkOpen: [],
+    removal: {
+      channels: 1,
+      watching: [],
+      watchingCount: 0,
+      numbers: 1,
+      numberLow: 1,
+      numberHigh: 1,
+      favorites: 0,
+      recordings: 1,
+      recordingRules: 0,
+      keepWarm: 0,
+    },
+  });
+const listSaves = (calls: Call[]) =>
+  calls
+    .filter((call) => call.method === 'POST' && call.path === '/admin/live/lists')
+    .map((call) => call.body as LiveListsSave);
 
 /** The row whose name is `name` (its header holds the line below the name too). */
 const rowOf = (name: string) =>
@@ -693,6 +720,7 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
             ? problem(422, 'validation_failed', { errors: [{ field: 'number', code: 'taken' }] })
             : json({ ...channels[0], ownName: 'Eins plus', name: 'Eins plus', number: 7 });
         },
+        'POST /admin/live/lists': savedLists,
       }),
     );
     renderApp('/admin/tv?tab=sender');
@@ -732,7 +760,15 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
       name: 'Eins plus',
       number: 7,
-      groupIds: [5],
+    });
+    // The lists go their own way, asked first since the channel leaves one.
+    expect(listSaves(calls).at(-1)).toEqual({
+      changes: {
+        lists: [
+          { groupId: 5, add: [{ channelId: 11 }] },
+          { groupId: 4, remove: [{ channelId: 11 }] },
+        ],
+      },
     });
   });
 
@@ -740,13 +776,9 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     let tries = 0;
     const { calls } = mockApi(
       routes({
-        'POST /admin/live/groups': () =>
-          json({ id: 9, name: 'Kino', channelCount: 0, hidden: false }, 201),
-        'PATCH /admin/live/channels/11': () => {
+        'POST /admin/live/lists': () => {
           tries += 1;
-          return tries === 1
-            ? problem(500, 'internal')
-            : json({ ...channels[0], groupIds: [4, 9] });
+          return tries === 1 ? problem(500, 'internal') : savedLists();
         },
       }),
     );
@@ -761,13 +793,11 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     await user.click(await within(dialog).findByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/ist gespeichert\.$/)).toBeInTheDocument();
-    // The group is made once, though the form was sent twice.
-    expect(
-      calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/groups'),
-    ).toHaveLength(1);
-    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
-      groupIds: [4, 9],
+    // The list is made with the channel in it, in one request; nothing else changed.
+    expect(listSaves(calls).at(-1)).toEqual({
+      changes: { lists: [{ key: 'n0', name: 'Kino', add: [{ channelId: 11 }] }] },
     });
+    expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(0);
   });
 
   it('names no group by its bare id: a skeleton while they load, a text when one is gone', async () => {
@@ -850,23 +880,28 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     ).toEqual(['4', 'new:Kino']);
   });
 
-  it('reloads the groups when the dialog closes after a group was made by a refused save', async () => {
+  it('reloads the channels when the dialog closes after only its name was stored', async () => {
     const { calls } = mockApi(
       routes({
-        'POST /admin/live/groups': () =>
-          json({ id: 9, name: 'Kino', channelCount: 0, hidden: false }, 201),
-        'PATCH /admin/live/channels/11': () => problem(500, 'internal'),
+        'PATCH /admin/live/channels/11': () => json({ ...channels[0], name: 'Anders' }),
+        'POST /admin/live/lists': () =>
+          problem(422, 'validation_failed', {
+            errors: [{ field: 'changes.lists.0.name', code: 'taken' }],
+          }),
       }),
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
     const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    await user.type(within(dialog).getByRole('textbox', { name: /^Eigener Name/ }), 'Anders');
     await user.click(within(dialog).getByRole('combobox', { name: 'Kanalliste hinzufügen' }));
     await user.keyboard('Kino{ArrowDown}{Enter}');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-    await within(dialog).findByRole('button', { name: 'Speichern' });
-    await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1));
+    expect(
+      await within(dialog).findByText(/^Ein Name geht nicht oder ist inzwischen vergeben\./),
+    ).toBeVisible();
+    expect(patches(calls)).toHaveLength(1);
     const reads = () =>
       calls.filter((call) => call.method === 'GET' && call.path === '/admin/live/groups').length;
     const before = reads();
@@ -901,7 +936,10 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
 
   it('puts the chosen channels into a group, a new one too, and takes them out of one', async () => {
     const { calls } = mockApi(
-      routes({ 'PATCH /admin/live/channels': () => json({ updated: 2, groupId: 9 }) }),
+      routes({
+        'PATCH /admin/live/channels': () => json({ updated: 2, groupId: 9 }),
+        'POST /admin/live/lists': savedLists,
+      }),
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
@@ -926,7 +964,70 @@ describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
     await user.keyboard('{ArrowDown}{Enter}');
     expect(within(dialog).getByText(/In «Nord» steht 1 der Auswahl\./)).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Aus der Kanalliste nehmen' }));
-    await waitFor(() => expect(patches(calls).at(-1)).toEqual({ ids: [11], removeGroupId: 4 }));
+    expect(await screen.findByText('1 Kanal aus «Nord» genommen.')).toBeInTheDocument();
+    expect(listSaves(calls)).toEqual([
+      { changes: { lists: [{ groupId: 4, remove: [{ channelId: 11 }] }] }, dryRun: true },
+      { changes: { lists: [{ groupId: 4, remove: [{ channelId: 11 }] }] } },
+    ]);
+  });
+
+  it('says what goes before a channel loses its last list, and a no keeps everything', async () => {
+    const { calls } = mockApi(routes({ 'POST /admin/live/lists': leaving }));
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: 'Eins auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Aus Kanalliste …' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: '1 Kanal aus einer Kanalliste nehmen',
+    });
+    expect(within(dialog).getByText(/sind nicht mehr im Fernsehen\./)).toBeVisible();
+    await user.click(within(dialog).getByRole('combobox', { name: 'Kanalliste' }));
+    await user.keyboard('{ArrowDown}{Enter}');
+    await user.click(within(dialog).getByRole('button', { name: 'Aus der Kanalliste nehmen' }));
+    let loss = await screen.findByRole('dialog', { name: '1 Kanal verlässt das Fernsehen' });
+    expect(within(loss).getByText('1 geplante Aufnahme fällt aus.')).toBeVisible();
+    await user.click(within(loss).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(loss).not.toBeInTheDocument());
+    // The dialog before it stands as it was, without a refusal.
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(listSaves(calls).every((body) => body.dryRun)).toBe(true);
+    await user.click(within(dialog).getByRole('button', { name: 'Aus der Kanalliste nehmen' }));
+    loss = await screen.findByRole('dialog', { name: '1 Kanal verlässt das Fernsehen' });
+    await user.click(within(loss).getByRole('button', { name: 'Speichern und herausnehmen' }));
+    expect(await screen.findByText('1 Kanal aus «Nord» genommen.')).toBeInTheDocument();
+    expect(listSaves(calls).at(-1)?.dryRun).toBeUndefined();
+  });
+
+  it('asks the same in the dialog of a channel, before it stores anything', async () => {
+    const { calls } = mockApi(
+      routes({
+        'POST /admin/live/lists': leaving,
+        'PATCH /admin/live/channels/11': () => json({ ...channels[0], name: 'Anders' }),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    await user.type(within(dialog).getByRole('textbox', { name: /^Eigener Name/ }), 'Anders');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Nord' }));
+    expect(
+      within(dialog).getByText('Ohne Kanalliste ist der Kanal nicht mehr im Fernsehen.'),
+    ).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    let loss = await screen.findByRole('dialog', { name: '1 Kanal verlässt das Fernsehen' });
+    await user.click(within(loss).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(loss).not.toBeInTheDocument());
+    expect(patches(calls)).toHaveLength(0);
+    expect(within(dialog).getByRole('checkbox', { name: 'Nord' })).not.toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    loss = await screen.findByRole('dialog', { name: '1 Kanal verlässt das Fernsehen' });
+    await user.click(within(loss).getByRole('button', { name: 'Speichern und herausnehmen' }));
+    expect(await screen.findByText('1 Kanal aus dem Fernsehen genommen.')).toBeInTheDocument();
+    expect(patches(calls)).toEqual([{ name: 'Anders' }]);
+    expect(listSaves(calls).at(-1)).toEqual({
+      changes: { lists: [{ groupId: 4, remove: [{ channelId: 11 }] }] },
+    });
   });
 
   it('takes channels out of the offer only after the facts', async () => {

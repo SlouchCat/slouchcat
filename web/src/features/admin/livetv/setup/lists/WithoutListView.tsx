@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Notice, SelectField, Skeleton } from '@/ui';
 import { AriaButton, SelectCheck } from '@/ui/aria';
+import { refOfChannel } from '../../channels/listMembers';
 import { TakeOutDialog } from '../../channels/TakeOutDialog';
 import { listErrorText } from '../../listErrors';
 import {
@@ -20,9 +21,6 @@ import { PlaceGrid } from './PlaceGrid';
 
 const VIRTUAL_FROM = 100;
 const ROW_ESTIMATE = 58;
-
-const refOfChannel = (channel: LiveAdminChannel) =>
-  channel.entryId !== undefined ? { entryId: channel.entryId } : { channelId: channel.id };
 
 /** The channels in television without a list; read when the administrator opens the row. */
 async function readWithoutList(signal: AbortSignal): Promise<LiveAdminChannel[]> {

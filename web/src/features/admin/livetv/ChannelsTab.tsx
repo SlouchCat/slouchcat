@@ -612,6 +612,7 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
           target={dialog.target}
           groups={groupList}
           shares={dialog.shares}
+          known={dialog.known}
           sources={sourceList}
           onClose={() => setDialog(null)}
           onDone={(result, name) =>
@@ -679,9 +680,13 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
           sourceName={sourceName(editing.sourceId)}
           onClose={() => setEditing(null)}
           onMessage={say}
-          onSaved={(saved) => {
+          onSaved={(name, hasLeft) => {
             setEditing(null);
-            say(t('admin.tv.saved', { name: saved.name }));
+            say(
+              hasLeft
+                ? t('admin.tv.channelList.bulk.done.takeOut', { count: 1 })
+                : t('admin.tv.saved', { name }),
+            );
             void refresh();
           }}
         />

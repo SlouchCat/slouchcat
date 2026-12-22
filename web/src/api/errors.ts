@@ -150,6 +150,8 @@ const problemKeys = {
   // channel has, more channels kept warm than the login has slots minus one.
   number_taken: 'admin.tv.channels.errors.number_taken',
   keep_warm_exceeds_slots: 'admin.tv.channels.errors.keep_warm_exceeds_slots',
+  // A change that would take a channel out of its last channel list (concept 34, contract 1.62.0).
+  last_list: 'admin.tv.channels.errors.last_list',
   // TV recordings (concept 32, 13.1 and 13.2, contract 1.60.0): the quota, the recording folder,
   // a recording still running, one without playable data, a programme gone from the programme
   // data, a change by a profile without the right, a window over twelve hours, a folder that

@@ -338,10 +338,6 @@ export const liveGroupsQuery = queryOptions({
     request(api.GET('/admin/live/groups', { signal })).then((list) => list.groups),
 });
 
-/** A new channel list after the others. */
-export const createLiveGroup = (name: string): Promise<LiveAdminGroup> =>
-  request(api.POST('/admin/live/groups', { body: { name } }));
-
 // «Alle Kanäle»: the page lists the offer in windows, never whole.
 
 /** Ids page 0 of the list checks against its filter (`withinIds`), under a key of their own. */

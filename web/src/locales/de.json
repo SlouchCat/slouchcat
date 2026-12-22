@@ -7305,7 +7305,8 @@
         },
         "errors": {
           "number_taken": "Diese Nummer hat schon ein anderer Kanal.",
-          "keep_warm_exceeds_slots": "Bereithalten geht je Zugang nur für so viele Kanäle, wie er Empfangsplätze hat, weniger einen."
+          "keep_warm_exceeds_slots": "Bereithalten geht je Zugang nur für so viele Kanäle, wie er Empfangsplätze hat, weniger einen.",
+          "last_list": "Das nähme einem Kanal seine letzte Kanalliste. Lade die Seite neu und versuch es noch einmal."
         },
         "check": {
           "action": "Prüfen",
@@ -8144,7 +8145,7 @@
           "removeTitle_one": "{{count, number}} Kanal aus einer Kanalliste nehmen",
           "removeTitle_other": "{{count, number}} Kanäle aus einer Kanalliste nehmen",
           "addHint": "Ein Kanal kann in mehreren Kanallisten stehen. Neue kommen an das Ende der Liste. Einen neuen Namen tippen legt die Kanalliste an.",
-          "removeHint": "Nur Kanallisten, in denen ausgewählte Kanäle stehen. Die Kanäle bleiben im Fernsehen, bis du sie herausnimmst; ohne Kanalliste stehen sie nur unter «Alle».",
+          "removeHint": "Nur Kanallisten, in denen ausgewählte Kanäle stehen. Kanäle, die danach in keiner Kanalliste mehr stehen, sind nicht mehr im Fernsehen.",
           "removeCount_one": "In «{{name}}» steht {{count, number}} der Auswahl.",
           "removeCount_other": "In «{{name}}» stehen {{count, number}} der Auswahl.",
           "noGroups": "Keiner der ausgewählten Kanäle steht in einer Kanalliste.",
@@ -8210,6 +8211,7 @@
         "channelDialog": {
           "sourceName": "Name in der Quelle",
           "noGroup": "In keiner Kanalliste: nur in «Alle».",
+          "lastGroup": "Ohne Kanalliste ist der Kanal nicht mehr im Fernsehen.",
           "groupsHint": "Zuschauer wählen Kanäle nach Kanalliste; ein Kanal kann in mehreren sein. Einen neuen Namen tippen legt die Kanalliste an.",
           "check": "Kanal prüfen"
         },

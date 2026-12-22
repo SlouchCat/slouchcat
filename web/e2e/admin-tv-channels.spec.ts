@@ -407,6 +407,85 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
   }
 });
 
+test('a channel leaves television with its last list only after the question @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    // Three channels, each in the list of its group.
+    await addOfferListFile(owner, BIG, 3);
+    await openTv(page, { name: 'Alle Kanäle', steps: 3 });
+    const table = page.getByRole('table', { name: 'Kanäle im Fernsehen' });
+    await expect(page.getByText('3 Kanäle', { exact: true })).toBeVisible();
+    const question = page.getByRole('dialog', { name: '1 Kanal verlässt das Fernsehen' });
+    const cancel = question.getByRole('button', { name: 'Abbrechen' });
+    const goOn = question.getByRole('button', { name: 'Speichern und herausnehmen' });
+
+    // In the dialog of a channel: its only list unticked.
+    await toBox(page, table, 1);
+    await tabTo(page, table.getByRole('button', { name: 'Bearbeiten: E2E Kanal 001' }), 8);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'E2E Kanal 001 bearbeiten' });
+    const own = dialog.getByRole('group', { name: /^Kanallisten/ }).getByRole('checkbox');
+    await expect(own).toHaveCount(1);
+    await tabTo(page, own, 8);
+    await page.keyboard.press('Space');
+    await expect(
+      dialog.getByText('Ohne Kanalliste ist der Kanal nicht mehr im Fernsehen.'),
+    ).toBeVisible();
+    const store = dialog.getByRole('button', { name: 'Speichern' });
+    await tabTo(page, store, 8);
+    await page.keyboard.press('Enter');
+    await expectFocusOn(page, cancel);
+    await expectVisibleFocus(page);
+    // Escape closes the question alone; the form stands as it was.
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(own).not.toBeChecked();
+    await expectFocusOn(page, store);
+    await page.keyboard.press('Enter');
+    await tabTo(page, goOn, 3);
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('1 Kanal aus dem Fernsehen genommen.')).toBeVisible();
+    await expect(page.getByText('2 Kanäle', { exact: true })).toBeVisible();
+
+    // With the bar: «Aus Kanalliste …», the only list of the channel.
+    await toBox(page, table, 1);
+    await page.keyboard.press('Space');
+    await tabInto(page, 'Aktionen für die Auswahl');
+    const bar = page.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    await tabTo(page, bar.getByRole('button', { name: 'Aus Kanalliste …' }), 12);
+    await page.keyboard.press('Enter');
+    const out = page.getByRole('dialog', { name: '1 Kanal aus einer Kanalliste nehmen' });
+    await expectFocusOn(page, out.getByRole('combobox', { name: 'Kanalliste' }));
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    const take = out.getByRole('button', { name: 'Aus der Kanalliste nehmen' });
+    await tabTo(page, take, 6);
+    await page.keyboard.press('Enter');
+    await expectFocusOn(page, cancel);
+    await page.keyboard.press('Enter');
+    await expect(question).toHaveCount(0);
+    await expectFocusOn(page, take);
+    await page.keyboard.press('Enter');
+    await tabTo(page, goOn, 3);
+    await page.keyboard.press('Enter');
+    await expect(out).toHaveCount(0);
+    await expect(page.getByText(/^1 Kanal aus «E2E Gruppe .» genommen\.$/)).toBeVisible();
+    await expect(page.getByText('1 Kanal', { exact: true })).toBeVisible();
+    await expect(table.locator(':focus')).toHaveCount(1);
+    await expect(page.locator('#content')).not.toContainText('{{');
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin$/);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
 test('the selection across a filter change: what still matches stays, «all hits» narrows or is lifted @keyboard', async ({
   page,
   owner,
