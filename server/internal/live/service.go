@@ -139,6 +139,7 @@ type Service struct {
 	// (a socket does not block durably under testing/synctest).
 	testMulticast func(j companion.Join) receiver
 	own           []netip.Prefix
+	silent        atomic.Bool                    // the multicast companion did not answer Multicast last time
 	home          atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
 	homeNets      atomic.Pointer[[]netip.Prefix] // the networks of the home network of the settings (8.6)
 	untrusted     proxySeen                      // requests through a proxy that is not trusted (8.6)
