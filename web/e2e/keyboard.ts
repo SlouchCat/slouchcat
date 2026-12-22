@@ -105,6 +105,11 @@ async function markLastTabbable(page: Page): Promise<void> {
  * starts (after `resetFocus`, on a page that just loaded): taken for the end there, the check
  * returned without a single key. A page without any Tab stop has the focus on the body after
  * the first press and passes.
+ *
+ * A toolbar is one Tab stop. react-aria moves the focus to its last button on Tab and lets the
+ * browser go on from there; headless Firefox has nowhere to go at the end of a page and comes back,
+ * and react-aria then restores the button that had the focus. So a toolbar that holds the last
+ * element is the end as a whole.
  */
 export async function expectNoFocusTrap(page: Page, max = 80): Promise<void> {
   // A closing react-aria dialog stays in the DOM while its overlay plays the exit animation
@@ -118,6 +123,8 @@ export async function expectNoFocusTrap(page: Page, max = 80): Promise<void> {
     const at = await page.evaluate(() => {
       const active = document.activeElement;
       if (active?.hasAttribute('data-e2e-last-tabbable')) return 'last';
+      const toolbar = active?.closest('[role="toolbar"]');
+      if (toolbar?.querySelector('[data-e2e-last-tabbable]')) return 'last';
       return !active || active === document.body ? 'body' : 'inside';
     });
     if (at === 'last' || (at === 'body' && presses > 0)) return;

@@ -127,6 +127,7 @@ const time = (page: Page) =>
 test('a recording plays in the player by keyboard: keys, Tab, progress, Escape to its page @keyboard', async ({
   page,
   owner,
+  browserName,
 }) => {
   await removeSources(owner);
   let library: { playbackSessionId: string } | undefined;
@@ -181,10 +182,18 @@ test('a recording plays in the player by keyboard: keys, Tab, progress, Escape t
     await page.keyboard.press('ArrowDown');
     await expectFocusOn(page, play);
 
-    // The row is one Tab stop: Tab leaves it, no focus trap.
+    // The row is one Tab stop: Shift+Tab leaves it for the timeline, Tab comes back to the same
+    // button. It is the last stop of the page: Tab leaves it for the browser UI, which headless
+    // Firefox does not have (keyboard.ts, expectNoFocusTrap).
     const row = page.getByRole('toolbar', { name: 'Wiedergabe' });
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, seek);
     await page.keyboard.press('Tab');
-    await expect(row.locator(':focus')).toHaveCount(0);
+    await expectFocusOn(page, play);
+    if (browserName === 'chromium') {
+      await page.keyboard.press('Tab');
+      await expect(row.locator(':focus')).toHaveCount(0);
+    }
     await expectNoFocusTrap(page);
 
     // Escape leaves the player for the recording's page; the session ends.

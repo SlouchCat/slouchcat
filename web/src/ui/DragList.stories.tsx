@@ -112,7 +112,7 @@ export const Focused: Story = { tags: ['press:Tab'] };
  * A keyboard drag: Tab to «SRF zwei» (the selected row), → to its grip, Enter starts the drag
  * and goes to the first drop place, Tab to the next: the accent bar shows where it lands.
  */
-export const KeyboardDrag: Story = { tags: ['press:Tab+ArrowRight+Enter+Tab'] };
+export const KeyboardDrag: Story = { tags: ['press:Tab+ArrowRight+Enter+DropTarget+Tab'] };
 
 /** A narrow column (a phone): the lists stand one above the other. */
 export const Narrow: Story = { args: { width: '20rem' } };
