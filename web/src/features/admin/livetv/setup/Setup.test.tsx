@@ -161,6 +161,24 @@ describe('step 1 of «Kanäle hinzufügen»', () => {
     expect(screen.queryByText('Der Link ist noch nicht vollständig.')).toBeNull();
   });
 
+  it('says of a wrong file only that it holds no channels', async () => {
+    const { user, fetchMock } = await open({ kind: 'list' });
+    // The mock reads JSON; a file goes as a form.
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((request) =>
+      request.url.endsWith('/sources/file')
+        ? Promise.resolve(problem(422, 'not_tv_data'))
+        : answer(request),
+    );
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, new File(['x'], 'notizen.m3u', { type: 'audio/x-mpegurl' }));
+    await user.click(next());
+    expect(await screen.findByText(/^In «notizen\.m3u» stehen keine Kanäle/)).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(next()).toBeDisabled();
+    expect(screen.getByText('Wähle eine andere Datei.')).toBeVisible();
+  });
+
   it('starts step 2 at its title when step 1 led there', async () => {
     let made = false;
     const { user, link } = await open(
@@ -523,6 +541,13 @@ describe('the draft of a source', () => {
       { name: 'Zu Hause' },
     ]);
     expect(of(calls, 'POST', '/admin/live/sources')).toHaveLength(0);
+  });
+
+  it('leads back to step 1 by its mark in the steps as well', async () => {
+    const { user } = open({ 'GET /admin/live/sources/7/setup': () => json(withArena) });
+    const steps = await screen.findByRole('navigation', { name: 'Schritte' });
+    await user.click(within(steps).getByRole('button', { name: /Quelle/ }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Deine Quelle' })).toBeVisible();
   });
 
   it('takes another source only after a question, and starts over', async () => {

@@ -380,7 +380,8 @@ test('the whole way with multicast: reloads in the draft, then the restart @keyb
     await expect(page.getByText('Alle geprüften Kanäle kommen an.')).toBeVisible();
     await resetFocus(page);
     await press(page, 'Fertigstellen');
-    await expect(stepTitle(page, 'Deine Kanäle sind bereit')).toBeVisible();
+    // Also after the restart the last step starts at its title.
+    await expectFocusOn(page, stepTitle(page, 'Deine Kanäle sind bereit'));
     await expect(page.getByRole('list', { name: LIST }).getByRole('listitem')).toHaveCount(2);
   } finally {
     await removeSources(owner);
