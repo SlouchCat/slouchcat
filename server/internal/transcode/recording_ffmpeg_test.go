@@ -3,6 +3,7 @@ package transcode
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -390,6 +391,57 @@ func TestRecordingLateSound(t *testing.T) {
 	}
 }
 
+// TestRecordingAACHeadNamesTheSound: AAC of a transport stream (ADTS) carries no
+// AudioSpecificConfig in its tables, and a head written without it is refused by the browser's MSE
+// (CHUNK_DEMUXER_ERROR_APPEND_FAILED in Chromium). The head of every section names the sound, also
+// when the decision was to copy it, and the sound keeps its channels (3 become 2: 2.1 has no channel
+// configuration of its own).
+func TestRecordingAACHeadNamesTheSound(t *testing.T) {
+	r := hlsRunner(t)
+	for channels, want := range map[int]int{1: 1, 2: 2, 3: 2, 6: 6} {
+		t.Run(strconv.Itoa(channels)+" channels", func(t *testing.T) {
+			rec := &testRecording{}
+			rec.appendTS(t, r, avTS(t, r, 5, "-ac", strconv.Itoa(channels)))
+			rec.appendTS(t, r, avTS(t, r, 5, "-ac", strconv.Itoa(channels), "-output_ts_offset", "5000"))
+			segs := rec.segments()
+			m := newFFmpegManager(t, r, BackendSoftware)
+			s := startRec(t, m, rec, segs, Target{Mode: ModeRemux, VideoCopy: true, AudioCopy: true, AudioStream: -1}, true, 0)
+			sec1 := slices.IndexFunc(segs, func(s RecordingSegment) bool { return s.Seam })
+			if sec1 <= 0 {
+				t.Fatalf("no seam in %v", segs)
+			}
+			for section, first := range []int{0, sec1} {
+				init, all := segmentsOf(t, s, section, first, first+1)
+				checkTimes(t, "section "+strconv.Itoa(section), init, all, segs, first)
+				asc, err := audioSpecificConfig(soundOnly(t, init))
+				if err != nil || len(asc) < 2 || asc[0]>>3 != 2 {
+					t.Errorf("section %d: AudioSpecificConfig %x, %v; want AAC-LC", section, asc, err)
+				}
+				if ch := initChannels(t, r, init); ch != want {
+					t.Errorf("section %d: %d channels, want %d", section, ch, want)
+				}
+			}
+		})
+	}
+}
+
+// soundOnly is a moov box with only the sound track of init, for audioSpecificConfig.
+func soundOnly(t *testing.T, init []byte) []byte {
+	t.Helper()
+	for _, trak := range childList(t, children(t, init)["moov"], "trak") {
+		if string(children(t, children(t, trak)["mdia"])["hdlr"][8:12]) == "soun" {
+			return testBox("moov", testBox("trak", trak))
+		}
+	}
+	t.Fatal("init has no sound track")
+	return nil
+}
+
+// testBox is an MP4 box of the type name around payload.
+func testBox(name string, payload []byte) []byte {
+	return append(append(binary.BigEndian.AppendUint32(nil, uint32(len(payload)+8)), name...), payload...)
+}
+
 // audioStart is the time of the first sound sample of init and seg.
 func audioStart(t *testing.T, r Runner, init, seg []byte) float64 {
 	t.Helper()
@@ -438,8 +490,15 @@ func TestRecordingPIDAfterTableChange(t *testing.T) {
 			sec1 = i
 		}
 	}
-	init0, _ := segmentsOf(t, s, 0, 0, 1)
-	init1, _ := segmentsOf(t, s, 1, sec1, sec1+1)
+	init0, segs0 := segmentsOf(t, s, 0, 0, 1)
+	init1, segs1 := segmentsOf(t, s, 1, sec1, sec1+1)
+	// The encode gives either track the channels of the chosen one, so the tone tells them apart:
+	// 440 Hz on PID 257, 880 Hz on PID 258.
+	for name, part := range map[string][]byte{"before the change": append(slices.Clone(init0), segs0[0]...), "after it": append(slices.Clone(init1), segs1[0]...)} {
+		if hz := toneOf(t, r, part); hz < 800 || hz > 960 {
+			t.Errorf("%s: a tone of %.0f Hz, want the 880 Hz of PID 258", name, hz)
+		}
+	}
 	for name, init := range map[string][]byte{"before the change": init0, "after it": init1} {
 		if ch := initChannels(t, r, init); ch != 1 {
 			t.Errorf("%s: sound with %d channels, want the mono track of PID 258", name, ch)
@@ -450,6 +509,31 @@ func TestRecordingPIDAfterTableChange(t *testing.T) {
 	if es, ok := a.audio(258); !ok || es.PID != 300 {
 		t.Errorf("fallback %+v %v", es, ok)
 	}
+}
+
+// toneOf is the frequency of the sine in the sound of an init segment with a segment, from its
+// zero crossings.
+func toneOf(t *testing.T, r Runner, mp4 []byte) float64 {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "part.mp4")
+	if err := os.WriteFile(path, mp4, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pcm, err := exec.Command(r.FFmpegPath, "-v", "error", "-i", path, "-map", "0:a:0", "-ac", "1", "-ar", "48000", "-f", "s16le", "pipe:1").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, crossings := len(pcm)/2, 0
+	if n < 48000 {
+		t.Fatalf("%d samples of sound, want at least a second", n)
+	}
+	positive := func(i int) bool { return pcm[2*i+1]&0x80 == 0 }
+	for i := 1; i < n; i++ {
+		if positive(i) != positive(i-1) {
+			crossings++
+		}
+	}
+	return float64(crossings) / 2 * 48000 / float64(n)
 }
 
 // initChannels is the channel count of the sound of an init segment.

@@ -55,8 +55,11 @@ const recordingTargetDuration = 10
 // NewRecordingPlan plans the form Wandlung of a recording (concept 32 section 11.6): the target is
 // resolved as NewPlan does (rung, bit-rate cap, cost, size, bandwidth) from the recording's probe;
 // the segments come from the index (segs), with a forced boundary at every seam, and carry their
-// bytes. A recording burns in no subtitle. Audio that only the split layout carries (AC-3 and
-// E-AC-3 copied, an AC-3 encode, delayedInit) is encoded as AAC instead. NewPlan stays as it is.
+// bytes. A recording burns in no subtitle. The sound is never copied, always encoded as AAC: AC-3
+// and E-AC-3 need the split layout (delayedInit), and AAC lies in a transport stream as ADTS, so
+// the mp4 muxer would write the head (+empty_moov) before the first packet gave it the
+// AudioSpecificConfig, and the browser's MSE refuses a head without it. A target that copies AAC
+// keeps the channels of the track. NewPlan stays as it is.
 func NewRecordingPlan(p Probe, t Target, segs []RecordingSegment) (Plan, error) {
 	if t.Mode != ModeRemux && t.Mode != ModeTranscode {
 		return Plan{}, fmt.Errorf("unknown mode %q", t.Mode)
@@ -65,12 +68,10 @@ func NewRecordingPlan(p Probe, t Target, segs []RecordingSegment) (Plan, error) 
 		return Plan{}, errors.New("remux copies the video, transcode encodes it")
 	}
 	t.SubtitleBurnIn, t.BurnInPath = -1, ""
-	if a, ok := selectedAudio(p, t); ok && t.AudioCopy && !CopyableAudio(a.Codec) {
-		t.AudioCopy = false
+	if a, ok := selectedAudio(p, t); ok && t.AudioCopy && a.Codec == "aac" {
+		t.AudioChannels = a.Channels
 	}
-	if delayedInit(p, t) {
-		t.AudioCopy, t.AudioCodec = false, ""
-	}
+	t.AudioCopy, t.AudioCodec, t.AudioRate = false, "", 0
 	v, hasVideo := videoStream(p)
 	if _, hasAudio := audioStream(p); !hasVideo && !hasAudio {
 		return Plan{}, errors.New("recording has neither video nor audio")

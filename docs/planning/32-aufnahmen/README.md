@@ -1248,7 +1248,7 @@ beenden», an dem Bibliothek, Radio, Fernsehen und Aufnahmen hängen [E].
 | Form | Für | Weg | ffmpeg |
 |---|---|---|---|
 | **Original** | Geräte, die MPEG-TS und die Codecs der Aufnahme können (die Android-Apps melden das) | HLS-Playlist, die der Server aus dem Index bildet; die Segmente sind Stücke der Aufnahmedatei zwischen zwei Einstiegspunkten | nein |
-| **Wandlung** | alle anderen (Browser; Geräte ohne passenden Decoder; Grenzen des Profils) | vorhandener Transcoder: Remux (Bild kopiert, Ton nach Bedarf gewandelt) oder Transcode, als HLS mit fMP4 wie bei der Bibliothek | ja |
+| **Wandlung** | alle anderen (Browser; Geräte ohne passenden Decoder; Grenzen des Profils) | vorhandener Transcoder: Remux (Bild kopiert, Ton immer als AAC kodiert, 11.6) oder Transcode, als HLS mit fMP4 wie bei der Bibliothek | ja |
 
 Welche Form gilt, entscheidet `Decide` aus Probe, Fähigkeiten des Geräts und Grenzen des Profils. Die Probe
 (ffprobe) entsteht einmal, sobald die Aufnahme genug Daten hat, und steht an der Aufnahme, ohne Dateinamen. Auch
@@ -1376,6 +1376,12 @@ vorhandenen Tests des Transcoders sind dafür der Pflichtnachweis [E]:
      Grenze des Kerns für ein Argument bleiben); danach beginnt ein neuer Lauf.
    - Die Aufnahme wird je Vorbereitung eines Laufs einmal geöffnet; Anker, Grenzen und die Bytes des Laufs
      kommen über denselben Leser.
+
+   **Nachtrag vom 22. Dezember 2026 (Befund auf dev).** Die Form Wandlung kopiert den Ton nie, sie kodiert ihn
+   immer als AAC: Stereo, mehr Kanäle nur für ein Gerät, das sie meldet. Bei AC-3 galt das schon, bei AAC wurde
+   noch kopiert. Ein MPEG-TS führt AAC als ADTS; der Kopf der fMP4-Ausgabe entsteht vor
+   dem ersten Tonpaket, und ihm fehlte darum die Beschreibung des Tons (`AudioSpecificConfig`). Chromium lehnte
+   die Aufnahme deshalb ab. Das Bild wird weiter kopiert, die Form Original ist nicht betroffen.
 3. **Playlist** (`playlist.go`). Neben der vorhandenen Playlist für fertige Dateien eine für Aufnahmen: Typ
    `EVENT`, Diskontinuitäten, ein Kopf je Abschnitt, Ende erst, wenn die Aufnahme endet.
 
