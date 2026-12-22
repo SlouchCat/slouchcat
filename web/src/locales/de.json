@@ -37,7 +37,7 @@
         "or": "oder Adresse eintippen",
         "aim": "Richte die Kamera auf den Server-Code.",
         "error": {
-          "unreachable": "Der Server antwortet nicht. Bist du im richtigen WLAN, oder ist die Adresse nur zu Hause erreichbar?",
+          "unreachable": "Der Server antwortet nicht. Seid ihr im selben WLAN? Dann wähle auf dem anderen Handy «Nur hier im Netz», falls es dort steht, und scanne nochmals. Sonst ist die Adresse vielleicht nur zu Hause erreichbar.",
           "otherServer": "Unter dieser Adresse antwortet ein anderer Server. Lass dir den Code neu zeigen.",
           "newer": "Dieser Code braucht eine neuere App.",
           "tvCode": "Das ist der Code eines Fernsehers. Richte zuerst dieses Handy ein, danach verbindest du den Fernseher unter «Mehr».",
@@ -754,9 +754,9 @@
       "noPassword": "Der Code enthält nur die Adresse des Servers, kein Passwort.",
       "localHint": "Dieser Code gilt nur in diesem Netz. Für unterwegs trägt das andere Handy später die Adresse für überall ein und meldet sich neu an.",
       "ownHint": "Das ist die Adresse, über die du gerade verbunden bist. Unterwegs funktioniert sie nur, wenn der Server dort erreichbar ist.",
-      "loopback": "Diese App ist über eine Adresse verbunden, die nur auf diesem Gerät gilt. Für einen Code braucht der Server eine öffentliche Adresse.",
+      "loopback": "Diese App ist über eine Adresse verbunden, die nur auf diesem Gerät gilt. Für einen Code braucht der Server eine öffentliche Adresse. Wer den Server betreibt, trägt sie in der Verwaltung unter «Integrationen» ein.",
       "tooLong": "Diese Adresse ist zu lang für einen QR-Code. Tippe sie auf dem anderen Handy ein.",
-      "noKey": "Der Server nennt keinen gültigen Schlüssel. Ohne ihn gibt es keinen Code.",
+      "noKey": "Für diesen Server gibt es keinen QR-Code. Tippe die Adresse auf dem anderen Handy ein.",
       "failed": "Der Server antwortet nicht. Versuche es nochmals.",
       "retry": "Nochmals versuchen"
     }

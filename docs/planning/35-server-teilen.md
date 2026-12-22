@@ -142,7 +142,7 @@ Frage genügt, der Hinweis erwähnt Downloads nicht.
 | Gescannt | Meldung |
 |---|---|
 | Server-Code, Server antwortet | Karte «Gefunden» |
-| Server-Code, keine Antwort | «Der Server antwortet nicht. Bist du im richtigen WLAN, oder ist die Adresse nur zu Hause erreichbar?» |
+| Server-Code, keine Antwort | «Der Server antwortet nicht. Seid ihr im selben WLAN? Dann wähle auf dem anderen Handy ‹Nur hier im Netz›, falls es dort steht, und scanne nochmals. Sonst ist die Adresse vielleicht nur zu Hause erreichbar.» |
 | Server-Code, anderer Schlüssel | «Unter dieser Adresse antwortet ein anderer Server. Lass dir den Code neu zeigen.» |
 | Server-Code mit höherer Fassung | «Dieser Code braucht eine neuere App.» |
 | Code eines Fernsehers | «Das ist der Code eines Fernsehers. Richte zuerst dieses Handy ein, danach verbindest du den Fernseher unter ‹Mehr›.» |

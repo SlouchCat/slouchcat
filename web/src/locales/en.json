@@ -37,7 +37,7 @@
         "or": "or type the address",
         "aim": "Point the camera at the server code.",
         "error": {
-          "unreachable": "The server does not answer. Are you on the right Wi-Fi, or does the address only work at home?",
+          "unreachable": "The server does not answer. Are you both on the same Wi-Fi? Then choose “Only on this network” on the other phone, if it is offered there, and scan again. Otherwise the address may only work at home.",
           "otherServer": "A different server answers at this address. Ask to be shown the code again.",
           "newer": "This code needs a newer app.",
           "tvCode": "This is the code of a TV. Set up this phone first, then connect the TV under “More”.",
@@ -754,9 +754,9 @@
       "noPassword": "The code holds only the server's address, no password.",
       "localHint": "This code only works on this network. To use Slouchcat elsewhere, the other phone later enters the address for everywhere and signs in again.",
       "ownHint": "This is the address you are connected through right now. Elsewhere it only works if the server can be reached from there.",
-      "loopback": "This app is connected through an address that only works on this device. For a code the server needs a public address.",
+      "loopback": "This app is connected through an address that only works on this device. For a code the server needs a public address. Whoever runs the server enters it in the administration under “Integrations”.",
       "tooLong": "This address is too long for a QR code. Type it on the other phone.",
-      "noKey": "The server names no valid key. Without it there is no code.",
+      "noKey": "There is no QR code for this server. Type the address on the other phone.",
       "failed": "The server does not answer. Try again.",
       "retry": "Try again"
     }
