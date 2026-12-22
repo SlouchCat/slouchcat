@@ -418,8 +418,8 @@ Programmuhr eines Senders weichen weniger als 2 Sekunden voneinander ab; dazu di
 
 **Vor dem Release:**
 
-1. Übersetzungen: Am 22. Dezember 2026 fehlen den zwanzig Sprachen ausser `de`, `de-DE` und `en` je 574 Texte
-   (`task i18n:status`, alle Themen des Zweigs zusammen). `task i18n:check` muss vor dem Tag grün sein.
+1. Erledigt am 22. Dezember 2026: Die 574 Texte der Web-App und 8 des Servers sind in die zwanzig Sprachen ausser
+   `de`, `de-DE` und `en` übersetzt und zweitgelesen. `task i18n:check` bleibt das Gate vor dem Tag.
 2. Abnahme des Kandidaten auf test. Tag und Freigabe-Lauf brauchen Marcos ausdrückliches Wort.
 3. Wiedergabe je einmal auf einem Handy und auf Android TV ausprobieren, auch an einer laufenden Aufnahme.
 

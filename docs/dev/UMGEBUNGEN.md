@@ -462,7 +462,7 @@ ihn test **und** dev mit dem nächsten Auffrischen (Marcos Entscheid vom 20. Dez
 übernimmt `compose.multicast.yaml` mit der Liste und legt den Ordner `multicast/` an. Bis zu drei Empfänger
 im selben Heimnetz treten dann denselben Gruppen bei.
 
-- **test** hat den Updater-Begleiter und damit den Knopf. Was du dort schaltest, gilt bis zum nächsten
+- **test** hat den Updater-Begleiter und damit den Schalter. Was du dort schaltest, gilt bis zum nächsten
   Auffrischen; danach steht wieder die Liste von produktiv.
 - **dev** hat seit dem 22. Dezember 2026 einen eigenen Updater-Begleiter aus demselben Zweig (Marcos
   Entscheid «Ja, Updater auf dev»), nur für diesen Schalter; ein Release installiert er dort nie

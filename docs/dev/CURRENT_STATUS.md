@@ -1,5 +1,22 @@
 # Aktueller Stand
 
+## Release 1.61.0: Aufnahmen, Programmführer mit 7 Tagen, Multicast-Schalter (22. Dezember 2026, Kandidat in Vorbereitung)
+
+Marco hat den Stand auf dev (`6cca8dee8`) am 22. Dezember 2026 abgenommen und Merge und test verlangt. Der Zweig
+`claude/multicast-einschalten` enthält Konzept 32, Konzept 33 und die Programmführer-Arbeiten; ein Pull Request, Vertrag
+und Server 1.61.0 (1.60.0 wurde nie veröffentlicht), Migrationen 00109 bis 00117.
+
+- **Schlussprüfung (nur gelesen, drei unabhängige Prüfer):** Sicherheit, die bis dahin ungeprüften Commits samt Merges und
+  Migrationen, und jede Vorgabe DVR-001 bis DVR-019. Kein Befund, der den Merge sperrt.
+- **Übersetzungen:** je 574 Texte der Web-App und 8 des Servers in zwanzig Sprachen, übersetzt und zweitgelesen;
+  `task i18n:check` grün. Begriffe im Glossar, Abschnitt 13.
+- **Bekannt, für später:** (1) Scheitert `dev-deploy.sh` nach dem Anhalten, verlangt der nächste Lauf frische Daten, weil
+  `--keep-data` nur aus dem Zustand `running` geht. (2) Dauert jede kommende Sendung 6 Stunden oder länger, reicht der
+  Programmführer nur 24 Stunden. (3) Die letzte Fehlerzeile von `docker compose` kann in die Meldung zum Update geraten.
+- **Noch ohne Nachweis:** Ein- und Ausschalten des Multicast-Begleiters gegen echtes Docker; Wiedergabe von Aufnahmen auf
+  einem Handy und auf Android TV; die Migrationen an einer echten Kopie von produktiv (kommt mit test). Vor der Freigabe
+  für produktiv auf test prüfen.
+
 ## Programmführer: Tage ohne Programm fallen weg (22. Dezember 2026)
 
 Marcos Befund auf dev: zu viele Tage zur Auswahl, zu wenig Programmdaten. Gemessen auf dev: Die Quelle «GIT Daten
@@ -48,8 +65,7 @@ gegen die Docker-Attrappe der Tests, nie gegen echtes Docker.
 Updater und Begleiter laufen ohne Neustart. Die Verwaltung wurde dort vom Agenten nicht angemeldet angesehen.
 
 **Offen:** Das wirkliche Ein- und Ausschalten gegen echtes Docker, zuerst auf dev durch Marco, dann mit einem
-Kandidaten auf test. Die Korrekturen in `029ef0b05` hat nach dem Bau niemand unabhängig geprüft. `task ci`, Push und
-Pull Request auf Marcos Wort. Übersetzungen der neuen Texte in die übrigen Sprachen vor dem Release.
+Kandidaten auf test. Die Korrekturen in `029ef0b05` sind inzwischen unabhängig gelesen (oberster Abschnitt).
 
 ## Konzept 32 (Fernsehaufnahmen): gebaut und von Marco auf dev abgenommen (22. Dezember 2026)
 
@@ -79,8 +95,8 @@ jeden umstossen). Die mit den spürbarsten Folgen:
 - **O-10:** «Abgeschlossen» heisst: Es fehlen höchstens 10 Sekunden Sendezeit.
 
 **Offen:** Die Wiedergabe von Aufnahmen auf Handy und Android TV ist an keinem Gerät und keinem Emulator
-nachgewiesen (nur Robolectric). Vor dem Release sind die Übersetzungen zu prüfen (`task i18n:check`). Tag und
-Freigabe-Lauf nur auf Marcos ausdrückliches Wort. Messungen und Läufe gegen echte Anbieter gab es auftragsgemäss
+nachgewiesen (nur Robolectric). Die Übersetzungen sind nachgezogen. Der Freigabe-Lauf nur
+auf Marcos ausdrückliches Wort. Messungen und Läufe gegen echte Anbieter gab es auftragsgemäss
 nicht.
 
 Die folgenden Unterabschnitte sind der Stand am Tag des jeweiligen Pakets («nicht gepusht», «nicht auf dev» meint
