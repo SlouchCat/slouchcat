@@ -256,6 +256,7 @@ export type LiveGrantOverview = components['schemas']['LiveGrantOverview'];
 export type LiveGrantProposal = components['schemas']['LiveGrantProposal'];
 export type LiveGrantTarget = components['schemas']['LiveGrantTarget'];
 export type LiveMulticast = components['schemas']['LiveMulticast'];
+export type LiveMulticastOrder = components['schemas']['LiveMulticastOrder'];
 
 /** The open proposals of every source per kind and every decided grant. */
 export const liveGrantsQuery = queryOptions({
@@ -264,12 +265,28 @@ export const liveGrantsQuery = queryOptions({
     request(api.GET('/admin/live/grants', { signal })),
 });
 
-/** Whether the multicast companion answers, and the interfaces it allows (8.2, 8.3). */
+/**
+ * Whether the multicast companion answers, and the interfaces it allows (8.2, 8.3); whether the
+ * updater can switch it, and the last order (concept 33). Pages read it through `useCompanion`.
+ */
 export const liveMulticastQuery = queryOptions({
   queryKey: [...liveTvKeys.all, 'multicast'],
   queryFn: ({ signal }): Promise<LiveMulticast> =>
     request(api.GET('/admin/live/multicast', { signal })),
 });
+
+/**
+ * Asks the updater to switch the multicast companion on or off (concept 33). It answers after its
+ * checks, up to a minute later, with the order it took; the server restarts during the order.
+ */
+export const switchLiveMulticast = (
+  direction: LiveMulticastOrder['direction'],
+): Promise<LiveMulticastOrder> =>
+  request(
+    direction === 'on'
+      ? api.POST('/admin/live/multicast/enable')
+      : api.POST('/admin/live/multicast/disable'),
+  );
 
 /** Grants or refuses the open proposal of one kind; `iface` overrides a multicast interface. */
 export const decideLiveGrants = (

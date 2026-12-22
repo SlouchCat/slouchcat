@@ -107,11 +107,13 @@ export const syncMessage = (t: TFunction, name: string, result: LiveSyncResult) 
     missing: result.missing,
   });
 
-/** The faults of 8.4 and 8.5: a grant, the companion or the multicast groups (K31-F-33). */
+/**
+ * The faults of 8.4 and 8.5: a grant or the multicast groups (K31-F-33). What to do about
+ * `companion_missing` depends on the companion (companion.ts), so it has no fixed sentence.
+ */
 const NETWORK_PROBLEMS = [
   'grant_missing',
   'address_changed',
-  'companion_missing',
   'no_multicast_data',
   'multicast_stopped',
   'some_groups_silent',

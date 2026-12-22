@@ -7640,8 +7640,6 @@
           "multicast": "L’autorisation permet uniquement de rejoindre exactement ces groupes avec ce port sur cette interface. Recevoir un groupe n’agit sur aucun appareil du réseau domestique.",
           "local": "L’autorisation permet uniquement d’appeler exactement ces adresses avec leur port et leur chemin, pour les chaînes de cette source. Les autres chemins et ports des mêmes appareils restent bloqués."
         },
-        "companionMissingTitle": "Compagnon manquant",
-        "companionMissing": "Sans le compagnon multicast, rien n’arrive, même avec une autorisation : mettez en place le fichier complémentaire compose.multicast.yaml.",
         "interface": "Interface",
         "interfaceDefault": "{{name}} (route par défaut)",
         "grant": "Autoriser",
@@ -7701,7 +7699,6 @@
       "networkProblems": {
         "grant_missing": "L’autorisation réseau est manquante : les chaînes concernées restent désactivées tant que vous ne l’accordez pas ou ne levez pas un refus sous Paramètres.",
         "address_changed": "Un nom autorisé pointe maintenant vers une autre adresse : les chaînes concernées restent désactivées tant que vous n’autorisez pas la nouvelle adresse.",
-        "companion_missing": "Le compagnon multicast ne répond pas : mettez en place le fichier complémentaire compose.multicast.yaml ou redémarrez le compagnon.",
         "no_multicast_data": "Aucun groupe ne fournit de données : vérifiez l’interface, le proxy IGMP du routeur et le pare-feu.",
         "multicast_stopped": "La réception s’arrête au bout de quelques minutes : activez un IGMP querier sur le commutateur ou sur le pont de l’hôte, ou désactivez-y l’IGMP snooping.",
         "some_groups_silent": "Certains groupes ne fournissent rien : la chaîne est éteinte ou son adresse a changé ; synchronisez la source."

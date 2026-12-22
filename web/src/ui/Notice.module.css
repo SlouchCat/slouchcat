@@ -42,6 +42,9 @@
   flex-direction: column;
   gap: var(--sc-space-1);
   min-width: 0;
+
+  /* A long name in a sentence (SLOUCHCAT_MULTICAST_INTERFACES) breaks on a phone. */
+  overflow-wrap: break-word;
 }
 
 .title {

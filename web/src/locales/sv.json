@@ -7372,8 +7372,6 @@
           "multicast": "Godkännandet tillåter bara att gå med i exakt de här grupperna med den här porten på det här gränssnittet. Att ta emot en grupp påverkar ingen enhet i hemnätverket.",
           "local": "Godkännandet tillåter bara anrop till exakt de här adresserna med port och sökväg, för den här källans kanaler. Andra sökvägar och portar på samma enheter förblir blockerade."
         },
-        "companionMissingTitle": "Hjälptjänst saknas",
-        "companionMissing": "Utan multicast-hjälptjänsten kommer inget fram, inte ens med godkännande: ställ in tilläggsfilen compose.multicast.yaml.",
         "interface": "Gränssnitt",
         "interfaceDefault": "{{name}} (standardrutt)",
         "grant": "Godkänn",
@@ -7430,7 +7428,6 @@
       "networkProblems": {
         "grant_missing": "Nätverksgodkännandet saknas: de berörda kanalerna förblir av tills du godkänner eller häver en avvisning under Inställningar.",
         "address_changed": "Ett godkänt namn pekar nu på en annan adress: de berörda kanalerna förblir av tills du godkänner den nya adressen.",
-        "companion_missing": "Multicast-hjälptjänsten svarar inte: ställ in tilläggsfilen compose.multicast.yaml eller starta om hjälptjänsten.",
         "no_multicast_data": "Inte en enda grupp levererar data: kontrollera gränssnittet, routerns IGMP-proxy och brandväggen.",
         "multicast_stopped": "Mottagningen avbryts efter några minuter: slå på en IGMP-querier på switchen eller på värdens brygga, eller stäng av IGMP snooping där.",
         "some_groups_silent": "Enstaka grupper levererar inte: kanalen är avstängd eller så har dess adress ändrats. Synkronisera källan."

@@ -15,6 +15,7 @@ import {
   type DataColumn,
   type StatusMessage,
 } from '@/ui/aria';
+import { CompanionHint } from './CompanionHint';
 import { proposalsOf } from './GrantDecisions';
 import { GrantDialog } from './GrantDialog';
 import { whenText } from './list/syncReport';
@@ -65,6 +66,9 @@ interface SourcesTabProps {
   onEdit: (source: LiveSource) => void;
   /** The page's status line. */
   onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
+  /** The page leads back to this source after an order for the companion (concept 33, 7.4). */
+  arriveAt?: number;
+  onArrived?: () => void;
 }
 
 /**
@@ -74,7 +78,8 @@ interface SourcesTabProps {
  * «Bearbeiten» and «Entfernen», which asks first. A sync the protection rule refuses keeps the old
  * state and says why; «Trotzdem übernehmen» takes it anyway (K31-F-04). Above the table, a source
  * that waits for a network grant or names a network fault (8.4, 8.5) has a notice of one sentence
- * with what to do; «Freigabe ansehen» opens its proposals. An Xtream login (section 10) shows its
+ * with what to do; «Freigabe ansehen» opens its proposals. One without the multicast companion asks
+ * for it there (concept 33). An Xtream login (section 10) shows its
  * user, state, end and the provider's connections in its row and «Anmeldung prüfen», which logs
  * in and syncs; a refused or ended
  * login, an end within 14 days and a provider with plain HTTP stand in a notice above the table.
@@ -83,7 +88,7 @@ interface SourcesTabProps {
  * the offer, its chosen and partly marked groups with what is new, the last sync, and «Senderliste»;
  * the result of its last sync stands below the table until it is closed, with «Neue zeigen».
  */
-export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
+export function SourcesTab({ titleRef, onEdit, onMessage, arriveAt, onArrived }: SourcesTabProps) {
   const { t, i18n } = useTranslation();
   const day = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium' });
   // The day the tab opened is enough for a warning 14 days ahead.
@@ -103,6 +108,19 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     unmounted.current = controller;
     return () => controller.abort();
   }, []);
+  // Its notice comes before its row: what is still to do there goes on (the open grant).
+  const tab = useRef<HTMLDivElement>(null);
+  const settled = !sources.isPending && !grants.isPending;
+  useEffect(() => {
+    if (arriveAt === undefined || !settled) return;
+    const control =
+      tab.current?.querySelector<HTMLElement>(`[data-source-notice="${arriveAt}"] button`) ??
+      tab.current?.querySelector<HTMLElement>(
+        `[data-row-key="${arriveAt}"] :is(a[href], button:not(:disabled))`,
+      );
+    (control ?? titleRef.current)?.focus();
+    onArrived?.();
+  }, [arriveAt, settled, onArrived, titleRef]);
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileFor, setFileFor] = useState<LiveSource | null>(null);
   // The refused sync, kept for «Trotzdem übernehmen» (with its file, for a list from a file).
@@ -402,12 +420,13 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
   );
   const waiting = list.flatMap((source) => {
     const open = proposalsOf(grants.data?.proposals, source.id).length > 0;
+    const companion = source.problem === 'companion_missing';
     const fault = networkProblem(t, source.problem);
-    return open || fault ? [{ source, open, fault }] : [];
+    return open || fault || companion ? [{ source, open, fault, companion }] : [];
   });
 
   return (
-    <div className={styles.tab}>
+    <div ref={tab} className={styles.tab}>
       {remove.error && <Notice tone="danger">{problemMessage(t, remove.error)}</Notice>}
       {syncFailure && <Notice tone="danger">{syncFailure}</Notice>}
       {refused && (
@@ -442,34 +461,39 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       />
       {waiting.length > 0 && (
         <div className={styles.notices}>
-          {waiting.map(({ source, open, fault }) => (
-            <Notice
-              key={source.id}
-              tone="warning"
-              live={false}
-              title={
-                source.problem && fault
-                  ? t('admin.tv.networkTitle', {
-                      name: source.name,
-                      problem: t(`admin.tv.problems.${source.problem}`),
-                    })
-                  : t('admin.tv.grants.waitingTitle', { name: source.name })
-              }
-              actions={
-                open && (
-                  <AriaButton
-                    size="sm"
-                    aria-label={t('admin.tv.grants.openLabel', { name: source.name })}
-                    onPress={() => setGranting(source)}
-                  >
-                    {t('admin.tv.grants.open')}
-                  </AriaButton>
-                )
-              }
-            >
-              {fault ?? t('admin.tv.grants.waiting')}
-            </Notice>
-          ))}
+          {waiting.map(({ source, open, fault, companion }) => {
+            const title =
+              source.problem && (fault || companion)
+                ? t('admin.tv.networkTitle', {
+                    name: source.name,
+                    problem: t(`admin.tv.problems.${source.problem}`),
+                  })
+                : t('admin.tv.grants.waitingTitle', { name: source.name });
+            const show = open && (
+              <AriaButton
+                size="sm"
+                aria-label={t('admin.tv.grants.openLabel', { name: source.name })}
+                onPress={() => setGranting(source)}
+              >
+                {t('admin.tv.grants.open')}
+              </AriaButton>
+            );
+            return (
+              <div key={source.id} data-source-notice={source.id} className={styles.notices}>
+                {companion ? (
+                  <CompanionHint
+                    place={{ at: 'source', sourceId: source.id }}
+                    title={title}
+                    actions={show}
+                  />
+                ) : (
+                  <Notice tone="warning" live={false} title={title} actions={show}>
+                    {fault ?? t('admin.tv.grants.waiting')}
+                  </Notice>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
       {logins.length > 0 && (

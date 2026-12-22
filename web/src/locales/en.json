@@ -1009,7 +1009,31 @@
       "programme_changed": "This programme is no longer in the programme data.",
       "recording_not_yours": "Only the profile that created the recording and the main profile may change it.",
       "programme_too_long": "A recording lasts at most 12 hours.",
-      "recording_folder_invalid": "This folder cannot be used as the recording folder."
+      "recording_folder_invalid": "This folder cannot be used as the recording folder.",
+      "companion_switching": "The multicast companion is being switched or was just switched. This works again in a moment.",
+      "updater_unavailable": "The updater companion does not answer.",
+      "updater_outdated": "The updater is outdated and does not know this order yet."
+    },
+    "companion": {
+      "already_on": "The multicast companion is already switched on.",
+      "already_off": "The multicast companion is already switched off.",
+      "busy": "The updater is still busy right now. This works again in a moment.",
+      "no_compose_labels": "Slouchcat was not started with Docker Compose, so the updater cannot switch the multicast companion.",
+      "outside_deploy_dir": "A Compose file or .env of Slouchcat lies outside SLOUCHCAT_DEPLOY_DIR.",
+      "compose_file_not_in_env": "The COMPOSE_FILE line is missing from .env. Without it the next docker compose up would lose the multicast companion again.",
+      "compose_file_unsupported": "The COMPOSE_FILE line in .env is not a plain list of file names with colons between them, so the updater does not change it.",
+      "compose_file_mismatch": "The COMPOSE_FILE line in .env names other files than those Slouchcat runs with now. Make them match first.",
+      "env_drift": "With what .env and the Compose files say, a restart would start another version of Slouchcat. Put that right first.",
+      "container_name_taken": "Another container is already called slouchcat-multicast. Remove it first.",
+      "deploy_files": "The file compose.multicast.yaml is missing on the host and could not be fetched or checked.",
+      "companion_refused": "The updater refused and named a reason Slouchcat cannot read.",
+      "probe_failed": "Docker Compose does not accept the changed project.",
+      "companion_not_running": "The multicast companion did not stay up. Often the interface in SLOUCHCAT_MULTICAST_INTERFACES is wrong.",
+      "command_failed": "A Docker command failed.",
+      "unhealthy": "Slouchcat did not become healthy after the restart.",
+      "rollback_failed": "The way back failed as well. On the host, check with docker compose ps what runs.",
+      "interrupted": "The updater was interrupted in the middle of the order.",
+      "other": "The updater named no reason."
     },
     "field": {
       "required": "Required.",
@@ -7489,8 +7513,6 @@
           "multicast": "The grant only allows joining exactly these groups with this port on this interface. Receiving a group acts on no device in the home network.",
           "local": "The grant only allows fetching exactly these addresses with port and path, for the channels of this source. Other paths and ports of the same devices stay blocked."
         },
-        "companionMissingTitle": "Companion missing",
-        "companionMissing": "Without the multicast companion nothing arrives, even with a grant: set up the extra file compose.multicast.yaml.",
         "interface": "Interface",
         "interfaceDefault": "{{name}} (default route)",
         "grant": "Grant",
@@ -7543,11 +7565,116 @@
         "revoked": "The grant {{target}} is revoked.",
         "lifted": "The refusal {{target}} is lifted; the target is proposed again."
       },
+      "companion": {
+        "title": "Multicast companion",
+        "help": "Only for channels your provider delivers into the home network by multicast. You do not need it for lists, HLS and Xtream.",
+        "interfaces": "Interfaces",
+        "states": {
+          "off": "Off",
+          "silent": "Does not answer",
+          "running": "Running",
+          "byHand": "Running (managed by hand)",
+          "outside": "Running, outside the Compose project",
+          "stuck": "Switched on, does not answer"
+        },
+        "switching": {
+          "on": "Being switched on",
+          "off": "Being switched off"
+        },
+        "is": {
+          "unknown": "The multicast companion does not answer.",
+          "off": "The multicast companion is off.",
+          "silent": "The multicast companion does not answer, and Slouchcat reaches no updater companion that could switch it on.",
+          "running": "The multicast companion is running.",
+          "byHand": "The multicast companion is running. Slouchcat cannot switch it off itself.",
+          "outside": "The multicast companion is running but is not part of Slouchcat's Compose project, so Slouchcat cannot switch it off.",
+          "stuck": "The multicast companion is switched on but does not answer. Its log names the reason; often the interface in SLOUCHCAT_MULTICAST_INTERFACES is wrong."
+        },
+        "outdated": "The updater is outdated and does not know the multicast companion yet.",
+        "cannot": {
+          "on": "The updater cannot switch the multicast companion on",
+          "off": "The updater cannot switch the multicast companion off"
+        },
+        "enable": "Switch on",
+        "disable": "Switch off",
+        "pending": {
+          "action": "Updater is checking …",
+          "body": "The updater is checking whether this works. It can take up to a minute."
+        },
+        "confirm": {
+          "onTitle": "Switch the multicast companion on?",
+          "offTitle": "Switch the multicast companion off?",
+          "body": "Slouchcat restarts briefly for this. Running playbacks stop.",
+          "sources_one": "{{count}} source receives nothing afterwards.",
+          "sources_other": "{{count}} sources receive nothing afterwards."
+        },
+        "ask": {
+          "title": "This source needs the multicast companion",
+          "titleGranted": "Granted channels need the multicast companion",
+          "body": "Its channels arrive by multicast. The companion receives them in the network of your host. Slouchcat restarts briefly for this.",
+          "bodyGranted": "They arrive by multicast. The companion receives them in the network of your host. Slouchcat restarts briefly for this.",
+          "action": "Switch the companion on",
+          "show": "Show the companion"
+        },
+        "manual": {
+          "title": "Steps by hand",
+          "titleOff": "Switch off by hand",
+          "intro": "On the host, in the folder with compose.yaml and .env:",
+          "files": "Create the extra file and the folder",
+          "filesHelp": "1000:1000 stands for your values of PUID and PGID.",
+          "env": "Line in .env",
+          "envHelp": "If you already have a COMPOSE_FILE line, only add compose.multicast.yaml to it, before compose.updater.yaml if that is there.",
+          "up": "Start the companion",
+          "envOff": "Take compose.multicast.yaml out of the COMPOSE_FILE line in .env. Then:",
+          "upOff": "Start Slouchcat without the companion",
+          "remove": "Remove the companion",
+          "logs": "Log of the companion",
+          "docs": "Guide: TV over multicast"
+        },
+        "progress": {
+          "on": "The multicast companion is being switched on",
+          "off": "The multicast companion is being switched off",
+          "above": "The progress stands at the top of the page.",
+          "stepsLabel": "Steps of the switch",
+          "steps": {
+            "prepare": "Preparation",
+            "companion": "Start the companion",
+            "restart": "Restart",
+            "health": "Health check",
+            "remove": "Remove the companion"
+          },
+          "phase": {
+            "checking": "The updater checks whether this works.",
+            "preparing": "The updater enters the change in .env.",
+            "starting": "The updater starts the companion and checks whether it runs.",
+            "restarting": "Slouchcat restarts; running playbacks stop.",
+            "waiting": "The updater waits until Slouchcat is healthy again.",
+            "removing": "The updater removes the companion."
+          },
+          "silent": {
+            "title": "Slouchcat has not answered for more than {{minutes}} minutes",
+            "body": "This does not take that long. On the host, check with docker compose ps and docker compose logs whether Slouchcat and the updater companion run."
+          }
+        },
+        "done": {
+          "on": "The multicast companion is switched on.",
+          "off": "The multicast companion is switched off.",
+          "note": "Note from the updater"
+        },
+        "failed": {
+          "on": "Switching the multicast companion on failed",
+          "off": "Switching the multicast companion off failed",
+          "rolledBack": "Slouchcat runs again as before."
+        },
+        "refused": {
+          "on": "The updater did not switch the multicast companion on",
+          "off": "The updater did not switch the multicast companion off"
+        }
+      },
       "networkTitle": "{{name}}: {{problem}}",
       "networkProblems": {
         "grant_missing": "The network grant is missing: the affected channels stay off until you grant it or lift a refusal under Settings.",
         "address_changed": "A granted name now points to another address: the affected channels stay off until you grant the new address.",
-        "companion_missing": "The multicast companion does not answer: set up the extra file compose.multicast.yaml or restart the companion.",
         "no_multicast_data": "Not a single group delivers data: check the interface, the IGMP proxy of the router and the firewall.",
         "multicast_stopped": "Reception ends after a few minutes: switch on an IGMP querier at the switch or at the host's bridge, or switch IGMP snooping off there.",
         "some_groups_silent": "Some groups do not deliver: the channel is switched off or its address changed; sync the source."

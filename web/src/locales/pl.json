@@ -7908,8 +7908,6 @@
           "multicast": "Zgoda pozwala tylko dołączać do dokładnie tych grup z tym portem na tym interfejsie. Odbiór grupy nie oddziałuje na żadne urządzenie w sieci domowej.",
           "local": "Zgoda pozwala tylko na pobieranie dokładnie tych adresów z portem i ścieżką, dla kanałów tego źródła. Inne ścieżki i porty tych samych urządzeń pozostają zablokowane."
         },
-        "companionMissingTitle": "Brak modułu pomocniczego",
-        "companionMissing": "Bez modułu pomocniczego Multicast nic nie dociera, nawet ze zgodą: skonfiguruj dodatkowy plik compose.multicast.yaml.",
         "interface": "Interfejs",
         "interfaceDefault": "{{name}} (trasa domyślna)",
         "grant": "Zezwól",
@@ -7972,7 +7970,6 @@
       "networkProblems": {
         "grant_missing": "Brak zgody sieciowej: dotknięte kanały pozostają wyłączone, dopóki nie udzielisz zgody albo nie uchylisz odmowy w Ustawieniach.",
         "address_changed": "Nazwa, na którą udzielono zgody, wskazuje teraz inny adres: dotknięte kanały pozostają wyłączone, dopóki nie udzielisz zgody na nowy adres.",
-        "companion_missing": "Moduł pomocniczy Multicast nie odpowiada: skonfiguruj dodatkowy plik compose.multicast.yaml albo uruchom moduł ponownie.",
         "no_multicast_data": "Żadna grupa nie dostarcza danych: sprawdź interfejs, proxy IGMP routera i zaporę.",
         "multicast_stopped": "Odbiór kończy się po kilku minutach: włącz IGMP querier na przełączniku lub na moście hosta albo wyłącz tam IGMP snooping.",
         "some_groups_silent": "Niektóre grupy nie dostarczają danych: kanał jest wyłączony albo zmienił się jego adres; zsynchronizuj źródło."

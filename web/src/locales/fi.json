@@ -7372,8 +7372,6 @@
           "multicast": "Lupa sallii vain liittymisen juuri näihin ryhmiin tällä portilla tässä liitännässä. Ryhmän vastaanotto ei vaikuta mihinkään kotiverkon laitteeseen.",
           "local": "Lupa sallii vain juuri näiden osoitteiden haun portteineen ja polkuineen tämän lähteen kanaville. Samojen laitteiden muut polut ja portit pysyvät estettyinä."
         },
-        "companionMissingTitle": "Apuri puuttuu",
-        "companionMissing": "Ilman multicast-apuria mitään ei tule perille, vaikka lupa olisi annettu: ota käyttöön lisätiedosto compose.multicast.yaml.",
         "interface": "Liitäntä",
         "interfaceDefault": "{{name}} (oletusreitti)",
         "grant": "Salli",
@@ -7430,7 +7428,6 @@
       "networkProblems": {
         "grant_missing": "Verkkolupa puuttuu: kyseiset kanavat pysyvät pois päältä, kunnes annat luvan tai kumoat hylkäyksen kohdassa Asetukset.",
         "address_changed": "Sallittu nimi osoittaa nyt toiseen osoitteeseen: kyseiset kanavat pysyvät pois päältä, kunnes sallit uuden osoitteen.",
-        "companion_missing": "Multicast-apuri ei vastaa: ota käyttöön lisätiedosto compose.multicast.yaml tai käynnistä apuri uudelleen.",
         "no_multicast_data": "Yksikään ryhmä ei lähetä tietoja: tarkista liitäntä, reitittimen IGMP-välityspalvelin ja palomuuri.",
         "multicast_stopped": "Vastaanotto päättyy muutaman minuutin kuluttua: ota käyttöön IGMP-querier kytkimessä tai isännän sillassa tai poista IGMP snooping käytöstä siellä.",
         "some_groups_silent": "Osa ryhmistä ei lähetä: kanava on kytketty pois tai sen osoite on muuttunut; synkronoi lähde."

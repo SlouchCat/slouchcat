@@ -7104,8 +7104,6 @@
           "multicast": "授權僅允許在這個介面上，以這個連接埠加入這些群組。接收群組不會影響家用網路中的任何裝置。",
           "local": "授權僅允許為這個來源的頻道存取這些位址及其連接埠和路徑。同一裝置的其他路徑和連接埠仍會封鎖。"
         },
-        "companionMissingTitle": "缺少輔助程式",
-        "companionMissing": "沒有 Multicast 輔助程式，即使授權也收不到任何資料：請設定附加檔案 compose.multicast.yaml。",
         "interface": "介面",
         "interfaceDefault": "{{name}}（預設路由）",
         "grant": "授權",
@@ -7159,7 +7157,6 @@
       "networkProblems": {
         "grant_missing": "缺少網路授權：在你授權或在「設定」中解除拒絕之前，受影響的頻道會保持關閉。",
         "address_changed": "已授權的名稱現在指向其他位址：在你授權新位址之前，受影響的頻道會保持關閉。",
-        "companion_missing": "Multicast 輔助程式沒有回應：請設定附加檔案 compose.multicast.yaml，或重新啟動輔助程式。",
         "no_multicast_data": "沒有任何群組傳送資料：請檢查介面、路由器的 IGMP Proxy 和防火牆。",
         "multicast_stopped": "接收在幾分鐘後中斷：請在交換器或主機的橋接器上開啟 IGMP Querier，或在該處關閉 IGMP Snooping。",
         "some_groups_silent": "部分群組沒有傳送資料：頻道已停播或位址已變更；請同步來源。"

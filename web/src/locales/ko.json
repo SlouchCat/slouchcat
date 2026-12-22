@@ -7104,8 +7104,6 @@
           "multicast": "허용은 이 인터페이스에서 이 포트로 정확히 이 그룹들에 참여하는 것만 허락해요. 그룹을 수신해도 홈 네트워크의 기기에는 영향이 없어요.",
           "local": "허용은 이 소스의 채널을 위해 정확히 이 주소(포트와 경로 포함)를 가져오는 것만 허락해요. 같은 기기의 다른 경로와 포트는 계속 차단돼요."
         },
-        "companionMissingTitle": "도우미 없음",
-        "companionMissing": "Multicast 도우미가 없으면 허용해도 아무것도 수신되지 않아요. 추가 파일 compose.multicast.yaml을 설정하세요.",
         "interface": "인터페이스",
         "interfaceDefault": "{{name}}(기본 경로)",
         "grant": "허용",
@@ -7159,7 +7157,6 @@
       "networkProblems": {
         "grant_missing": "네트워크 허용이 없어요. 허용하거나 설정에서 거부를 해제할 때까지 해당 채널은 꺼져 있어요.",
         "address_changed": "허용된 이름이 이제 다른 주소를 가리켜요. 새 주소를 허용할 때까지 해당 채널은 꺼져 있어요.",
-        "companion_missing": "Multicast 도우미가 응답하지 않아요. 추가 파일 compose.multicast.yaml을 설정하거나 도우미를 다시 시작하세요.",
         "no_multicast_data": "데이터를 보내는 그룹이 하나도 없어요. 인터페이스, 라우터의 IGMP 프록시, 방화벽을 확인하세요.",
         "multicast_stopped": "몇 분 뒤 수신이 끊겨요. 스위치나 호스트 브리지에서 IGMP Querier를 켜거나 IGMP Snooping을 끄세요.",
         "some_groups_silent": "일부 그룹이 데이터를 보내지 않아요. 채널이 종료되었거나 주소가 바뀌었어요. 소스를 동기화하세요."

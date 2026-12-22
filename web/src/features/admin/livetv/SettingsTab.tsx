@@ -15,6 +15,7 @@ import {
   TextField,
   useStatusMessage,
 } from '@/ui/aria';
+import { CompanionCard } from './CompanionCard';
 import { GrantsPanel } from './GrantsPanel';
 import styles from './LiveTv.module.css';
 import {
@@ -104,6 +105,9 @@ const parseBudget = (value: string) => {
 interface SettingsTabProps {
   /** The page's h1: it takes the focus when «Verwerfen» went with the changes (ALL-2). */
   titleRef: RefObject<HTMLHeadingElement | null>;
+  /** The page leads to the card «Multicast-Begleiter» (CompanionCard). */
+  showCompanion?: boolean;
+  onArrived?: () => void;
 }
 
 /**
@@ -117,23 +121,30 @@ interface SettingsTabProps {
  * budget, below read-only its folder (from the environment), state, use and running pauses. All take effect at once; they save together with «Speichern»:
  * the settings and each changed source in a request of its own, so a refused one leaves the others
  * as the server answered them.
- * Below the save bar, apart from that form, stand the network grants with «Entziehen».
+ * Below the save bar, apart from that form, stand the multicast companion (concept 33) and the
+ * network grants with «Entziehen».
  */
-export function SettingsTab({ titleRef }: SettingsTabProps) {
+export function SettingsTab({ titleRef, showCompanion, onArrived }: SettingsTabProps) {
   const { t } = useTranslation();
   const settings = useQuery(liveSettingsQuery);
   if (settings.isPending) return <Skeleton shape="block" />;
   if (settings.isError) return <Notice tone="danger" title={problemMessage(t, settings.error)} />;
-  return <SettingsForm settings={settings.data} titleRef={titleRef} />;
+  return (
+    <SettingsForm
+      settings={settings.data}
+      titleRef={titleRef}
+      showCompanion={showCompanion}
+      onArrived={onArrived}
+    />
+  );
 }
 
 function SettingsForm({
   settings,
   titleRef,
-}: {
-  settings: LiveSettings;
-  titleRef: SettingsTabProps['titleRef'];
-}) {
+  showCompanion,
+  onArrived,
+}: SettingsTabProps & { settings: LiveSettings }) {
   const { t, i18n } = useTranslation();
   const { language } = i18n;
   const queryClient = useQueryClient();
@@ -498,6 +509,7 @@ function SettingsForm({
         !zappingRefused &&
         !pauseMinutesRefused &&
         !pauseBudgetRefused && <Notice tone="danger">{problemMessage(t, settingsError)}</Notice>}
+      <CompanionCard arrive={showCompanion} onArrived={onArrived} />
       <GrantsPanel titleRef={titleRef} />
     </div>
   );

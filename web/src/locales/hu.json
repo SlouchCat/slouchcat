@@ -7372,8 +7372,6 @@
           "multicast": "Az engedély csak azt teszi lehetővé, hogy pontosan ezekhez a csoportokhoz csatlakozzon ezzel a porttal ezen az interfészen. Egy csoport fogadása nem hat az otthoni hálózat egyetlen eszközére sem.",
           "local": "Az engedély csak pontosan ezen címek lehívását teszi lehetővé porttal és útvonallal, a forrás csatornáihoz. Ugyanezen eszközök más útvonalai és portjai tiltva maradnak."
         },
-        "companionMissingTitle": "Hiányzó kísérő",
-        "companionMissing": "A Multicast-kísérő nélkül engedéllyel sem érkezik semmi: állítsa be a compose.multicast.yaml kiegészítő fájlt.",
         "interface": "Interfész",
         "interfaceDefault": "{{name}} (alapértelmezett útvonal)",
         "grant": "Engedélyezés",
@@ -7430,7 +7428,6 @@
       "networkProblems": {
         "grant_missing": "Hiányzik a hálózati engedély: az érintett csatornák kikapcsolva maradnak, amíg meg nem adja az engedélyt, vagy fel nem old egy elutasítást a Beállításoknál.",
         "address_changed": "Egy engedélyezett név már másik címre mutat: az érintett csatornák kikapcsolva maradnak, amíg az új címet nem engedélyezi.",
-        "companion_missing": "A Multicast-kísérő nem válaszol: állítsa be a compose.multicast.yaml kiegészítő fájlt, vagy indítsa újra a kísérőt.",
         "no_multicast_data": "Egyetlen csoport sem szolgáltat adatot: ellenőrizze az interfészt, az útválasztó IGMP-proxyját és a tűzfalat.",
         "multicast_stopped": "A vétel néhány perc után leáll: kapcsoljon be IGMP-lekérdezőt a switchen vagy a gazdagép hídján (bridge), vagy kapcsolja ki ott az IGMP-snoopingot.",
         "some_groups_silent": "Néhány csoport nem szolgáltat: a csatorna le van kapcsolva, vagy megváltozott a címe; szinkronizálja a forrást."

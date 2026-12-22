@@ -7372,8 +7372,6 @@
           "multicast": "De toestemming staat alleen toe om precies bij deze groepen met deze poort op deze interface aan te sluiten. Een groep ontvangen heeft geen invloed op apparaten in het thuisnetwerk.",
           "local": "De toestemming staat alleen het ophalen van precies deze adressen met poort en pad toe, voor de zenders van deze bron. Andere paden en poorten van dezelfde apparaten blijven geblokkeerd."
         },
-        "companionMissingTitle": "Hulpprogramma ontbreekt",
-        "companionMissing": "Zonder het multicast-hulpprogramma komt er ook met toestemming niets binnen: stel het extra bestand compose.multicast.yaml in.",
         "interface": "Interface",
         "interfaceDefault": "{{name}} (standaardroute)",
         "grant": "Toestaan",
@@ -7430,7 +7428,6 @@
       "networkProblems": {
         "grant_missing": "De netwerktoestemming ontbreekt: de betrokken zenders blijven uit totdat je toestemming geeft of onder Instellingen een weigering opheft.",
         "address_changed": "Een toegestane naam wijst nu naar een ander adres: de betrokken zenders blijven uit totdat je het nieuwe adres toestaat.",
-        "companion_missing": "Het multicast-hulpprogramma antwoordt niet: stel het extra bestand compose.multicast.yaml in of start het hulpprogramma opnieuw.",
         "no_multicast_data": "Geen enkele groep levert gegevens: controleer de interface, de IGMP-proxy van de router en de firewall.",
         "multicast_stopped": "De ontvangst eindigt na enkele minuten: schakel op de switch of op de bridge van de host een IGMP-querier in, of schakel daar IGMP-snooping uit.",
         "some_groups_silent": "Enkele groepen leveren niet: de zender is uitgeschakeld of zijn adres is gewijzigd; synchroniseer de bron."

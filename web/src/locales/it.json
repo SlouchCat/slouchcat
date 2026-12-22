@@ -7640,8 +7640,6 @@
           "multicast": "L’autorizzazione consente solo di entrare esattamente in questi gruppi, con questa porta e su questa interfaccia. Ricevere un gruppo non agisce su nessun dispositivo della rete domestica.",
           "local": "L’autorizzazione consente solo di richiamare esattamente questi indirizzi con porta e percorso, per i canali di questa sorgente. Gli altri percorsi e le altre porte degli stessi dispositivi restano bloccati."
         },
-        "companionMissingTitle": "Servizio ausiliario mancante",
-        "companionMissing": "Senza il servizio ausiliario multicast non arriva nulla, nemmeno con l’autorizzazione: configura il file aggiuntivo compose.multicast.yaml.",
         "interface": "Interfaccia",
         "interfaceDefault": "{{name}} (route predefinita)",
         "grant": "Autorizza",
@@ -7701,7 +7699,6 @@
       "networkProblems": {
         "grant_missing": "Manca l’autorizzazione di rete: i canali interessati restano disattivati finché non la concedi o non rimuovi un rifiuto in Impostazioni.",
         "address_changed": "Un nome autorizzato ora punta a un altro indirizzo: i canali interessati restano disattivati finché non autorizzi il nuovo indirizzo.",
-        "companion_missing": "Il servizio ausiliario multicast non risponde: configura il file aggiuntivo compose.multicast.yaml o riavvia il servizio ausiliario.",
         "no_multicast_data": "Nessun gruppo fornisce dati: controlla l’interfaccia, il proxy IGMP del router e il firewall.",
         "multicast_stopped": "La ricezione termina dopo alcuni minuti: attiva un IGMP querier sullo switch o sul bridge dell’host, oppure disattiva lì l’IGMP snooping.",
         "some_groups_silent": "Alcuni gruppi non forniscono dati: il canale è spento o il suo indirizzo è cambiato; sincronizza la sorgente."

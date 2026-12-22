@@ -7908,8 +7908,6 @@
           "multicast": "Povolení dovoluje jen vstoupit přesně do těchto skupin s tímto portem na tomto rozhraní. Příjem skupiny nepůsobí na žádné zařízení v domácí síti.",
           "local": "Povolení dovoluje jen stahování přesně z těchto adres s portem a cestou, pro kanály tohoto zdroje. Jiné cesty a porty týchž zařízení zůstávají blokované."
         },
-        "companionMissingTitle": "Chybí pomocný modul",
-        "companionMissing": "Bez pomocného modulu Multicast nepřijde nic, ani s povolením: nastavte doplňkový soubor compose.multicast.yaml.",
         "interface": "Rozhraní",
         "interfaceDefault": "{{name}} (výchozí trasa)",
         "grant": "Povolit",
@@ -7972,7 +7970,6 @@
       "networkProblems": {
         "grant_missing": "Chybí síťové povolení: dotčené kanály zůstanou vypnuté, dokud povolení neudělíte nebo v Nastavení nezrušíte zamítnutí.",
         "address_changed": "Povolený název nyní míří na jinou adresu: dotčené kanály zůstanou vypnuté, dokud novou adresu nepovolíte.",
-        "companion_missing": "Pomocný modul Multicast neodpovídá: nastavte doplňkový soubor compose.multicast.yaml nebo modul restartujte.",
         "no_multicast_data": "Ani jedna skupina nedodává data: zkontrolujte rozhraní, proxy IGMP routeru a firewall.",
         "multicast_stopped": "Příjem po několika minutách skončí: zapněte na switchi nebo na bridgi hostitele dotazovač IGMP (IGMP querier) nebo tam vypněte IGMP snooping.",
         "some_groups_silent": "Některé skupiny nedodávají: kanál je vypnutý nebo se změnila jeho adresa; synchronizujte zdroj."

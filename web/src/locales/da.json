@@ -7372,8 +7372,6 @@
           "multicast": "Tilladelsen gør det kun muligt at tilmelde sig netop disse grupper med denne port på denne grænseflade. At modtage en gruppe påvirker ingen enhed på hjemmenetværket.",
           "local": "Tilladelsen gør det kun muligt at hente netop disse adresser med port og sti til kanalerne fra denne kilde. Andre stier og porte på de samme enheder forbliver blokeret."
         },
-        "companionMissingTitle": "Hjælper mangler",
-        "companionMissing": "Uden multicast-hjælperen kommer der intet frem, heller ikke med tilladelse: Opsæt tillægsfilen compose.multicast.yaml.",
         "interface": "Grænseflade",
         "interfaceDefault": "{{name}} (standardrute)",
         "grant": "Tillad",
@@ -7430,7 +7428,6 @@
       "networkProblems": {
         "grant_missing": "Netværkstilladelsen mangler: De berørte kanaler forbliver slået fra, til du giver tilladelsen eller ophæver en afvisning under Indstillinger.",
         "address_changed": "Et tilladt navn peger nu på en anden adresse: De berørte kanaler forbliver slået fra, til du tillader den nye adresse.",
-        "companion_missing": "Multicast-hjælperen svarer ikke: Opsæt tillægsfilen compose.multicast.yaml, eller genstart hjælperen.",
         "no_multicast_data": "Ikke en eneste gruppe leverer data: Tjek grænsefladen, routerens IGMP-proxy og firewallen.",
         "multicast_stopped": "Modtagelsen ender efter nogle minutter: Slå en IGMP-querier til på switchen eller værtens bridge, eller slå IGMP-snooping fra dér.",
         "some_groups_silent": "Nogle grupper leverer ikke: Kanalen er slukket, eller dens adresse er ændret. Synkroniser kilden."

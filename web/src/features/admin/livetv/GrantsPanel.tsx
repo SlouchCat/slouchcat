@@ -17,11 +17,11 @@ import {
   useStatusMessage,
   type DataColumn,
 } from '@/ui/aria';
+import { CompanionHint } from './CompanionHint';
 import { grantText } from './grantText';
 import styles from './LiveTv.module.css';
 import {
   liveGrantsQuery,
-  liveMulticastQuery,
   liveSourcesQuery,
   invalidateLiveTv,
   revokeLiveGrant,
@@ -38,7 +38,8 @@ interface GrantsPanelProps {
  * collapsed group per source, each row with the exact target (group, port and interface, or
  * scheme, address, port and path), who decided and when. «Entziehen» asks first: it ends the
  * receptions that need the grant at once. A refused target is lifted without asking, so it is
- * proposed again. The panel names a missing multicast companion while a multicast grant exists.
+ * proposed again. While multicast groups are granted and the companion does not answer, the panel
+ * asks for it like the source dialog (concept 33, 7.3).
  */
 export function GrantsPanel({ titleRef }: GrantsPanelProps) {
   const { t, i18n } = useTranslation();
@@ -54,10 +55,6 @@ export function GrantsPanel({ titleRef }: GrantsPanelProps) {
   const grants = useQuery(liveGrantsQuery);
   const sources = useQuery(liveSourcesQuery);
   const list = grants.data?.grants ?? [];
-  const multicast = useQuery({
-    ...liveMulticastQuery,
-    enabled: list.some((grant) => grant.kind === 'multicast'),
-  });
   const [revoking, setRevoking] = useState<LiveGrant | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -151,10 +148,8 @@ export function GrantsPanel({ titleRef }: GrantsPanelProps) {
         <Text tone="secondary" variant="caption">
           {t('admin.tv.grants.help')}
         </Text>
-        {multicast.data?.companion === 'missing' && (
-          <Notice tone="warning" title={t('admin.tv.grants.companionMissingTitle')} live={false}>
-            {t('admin.tv.grants.companionMissing')}
-          </Notice>
+        {list.some((grant) => grant.kind === 'multicast' && grant.state === 'granted') && (
+          <CompanionHint place={{ at: 'grants' }} />
         )}
         {revoke.error && <Notice tone="danger">{problemMessage(t, revoke.error)}</Notice>}
         {grants.isPending ? (

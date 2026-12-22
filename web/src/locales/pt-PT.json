@@ -7640,8 +7640,6 @@
           "multicast": "A autorização só permite entrar exatamente nestes grupos, com esta porta e nesta interface. Receber um grupo não atua sobre nenhum dispositivo da rede doméstica.",
           "local": "A autorização só permite obter exatamente estes endereços, com porta e caminho, para os canais desta fonte. Outros caminhos e portas dos mesmos dispositivos continuam bloqueados."
         },
-        "companionMissingTitle": "Falta o auxiliar",
-        "companionMissing": "Sem o auxiliar de Multicast não chega nada, mesmo com autorização: configure o ficheiro adicional compose.multicast.yaml.",
         "interface": "Interface",
         "interfaceDefault": "{{name}} (rota predefinida)",
         "grant": "Autorizar",
@@ -7701,7 +7699,6 @@
       "networkProblems": {
         "grant_missing": "Falta a autorização de rede: os canais afetados ficam desligados até a conceder ou levantar uma recusa em Definições.",
         "address_changed": "Um nome autorizado aponta agora para outro endereço: os canais afetados ficam desligados até autorizar o novo endereço.",
-        "companion_missing": "O auxiliar de Multicast não responde: configure o ficheiro adicional compose.multicast.yaml ou reinicie o auxiliar.",
         "no_multicast_data": "Nenhum grupo entrega dados: verifique a interface, o proxy IGMP do router e a firewall.",
         "multicast_stopped": "A receção termina ao fim de alguns minutos: ative um IGMP querier no comutador ou na bridge do anfitrião, ou desative aí o IGMP snooping.",
         "some_groups_silent": "Alguns grupos não entregam nada: o canal foi desligado ou o seu endereço mudou; sincronize a fonte."

@@ -7640,8 +7640,6 @@
           "multicast": "La autorización solo permite unirse exactamente a estos grupos con este puerto en esta interfaz. Recibir un grupo no actúa sobre ningún dispositivo de la red doméstica.",
           "local": "La autorización solo permite acceder exactamente a estas direcciones, con su puerto y su ruta, para los canales de esta fuente. Las demás rutas y puertos de los mismos dispositivos siguen bloqueados."
         },
-        "companionMissingTitle": "Falta el complemento",
-        "companionMissing": "Sin el complemento de multicast no llega nada, ni siquiera con autorización: configura el archivo adicional compose.multicast.yaml.",
         "interface": "Interfaz",
         "interfaceDefault": "{{name}} (ruta predeterminada)",
         "grant": "Autorizar",
@@ -7701,7 +7699,6 @@
       "networkProblems": {
         "grant_missing": "Falta la autorización de red: los canales afectados siguen desactivados hasta que la concedas o anules un rechazo en Ajustes.",
         "address_changed": "Un nombre autorizado apunta ahora a otra dirección: los canales afectados siguen desactivados hasta que autorices la dirección nueva.",
-        "companion_missing": "El complemento de multicast no responde: configura el archivo adicional compose.multicast.yaml o reinicia el complemento.",
         "no_multicast_data": "Ni un solo grupo entrega datos: revisa la interfaz, el proxy IGMP del router y el cortafuegos.",
         "multicast_stopped": "La recepción se corta tras unos minutos: activa un IGMP querier en el switch o en el bridge del host, o desactiva ahí el IGMP snooping.",
         "some_groups_silent": "Algunos grupos no entregan datos: el canal está apagado o su dirección ha cambiado; sincroniza la fuente."

@@ -7372,8 +7372,6 @@
           "multicast": "Tillatelsen lar Slouchcat bare bli med i nøyaktig disse gruppene med denne porten på dette grensesnittet. Å motta en gruppe påvirker ingen enhet i hjemmenettverket.",
           "local": "Tillatelsen gjelder bare henting fra nøyaktig disse adressene med port og sti, for kanalene fra denne kilden. Andre stier og porter på de samme enhetene forblir blokkert."
         },
-        "companionMissingTitle": "Hjelpetjeneste mangler",
-        "companionMissing": "Uten multicast-hjelpetjenesten kommer ingenting fram, heller ikke med tillatelse: Sett opp tilleggsfilen compose.multicast.yaml.",
         "interface": "Grensesnitt",
         "interfaceDefault": "{{name}} (standardrute)",
         "grant": "Tillat",
@@ -7430,7 +7428,6 @@
       "networkProblems": {
         "grant_missing": "Nettverkstillatelsen mangler: De berørte kanalene forblir av til du gir tillatelsen eller opphever en avvisning under Innstillinger.",
         "address_changed": "Et tillatt navn peker nå til en annen adresse: De berørte kanalene forblir av til du tillater den nye adressen.",
-        "companion_missing": "Multicast-hjelpetjenesten svarer ikke: Sett opp tilleggsfilen compose.multicast.yaml eller start hjelpetjenesten på nytt.",
         "no_multicast_data": "Ikke én gruppe leverer data: Sjekk grensesnittet, IGMP-proxyen i ruteren og brannmuren.",
         "multicast_stopped": "Mottaket slutter etter noen minutter: Slå på en IGMP-querier på switchen eller på vertens bridge, eller slå av IGMP snooping der.",
         "some_groups_silent": "Noen grupper leverer ikke: Kanalen er slått av, eller adressen er endret. Synkroniser kilden."

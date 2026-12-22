@@ -7372,8 +7372,6 @@
           "multicast": "İzin yalnızca bu gruplara, bu port ve bu arayüz üzerinden katılmaya olanak tanır. Bir grubu almak ev ağındaki hiçbir cihazı etkilemez.",
           "local": "İzin yalnızca bu adreslerin port ve yolla, bu kaynağın kanalları için çağrılmasına olanak tanır. Aynı cihazların diğer yolları ve portları engelli kalır."
         },
-        "companionMissingTitle": "Yardımcı yok",
-        "companionMissing": "Multicast yardımcısı olmadan izin verilse de hiçbir şey ulaşmaz: ek dosya compose.multicast.yaml’ı kurun.",
         "interface": "Arayüz",
         "interfaceDefault": "{{name}} (varsayılan rota)",
         "grant": "İzin ver",
@@ -7430,7 +7428,6 @@
       "networkProblems": {
         "grant_missing": "Ağ izni yok: etkilenen kanallar, siz izin verene ya da Ayarlar’dan bir reddi kaldırana kadar kapalı kalır.",
         "address_changed": "İzin verilmiş bir ad artık başka bir adresi gösteriyor: etkilenen kanallar, yeni adrese izin verene kadar kapalı kalır.",
-        "companion_missing": "Multicast yardımcısı yanıt vermiyor: ek dosya compose.multicast.yaml’ı kurun ya da yardımcıyı yeniden başlatın.",
         "no_multicast_data": "Hiçbir grup veri vermiyor: arayüzü, yönlendiricinin IGMP proxy’sini ve güvenlik duvarını denetleyin.",
         "multicast_stopped": "Alım birkaç dakika sonra kesiliyor: anahtarda veya ana makinenin köprüsünde bir IGMP querier açın ya da orada IGMP snooping’i kapatın.",
         "some_groups_silent": "Bazı gruplar veri vermiyor: kanal kapatılmış ya da adresi değişmiş; kaynağı eşitleyin."

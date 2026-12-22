@@ -1009,7 +1009,31 @@
       "programme_changed": "Diese Sendung steht nicht mehr in den Programmdaten.",
       "recording_not_yours": "Nur das Profil, das die Aufnahme angelegt hat, und das Hauptprofil dürfen sie ändern.",
       "programme_too_long": "Eine Aufnahme dauert höchstens 12 Stunden.",
-      "recording_folder_invalid": "Dieser Ordner eignet sich nicht als Aufnahmeordner."
+      "recording_folder_invalid": "Dieser Ordner eignet sich nicht als Aufnahmeordner.",
+      "companion_switching": "Der Multicast-Begleiter wird oder wurde gerade umgeschaltet. Das geht gleich wieder.",
+      "updater_unavailable": "Der Updater-Begleiter antwortet nicht.",
+      "updater_outdated": "Der Updater ist veraltet und kennt diesen Auftrag noch nicht."
+    },
+    "companion": {
+      "already_on": "Der Multicast-Begleiter ist schon eingeschaltet.",
+      "already_off": "Der Multicast-Begleiter ist schon ausgeschaltet.",
+      "busy": "Der Updater ist gerade noch beschäftigt. Das geht gleich wieder.",
+      "no_compose_labels": "Slouchcat wurde nicht mit Docker Compose gestartet, darum kann der Updater den Multicast-Begleiter nicht schalten.",
+      "outside_deploy_dir": "Eine Compose-Datei oder .env von Slouchcat liegt ausserhalb von SLOUCHCAT_DEPLOY_DIR.",
+      "compose_file_not_in_env": "In .env fehlt die Zeile COMPOSE_FILE. Ohne sie ginge der Multicast-Begleiter beim nächsten docker compose up wieder verloren.",
+      "compose_file_unsupported": "Die Zeile COMPOSE_FILE in .env ist keine einfache Liste von Dateinamen mit Doppelpunkt dazwischen, darum ändert der Updater sie nicht.",
+      "compose_file_mismatch": "Die Zeile COMPOSE_FILE in .env nennt andere Dateien als die, mit denen Slouchcat gerade läuft. Gleiche sie zuerst ab.",
+      "env_drift": "Mit den Angaben in .env und den Compose-Dateien würde beim Neustart eine andere Fassung von Slouchcat starten. Bring zuerst das in Ordnung.",
+      "container_name_taken": "Ein anderer Container heisst schon slouchcat-multicast. Entferne ihn zuerst.",
+      "deploy_files": "Die Datei compose.multicast.yaml fehlt auf dem Rechner und liess sich nicht laden oder prüfen.",
+      "companion_refused": "Der Updater hat abgelehnt und einen Grund genannt, den Slouchcat nicht lesen kann.",
+      "probe_failed": "Docker Compose nimmt die geänderte Zusammenstellung nicht an.",
+      "companion_not_running": "Der Multicast-Begleiter blieb nicht am Laufen. Oft stimmt die Schnittstelle in SLOUCHCAT_MULTICAST_INTERFACES nicht.",
+      "command_failed": "Ein Docker-Befehl ist gescheitert.",
+      "unhealthy": "Slouchcat wurde nach dem Neustart nicht gesund.",
+      "rollback_failed": "Auch der Weg zurück ist gescheitert. Prüfe auf dem Rechner mit docker compose ps, was läuft.",
+      "interrupted": "Der Updater wurde mitten im Auftrag unterbrochen.",
+      "other": "Der Updater hat keinen Grund genannt."
     },
     "field": {
       "required": "Pflichtfeld.",
@@ -7489,8 +7513,6 @@
           "multicast": "Die Freigabe erlaubt nur, genau diesen Gruppen mit diesem Port auf dieser Schnittstelle beizutreten. Eine Gruppe zu empfangen wirkt auf kein Gerät im Heimnetz.",
           "local": "Die Freigabe erlaubt nur Abrufe genau dieser Adressen mit Port und Pfad, für die Sender dieser Quelle. Andere Pfade und Ports derselben Geräte bleiben gesperrt."
         },
-        "companionMissingTitle": "Begleiter fehlt",
-        "companionMissing": "Ohne den Multicast-Begleiter kommt auch mit Freigabe nichts an: Richte die Zusatzdatei compose.multicast.yaml ein.",
         "interface": "Schnittstelle",
         "interfaceDefault": "{{name}} (Standardroute)",
         "grant": "Freigeben",
@@ -7543,11 +7565,116 @@
         "revoked": "Die Freigabe {{target}} ist entzogen.",
         "lifted": "Die Ablehnung {{target}} ist aufgehoben; das Ziel steht wieder im Vorschlag."
       },
+      "companion": {
+        "title": "Multicast-Begleiter",
+        "help": "Nur für Sender, die dein Anbieter per Multicast ins Heimnetz liefert. Für Listen, HLS und Xtream brauchst du ihn nicht.",
+        "interfaces": "Schnittstellen",
+        "states": {
+          "off": "Aus",
+          "silent": "Antwortet nicht",
+          "running": "Läuft",
+          "byHand": "Läuft (von Hand verwaltet)",
+          "outside": "Läuft, ausserhalb der Zusammenstellung",
+          "stuck": "Eingeschaltet, antwortet nicht"
+        },
+        "switching": {
+          "on": "Wird eingeschaltet",
+          "off": "Wird ausgeschaltet"
+        },
+        "is": {
+          "unknown": "Der Multicast-Begleiter antwortet nicht.",
+          "off": "Der Multicast-Begleiter ist aus.",
+          "silent": "Der Multicast-Begleiter antwortet nicht, und Slouchcat erreicht keinen Updater-Begleiter, der ihn einschalten könnte.",
+          "running": "Der Multicast-Begleiter läuft.",
+          "byHand": "Der Multicast-Begleiter läuft. Slouchcat kann ihn nicht selbst ausschalten.",
+          "outside": "Der Multicast-Begleiter läuft, gehört aber nicht zur Compose-Zusammenstellung von Slouchcat. Slouchcat kann ihn darum nicht ausschalten.",
+          "stuck": "Der Multicast-Begleiter ist eingeschaltet, antwortet aber nicht. Sein Protokoll nennt den Grund; oft stimmt die Schnittstelle in SLOUCHCAT_MULTICAST_INTERFACES nicht."
+        },
+        "outdated": "Der Updater ist veraltet und kennt den Multicast-Begleiter noch nicht.",
+        "cannot": {
+          "on": "Der Updater kann den Multicast-Begleiter nicht einschalten",
+          "off": "Der Updater kann den Multicast-Begleiter nicht ausschalten"
+        },
+        "enable": "Einschalten",
+        "disable": "Ausschalten",
+        "pending": {
+          "action": "Updater prüft …",
+          "body": "Der Updater prüft gerade, ob es geht. Das kann bis zu einer Minute dauern."
+        },
+        "confirm": {
+          "onTitle": "Multicast-Begleiter einschalten?",
+          "offTitle": "Multicast-Begleiter ausschalten?",
+          "body": "Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen ab.",
+          "sources_one": "{{count}} Quelle empfängt danach nichts mehr.",
+          "sources_other": "{{count}} Quellen empfangen danach nichts mehr."
+        },
+        "ask": {
+          "title": "Diese Quelle braucht den Multicast-Begleiter",
+          "titleGranted": "Freigegebene Sender brauchen den Multicast-Begleiter",
+          "body": "Ihre Sender kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu.",
+          "bodyGranted": "Sie kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu.",
+          "action": "Begleiter einschalten",
+          "show": "Begleiter ansehen"
+        },
+        "manual": {
+          "title": "Schritte von Hand",
+          "titleOff": "Von Hand ausschalten",
+          "intro": "Auf dem Rechner, im Ordner mit compose.yaml und .env:",
+          "files": "Zusatzdatei und Ordner anlegen",
+          "filesHelp": "1000:1000 steht für deine Werte aus PUID und PGID.",
+          "env": "Zeile in .env",
+          "envHelp": "Hast du schon eine Zeile COMPOSE_FILE, ergänze nur compose.multicast.yaml, und zwar vor compose.updater.yaml, falls die dort steht.",
+          "up": "Begleiter starten",
+          "envOff": "Streiche compose.multicast.yaml aus der Zeile COMPOSE_FILE in .env. Danach:",
+          "upOff": "Slouchcat ohne den Begleiter starten",
+          "remove": "Begleiter entfernen",
+          "logs": "Protokoll des Begleiters",
+          "docs": "Anleitung: Fernsehen über Multicast"
+        },
+        "progress": {
+          "on": "Der Multicast-Begleiter wird eingeschaltet",
+          "off": "Der Multicast-Begleiter wird ausgeschaltet",
+          "above": "Wie weit das ist, steht oben auf der Seite.",
+          "stepsLabel": "Schritte des Umschaltens",
+          "steps": {
+            "prepare": "Vorbereitung",
+            "companion": "Begleiter starten",
+            "restart": "Neustart",
+            "health": "Gesundheitsprüfung",
+            "remove": "Begleiter entfernen"
+          },
+          "phase": {
+            "checking": "Der Updater prüft, ob es geht.",
+            "preparing": "Der Updater trägt die Änderung in .env ein.",
+            "starting": "Der Updater startet den Begleiter und prüft, ob er läuft.",
+            "restarting": "Slouchcat startet neu; laufende Wiedergaben brechen ab.",
+            "waiting": "Der Updater wartet, bis Slouchcat wieder gesund ist.",
+            "removing": "Der Updater entfernt den Begleiter."
+          },
+          "silent": {
+            "title": "Slouchcat antwortet seit über {{minutes}} Minuten nicht",
+            "body": "So lange dauert das nicht. Prüfe auf dem Rechner mit docker compose ps und docker compose logs, ob Slouchcat und der Updater-Begleiter laufen."
+          }
+        },
+        "done": {
+          "on": "Der Multicast-Begleiter ist eingeschaltet.",
+          "off": "Der Multicast-Begleiter ist ausgeschaltet.",
+          "note": "Hinweis des Updaters"
+        },
+        "failed": {
+          "on": "Einschalten des Multicast-Begleiters fehlgeschlagen",
+          "off": "Ausschalten des Multicast-Begleiters fehlgeschlagen",
+          "rolledBack": "Slouchcat läuft wieder wie vorher."
+        },
+        "refused": {
+          "on": "Der Updater hat den Multicast-Begleiter nicht eingeschaltet",
+          "off": "Der Updater hat den Multicast-Begleiter nicht ausgeschaltet"
+        }
+      },
       "networkTitle": "{{name}}: {{problem}}",
       "networkProblems": {
         "grant_missing": "Die Netzwerkfreigabe fehlt: Die betroffenen Sender bleiben aus, bis du die Freigabe erteilst oder eine Ablehnung unter Einstellungen aufhebst.",
         "address_changed": "Ein freigegebener Name zeigt jetzt auf eine andere Adresse: Die betroffenen Sender bleiben aus, bis du die neue Adresse freigibst.",
-        "companion_missing": "Der Multicast-Begleiter antwortet nicht: Richte die Zusatzdatei compose.multicast.yaml ein oder starte den Begleiter neu.",
         "no_multicast_data": "Keine einzige Gruppe liefert Daten: Prüfe die Schnittstelle, den IGMP-Proxy des Routers und die Firewall.",
         "multicast_stopped": "Der Empfang endet nach einigen Minuten: Schalte am Switch oder an der Bridge des Hosts einen IGMP-Querier ein oder dort IGMP-Snooping aus.",
         "some_groups_silent": "Einzelne Gruppen liefern nicht: Der Sender ist abgeschaltet oder seine Adresse hat sich geändert; gleiche die Quelle ab."

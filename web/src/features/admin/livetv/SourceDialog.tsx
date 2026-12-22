@@ -474,6 +474,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
             setNotes(all);
             if (open === 0) next(created, all);
           }}
+          onSwitching={() => finish(created, notes)}
           onLater={() => next(created, notes)}
         />
       </FormDialog>

@@ -135,8 +135,11 @@ describe('the network grants of live TV', () => {
         'Freigeben öffnet 1 Multicast-Gruppe: 239.1.1.1, Port 5000, für 1 Sender.',
       ),
     ).toBeVisible();
-    // Without the companion a grant brings nothing; the proposal says so before the button.
-    expect(await within(proposal).findByText('Begleiter fehlt')).toBeVisible();
+    // Without the companion a grant brings nothing; the step says so above the proposals, and
+    // without an updater it offers the steps by hand.
+    const question = await within(step).findByText('Diese Quelle braucht den Multicast-Begleiter');
+    expect(question).toBeVisible();
+    expect(question.compareDocumentPosition(proposal)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     // «Details» says why and what the grant allows, and lists the group.
     const details = within(proposal).getByRole('button', { name: 'Details' });
@@ -145,8 +148,10 @@ describe('the network grants of live TV', () => {
     expect(details).toHaveAttribute('aria-expanded', 'true');
     expect(within(proposal).getByText('udp://@239.1.1.1:5000')).toBeVisible();
 
-    // Tab from the sentence reaches «Freigeben» first.
+    // Tab from the sentence reaches the way to the companion, then «Freigeben».
     intro.focus();
+    await user.tab();
+    expect(within(step).getByRole('button', { name: 'Schritte von Hand' })).toHaveFocus();
     await user.tab();
     const grant = within(proposal).getByRole('button', { name: 'Freigeben' });
     expect(grant).toHaveFocus();
@@ -219,7 +224,7 @@ describe('the network grants of live TV', () => {
         'Freigeben öffnet 1 Multicast-Gruppe: 239.1.1.1, Port 5000, über Schnittstelle eth0, für 1 Sender.',
       ),
     ).toBeVisible();
-    expect(within(proposal).queryByText('Begleiter fehlt')).toBeNull();
+    expect(screen.queryByText('Diese Quelle braucht den Multicast-Begleiter')).toBeNull();
     await user.selectOptions(select, 'eth1');
     expect(within(proposal).getByText(/über Schnittstelle eth1, für 1 Sender\.$/)).toBeVisible();
     await user.click(within(proposal).getByRole('button', { name: 'Freigeben' }));
@@ -246,7 +251,7 @@ describe('the network grants of live TV', () => {
     expect(screen.getByText('Zweite Gruppe: Multicast-Begleiter fehlt')).toBeVisible();
     expect(
       screen.getByText(
-        'Der Multicast-Begleiter antwortet nicht: Richte die Zusatzdatei compose.multicast.yaml ein oder starte den Begleiter neu.',
+        'Der Multicast-Begleiter antwortet nicht, und Slouchcat erreicht keinen Updater-Begleiter, der ihn einschalten könnte.',
       ),
     ).toBeVisible();
 
@@ -310,7 +315,9 @@ describe('the network grants of live TV', () => {
     renderApp('/admin/tv?tab=einstellungen');
     const user = userEvent.setup();
     // The companion is missing while a multicast grant exists.
-    expect(await screen.findByText('Begleiter fehlt')).toBeVisible();
+    expect(
+      await screen.findByText('Freigegebene Sender brauchen den Multicast-Begleiter'),
+    ).toBeVisible();
     const group = await screen.findByRole('button', { name: /^Kabel Multicast/ });
     expect(group).toHaveAttribute('aria-expanded', 'false');
     await user.click(group);

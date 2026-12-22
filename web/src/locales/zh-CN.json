@@ -7104,8 +7104,6 @@
           "multicast": "此授权只允许在此网络接口上以此端口加入这些组。接收 Multicast 组不会影响家庭网络中的任何设备。",
           "local": "此授权只允许为此来源的频道访问这些地址（含端口和路径）。同一设备的其他路径和端口仍被阻止。"
         },
-        "companionMissingTitle": "缺少辅助程序",
-        "companionMissing": "没有 Multicast 辅助程序，即使已授权也收不到任何数据：请设置附加文件 compose.multicast.yaml。",
         "interface": "网络接口",
         "interfaceDefault": "{{name}}（默认路由）",
         "grant": "授权",
@@ -7159,7 +7157,6 @@
       "networkProblems": {
         "grant_missing": "缺少网络授权：相关频道将保持关闭，直到你授权，或在“设置”中解除拒绝。",
         "address_changed": "某个已授权的名称现在指向另一个地址：相关频道将保持关闭，直到你授权新地址。",
-        "companion_missing": "Multicast 辅助程序没有响应：请设置附加文件 compose.multicast.yaml，或重启辅助程序。",
         "no_multicast_data": "没有任何组提供数据：请检查网络接口、路由器的 IGMP 代理和防火墙。",
         "multicast_stopped": "接收几分钟后就会中断：请在交换机或主机的网桥上开启 IGMP 查询器，或在那里关闭 IGMP 侦听。",
         "some_groups_silent": "部分组没有数据：频道已停播或其地址已更改；请同步来源。"

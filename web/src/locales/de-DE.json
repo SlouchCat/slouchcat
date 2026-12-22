@@ -991,6 +991,11 @@
       "recordings": {
         "unavailableNotice": "Der Aufnahmeordner ist nicht erreichbar. Geplante Aufnahmen warten; laufende enden mit dem Grund „Aufnahmeordner“. Vorhandene bleiben, soweit lesbar, abspielbar.",
         "quotasHelp": "Leer heißt Vorgabe ({{gb}} GB). „Speichern“ speichert nur geänderte Zeilen; Fehler stehen an der Zeile."
+      },
+      "companion": {
+        "states": {
+          "outside": "Läuft, außerhalb der Zusammenstellung"
+        }
       }
     }
   },
@@ -1075,6 +1080,11 @@
   "errors": {
     "code": {
       "provision_disabled": "„Neue Konten in Seerr eröffnen“ ist ausgeschaltet. Schalte es unter Wünsche › Einstellungen ein."
+    },
+    "companion": {
+      "outside_deploy_dir": "Eine Compose-Datei oder .env von Slouchcat liegt außerhalb von SLOUCHCAT_DEPLOY_DIR.",
+      "container_name_taken": "Ein anderer Container heißt schon slouchcat-multicast. Entferne ihn zuerst.",
+      "deploy_files": "Die Datei compose.multicast.yaml fehlt auf dem Rechner und ließ sich nicht laden oder prüfen."
     }
   },
   "titles": {
