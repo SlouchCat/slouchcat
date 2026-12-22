@@ -227,7 +227,8 @@ er beim nächsten Start nach der Phase und nach dem, was er vorfindet:
 
 Zurück kommt aus der Sicherung nur der Wert von `COMPOSE_FILE`, nie die ganze Datei: Eine
 untergeschobene oder alte Sicherung bringt so keine alte Fassung zurück, und andere Änderungen an
-`.env` bleiben. Widerspricht die gespeicherte Phase den Labels, ändert der Updater nichts und endet
+`.env` bleiben. Vor einem Neustart des Servers vergleicht der Updater auch hier das Image (3.2,
+`env_drift`); weicht es ab, startet er nichts neu und endet mit `failed`. Widerspricht die gespeicherte Phase den Labels, ändert der Updater nichts und endet
 mit `failed`.
 
 ### 4.3 Gegenseitiger Ausschluss
