@@ -51,37 +51,25 @@ Updater und Begleiter laufen ohne Neustart. Die Verwaltung wurde dort vom Agente
 Kandidaten auf test. Die Korrekturen in `029ef0b05` hat nach dem Bau niemand unabhängig geprüft. `task ci`, Push und
 Pull Request auf Marcos Wort. Übersetzungen der neuen Texte in die übrigen Sprachen vor dem Release.
 
-## Konzept 32 (Fernsehaufnahmen): Spezifikation und Bauplan zur Freigabe vorgelegt (19. Dezember 2026)
+## Konzept 32 (Fernsehaufnahmen): gebaut und von Marco auf dev abgenommen (22. Dezember 2026)
 
 Marcos Auftrag vom 19. Dezember 2026 («SlouchCat – LiveTV-Aufnahmefunktion (DVR)», 19 verbindliche Entscheide
-DVR-001 bis DVR-019) hebt den Ausschluss von Aufnahmen für genau diese Funktion auf. Paket 1 des Auftrags
-(Analyse, Spezifikation, Bauplan) liegt auf dem Zweig `claude/konzept-aufnahmen` (ab `dd617cb1d`), **nicht in
-`main`, nicht gepusht**:
+DVR-001 bis DVR-019) hebt den Ausschluss von Aufnahmen für genau diese Funktion auf. Gebaut sind die Pakete 2 bis 8
+(Server, Web-App, Handy-App, TV-App, Statistik) auf `claude/aufnahmen`, enthalten in
+`claude/multicast-einschalten`. Am 22. Dezember 2026 lief dort der Commit `6cca8dee8` auf dev, und Marco hat den
+Stand abgenommen und den Merge beauftragt (Entscheidungsprotokoll, 22. Dezember 2026).
 
-- Auftrag im Wortlaut: `docs/planning/32-aufnahmen/auftrag-2026-12-19.md`.
-- Konzept: `docs/planning/32-aufnahmen/README.md`, **Fassung 2 nach unabhängiger Prüfung** (Architektur,
-  Empfang, Datei, Planung, Kontingente, Rechte und Altersregel, Metadaten, Wiedergabe, Daten, Schnittstellen,
-  Oberflächen, Statistik, Sicherheit und Testbetrieb, Abnahmekriterien je Vorgabe, Risiken und Annahmen, Bauplan
-  der Pakete 2 bis 9).
-- Unabhängige Prüfung von Fassung 1 (Kritiker 27 Befunde, zweiter Architekt 29, Sicherheitsprüfer 25, davon
-  1 kritisch) und was Fassung 2 daraus gemacht hat: `docs/planning/32-aufnahmen/pruefung.md`. Die wichtigsten
-  Änderungen: Herkunft im Testbetrieb an jeder Stelle (auch Serienregeln und Wiederherstellen), keine
-  Schreibprobe vor der Marke, der vorhandene ruhige Dauerversuch statt neuer Anläufe, Schonfrist für
-  umschaltende Zuschauer, zwei Goroutinen je Aufnahme, ffmpeg und ffprobe nur über die Pipe, ein Lauf des
-  Transcoders nie über eine Naht. Danach eine Lesung von Fassung 2 nur auf innere Stimmigkeit (elf
-  Unstimmigkeiten, eingearbeitet; `pruefung.md`, 3.5). Die drei Prüfer haben Fassung 2 nicht gesehen.
-- ADR 0062 «Fernsehaufnahmen als Verbraucher des einen Empfangs», Status «vorgeschlagen»; Nachträge in ADR 0057
-  (Testbetrieb), 0059 (ein Empfang) und 0060 (Pause).
-- Nachgezogen: CLAUDE.md Regel 11, Nicht-Ziele in Spec und Plan, Konzept 31 (1.2, 5.9, 12, 13, 21.6),
-  Entscheidungsprotokoll Frage 41.
+- Auftrag im Wortlaut: `docs/planning/32-aufnahmen/auftrag-2026-12-19.md`; Konzept in Fassung 2 mit Bauplan:
+  `docs/planning/32-aufnahmen/README.md`; Prüfung von Fassung 1: `docs/planning/32-aufnahmen/pruefung.md`.
+- **Abschlussbericht je Vorgabe** mit Nachweisen, Grenzen und offenen Punkten:
+  `docs/planning/32-aufnahmen/abschlussbericht.md`.
+- Anleitung zum Einrichten: `docs/INSTALLATION.md`, «Aufnahmen von Fernsehen»; für die Benutzung:
+  `docs/benutzer/aufnahmen.md`.
+- ADR 0062 «Fernsehaufnahmen als Verbraucher des einen Empfangs» und die Nachträge in ADR 0057, 0059 und 0060:
+  «angenommen».
 
-**Mit der Spezifikation war nichts gebaut.** Migrationen beginnen mit 00109, der Vertrag wird 1.60.0
-(additiv). Den Bau ab Paket 2 beschreiben die Unterabschnitte «Bau: …» unten.
-
-**Marcos Wort während der Analyse:** «Ich gehe schlafen. Mache einfach weiter und folge den Empfehlungen. Du
-bist autonom.» Die dreizehn Produktfragen aus Analyse und Prüfung (O-2 bis O-14, Konzept 32 Abschnitt 21.2)
-sind darum nach der jeweiligen Empfehlung entschieden und einzeln mit ihrer Alternative aufgeführt. Bestätigt
-hat Marco sie nicht; er kann jede umstossen. Die mit den spürbarsten Folgen:
+**Nach Empfehlung entschieden, von Marco nicht einzeln bestätigt** (O-2 bis O-14, Konzept 32 Abschnitt 21.2; er kann
+jeden umstossen). Die mit den spürbarsten Folgen:
 
 - **O-8:** Eine laufende Aufnahme behält ihren Platz beim Anbieter bis zum Ende ihres Fensters, auch wenn ihre
   Quelle gestört ist (DVR-001). Bei einem Zugang mit einem Platz ist dann so lange kein anderer Sender schaubar.
@@ -90,17 +78,13 @@ hat Marco sie nicht; er kann jede umstossen. Die mit den spürbarsten Folgen:
 - **O-9:** Keine Obergrenze gleichzeitiger Aufnahmen je Konto.
 - **O-10:** «Abgeschlossen» heisst: Es fehlen höchstens 10 Sekunden Sendezeit.
 
-**Offen bei Marco:**
+**Offen:** Die Wiedergabe von Aufnahmen auf Handy und Android TV ist an keinem Gerät und keinem Emulator
+nachgewiesen (nur Robolectric). Vor dem Release sind die Übersetzungen zu prüfen (`task i18n:check`). Tag und
+Freigabe-Lauf nur auf Marcos ausdrückliches Wort. Messungen und Läufe gegen echte Anbieter gab es auftragsgemäss
+nicht.
 
-1. **Das Mockup fehlt (O-1).** `SlouchCat_DVR_Mockup.html` lag dem Auftrag nicht bei und ist auf dem Rechner
-   nicht zu finden. Ohne die Datei beginnen die Oberflächen-Pakete 6 (Web) und 7 (Android) nicht. Zielort:
-   `docs/planning/mockups/32-aufnahmen/SlouchCat_DVR_Mockup.html`.
-2. **Freigabe des Konzepts** und der Entscheide O-2 bis O-14.
-3. Wie immer nur auf sein ausdrückliches Wort: Einspielen auf dev (dev hält seinen Stand des Fernsehens), Push,
-   Pull Request und CI, Merge nach `main`, Tag, Release. Nichts davon ist geschehen.
-
-**Geprüft:** Nur Dokumente; kein Lauf von `task check:fast` oder `task ci`, weil der Zweig keinen Code ändert.
-Messungen, Prototypen und Läufe gegen echte Anbieter gab es auftragsgemäss nicht.
+Die folgenden Unterabschnitte sind der Stand am Tag des jeweiligen Pakets («nicht gepusht», «nicht auf dev» meint
+diesen Tag).
 
 ### Bau: Paket 2 (Speicher)
 
@@ -1729,7 +1713,7 @@ Ankers, höchstens 149 je Lauf):
 kopierend:  -nostdin -hide_banner -loglevel error -protocol_whitelist pipe -probesize 5000000
             -analyzeduration 5000000 -f mpegts -i pipe:0 -map 0:i:<Bild-PID> -map 0:i:<Ton-PID>
             -map_metadata -1 -map_chapters -1 -dn -sn -copyts -c:v copy [-tag:v hvc1]
-            (-c:a copy | -c:a aac -b:a <k>k -ac <n>) -output_ts_offset <s> -max_muxing_queue_size 4096
+            -c:a aac -b:a <k>k -ac <n> -output_ts_offset <s> -max_muxing_queue_size 4096
             -avoid_negative_ts disabled -f segment -segment_format mp4 -segment_format_options <movflags>
             -segment_times t_1,…,t_n,<Ende+1h> -segment_time_delta 0.002000 -segment_start_number <i>
             -individual_header_trailer 0 -reset_timestamps 0 -segment_list list.txt
@@ -1740,6 +1724,11 @@ kodierend:  -nostdin -hide_banner -loglevel error [Hardware-Eingang] -protocol_w
             -force_key_frames PTS(Anker)+t_1−1ms,…  (Ton wie oben) -output_ts_offset <s> …
             -segment_times t_1,…,t_n,<Ende+1h> -segment_time_delta 0.250000 …
 ```
+
+**Nachtrag vom 22. Dezember 2026:** Der Ton wird seit `1e3353f21` immer als AAC kodiert, nie kopiert (vorher stand
+hier auch `-c:a copy`). Dem Kopf der fMP4-Ausgabe fehlte bei kopiertem AAC aus einem MPEG-TS die Beschreibung des
+Tons, und Chromium lehnte die Aufnahme ab (Konzept 32, 11.6). Entscheid und Bitrate zählen den Ton entsprechend
+seit `b6613cb04` und `cc2d31140`.
 
 Umgebung leer, beim Kodieren auf Hardware nur die feste Liste; Arbeitsordner leer unter dem Cache; stdin eine
 Pipe, stdout und stderr verworfen; 64 offene Dateien immer, 1 GiB Adressraum, wenn der Lauf das Bild nicht
