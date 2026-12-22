@@ -514,7 +514,7 @@ func TestBulkSelectionChanged(t *testing.T) {
 }
 
 // TestBulkBySelectionChanges: the changes of plan 20.3.9 through UpdateChannels by selection: taking
-// out (single addresses skipped and counted, a group from the source that becomes empty dropped),
+// out (single addresses skipped and counted, a group from the source that becomes empty stays),
 // keeping warm, out of a group, numbering.
 func TestBulkBySelectionChanges(t *testing.T) {
 	e := listFixture(t)
@@ -529,7 +529,7 @@ func TestBulkBySelectionChanges(t *testing.T) {
 
 	// «Kino» (from the source) holds only 1004; 1100 is a single address in no group.
 	out, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: by(model.LiveAdminChannelFilter{GroupIDs: []int64{21, 0}}, 2), TakeOut: true})
-	if err != nil || out.Updated != 1 || out.Skipped != 1 || !slices.Equal(out.GroupsDropped, []string{"Kino"}) {
+	if err != nil || out.Updated != 1 || out.Skipped != 1 || len(out.GroupsDropped) != 0 || sqlText(t, e, `SELECT count(*) FROM live_groups WHERE id = 21`) != "1" {
 		t.Fatalf("take out by selection: %+v %v", out, err)
 	}
 	if got := sqlText(t, e, `SELECT count(*) FROM live_channels WHERE id IN (1004, 1100)`); got != "1" {

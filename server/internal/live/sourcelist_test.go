@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -109,6 +110,37 @@ func listFixture(t *testing.T, opts ...Option) *env {
 	exec(`INSERT INTO live_favorites (profile_id, channel_id) VALUES (10, 1001), (10, 1003)`)
 	e.start()
 	return e
+}
+
+func dbExec(t *testing.T, e *env, query string, args ...any) {
+	t.Helper()
+	if _, err := e.db.Write.ExecContext(t.Context(), query, args...); err != nil {
+		t.Fatalf("%s: %v", query, err)
+	}
+}
+
+// seedRecordings adds recordings and series rules of two accounts to listFixture: four count (planned,
+// waiting, running), a completed and a deleted one do not.
+func seedRecordings(t *testing.T, e *env) {
+	t.Helper()
+	dbExec(t, e, `INSERT INTO accounts (id, email, password_hash, role, max_rating, all_libraries, created_at, updated_at, live_tv)
+		VALUES (2, 'b@b.c', 'x', 'user', 18, 1, 0, 0, 1)`)
+	for i, r := range []struct {
+		account, channel int64
+		state            string
+		reason           any
+		deleting         int
+	}{{1, 1001, "planned", nil, 0}, {2, 1001, "recording", nil, 0}, {1, 1003, "waiting", "no_slot", 0}, {2, 1004, "planned", nil, 0},
+		{1, 1002, "completed", nil, 0}, {1, 1002, "planned", nil, 1}} {
+		dbExec(t, e, `INSERT INTO recordings (public_id, account_id, kind, sandbox_origin, channel_id, channel_name, home_only, air_start,
+			air_end, window_start, window_end, state, reason, deleting, created_at, updated_at)
+			VALUES (?, ?, 'instant', 0, ?, 'x', 0, 1, 2, 1, 2, ?, ?, ?, 1, 1)`,
+			fmt.Sprintf("%026d", i), r.account, r.channel, r.state, r.reason, r.deleting)
+	}
+	for i, r := range [][2]int64{{1, 1003}, {2, 1004}, {1, 1005}} {
+		dbExec(t, e, `INSERT INTO recording_rules (public_id, account_id, sandbox_origin, channel_id, channel_name, title, series_key, created_at,
+			updated_at) VALUES (?, ?, 0, ?, 'x', 'Serie', ?, 1, 1)`, fmt.Sprintf("%026d", i), r[0], r[1], strings.Repeat("a", 32))
+	}
 }
 
 // listVersion returns the list_version of a source, as the page of its channel list shows it.
@@ -753,32 +785,31 @@ func TestTakeOutMakesException(t *testing.T) {
 	}
 }
 
-// TestTakeOutDropsEmptySourceGroups: viewers' groups from a source that become empty go, and the
-// group of the source that targets one keeps its name for making it again; own groups stay, also
-// empty. A single address is skipped and counted.
-func TestTakeOutDropsEmptySourceGroups(t *testing.T) {
+// TestTakeOutKeepsEmptyGroups: viewers' groups stay when their last channel is taken out, own ones and
+// those from a source, and a group of the source keeps its target (concept 34, section 3 point 7). A
+// single address is skipped and counted.
+func TestTakeOutKeepsEmptyGroups(t *testing.T) {
 	e := listFixture(t)
 	res, err := e.s.TakeOutChannels(t.Context(), []int64{1001, 1002, 1003, 1004, 1005, 1100, 9999}, false)
-	if err != nil || res.Channels != 5 || res.Skipped != 1 || !slices.Equal(res.GroupsDropped, []string{"Sport Alpin", "Kino"}) {
+	if err != nil || res.Channels != 5 || res.Skipped != 1 || len(res.GroupsDropped) != 0 {
 		t.Fatalf("take out: %+v %v", res, err)
 	}
 	for query, want := range map[string]string{
-		`SELECT group_concat(name, ',') FROM (SELECT name FROM live_groups ORDER BY id)`:                            "Favoriten",
-		`SELECT coalesce(group_id, '-') || ':' || group_name || ':' || chosen FROM live_source_groups WHERE id = 1`: "-:Sport Alpin:1",
-		`SELECT count(*) FROM live_channels`: "1",
+		`SELECT group_concat(name, ',') FROM (SELECT name FROM live_groups ORDER BY id)`:       "Sport Alpin,Favoriten,Kino",
+		`SELECT coalesce(group_id, '-') || ':' || chosen FROM live_source_groups WHERE id = 1`: "10:1",
+		`SELECT count(*) FROM live_channels`:                                                   "1",
 	} {
 		if got := sqlText(t, e, query); got != want {
 			t.Errorf("%s = %s, want %s", query, got, want)
 		}
 	}
-	// «Übernehmen» brings group 1 back into a group of its kept name, made again with the source as
-	// its origin.
+	// «Übernehmen» brings group 1 back into the same group.
 	if _, err := apply(t, e, model.LiveListApply{Steps: []model.LiveListStep{{Kind: model.LiveStepGroupMode, GroupID: 1, Mode: model.LiveGroupModeAll}}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := sqlText(t, e, `SELECT g.name || ':' || g.origin_source_id || ':' || (SELECT count(*) FROM live_channel_groups WHERE group_id = g.id)
-		FROM live_groups AS g JOIN live_source_groups AS sg ON sg.group_id = g.id WHERE sg.id = 1`); got != "Sport Alpin:1:4" {
-		t.Errorf("group made again: %s", got)
+	if got := sqlText(t, e, `SELECT g.id || ':' || g.name || ':' || (SELECT count(*) FROM live_channel_groups WHERE group_id = g.id)
+		FROM live_groups AS g JOIN live_source_groups AS sg ON sg.group_id = g.id WHERE sg.id = 1`); got != "10:Sport Alpin:4" {
+		t.Errorf("group filled again: %s", got)
 	}
 }
 
@@ -845,7 +876,7 @@ func TestTakeOutEndsStreams(t *testing.T) {
 }
 
 // TestRemovalFacts: the dry run names the numbers, the own groups, keeping warm, favourites, who is
-// watching, the groups that go, the exceptions, what stays stored and what stays in the offer, and
+// watching, the recordings of every profile, the exceptions, what stays stored and what stays in the offer, and
 // changes nothing; the preview names the same facts with the choice of the draft.
 func TestRemovalFacts(t *testing.T) {
 	e := listFixture(t)
@@ -854,6 +885,7 @@ func TestRemovalFacts(t *testing.T) {
 		e.s.viewers[&watcher{channelID: ch, seq: int64(i + 1), profile: model.Profile{Name: "Kind"}, cancel: func() {}}] = struct{}{}
 		e.s.vmu.Unlock()
 	}
+	seedRecordings(t, e)
 	res, err := e.s.TakeOutChannels(t.Context(), []int64{1001, 1002, 1003, 1004, 1100}, true)
 	if err != nil || res.Channels != 4 || res.Skipped != 1 || res.Facts == nil {
 		t.Fatalf("dry run: %+v %v", res, err)
@@ -874,7 +906,8 @@ func TestRemovalFacts(t *testing.T) {
 	check("own groups count", f.OwnGroupsCount, 1)
 	check("kept warm", f.KeepWarm, 1)
 	check("favourites", [2]int{f.Favorites, f.FavoriteProfiles}, [2]int{2, 1})
-	check("dropped", f.DroppedGroups, []string{"Sport Alpin", "Kino"})
+	check("dropped", f.DroppedGroups, []string{}) // an empty group stays
+	check("recordings", [2]int{f.Recordings, f.RecordingRules}, [2]int{4, 2})
 	check("exceptions", f.Exceptions, []model.LiveListGroupRef{{ID: 1, Title: "CH| SPORT ALPIN"}})
 	check("kept", [2]int{f.KeptNames, f.KeptMappings}, [2]int{1, 1})
 	check("remaining", f.Remaining, []model.LiveRemovalRemaining{{SourceID: 1, SourceName: "Anbieter", Channels: 1,
@@ -886,14 +919,8 @@ func TestRemovalFacts(t *testing.T) {
 	// The preview of a draft that drops group 1: no exceptions, it is no longer chosen.
 	s := preview(t, e, model.LiveListQuery{Steps: []model.LiveListStep{{Kind: model.LiveStepGroupMode, GroupID: 1, Mode: model.LiveGroupModeNone}}}).Summary
 	if s.Removal == nil || s.Removal.Channels != 3 || s.Removal.ExceptionsCount != 0 || s.Removal.WatchingCount != 2 ||
-		!slices.Equal(s.Removal.DroppedGroups, []string{"Sport Alpin"}) {
+		s.Removal.Recordings != 3 || s.Removal.RecordingRules != 1 || s.Removal.DroppedGroupsCount != 0 {
 		t.Fatalf("preview facts %+v", s.Removal)
-	}
-	// A draft that empties «Sport Alpin» and brings the exception 103 into it: the group does not go.
-	s = preview(t, e, model.LiveListQuery{Steps: []model.LiveListStep{{Kind: model.LiveStepDemark, EntryIDs: []int64{101, 102, 104}},
-		{Kind: model.LiveStepMark, EntryIDs: []int64{103}}}}).Summary
-	if s.Removal == nil || s.Removal.Channels != 3 || len(s.Removal.DroppedGroups) != 0 || s.Removal.DroppedGroupsCount != 0 {
-		t.Fatalf("facts of a draft that refills the group: %+v", s.Removal)
 	}
 }
 
