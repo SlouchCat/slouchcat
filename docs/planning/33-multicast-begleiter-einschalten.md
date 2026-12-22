@@ -335,7 +335,7 @@ der Installation).
 | ja | ja | `ready` | «Läuft», Schnittstellen des Begleiters | «Ausschalten» |
 | ja | ja | `refuses` | «Läuft», Grund in einem Satz | keiner; Anleitung |
 | ja | unbekannt | `outdated`, `missing` | «Läuft (von Hand verwaltet)» | keiner; Anleitung |
-| ja | nein | jeder | «Läuft, ausserhalb der Zusammenstellung» (eigenes Projekt, `docker run`) | keiner; Anleitung |
+| ja | nein | jeder | «Läuft, nicht von Slouchcat eingerichtet» (eigenes Projekt, `docker run`) | keiner; Anleitung |
 | nein | ja | `ready` | Warnung «Eingeschaltet, antwortet nicht», Hinweis auf `docker compose logs multicast` und die Schnittstelle | «Ausschalten» |
 | nein | ja | `refuses` | dieselbe Warnung, Grund in einem Satz | keiner |
 | ja | unbekannt | `refuses` | «Läuft (von Hand verwaltet)», Grund in einem Satz | keiner; Anleitung |
@@ -360,8 +360,9 @@ Einrichtung.
 
 Auf der Seite mit den Fernseh-Einstellungen, bei «Empfangsplätze» und «Empfang ohne Zuschauer»:
 eine Karte, zugeklappt wie die anderen, mit Zustand, einem Satz Erklärung («Nur für Sender, die
-dein Anbieter per Multicast ins Heimnetz liefert. Für Listen, HLS und Xtream brauchst du ihn
-nicht.») und dem Knopf.
+dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp:// oder rtp://.
+Für alle anderen Sender brauchst du den Begleiter nicht.») und dem Knopf. (Beim Bau berichtigt:
+Der frühere Satz nahm Listen aus, doch eine Senderliste kann Multicast-Adressen enthalten, 7.3.)
 
 - **Einschalten** fragt nach: «Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen
   ab.» Ohne Zeitangabe; gemessen wird nicht (Konzept 31, Messverbot).
@@ -378,7 +379,7 @@ einen Schritt mit den Vorschlägen der Freigaben und dem Hinweis «Begleiter feh
 
 > **Diese Quelle braucht den Multicast-Begleiter**
 > Ihre Sender kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat
-> startet dafür kurz neu.
+> startet dafür kurz neu. Laufende Wiedergaben brechen ab. Die Freigabe kannst du danach erteilen.
 > [Begleiter einschalten]
 
 - Der Knopf steht nur in der Zeile «Aus» mit `ready` der Tabelle 7.1. In jedem anderen Zustand
@@ -407,6 +408,12 @@ Karte und Hinweise zeigen statt des Knopfs die Schritte von Hand, zum Kopieren, 
 `docs/INSTALLATION.md`. Die Anleitung dort entfernt den Begleiter heute mit
 `docker compose up -d --remove-orphans`; sie wird umgestellt, passend zu 3.4: Zusatzdatei aus
 `COMPOSE_FILE` streichen, `docker compose up -d`, dann `docker rm -f slouchcat-multicast`.
+
+Beim Bau dazugekommen: Die Schritte stehen nur, wo sie zum Grund passen. Bei `env_drift` und
+`compose_file_mismatch` würde `docker compose up -d` genau die andere Version oder die anderen
+Dateien starten, vor denen der Grund warnt; dort und bei `container_name_taken` steht nur, was zu
+berichtigen ist. Bei `no_compose_labels` steht nur der Verweis auf die Anleitung. Vor der Zeile
+`COMPOSE_FILE` steht, dass sie alle Compose-Dateien nennen muss, auch die bisher mit `-f` genannten.
 
 ### 7.6 Texte und Bedienung
 
