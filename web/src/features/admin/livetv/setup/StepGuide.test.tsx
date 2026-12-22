@@ -6,7 +6,8 @@ import { json, mockApi, problem, type Call, type Routes } from '@/test/api';
 import { renderPart } from '@/test/steps';
 import type { LiveEpgSource, LiveSource } from '../queries';
 import { StepGuide } from './StepGuide';
-import type { GuideTarget, LiveEntryMatch, LiveSetup } from './stepQueries';
+import type { LiveSetup } from './queries';
+import type { GuideTarget, LiveEntryMatch } from './stepQueries';
 
 // Step 3, «Programm» (concept 34, 4.4): where the programme comes from, the summary first, the
 // suggestions with «Stimmt», the correction by hand, and faults that hold nothing up.

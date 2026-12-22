@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, type Routes } from '@/test/api';
 import { renderPart } from '@/test/steps';
 import { StepDone } from './StepDone';
-import type { LiveListMember, LiveListOverview } from './stepQueries';
+import type { LiveList, LiveListMember } from './queries';
 
 // Step 5, «Fertig» (concept 34, 4.6): the lists with logos and what runs, no moving picture.
 
@@ -21,7 +21,7 @@ const member = (channelId: number, name: string): LiveListMember => ({
   missing: false,
   hasLogo: false,
 });
-const list = (id: number, name: string, first: LiveListMember[]): LiveListOverview => ({
+const list = (id: number, name: string, first: LiveListMember[]): LiveList => ({
   id,
   name,
   hidden: false,

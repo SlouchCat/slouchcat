@@ -52,8 +52,8 @@ export function suggestedName(address: string): string {
 }
 
 interface StepSourceProps {
-  /** The source is stored with a draft; `multicast`: whether its channels come by multicast. */
-  onCreated: (source: LiveSource, multicast: boolean | undefined) => void;
+  /** The source is stored with a draft. */
+  onCreated: (source: LiveSource) => void;
   /** «Weiter: Kanallisten» of the frame submits this form. */
   formId: string;
   onState: (state: { ready: boolean; pending: boolean }) => void;
@@ -131,7 +131,6 @@ export function StepSource({ onCreated, formId, onState }: StepSourceProps) {
           input.kind === 'found' ? input.server : input.kind === 'login' ? server : typed,
         );
   const name = ownName ?? suggestion;
-  const multicast = result?.kind === 'multicast' || (result?.multicastChannels ?? 0) > 0;
   const atHome = home ?? result?.kind === 'multicast';
   const tooLarge = input.kind === 'file' && input.file.size > MAX_FILE_BYTES;
 
@@ -175,8 +174,7 @@ export function StepSource({ onCreated, formId, onState }: StepSourceProps) {
       if (slots.trim()) body.slots = Number(slots);
       return createLiveSource(body);
     },
-    onSuccess: (source) =>
-      onCreated(source, result?.kind === 'list' && !local ? multicast : undefined),
+    onSuccess: (source) => onCreated(source),
   });
   const ready = known && name.trim() !== '' && (slots.trim() === '' || slotsInRange(slots));
   useEffect(

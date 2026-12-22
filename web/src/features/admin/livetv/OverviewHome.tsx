@@ -22,14 +22,8 @@ import {
   markLiveSourceEntriesSeen,
   type LiveSource,
 } from './queries';
-import {
-  channelListsQuery,
-  discardLiveSetup,
-  draftStepQuery,
-  refLogoUrl,
-  setupPaths,
-  type LiveListOverview,
-} from './setup/stepQueries';
+import { discardLiveSetup, type LiveList, liveListsQuery, tileLogoUrl } from './setup/queries';
+import { draftStepQuery } from './setup/stepQueries';
 import { useNetworkOpen } from './setup/useNetworkOpen';
 
 const STATE_TONES = {
@@ -57,7 +51,7 @@ export function OverviewHome({ titleRef, onMessage }: OverviewHomeProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const sources = useQuery(liveSourcesQuery);
-  const lists = useQuery(channelListsQuery);
+  const lists = useQuery(liveListsQuery);
   const [discarding, setDiscarding] = useState<LiveSource | null>(null);
   const [isAsking, setIsAsking] = useState(false);
   const unmounted = useRef<AbortController | null>(null);
@@ -143,7 +137,7 @@ export function OverviewHome({ titleRef, onMessage }: OverviewHomeProps) {
             <h2 className={styles.title}>{t('admin.tv.overview.home.emptyTitle')}</h2>
             <p className={styles.text}>{t('admin.tv.overview.home.empty')}</p>
             <div className={styles.actions}>
-              <ButtonLink variant="primary" icon="plus" href={setupPaths.add}>
+              <ButtonLink variant="primary" icon="plus" href={paths.adminTvNew}>
                 {t('admin.tv.overview.home.add')}
               </ButtonLink>
             </div>
@@ -161,7 +155,7 @@ export function OverviewHome({ titleRef, onMessage }: OverviewHomeProps) {
                 })}
                 actions={
                   <>
-                    <ButtonLink size="sm" href={setupPaths.lists}>
+                    <ButtonLink size="sm" href={paths.adminTvLists}>
                       {t('admin.tv.overview.home.showNew')}
                     </ButtonLink>
                     <AriaButton
@@ -232,7 +226,7 @@ function Draft({
       <div className={styles.actions}>
         <ButtonLink
           variant="primary"
-          href={setupPaths.step(source.id, step)}
+          href={paths.adminTvSetup(source.id, step)}
           aria-label={t('admin.tv.overview.home.resumeLabel', { name: source.name })}
         >
           {t('admin.tv.overview.home.resume')}
@@ -249,13 +243,7 @@ function Draft({
   );
 }
 
-function Lists({
-  lists,
-  withoutList,
-}: {
-  lists: readonly LiveListOverview[];
-  withoutList: number;
-}) {
+function Lists({ lists, withoutList }: { lists: readonly LiveList[]; withoutList: number }) {
   const { t } = useTranslation();
   const headingId = useId();
   return (
@@ -265,10 +253,10 @@ function Lists({
         title={t('admin.tv.overview.home.lists')}
         actions={
           <>
-            <ButtonLink size="sm" href={setupPaths.lists}>
+            <ButtonLink size="sm" href={paths.adminTvLists}>
               {t('admin.tv.overview.home.editLists')}
             </ButtonLink>
-            <ButtonLink size="sm" variant="primary" icon="plus" href={setupPaths.add}>
+            <ButtonLink size="sm" variant="primary" icon="plus" href={paths.adminTvNew}>
               {t('admin.tv.overview.home.add')}
             </ButtonLink>
           </>
@@ -280,7 +268,7 @@ function Lists({
         <ul className={styles.lists}>
           {lists.map((list) => (
             <li key={list.id}>
-              <AppLink href={setupPaths.lists} className={styles.list}>
+              <AppLink href={paths.adminTvLists} className={styles.list}>
                 <span className={styles.listName}>{list.name}</span>
                 {list.first.length > 0 && (
                   <span className={styles.logos}>
@@ -288,7 +276,7 @@ function Lists({
                       <StationLogo
                         key={member.channelId}
                         name={member.name}
-                        src={member.hasLogo ? refLogoUrl(member.ref) : undefined}
+                        src={member.hasLogo ? tileLogoUrl(member.ref) : undefined}
                         size="sm"
                       />
                     ))}
@@ -370,7 +358,7 @@ function Sources({ sources }: { sources: readonly LiveSource[] }) {
                   <ButtonLink
                     size="sm"
                     variant="primary"
-                    href={setupPaths.step(id, 4)}
+                    href={paths.adminTvSetup(id, 4)}
                     aria-label={t('admin.tv.overview.home.grantNowLabel', { name })}
                   >
                     {t('admin.tv.overview.home.grantNow')}
@@ -379,7 +367,7 @@ function Sources({ sources }: { sources: readonly LiveSource[] }) {
                 {withNetwork.has(id) && !waiting.has(id) && (
                   <ButtonLink
                     size="sm"
-                    href={setupPaths.step(id, 4)}
+                    href={paths.adminTvSetup(id, 4)}
                     aria-label={t('admin.tv.overview.home.networkLabel', { name })}
                   >
                     {t('admin.tv.overview.home.network')}

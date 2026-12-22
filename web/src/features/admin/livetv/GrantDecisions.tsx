@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { paths } from '@/app/paths';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
 import { ButtonLink, Notice, SelectField, Skeleton } from '@/ui';
@@ -9,7 +10,6 @@ import { useCompanion } from './companionContext';
 import { CompanionHint } from './CompanionHint';
 import { proposalText, targetText } from './grantText';
 import styles from './LiveTv.module.css';
-import { setupPaths } from './setup/stepQueries';
 import {
   decideLiveGrants,
   liveGrantsQuery,
@@ -238,7 +238,7 @@ function DraftHint({ sourceId }: { sourceId: number }) {
         draft && (
           <ButtonLink
             size="sm"
-            href={setupPaths.step(draft.id, 2)}
+            href={paths.adminTvSetup(draft.id, 2)}
             aria-label={t('admin.tv.overview.home.resumeLabel', { name: draft.name })}
           >
             {t('admin.tv.overview.home.resume')}

@@ -1,7 +1,9 @@
 import { useQueries } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { LiveEntryRef } from '../queries';
-import { entryTilesQuery, refKey, TILES_MAX, type LiveEntryTile } from './stepQueries';
+import { type LiveEntryTile, TILES_PAGE_MAX } from './queries';
+import { keyOf } from './setupState';
+import { entryTilesQuery } from './stepQueries';
 
 /**
  * Names and logos of the channels on screen. `refs` is every chosen channel; it is read in fixed
@@ -16,9 +18,9 @@ export function useEntryTiles(
     const parts: LiveEntryRef[][] = [];
     const partOf = new Map<string, number>();
     refs.forEach((ref, index) => {
-      const part = Math.floor(index / TILES_MAX);
+      const part = Math.floor(index / TILES_PAGE_MAX);
       (parts[part] ??= []).push(ref);
-      partOf.set(refKey(ref), part);
+      partOf.set(keyOf(ref), part);
     });
     return { parts, partOf };
   }, [refs]);
@@ -27,7 +29,7 @@ export function useEntryTiles(
     queries: needed.map((part) => entryTilesQuery(sourceId, parts[part] ?? [])),
     combine: (answers) => ({
       tiles: new Map(
-        answers.flatMap(({ data }) => (data ?? []).map((tile) => [refKey(tile.ref), tile])),
+        answers.flatMap(({ data }) => (data ?? []).map((tile) => [keyOf(tile.ref), tile])),
       ),
       isPending: answers.some((answer) => answer.isPending),
     }),

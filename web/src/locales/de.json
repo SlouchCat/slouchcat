@@ -9156,7 +9156,8 @@
           "slots": "Gleichzeitige Kanäle",
           "slotsHelp": "So viele Kanäle holt Slouchcat höchstens gleichzeitig. Leer gilt die Vorgabe für diese Art von Quelle.",
           "slotsRange": "Eine Zahl von 1 bis {{max}}, oder leer."
-        }
+        },
+        "next": "Weiter"
       },
       "lists": {
         "yours": "Deine Kanallisten",

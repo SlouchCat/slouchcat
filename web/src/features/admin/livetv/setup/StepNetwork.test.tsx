@@ -11,7 +11,7 @@ import type {
   LiveSource,
 } from '../queries';
 import { StepNetwork } from './StepNetwork';
-import type { LiveListMember, LiveListOverview, LiveListsSaved } from './stepQueries';
+import type { LiveList, LiveListMember, LiveListsSaved } from './queries';
 
 // Step 4, «Netzwerk» (concept 34, 4.5): one press saves, grants what is shown, switches the
 // companion on and checks one channel per list, each part only after the one before it; what is
@@ -96,7 +96,7 @@ const member = (channelId: number, name: string): LiveListMember => ({
   missing: false,
   hasLogo: false,
 });
-const list = (id: number, name: string, first: LiveListMember[]): LiveListOverview => ({
+const list = (id: number, name: string, first: LiveListMember[]): LiveList => ({
   id,
   name,
   hidden: false,
@@ -110,7 +110,7 @@ interface State {
   proposals: LiveGrantProposal[];
   grants: LiveGrant[];
   multicast: LiveMulticast | null;
-  lists: LiveListOverview[];
+  lists: LiveList[];
   /** What a channel's check ends with. */
   outcome: Record<number, Pick<LiveChannelCheck, 'state' | 'problem'>>;
   checks: LiveChannelCheck[];
@@ -255,6 +255,26 @@ describe('the step «Netzwerk» (concept 34, 4.5)', () => {
     expect(order).toEqual([]);
     expect(onDone).not.toHaveBeenCalled();
     expect(await button('Speichern und Begleiter starten')).toBeEnabled();
+  });
+
+  it('is back where it was after a no in «Was wegfällt»', async () => {
+    const { onDone, order } = server({ multicast: off });
+    const save = vi.fn(() => Promise.reject(new DOMException('Cancelled', 'AbortError')));
+    const user = setup();
+    renderPart(<StepNetwork sourceId={ID} save={save} onDone={onDone} />);
+    const go = await button('Speichern und Begleiter starten');
+    await user.click(go);
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    await advance(5_000);
+    expect(order).toEqual([]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Wird eingerichtet')).toBeNull();
+    expect(await button('Speichern und Begleiter starten')).toHaveFocus();
+    const later = await button('Nur speichern, Netzwerk später freigeben');
+    await user.click(later);
+    await advance(5_000);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(await button('Nur speichern, Netzwerk später freigeben')).toHaveFocus();
   });
 
   it('takes a draft another window saved for saved, only when the source says so', async () => {

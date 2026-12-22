@@ -5,6 +5,7 @@ import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { Notice, SelectField, Skeleton } from '@/ui';
 import {
+  afterDialogsClosed,
   afterRender,
   AriaButton,
   DisclosureGroup,
@@ -29,8 +30,10 @@ import {
   liveSourcesQuery,
   type LiveGrantProposal,
 } from '../queries';
+import { isCancelled } from './lists/useSaveLists';
 import { SignalResults } from './SignalResults';
-import { setLiveGrantInterface, type LiveListsSaved } from './stepQueries';
+import type { LiveListsSaved } from './queries';
+import { setLiveGrantInterface } from './stepQueries';
 import styles from './Steps.module.css';
 import { useSignalChecks } from './useSignalChecks';
 
@@ -121,6 +124,7 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
   const [picked, setPicked] = useState<string | null>(null);
   // Held while the sequence runs: a second press before the next render starts nothing.
   const running = useRef(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -171,8 +175,8 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
     setSaved(true);
   };
 
-  /** Runs one press; a second one meanwhile does nothing. */
-  const once = async (work: () => Promise<void>) => {
+  /** Runs one press; a second one meanwhile does nothing. `button`: its place in the row. */
+  const once = async (button: 0 | 1, work: () => Promise<void>) => {
     if (running.current) return;
     running.current = true;
     setActed(true);
@@ -182,7 +186,13 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
       try {
         await saveFirst();
       } catch (error) {
-        setFault({ at: 'save', error });
+        if (isCancelled(error)) {
+          // A no in «Was wegfällt»: as before the press, with the focus on its button again.
+          setActed(false);
+          void afterDialogsClosed().then(() =>
+            actionsRef.current?.querySelectorAll('button')[button]?.focus(),
+          );
+        } else setFault({ at: 'save', error });
         return;
       }
       if (mounted.current) await work();
@@ -196,7 +206,7 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
     // What this press agrees to is what stands on the page now, and nothing beyond it.
     const shown = new Set(targetsOf(proposal));
     const agreed = needsCompanion && canSwitch;
-    void once(async () => {
+    void once(0, async () => {
       let isNeeded: boolean;
       setBusy('grant');
       try {
@@ -253,7 +263,7 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
     });
   };
   const later = () =>
-    void once(() => {
+    void once(1, () => {
       onDone();
       return Promise.resolve();
     });
@@ -433,7 +443,7 @@ function NetworkSteps({ sourceId, save, onDone, say, titleRef, progressRef }: Ne
           <p className={styles.lead}>{t('admin.tv.setupNetwork.localLater')}</p>
         ))}
 
-      <div className={styles.actions}>
+      <div ref={actionsRef} className={styles.actions}>
         {isPlanned && label && (
           <>
             <AriaButton variant="primary" onPress={go} isDisabled={grants.isError}>

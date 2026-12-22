@@ -8,13 +8,14 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { removeSources } from './livetv';
+import { E2E_LIST, removeSources } from './livetv';
 
 // The steps «Programm», «Netzwerk» and «Fertig» of the guided steps (concept 34, 4.4 to 4.6) by
 // keyboard (rule 8): the suggestions with «Stimmt» and by hand, then one press that saves, grants,
-// starts the companion through the restart and checks. The draft and its saving are the server's
-// own; programme data, grants, the companion and the checks come from routes, so no group is
-// joined, no order reaches an updater and nothing is received.
+// starts the companion through the restart and checks. Then the whole way from step 1 to 5, with and
+// without multicast. The draft, its saving and the grants are the server's own; programme data, the
+// companion and the checks come from routes, so no group is joined, no order reaches an updater and
+// nothing is received.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -87,50 +88,16 @@ async function mockGuide(page: Page): Promise<void> {
   });
 }
 
-/** Grants, companion and checks as a server with an updater answers; `log` has the order. */
-async function mockNetwork(page: Page, sourceId: number) {
+/** Companion and checks as a server with an updater answers; `log` has the order of everything. */
+async function mockNetwork(page: Page) {
   const mock = { log: [] as string[], away: false, companion: 'missing', order: '' };
-  let granted = false;
-  const target = { target: '239.255.90.0', port: 5000, scheme: 'udp', channels: 3 };
   await page.route('**/api/v1/admin/live/lists', async (route) => {
     if (route.request().method() === 'POST') mock.log.push('save');
     await route.continue();
   });
-  await page.route('**/api/v1/admin/live/grants', (route) =>
-    route.fulfill({
-      json: {
-        proposals: granted
-          ? []
-          : [
-              {
-                sourceId,
-                kind: 'multicast',
-                summary: '239.255.90.0/24, Port 5000',
-                count: 3,
-                items: [target],
-              },
-            ],
-        grants: granted
-          ? [
-              {
-                id: 1,
-                sourceId,
-                kind: 'multicast',
-                state: 'granted',
-                target: target.target,
-                port: 5000,
-                scheme: 'udp',
-                decidedAt: new Date().toISOString(),
-              },
-            ]
-          : [],
-      },
-    }),
-  );
-  await page.route(`**/api/v1/admin/live/sources/${sourceId}/grants`, async (route) => {
+  await page.route(/\/api\/v1\/admin\/live\/sources\/\d+\/grants$/, async (route) => {
     mock.log.push('grant');
-    granted = true;
-    await route.fulfill({ status: 204 });
+    await route.continue();
   });
   await page.route('**/api/v1/admin/live/multicast', (route) =>
     mock.away
@@ -237,9 +204,9 @@ test('«Netzwerk» and «Fertig» by keyboard: one press through the restart @ke
   await removeSources(owner);
   try {
     const id = await addDraft(owner, 4);
-    const mock = await mockNetwork(page, id);
+    const mock = await mockNetwork(page);
     await page.goto(`/admin/tv/quelle/${id}/einrichten?schritt=4`);
-    await expect(page.getByText('239.255.90.0/24, Port 5000')).toBeVisible();
+    await expect(page.getByText('239.255.90.0/30')).toBeVisible();
     expect(mock.log).toEqual([]);
     await resetFocus(page);
     await press(page, 'Speichern und Begleiter starten');
@@ -270,6 +237,173 @@ test('«Netzwerk» and «Fertig» by keyboard: one press through the restart @ke
     await expectVisibleFocus(page);
     await resetFocus(page);
     await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+const steps = (page: Page) => page.getByRole('navigation', { name: 'Schritte' });
+const stepTitle = (page: Page, name: string) => page.getByRole('heading', { level: 2, name });
+const tile = (page: Page, name: string) =>
+  page
+    .getByRole('list', { name: `Kanäle für «${LIST}»` })
+    .getByRole('button', { name: new RegExp(`^${name}`) });
+
+/** Steps 1 to 3 by keyboard: the file, one list with two channels, no programme. */
+async function toProgramme(page: Page, file: string): Promise<void> {
+  await page.goto('/admin/tv');
+  await expect(page.getByRole('heading', { name: 'Noch keine Kanäle' })).toBeVisible();
+  await resetFocus(page);
+  await tabTo(page, page.getByRole('link', { name: 'Kanäle hinzufügen' }), 40);
+  await page.keyboard.press('Enter');
+  await expect(stepTitle(page, 'Woher kommen deine Kanäle?')).toBeVisible();
+  await resetFocus(page);
+  await tabTo(page, page.getByRole('button', { name: 'Datei wählen …' }));
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (
+    await chooser
+  ).setFiles({ name: 'liste.m3u', mimeType: 'audio/x-mpegurl', buffer: Buffer.from(file) });
+  const name = page.getByRole('textbox', { name: /^Name der Quelle/ });
+  await expect(name).toHaveValue('liste');
+  await tabTo(page, name, 6);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type(SOURCE);
+  await page.keyboard.press('Enter');
+
+  await expect(stepTitle(page, 'Fülle deine Kanallisten')).toBeVisible();
+  await resetFocus(page);
+  await tabTo(page, page.getByRole('textbox', { name: 'Name der neuen Kanalliste' }));
+  await page.keyboard.type(LIST);
+  await page.keyboard.press('Enter');
+  await tabTo(page, tile(page, 'E2E Eins'));
+  await page.keyboard.press('Enter');
+  await expect(tile(page, 'E2E Eins')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(tile(page, 'E2E Zwei')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, 'Weiter: Programm');
+
+  await expectFocusOn(page, stepTitle(page, 'Was läuft auf deinen Kanälen?'));
+  const none = page.getByRole('radio', { name: /^Ohne Programm/ });
+  // One stop of Tab for the choice; the arrows choose.
+  await tabTo(page, page.getByRole('radio', { name: /^Eigene Programmquelle/ }), 10);
+  await page.keyboard.press('ArrowDown');
+  await expect(none).toBeChecked();
+  // The choice counts with its button; the page stores it a moment later (DRAFT_SAVE_MS).
+  const stored = page.waitForResponse(
+    (answer) =>
+      answer.request().method() === 'PUT' &&
+      answer.url().endsWith('/setup') &&
+      (answer.request().postDataJSON() as { guide?: { kind: string } }).guide?.kind === 'none',
+  );
+  await press(page, 'Ohne Programm weiter', 3);
+  await expect(steps(page)).toContainText('ohne Programm');
+  expect((await stored).ok()).toBe(true);
+}
+
+const MULTICAST = [
+  '#EXTM3U',
+  '#EXTINF:-1,E2E Eins',
+  'udp://@239.255.91.1:5000',
+  '#EXTINF:-1,E2E Zwei',
+  'udp://@239.255.91.2:5000',
+  '',
+].join('\n');
+
+test('the whole way without multicast: no network step, saved at the programme @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await toProgramme(page, E2E_LIST);
+    // In the middle of the draft: a reload finds the lists, the choice and the same button.
+    await expect(page.getByRole('button', { name: 'Speichern und fertigstellen' })).toBeVisible();
+    await page.reload();
+    await expect(steps(page)).toContainText('ohne Programm');
+    await expect(steps(page)).toContainText('nicht nötig');
+    await resetFocus(page);
+    await press(page, 'Speichern und fertigstellen');
+    await expect(stepTitle(page, 'Deine Kanäle sind bereit')).toBeVisible();
+    await expect(page).toHaveURL(/schritt=5$/);
+    await expect(page.getByRole('list', { name: LIST }).getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByText('Netzwerk noch nicht freigegeben')).toHaveCount(0);
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the whole way with multicast: reloads in the draft, then the restart @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    const mock = await mockNetwork(page);
+    await toProgramme(page, MULTICAST);
+    // The new load knows from the stored draft that the network comes next.
+    await expect(page.getByRole('button', { name: 'Weiter: Netzwerk' })).toBeVisible();
+    await page.reload();
+    await resetFocus(page);
+    await press(page, 'Weiter: Netzwerk');
+    await expectFocusOn(page, stepTitle(page, 'Netzwerk freigeben'));
+    await page.reload();
+    await expect(page.getByText('239.255.91.0/30')).toBeVisible();
+    expect(mock.log).toEqual([]);
+
+    await resetFocus(page);
+    await press(page, 'Speichern und Begleiter starten');
+    await expect.poll(() => mock.log).toEqual(['save', 'grant', 'companion']);
+    mock.away = true;
+    await expect(
+      page.getByText('Der Server antwortet gerade nicht.', { exact: false }),
+    ).toBeVisible();
+    mock.away = false;
+    mock.companion = 'running';
+    mock.order = 'done';
+    await page.reload();
+    await expect.poll(() => mock.log).toEqual(['save', 'grant', 'companion', 'check']);
+    await expect(page.getByText('Alle geprüften Kanäle kommen an.')).toBeVisible();
+    await resetFocus(page);
+    await press(page, 'Fertigstellen');
+    await expect(stepTitle(page, 'Deine Kanäle sind bereit')).toBeVisible();
+    await expect(page.getByRole('list', { name: LIST }).getByRole('listitem')).toHaveCount(2);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('leave the draft at the network step, go on from the start and discard it @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    const mock = await mockNetwork(page);
+    await toProgramme(page, MULTICAST);
+    await press(page, 'Weiter: Netzwerk');
+    await expectFocusOn(page, stepTitle(page, 'Netzwerk freigeben'));
+    await resetFocus(page);
+    await press(page, 'Später weitermachen');
+    await expect(page).toHaveURL(/\/admin\/tv$/);
+    const draft = page.getByRole('region', { name: `${SOURCE}: angefangen` });
+    await expect(draft).toContainText('Schritt 4, Netzwerk');
+    await resetFocus(page);
+    await tabTo(page, draft.getByRole('link', { name: `Mit ${SOURCE} weitermachen` }), 40);
+    await page.keyboard.press('Enter');
+    await expect(stepTitle(page, 'Netzwerk freigeben')).toBeVisible();
+    await resetFocus(page);
+    await press(page, 'Entwurf verwerfen');
+    const question = page.getByRole('alertdialog', { name: 'Entwurf verwerfen?' });
+    await tabTo(page, question.getByRole('button', { name: 'Entwurf verwerfen' }), 3);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/admin\/tv$/);
+    await expect(page.getByRole('heading', { name: 'Noch keine Kanäle' })).toBeVisible();
+    await expect(draft).toHaveCount(0);
+    expect(mock.log).toEqual([]);
   } finally {
     await removeSources(owner);
   }

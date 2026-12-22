@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Call, type Routes } from '@/test/api';
 import { noGuideData } from '@/test/liveTv';
-import type { LiveProbe, LiveRemovalFacts, LiveSource } from '../queries';
+import type { LiveGrantProposal, LiveProbe, LiveRemovalFacts, LiveSource } from '../queries';
 import type { LiveEntryTile, LiveList, LiveListMember, LiveListsSaved, LiveSetup } from './queries';
 import { suggestedName } from './StepSource';
 
@@ -400,6 +400,81 @@ describe('the draft of a source', () => {
     const last = of(calls, 'POST', '/admin/live/lists').at(-1)?.body;
     expect(last).toMatchObject({ sourceId: 7, mappings: [] });
     expect((last as { dryRun?: boolean }).dryRun).not.toBe(true);
+  });
+});
+
+describe('whether the draft needs the network step', () => {
+  const draft: LiveSetup = {
+    step: 3,
+    changes: { lists: [{ key: 'a', name: 'Sport', add: [{ entryId: 1 }], remove: [] }] },
+    mappings: [],
+  };
+  const multicast: LiveGrantProposal = {
+    sourceId: 7,
+    kind: 'multicast',
+    summary: '239.77.0.0/24, Port 5000',
+    count: 1,
+    items: [{ target: '239.77.0.1', port: 5000, scheme: 'udp', channels: 1 }],
+    draft: true,
+  };
+  const open = (extra: Routes, step = 3) => {
+    const api = mockApi(
+      routes({
+        'GET /admin/live/sources/7/setup': () => json(draft),
+        'GET /admin/live/multicast': () =>
+          json({
+            companion: 'running',
+            interfaces: [{ name: 'eth0', isDefault: true }],
+            configured: 'yes',
+            switch: { state: 'ready' },
+          }),
+        ...extra,
+      }),
+    );
+    const view = renderApp(`/admin/tv/quelle/7/einrichten?schritt=${step}`);
+    return { ...api, ...view, user: userEvent.setup() };
+  };
+
+  it('knows it from the proposals of the stored draft, and waits for them', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const { user, history } = open({
+      'GET /admin/live/grants': () => new Promise<Response>((resolve) => (answer = resolve)),
+    });
+    await screen.findByRole('heading', { level: 2, name: 'Was läuft auf deinen Kanälen?' });
+    // Neither «Netzwerk» nor «Speichern» is said before the server knows.
+    expect(await screen.findByRole('button', { name: /^Weiter$/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: 'Speichern und fertigstellen' })).toBeNull();
+    act(() => answer(json({ proposals: [multicast], grants: [] })));
+    await user.click(await screen.findByRole('button', { name: 'Weiter: Netzwerk' }));
+    expect(history.location.search).toContain('schritt=4');
+  });
+
+  it('stays at the network step after a reload', async () => {
+    open({ 'GET /admin/live/grants': () => json({ proposals: [multicast], grants: [] }) }, 4);
+    expect(await screen.findByText('239.77.0.0/24, Port 5000')).toBeVisible();
+  });
+
+  it('saves at the end of step 3 when only another source waits', async () => {
+    open({
+      'GET /admin/live/grants': () =>
+        json({ proposals: [{ ...multicast, sourceId: 8 }], grants: [] }),
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Speichern und fertigstellen' }),
+    ).toBeVisible();
+  });
+
+  it('goes to the network by what the save says when the server does not answer', async () => {
+    const { user, history } = open({
+      'GET /admin/live/grants': () => problem(500, 'internal'),
+      'POST /admin/live/lists': () =>
+        json({ ...nothingSaved, networkOpen: [{ sourceId: 7, kind: 'multicast', count: 1 }] }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Speichern und fertigstellen' }));
+    await waitFor(() => expect(history.location.search).toContain('schritt=4'));
   });
 });
 

@@ -3,7 +3,7 @@ import { problemMessage } from '@/api/errors';
 import { Notice, StationLogo, StatusDot } from '@/ui';
 import { AriaButton } from '@/ui/aria';
 import { networkProblem } from '../verdict';
-import { refLogoUrl } from './stepQueries';
+import { tileLogoUrl } from './queries';
 import styles from './Steps.module.css';
 import {
   CHECKED_LISTS_MAX,
@@ -44,7 +44,7 @@ export function SignalResults({ checks: run, others, isMoving, onMove }: SignalR
             <li key={groupId} className={styles.check}>
               <StationLogo
                 name={channel.name}
-                src={channel.hasLogo ? refLogoUrl(channel.ref) : undefined}
+                src={channel.hasLogo ? tileLogoUrl(channel.ref) : undefined}
                 size="sm"
               />
               <span className={styles.target}>

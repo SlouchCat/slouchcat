@@ -9,13 +9,7 @@ import { liveTvChannelsQuery } from '@/features/livetv/queries';
 import { useProgrammeClock } from '@/features/livetv/useProgrammeClock';
 import { ButtonLink, Notice, ProgressBar, Skeleton, StationLogo } from '@/ui';
 import { AriaButton, ToggleToolbar } from '@/ui/aria';
-import {
-  channelListMembersQuery,
-  channelListsQuery,
-  refLogoUrl,
-  setupPaths,
-  type LiveListOverview,
-} from './stepQueries';
+import { listMembersQuery, type LiveList, liveListsQuery, tileLogoUrl } from './queries';
 import styles from './Steps.module.css';
 import { useNetworkOpen } from './useNetworkOpen';
 
@@ -36,7 +30,7 @@ interface StepDoneProps {
 export function StepDone({ sourceId, groupIds }: StepDoneProps) {
   const { t, i18n } = useTranslation();
   const count = new Intl.NumberFormat(intlLocale(i18n.language));
-  const lists = useQuery({ ...channelListsQuery, refetchOnMount: 'always' });
+  const lists = useQuery({ ...liveListsQuery, refetchOnMount: 'always' });
   const isNetworkOpen = useNetworkOpen().has(sourceId);
   const [picked, setPicked] = useState<number | null>(null);
   const all = lists.data?.lists ?? [];
@@ -52,7 +46,7 @@ export function StepDone({ sourceId, groupIds }: StepDoneProps) {
           live={false}
           title={t('admin.tv.setupDone.networkTitle')}
           actions={
-            <ButtonLink size="sm" variant="primary" href={setupPaths.step(sourceId, 4)}>
+            <ButtonLink size="sm" variant="primary" href={paths.adminTvSetup(sourceId, 4)}>
               {t('admin.tv.overview.home.grantNow')}
             </ButtonLink>
           }
@@ -92,7 +86,7 @@ export function StepDone({ sourceId, groupIds }: StepDoneProps) {
         </>
       )}
       <div className={styles.actions}>
-        <ButtonLink href={setupPaths.add} icon="plus">
+        <ButtonLink href={paths.adminTvNew} icon="plus">
           {t('admin.tv.setupDone.another')}
         </ButtonLink>
         <ButtonLink variant="ghost" href={paths.adminTv}>
@@ -103,11 +97,11 @@ export function StepDone({ sourceId, groupIds }: StepDoneProps) {
   );
 }
 
-function ListPreview({ list }: { list: LiveListOverview }) {
+function ListPreview({ list }: { list: LiveList }) {
   const { t } = useTranslation();
   const headingId = useId();
   const now = useProgrammeClock();
-  const members = useQuery(channelListMembersQuery(list.id));
+  const members = useQuery(listMembersQuery(list.id));
   // What runs comes with the viewer's own list; without the right to television it stays away.
   const viewer = useQuery({
     ...liveTvChannelsQuery,
@@ -150,7 +144,7 @@ function ListPreview({ list }: { list: LiveListOverview }) {
               <span className={styles.number}>{member.number}</span>
               <StationLogo
                 name={member.name}
-                src={member.hasLogo ? refLogoUrl(member.ref) : undefined}
+                src={member.hasLogo ? tileLogoUrl(member.ref) : undefined}
                 size="sm"
               />
               <span className={styles.target}>

@@ -1,10 +1,7 @@
 import type { LiveEntryRef } from '../queries';
-import {
-  refKey,
-  type GuideTarget,
-  type LiveEntryMapping,
-  type LiveEntryMatch,
-} from './stepQueries';
+import type { LiveEntryMapping } from './queries';
+import { keyOf } from './setupState';
+import type { GuideTarget, LiveEntryMatch } from './stepQueries';
 
 // Where every chosen channel stands in step 3 (concept 34, 4.4): what the server worked out, under
 // what the administrator decided by hand. The rules themselves are the server's.
@@ -46,8 +43,8 @@ export function withMappings(
   mappings: readonly LiveEntryMapping[],
   next: readonly LiveEntryMapping[],
 ): LiveEntryMapping[] {
-  const changed = new Set(next.map((mapping) => refKey(mapping.ref)));
-  return [...mappings.filter((mapping) => !changed.has(refKey(mapping.ref))), ...next];
+  const changed = new Set(next.map((mapping) => keyOf(mapping.ref)));
+  return [...mappings.filter((mapping) => !changed.has(keyOf(mapping.ref))), ...next];
 }
 
 /** The hits the next load would not find by itself and that no mapping holds yet. */
@@ -55,9 +52,9 @@ export function missingPins(
   mappings: readonly LiveEntryMapping[],
   matches: readonly LiveEntryMatch[],
 ): LiveEntryMapping[] {
-  const held = new Set(mappings.map((mapping) => refKey(mapping.ref)));
+  const held = new Set(mappings.map((mapping) => keyOf(mapping.ref)));
   return matches.flatMap((match) =>
-    match.pin && match.hit && !held.has(refKey(match.ref)) ? [mappingOf(match.ref, match.hit)] : [],
+    match.pin && match.hit && !held.has(keyOf(match.ref)) ? [mappingOf(match.ref, match.hit)] : [],
   );
 }
 
@@ -66,8 +63,8 @@ export function withoutPins(
   mappings: readonly LiveEntryMapping[],
   matches: readonly LiveEntryMatch[],
 ): LiveEntryMapping[] {
-  const byRef = new Map(matches.map((match) => [refKey(match.ref), match]));
-  return mappings.filter((mapping) => !isPin(mapping, byRef.get(refKey(mapping.ref))));
+  const byRef = new Map(matches.map((match) => [keyOf(match.ref), match]));
+  return mappings.filter((mapping) => !isPin(mapping, byRef.get(keyOf(mapping.ref))));
 }
 
 /** `picked` knows the names of what was found by search, by `sourceId:channelId`. */
@@ -76,10 +73,10 @@ export function guideGroups(
   mappings: readonly LiveEntryMapping[],
   picked: ReadonlyMap<string, GuideTarget>,
 ): GuideGroups {
-  const held = new Map(mappings.map((mapping) => [refKey(mapping.ref), mapping]));
+  const held = new Map(mappings.map((mapping) => [keyOf(mapping.ref), mapping]));
   const groups: GuideGroups = { auto: [], check: [], none: [], hand: [] };
   for (const match of matches) {
-    const key = refKey(match.ref);
+    const key = keyOf(match.ref);
     const { ref, candidates } = match;
     const mapping = held.get(key);
     if (mapping && !isPin(mapping, match)) {

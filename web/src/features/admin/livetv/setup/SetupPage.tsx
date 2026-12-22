@@ -37,23 +37,12 @@ import { StepGuide } from './StepGuide';
 import { StepNetwork } from './StepNetwork';
 import { Stepper, type StepEntry } from './Stepper';
 import { StepSource } from './StepSource';
+import { useDraftNetwork } from './useDraftNetwork';
 import { useDraftSave } from './useDraftSave';
 
 const route = getRouteApi('/_authed/_active/_chrome/admin/tv/quelle/$sourceId/einrichten');
 
 type Step = 1 | 2 | 3 | 4 | 5;
-
-/**
- * Whether the channels of a source come by multicast, as step 1 recognised it. The draft does not
- * hold it, so after a reload it is unknown; saving then says whether the network needs anything.
- */
-const multicastOf = new Map<number, boolean>();
-
-const multicast = (source: LiveSource): boolean | undefined => {
-  if (source.kind === 'multicast') return true;
-  if (source.kind === 'stream' || source.kind === 'xtream') return false;
-  return multicastOf.get(source.id);
-};
 
 function useAllowed(): boolean {
   const session = useActiveSession();
@@ -159,8 +148,7 @@ function SetupStart() {
       <StepSource
         formId={formId}
         onState={setState}
-        onCreated={(source, byMulticast) => {
-          if (byMulticast !== undefined) multicastOf.set(source.id, byMulticast);
+        onCreated={(source) => {
           void invalidateLiveTv(queryClient);
           // An address that turned out to be programme data has no channels to choose.
           void router.navigate({
@@ -360,25 +348,25 @@ function Draft({ source, stored, wanted }: DraftProps) {
   const { save, dialog } = useSaveLists();
 
   const chosen = chosenKeys(edits);
-  const network = multicast(source);
   // The step of the address, as far as there is something for it to work on.
   let step: Step =
     wanted !== undefined && wanted >= 2 && wanted <= 5 ? (wanted as Step) : (stored.step as Step);
   if (saved) step = step >= 4 ? step : (saved.next ?? 5);
   else {
     if (step === 5) step = 4;
-    if (step === 4 && network !== true) step = 3;
     if (chosen.length === 0) step = 2;
   }
-  const [reached, setReached] = useState(Math.max(step, stored.step));
-  if (step > reached) setReached(step);
-
   const setup: LiveSetup = {
     step: Math.min(4, step),
     changes: toChanges(edits),
     ...guide,
   };
   const draft = useDraftSave(source.id, setup, stored);
+  const network = useDraftNetwork(source, chosen, draft, !saved && step >= 3);
+  // Without an answer the end of step 3 saves, and what is open then leads to the network.
+  if (!saved && step === 4 && (network === 'none' || network === 'unknown')) step = 3;
+  const [reached, setReached] = useState(Math.max(step, stored.step));
+  if (step > reached) setReached(step);
 
   const go = (to: Step) => void router.navigate({ href: paths.adminTvSetup(source.id, to) });
 
@@ -453,12 +441,12 @@ function Draft({ source, stored, wanted }: DraftProps) {
     source.name,
     listsDetail,
     guide.guide?.kind === 'none' ? t('admin.tv.setup.steps.noGuide') : undefined,
-    network === false ? t('admin.tv.setup.steps.notNeeded') : undefined,
+    network === 'none' ? t('admin.tv.setup.steps.notNeeded') : undefined,
     undefined,
   ];
   const steps: StepEntry[] = labels.map((label, index) => {
     const n = (index + 1) as Step;
-    const skip = n === 4 && network === false && !(saved && step === 4);
+    const skip = n === 4 && network === 'none' && !(saved && step === 4);
     const canOpen =
       !saved &&
       !saving &&
@@ -519,7 +507,11 @@ function Draft({ source, stored, wanted }: DraftProps) {
     ) : step === 3 ? (
       <>
         {back(2)}
-        {network === true ? (
+        {network === 'asking' ? (
+          <AriaButton variant="primary" isPending>
+            {t('admin.tv.setup.next')}
+          </AriaButton>
+        ) : network === 'needed' ? (
           <AriaButton variant="primary" onPress={() => go(4)}>
             {t('admin.tv.setup.toNetwork')}
           </AriaButton>
@@ -582,7 +574,8 @@ function Draft({ source, stored, wanted }: DraftProps) {
           }
         />
       )}
-      {step === 4 && (
+      {step === 4 && network === 'asking' && !saved && <Skeleton shape="block" />}
+      {step === 4 && (network !== 'asking' || saved) && (
         <StepNetwork
           sourceId={source.id}
           // Saved by «Speichern und fertigstellen» already: only the network is left.

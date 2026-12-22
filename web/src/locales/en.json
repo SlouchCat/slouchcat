@@ -9156,7 +9156,8 @@
           "slots": "Channels at the same time",
           "slotsHelp": "Slouchcat fetches at most this many channels at once. Empty uses the default for this kind of source.",
           "slotsRange": "A number from 1 to {{max}}, or empty."
-        }
+        },
+        "next": "Next"
       },
       "lists": {
         "yours": "Your channel lists",

@@ -34,15 +34,13 @@ import {
   type GuideRow,
 } from './guideMatches';
 import { GuideMatchDialog } from './GuideMatchDialog';
+import { type LiveEntryTile, type LiveSetup, tileLogoUrl } from './queries';
+import { keyOf } from './setupState';
 import {
   entryMatchesQuery,
   GUIDE_POLL_MS,
-  refKey,
-  refLogoUrl,
   type GuideTarget,
   type LiveEntryMatch,
-  type LiveEntryTile,
-  type LiveSetup,
 } from './stepQueries';
 import styles from './Steps.module.css';
 import { useEntryTiles } from './useEntryTiles';
@@ -168,7 +166,7 @@ function GuideResult({
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const queryClient = useQueryClient();
-  const refsKey = useMemo(() => refs.map(refKey).join(), [refs]);
+  const refsKey = useMemo(() => refs.map(keyOf).join(), [refs]);
   const query = useQuery(entryMatchesQuery(refs, refsKey, guideSourceId));
   const { data } = query;
   const matches = data?.matches ?? NO_MATCHES;
@@ -544,7 +542,7 @@ function GuideLine({
   return (
     <li className={styles.row}>
       <span className={styles.channel}>
-        <StationLogo name={name} src={tile?.hasLogo ? refLogoUrl(row.ref) : undefined} size="sm" />
+        <StationLogo name={name} src={tile?.hasLogo ? tileLogoUrl(row.ref) : undefined} size="sm" />
         <span className={styles.name}>{tile || !isPending ? name : <Skeleton />}</span>
       </span>
       <span className={styles.arrow}>

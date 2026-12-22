@@ -14,7 +14,7 @@ import {
   type LiveSource,
 } from '../queries';
 import { errorVerdict } from '../verdict';
-import type { LiveSetup } from './stepQueries';
+import type { LiveSetup } from './queries';
 import styles from './Steps.module.css';
 
 /** A programme source the server knows and creates by itself (W-4); its name is no text. */

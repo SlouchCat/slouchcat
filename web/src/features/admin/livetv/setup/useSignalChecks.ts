@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '@/api/client';
 import type { LiveChannelCheck } from '../queries';
 import { checkChannel } from './channelCheck';
-import { channelListsQuery, readListMembers, type LiveListMember } from './stepQueries';
+import { listMembersQuery, type LiveListMember, liveListsQuery } from './queries';
 
 /** One channel per list is received; of more lists than this only the first ones. */
 export const CHECKED_LISTS_MAX = 10;
@@ -33,7 +33,7 @@ export interface SignalChecks {
 async function channelsToCheck(
   lists: readonly { id: number; name: string; count: number; first: LiveListMember[] }[],
   sourceId: number,
-  signal: AbortSignal,
+  membersOf: (groupId: number) => Promise<LiveListMember[]>,
 ): Promise<ListCheck[]> {
   const usable = (member: LiveListMember) =>
     member.sourceId === sourceId && member.enabled && !member.missing;
@@ -44,7 +44,7 @@ async function channelsToCheck(
     let members = list.first.filter(usable);
     const isPart = list.count > list.first.length;
     if (isPart && !members.some((member) => !taken.has(member.channelId))) {
-      members = (await readListMembers(list.id, signal)).filter(usable);
+      members = (await membersOf(list.id)).filter(usable);
     }
     const channel = members.find((member) => !taken.has(member.channelId));
     // A list whose only channels stand for others already needs no check of its own.
@@ -79,9 +79,11 @@ export function useSignalChecks(sourceId: number): SignalChecks {
     setChecks([]);
     setError(null);
     const go = async () => {
-      const { lists } = await queryClient.fetchQuery({ ...channelListsQuery, staleTime: 0 });
+      const { lists } = await queryClient.fetchQuery({ ...liveListsQuery, staleTime: 0 });
       signal.throwIfAborted();
-      const targets = await channelsToCheck(lists, sourceId, signal);
+      const targets = await channelsToCheck(lists, sourceId, (groupId) =>
+        queryClient.fetchQuery({ ...listMembersQuery(groupId), staleTime: 0 }),
+      );
       signal.throwIfAborted();
       setChecks(targets);
       const mark = (groupId: number, next: Pick<ListCheck, 'state' | 'problem'>) =>
