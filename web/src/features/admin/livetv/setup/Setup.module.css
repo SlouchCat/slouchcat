@@ -160,6 +160,11 @@ button.step:focus-visible {
   margin-inline-start: auto;
 }
 
+/* While it is saved it takes no change, and looks like that. */
+.lockable[inert] {
+  opacity: 0.5;
+}
+
 /* ---------- step 1 ---------- */
 
 .source {

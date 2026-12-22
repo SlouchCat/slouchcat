@@ -50,3 +50,7 @@ export function changesErrorText(t: TFunction, error: unknown): string {
 
 export const setupDone = (error: unknown): boolean =>
   isApiError(error, 409) && error.code === 'live_setup_done';
+
+/** The draft was stored anew elsewhere since this page read it. */
+export const setupChanged = (error: unknown): boolean =>
+  isApiError(error, 409) && error.code === 'live_setup_changed';

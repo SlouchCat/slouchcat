@@ -99,28 +99,27 @@ export const listMembersQuery = (groupId: number) =>
 // Apart from `liveTvKeys`: a refresh of the administration does not read the open draft again.
 export const setupKey = (sourceId: number) => ['admin', 'liveSetup', sourceId] as const;
 
+export const readLiveSetup = (sourceId: number, signal?: AbortSignal): Promise<LiveSetup> =>
+  request(
+    api.GET('/admin/live/sources/{sourceId}/setup', { params: { path: { sourceId } }, signal }),
+  );
+
 /** The draft of a source; 409 `live_setup_done` once the source is saved. Read once per visit. */
 export const liveSetupQuery = (sourceId: number) =>
   queryOptions({
     queryKey: setupKey(sourceId),
-    queryFn: ({ signal }): Promise<LiveSetup> =>
-      request(
-        api.GET('/admin/live/sources/{sourceId}/setup', {
-          params: { path: { sourceId } },
-          signal,
-        }),
-      ),
+    queryFn: ({ signal }) => readLiveSetup(sourceId, signal),
     // The page holds the draft from then on and is the one that writes it.
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
   });
 
-export const saveLiveSetup = async (sourceId: number, body: LiveSetup): Promise<void> => {
-  await request(
+/** Stores the draft on the revision it was read with; 409 `live_setup_changed` on another one. */
+export const saveLiveSetup = (sourceId: number, body: LiveSetup) =>
+  request(
     api.PUT('/admin/live/sources/{sourceId}/setup', { params: { path: { sourceId } }, body }),
   );
-};
 
 export const saveLiveLists = (body: LiveListsSave): Promise<LiveListsSaved> =>
   request(api.POST('/admin/live/lists', { body }));

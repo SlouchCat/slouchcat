@@ -24,17 +24,16 @@ const ROW_ESTIMATE = 58;
 const refOfChannel = (channel: LiveAdminChannel) =>
   channel.entryId !== undefined ? { entryId: channel.entryId } : { channelId: channel.id };
 
-/**
- * The channels in television without a list. The contract counts them (`withoutList`) but has no
- * filter for them, so the pages of all channels are read until that many are found; only when the
- * administrator opens the row.
- */
-async function readWithoutList(count: number, signal: AbortSignal): Promise<LiveAdminChannel[]> {
+/** The channels in television without a list; read when the administrator opens the row. */
+async function readWithoutList(signal: AbortSignal): Promise<LiveAdminChannel[]> {
   const found: LiveAdminChannel[] = [];
   for (let offset = 0; ; offset += LIVE_CHANNELS_PAGE) {
-    const page = await searchLiveAdminChannels({ offset, limit: LIVE_CHANNELS_PAGE }, signal);
-    found.push(...page.channels.filter((channel) => channel.groupIds.length === 0));
-    if (found.length >= count || page.channels.length < LIVE_CHANNELS_PAGE) return found;
+    const page = await searchLiveAdminChannels(
+      { filter: { withoutList: true }, offset, limit: LIVE_CHANNELS_PAGE },
+      signal,
+    );
+    found.push(...page.channels);
+    if (page.channels.length < LIVE_CHANNELS_PAGE) return found;
   }
 }
 
@@ -67,7 +66,7 @@ export function WithoutListView({
   const [taking, setTaking] = useState(false);
   const query = useQuery({
     queryKey: [...liveTvKeys.all, 'channels', 'withoutList', count],
-    queryFn: ({ signal }) => readWithoutList(count, signal),
+    queryFn: ({ signal }) => readWithoutList(signal),
   });
 
   if (query.isPending) return <Skeleton shape="block" />;

@@ -42,7 +42,9 @@ const tile = (id: number, name: string, change: Partial<LiveEntryTile> = {}): Li
 });
 const tiles = [tile(1, 'Arena 1'), tile(2, 'Arena 2'), tile(3, 'Kinderkanal')];
 
-const emptySetup: LiveSetup = { step: 2, changes: {}, mappings: [] };
+const emptySetup: LiveSetup = { revision: 0, step: 2, changes: {}, mappings: [] };
+/** The draft stored: every save makes the next revision. */
+const storedDraft = (call: Call) => json({ revision: (call.body as LiveSetup).revision + 1 });
 const nothingSaved: LiveListsSaved = { created: [], added: 0, removed: 0, networkOpen: [] };
 const facts: LiveRemovalFacts = {
   channels: 1,
@@ -86,7 +88,7 @@ function routes(extra: Routes = {}): Routes {
     'GET /admin/live/sources': () => json({ sources: [source()] }),
     'GET /admin/live/lists': () => json({ lists: [], withoutList: 0 }),
     'GET /admin/live/sources/7/setup': () => json(emptySetup),
-    'PUT /admin/live/sources/7/setup': () => new Response(null, { status: 204 }),
+    'PUT /admin/live/sources/7/setup': storedDraft,
     'GET /admin/live/sources/7/suggestions': () => json({ suggestions: [] }),
     'POST /admin/live/sources/7/entries/search': search(tiles),
     ...extra,
@@ -325,8 +327,8 @@ describe('the draft of a source', () => {
     let fail = true;
     const { user, calls } = open({
       'GET /admin/live/sources/7/setup': () => json(withArena),
-      'PUT /admin/live/sources/7/setup': () =>
-        fail ? problem(500, 'internal') : new Response(null, { status: 204 }),
+      'PUT /admin/live/sources/7/setup': (call) =>
+        fail ? problem(500, 'internal') : storedDraft(call),
     });
     await user.click(await screen.findByRole('button', { name: /^Arena 2/ }));
     const said = await screen.findByText(
@@ -382,8 +384,8 @@ describe('the draft of a source', () => {
     const { user } = open({
       'GET /admin/live/sources': () => json({ sources: gone ? [] : [source()] }),
       'GET /admin/live/sources/7/setup': () => json(withArena),
-      'PUT /admin/live/sources/7/setup': () =>
-        gone ? problem(404, 'not_found') : new Response(null, { status: 204 }),
+      'PUT /admin/live/sources/7/setup': (call) =>
+        gone ? problem(404, 'not_found') : storedDraft(call),
     });
     const other = await screen.findByRole('button', { name: /^Arena 2/ });
     gone = true;
@@ -480,6 +482,7 @@ describe('the draft of a source', () => {
 
 describe('whether the draft needs the network step', () => {
   const draft: LiveSetup = {
+    revision: 0,
     step: 3,
     changes: { lists: [{ key: 'a', name: 'Sport', add: [{ entryId: 1 }], remove: [] }] },
     guide: { kind: 'none' },
@@ -574,6 +577,7 @@ describe('the tab «Kanallisten»', () => {
     quality: 'HD',
     epgMode: 'id',
     enabled: id !== 2,
+    multicast: false,
     missing: false,
     hasLogo: false,
   });
