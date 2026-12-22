@@ -57,7 +57,7 @@ func (q *Queries) DeleteOldLiveWatchTime(ctx context.Context, beforeQuarter int6
 }
 
 const getLiveSource = `-- name: GetLiveSource :one
-SELECT id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report, setup FROM live_sources WHERE id = ?1
+SELECT id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report, setup, setup_revision FROM live_sources WHERE id = ?1
 `
 
 func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, error) {
@@ -92,6 +92,7 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 		&i.ListVersion,
 		&i.SyncReport,
 		&i.Setup,
+		&i.SetupRevision,
 	)
 	return i, err
 }
@@ -153,7 +154,7 @@ const insertLiveSource = `-- name: InsertLiveSource :one
 
 INSERT INTO live_sources (id, kind, name, address_enc, origin, created_at, updated_at)
 VALUES ((SELECT last + 1 FROM live_source_ids), 'stream', ?1, ?2, ?3, ?4, ?4)
-RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report, setup
+RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report, setup, setup_revision
 `
 
 type InsertLiveSourceParams struct {
@@ -206,6 +207,7 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 		&i.ListVersion,
 		&i.SyncReport,
 		&i.Setup,
+		&i.SetupRevision,
 	)
 	return i, err
 }

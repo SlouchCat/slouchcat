@@ -131,8 +131,8 @@ func TestLiveListsSupportOverHTTP(t *testing.T) {
 
 	base := fmt.Sprintf("/admin/live/sources/%d", src.Id)
 	// The draft names a multicast group: shown, not decidable.
-	call(http.MethodPut, base+"/setup", `{"step":4,"changes":{"lists":[{"key":"a","name":"A","add":[{"entryId":`+entry("Gruppe")+`}]}]},"mappings":[]}`,
-		http.StatusNoContent, nil)
+	call(http.MethodPut, base+"/setup", `{"revision":1,"step":4,"changes":{"lists":[{"key":"a","name":"A","add":[{"entryId":`+entry("Gruppe")+`}]}]},"mappings":[]}`,
+		http.StatusOK, nil)
 	var grants gen.LiveGrantOverview
 	call(http.MethodGet, "/admin/live/grants", "", http.StatusOK, &grants)
 	if len(grants.Proposals) != 1 || grants.Proposals[0].SourceId != src.Id || grants.Proposals[0].Draft == nil || !*grants.Proposals[0].Draft ||

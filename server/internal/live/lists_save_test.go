@@ -264,6 +264,22 @@ func TestSaveListsNumbersAndOrder(t *testing.T) {
 	if lists.WithoutList != 1 { // 1100
 		t.Fatalf("%d channels without a list", lists.WithoutList)
 	}
+	// The filter of the channel search means the same channels, whatever keeps them off the screen.
+	dbExec(t, e, `DELETE FROM live_channel_groups WHERE channel_id IN (1001, 1002, 1004)`)
+	dbExec(t, e, `UPDATE live_channels SET enabled = 0 WHERE id = 1001`)
+	dbExec(t, e, `UPDATE live_channels SET missing_since = 1, unplayable = 'drm' WHERE id = 1002`)
+	if lists, err = e.s.Lists(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	page, err := e.s.SearchAdminChannels(t.Context(), model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{WithoutList: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := channelIDs(page.Channels)
+	slices.Sort(ids)
+	if !slices.Equal(ids, []int64{1002, 1004, 1100}) || lists.WithoutList != len(ids) || page.Matching != len(ids) {
+		t.Fatalf("without a list %v, counted %d, matching %d", ids, lists.WithoutList, page.Matching)
+	}
 }
 
 // TestSaveListsOldBrowser: a state older than the stored one deletes nothing: what came in meanwhile
@@ -496,16 +512,18 @@ func TestSetupDraft(t *testing.T) {
 	draft := model.LiveSetup{Step: 3, Changes: model.LiveListChanges{Lists: []model.LiveListChange{
 		{LiveListKey: newList("a"), Name: ptr("Neu"), Add: append(entryRefs(9999), singleRef)}}},
 		Guide: &model.LiveSetupGuideChoice{Kind: model.LiveSetupGuideSource, SourceID: 2}, Mappings: []model.LiveEntryMapping{{Ref: singleRef}}}
-	if err := e.s.SaveSetup(ctx, 3, draft); !errors.Is(err, model.ErrLiveSetupDone) {
+	if _, err := e.s.SaveSetup(ctx, 3, draft); !errors.Is(err, model.ErrLiveSetupDone) {
 		t.Fatalf("draft of a saved source: %v", err)
 	}
-	if err := e.s.SaveSetup(ctx, 99, draft); !errors.Is(err, model.ErrNotFound) {
+	if _, err := e.s.SaveSetup(ctx, 99, draft); !errors.Is(err, model.ErrNotFound) {
 		t.Fatalf("draft of an unknown source: %v", err)
 	}
 	startDraft(t, e)
-	if err := e.s.SaveSetup(ctx, 3, draft); err != nil {
+	revision, err := e.s.SaveSetup(ctx, 3, draft)
+	if err != nil {
 		t.Fatal(err)
 	}
+	draft.Revision = revision
 	got, err := e.s.Setup(ctx, 3)
 	if err != nil || fmt.Sprintf("%+v %+v %s", got.Changes.Lists[0].Add, *got.Guide, *got.Changes.Lists[0].Name) !=
 		fmt.Sprintf("%+v %+v Neu", draft.Changes.Lists[0].Add, *draft.Guide) || got.Step != 3 || len(got.Mappings) != 1 {
@@ -522,12 +540,12 @@ func TestSetupDraft(t *testing.T) {
 	} {
 		d := draft
 		change(&d)
-		if err := e.s.SaveSetup(ctx, 3, d); fieldCode(err) != want {
+		if _, err := e.s.SaveSetup(ctx, 3, d); fieldCode(err) != want {
 			t.Errorf("%v, want %s", err, want)
 		}
 	}
 	meanwhileWrite(t, e, `UPDATE live_sources SET setup = NULL WHERE id = 3`)
-	if err := e.s.SaveSetup(ctx, 3, draft); !errors.Is(err, model.ErrLiveSetupDone) {
+	if _, err := e.s.SaveSetup(ctx, 3, draft); !errors.Is(err, model.ErrLiveSetupDone) {
 		t.Fatalf("saved in between: %v", err)
 	}
 	if got := sqlText(t, e, `SELECT setup IS NULL FROM live_sources WHERE id = 3`); got != "1" {
@@ -795,5 +813,60 @@ func TestSaveListsNoNumberLeft(t *testing.T) {
 		if res, err := e.s.SaveLists(t.Context(), in); err != nil || res.Added != 1 {
 			t.Errorf("one number left: %+v %v", res, err)
 		}
+	}
+}
+
+// TestSetupRevision: a browser with an older draft neither replaces nor saves the newer one, also when
+// that one is stored right before the write; nothing is written then. Without a revision saving the
+// lists does not check.
+func TestSetupRevision(t *testing.T) {
+	e := savingFixture(t)
+	ctx := t.Context()
+	startDraft(t, e)
+	first, err := e.s.Setup(ctx, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := model.LiveSetup{Revision: first.Revision, Step: model.LiveSetupGuide}
+	if next.Revision, err = e.s.SaveSetup(ctx, 3, next); err != nil || next.Revision == first.Revision {
+		t.Fatalf("revision %d after %d, %v", next.Revision, first.Revision, err)
+	}
+	if got, err := e.s.Setup(ctx, 3); err != nil || got.Revision != next.Revision {
+		t.Fatalf("read back %+v, %v", got, err)
+	}
+	const draft = `SELECT setup_revision || setup FROM live_sources WHERE id = 3`
+	before, lists := sqlText(t, e, draft), stored(t, e)
+	unchanged := func(what string, err error) {
+		t.Helper()
+		if !errors.Is(err, model.ErrLiveSetupChanged) || stored(t, e) != lists {
+			t.Fatalf("%s: %v", what, err)
+		}
+	}
+	_, err = e.s.SaveSetup(ctx, 3, model.LiveSetup{Revision: first.Revision, Step: model.LiveSetupNetwork})
+	unchanged("an older draft", err)
+	add := model.LiveListsSave{SourceID: 3, SetupRevision: &first.Revision, Changes: model.LiveListChanges{
+		Lists: []model.LiveListChange{{LiveListKey: inList(21), Add: []model.LiveEntryRef{singleRef}}}}}
+	for _, add.DryRun = range []bool{true, false} {
+		_, err = e.s.SaveLists(ctx, add)
+		unchanged("lists of an older draft", err)
+	}
+	if got := sqlText(t, e, draft); got != before {
+		t.Fatalf("draft %s, want %s", got, before)
+	}
+
+	// Stored by another browser after the first check.
+	const other = `UPDATE live_sources SET setup_revision = setup_revision + 1 WHERE id = 3`
+	meanwhileWrite(t, e, other)
+	_, err = e.s.SaveSetup(ctx, 3, next)
+	unchanged("a draft right before the write", err)
+	next.Revision++
+	add.SetupRevision = &next.Revision
+	meanwhileWrite(t, e, other)
+	_, err = e.s.SaveLists(ctx, add)
+	unchanged("lists right before the write", err)
+
+	add.SetupRevision = nil
+	if res := save(t, e, add); res.Added != 1 {
+		t.Fatalf("saved: %+v", res)
 	}
 }

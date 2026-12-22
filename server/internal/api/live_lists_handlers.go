@@ -86,7 +86,7 @@ func (s *server) GetLiveSetup(ctx context.Context, req gen.GetLiveSetupRequestOb
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	out := gen.GetLiveSetup200JSONResponse{Step: setup.Step, Changes: toLiveListChanges(setup.Changes),
+	out := gen.GetLiveSetup200JSONResponse{Revision: setup.Revision, Step: setup.Step, Changes: toLiveListChanges(setup.Changes),
 		Mappings: make([]gen.LiveEntryMapping, 0, len(setup.Mappings))}
 	if g := setup.Guide; g != nil {
 		out.Guide = &gen.LiveSetupGuide{Kind: gen.LiveSetupGuideKind(g.Kind), SourceId: optID(g.SourceID)}
@@ -106,14 +106,15 @@ func (s *server) SaveLiveSetup(ctx context.Context, req gen.SaveLiveSetupRequest
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
 	b := req.Body
-	in := model.LiveSetup{Step: b.Step, Changes: fromLiveListChanges(b.Changes), Mappings: fromLiveEntryMappings(b.Mappings)}
+	in := model.LiveSetup{Revision: b.Revision, Step: b.Step, Changes: fromLiveListChanges(b.Changes), Mappings: fromLiveEntryMappings(b.Mappings)}
 	if g := b.Guide; g != nil {
 		in.Guide = &model.LiveSetupGuideChoice{Kind: string(g.Kind), SourceID: deref(g.SourceId)}
 	}
-	if err := s.opts.Live.SaveSetup(ctx, req.SourceId, in); err != nil {
+	revision, err := s.opts.Live.SaveSetup(ctx, req.SourceId, in)
+	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	return gen.SaveLiveSetup204Response{}, nil
+	return gen.SaveLiveSetup200JSONResponse{Revision: revision}, nil
 }
 
 func (s *server) ListLiveLists(ctx context.Context, _ gen.ListLiveListsRequestObject) (gen.ListLiveListsResponseObject, error) {
@@ -154,7 +155,7 @@ func (s *server) SaveLiveLists(ctx context.Context, req gen.SaveLiveListsRequest
 	if b.SourceId != nil && *b.SourceId < 1 {
 		return s.problem(ctx, model.ErrNotFound), nil
 	}
-	saved, err := s.opts.Live.SaveLists(ctx, model.LiveListsSave{SourceID: deref(b.SourceId), Changes: fromLiveListChanges(b.Changes),
+	saved, err := s.opts.Live.SaveLists(ctx, model.LiveListsSave{SourceID: deref(b.SourceId), SetupRevision: b.SetupRevision, Changes: fromLiveListChanges(b.Changes),
 		Mappings: fromLiveEntryMappings(deref(b.Mappings)), DryRun: deref(b.DryRun)})
 	if err != nil {
 		return s.problem(ctx, err), nil
@@ -310,7 +311,7 @@ func toLiveListMembers(list []model.LiveListMember) []gen.LiveListMember {
 	for _, m := range list {
 		out = append(out, gen.LiveListMember{Ref: toLiveEntryRef(m.Ref), ChannelId: m.ChannelID, Name: m.Name, Number: m.Number,
 			SourceId: m.SourceID, SourceName: m.SourceName, Quality: gen.LiveQuality(m.Quality), EpgMode: gen.LiveEpgMode(m.EpgMode),
-			Enabled: m.Enabled, Missing: m.Missing, HasLogo: m.HasLogo})
+			Enabled: m.Enabled, Missing: m.Missing, HasLogo: m.HasLogo, Multicast: m.Multicast})
 	}
 	return out
 }

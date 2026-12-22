@@ -630,7 +630,7 @@ func TestSourceIDsNeverComeBack(t *testing.T) {
 	if err := again.DeleteSource(ctx, old, true); !errors.Is(err, model.ErrNotFound) {
 		t.Fatalf("old browser discards: %v", err)
 	}
-	if err := again.SaveSetup(ctx, old, model.LiveSetup{Step: 3}); !errors.Is(err, model.ErrNotFound) {
+	if _, err := again.SaveSetup(ctx, old, model.LiveSetup{Step: 3}); !errors.Is(err, model.ErrNotFound) {
 		t.Fatalf("old browser stores its draft: %v", err)
 	}
 }

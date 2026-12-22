@@ -144,6 +144,7 @@ const problemKeys = {
   live_slots_busy: 'errors.code.live_slots_busy',
   live_no_signal: 'errors.code.live_no_signal',
   live_setup_done: 'errors.code.live_setup_done',
+  live_setup_changed: 'errors.code.live_setup_changed',
   live_quality_in_use: 'errors.code.live_quality_in_use',
   // The channels of the administration (concept 31, 11.6, contract 1.59.0): a number another
   // channel has, more channels kept warm than the login has slots minus one.

@@ -987,6 +987,7 @@
       "live_slots_busy": "All reception slots are busy right now. Watch a channel that is already running, or try again later.",
       "live_no_signal": "The channel delivers no picture right now.",
       "live_setup_done": "This source is set up already. Reload the page.",
+      "live_setup_changed": "The draft was changed in another window or on another device meanwhile. Reload the page.",
       "live_quality_in_use": "This quality is a channel of its own in television already.",
       "live_too_many_requests": "Too many requests. One moment, please.",
       "live_not_playable": "This channel cannot be played on this device.",

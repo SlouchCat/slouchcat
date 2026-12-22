@@ -845,11 +845,12 @@ type LiveService interface {
 	Lists(ctx context.Context) (model.LiveLists, error)
 	ListMembers(ctx context.Context, groupID int64) ([]model.LiveListMember, error)
 	// Setup and SaveSetup read and replace the draft of a source; model.ErrLiveSetupDone for one that
-	// was saved, *model.ValidationError.
+	// was saved, *model.ValidationError. SaveSetup returns the new revision; model.ErrLiveSetupChanged when
+	// the stored one is not in.Revision.
 	Setup(ctx context.Context, sourceID int64) (model.LiveSetup, error)
-	SaveSetup(ctx context.Context, sourceID int64, in model.LiveSetup) error
+	SaveSetup(ctx context.Context, sourceID int64, in model.LiveSetup) (int64, error)
 	// SaveLists stores changed channel lists in one transaction, or with DryRun says what it would do;
-	// model.ErrLiveSetupDone, *model.ValidationError, *model.LiveFieldError (name taken,
+	// model.ErrLiveSetupDone, model.ErrLiveSetupChanged, *model.ValidationError, *model.LiveFieldError (name taken,
 	// too_many_groups).
 	SaveLists(ctx context.Context, in model.LiveListsSave) (model.LiveListsSaved, error)
 	// MatchEntries maps channels to programme data without storing it (guideSourceID 0: no choice), with
