@@ -572,6 +572,39 @@ describe('the draft of a source', () => {
     expect(screen.queryByText('Der neue Name der Quelle wurde nicht gespeichert')).toBeNull();
   });
 
+  it('takes the word of a refused name back once the next one is on its way', async () => {
+    const answers: ((answer: Response) => void)[] = [];
+    const { user } = open(
+      {
+        'GET /admin/live/sources/7/setup': () => json(withArena),
+        'PATCH /admin/live/sources/7': () =>
+          new Promise<Response>((resolve) => answers.push(resolve)),
+      },
+      '/admin/tv/quelle/7/einrichten?schritt=1',
+    );
+    const said = 'Der neue Name der Quelle wurde nicht gespeichert';
+    const steps = () => within(screen.getByRole('navigation', { name: 'Schritte' }));
+    const rename = async (name: string) => {
+      const field = await screen.findByRole('textbox', { name: /^Name der Quelle/ });
+      await user.clear(field);
+      await user.type(field, name);
+      await user.click(steps().getByRole('button', { name: /Kanallisten/ }));
+      await screen.findByRole('button', { name: /^Arena 1/ });
+    };
+    await rename('Zu Hause');
+    answers[0]?.(problem(500, 'internal'));
+    expect(await screen.findByText(said)).toBeVisible();
+    // Back by the steps, not by the button of the message: only the next try ends it.
+    await user.click(steps().getByRole('button', { name: /Quelle/ }));
+    expect(await screen.findByText(said)).toBeVisible();
+    await rename('Daheim');
+    expect(answers).toHaveLength(2);
+    expect(screen.queryByText(said)).toBeNull();
+    answers[1]?.(json(source({ name: 'Daheim' })));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
   it('says why there are fewer channels than the provider counts', async () => {
     const { user } = open({
       'GET /admin/live/sources': () =>

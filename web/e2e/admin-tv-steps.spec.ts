@@ -246,6 +246,51 @@ test('«Netzwerk» and «Fertig» by keyboard: one press through the restart @ke
   }
 });
 
+test('the foot covers nothing that Tab reaches on a tablet @keyboard', async ({ page, owner }) => {
+  await removeSources(owner);
+  try {
+    const id = await addDraft(owner, 4);
+    await mockNetwork(page);
+    // Low, so that every step goes on below the fold.
+    await page.setViewportSize({ width: 768, height: 560 });
+    for (const [step, ready] of [
+      [2, page.getByRole('button', { name: 'Weiter: Programm' })],
+      [4, page.getByRole('button', { name: 'Speichern und Begleiter starten' })],
+    ] as const) {
+      await page.goto(`/admin/tv/quelle/${id}/einrichten?schritt=${step}`);
+      await expect(ready).toBeVisible();
+      await resetFocus(page);
+      let below = 0;
+      let isInFoot = false;
+      for (let presses = 0; presses < 80 && !isInFoot; presses += 1) {
+        await page.keyboard.press('Tab');
+        const at = await page.evaluate(() => {
+          const foot = document.querySelector('[data-setup-foot]')!;
+          const active = document.activeElement!;
+          const box = active.getBoundingClientRect();
+          return {
+            name: (active.getAttribute('aria-label') ?? active.textContent ?? '').trim(),
+            isInFoot: foot.contains(active),
+            isBody: document.querySelector('#content')!.contains(active),
+            hidden: box.bottom - foot.getBoundingClientRect().top,
+            isScrolled: window.scrollY > 0,
+          };
+        });
+        isInFoot = at.isInFoot;
+        if (isInFoot || !at.isBody) continue;
+        expect(at.hidden, `«${at.name}» of step ${step} is not under the foot`).toBeLessThanOrEqual(
+          0,
+        );
+        if (at.isScrolled) below += 1;
+      }
+      expect(isInFoot, 'Tab reached the foot').toBe(true);
+      expect(below, 'something was below the fold').toBeGreaterThan(0);
+    }
+  } finally {
+    await removeSources(owner);
+  }
+});
+
 const steps = (page: Page) => page.getByRole('navigation', { name: 'Schritte' });
 const stepTitle = (page: Page, name: string) => page.getByRole('heading', { level: 2, name });
 const tile = (page: Page, name: string) =>

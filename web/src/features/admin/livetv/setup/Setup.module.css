@@ -305,6 +305,11 @@ button.step:focus-visible {
 
 /* Three buttons in one line under the words, also with the longest way on. */
 @media (600px < width <= 900px) {
+  /* A longer language may still give the way on a line of its own. */
+  :global(:root:has([data-setup-foot])) {
+    scroll-padding-block-end: 8rem;
+  }
+
   .footButtons > button {
     padding-inline: var(--sc-space-2);
   }

@@ -184,6 +184,49 @@ describe('the step «Fertig» (concept 34, 4.6)', () => {
     expect(screen.queryByRole('link', { name: /prüfen/ })).toBeNull();
   });
 
+  it.each([
+    ['off', { enabled: false }],
+    ['gone from the source', { missing: true }],
+  ])('claims nothing when the multicast channels are %s, and asks for no check', async (_, how) => {
+    server({
+      ...checked(null),
+      'GET /admin/live/lists': () =>
+        json({ lists: [list(1, 'Schweiz', [{ ...eins, ...how }])], withoutList: 0 }),
+    });
+    renderPart(<StepDone sourceId={7} groupIds={[1]} />);
+    expect(await screen.findByText('Ob sie ankommen, ist noch nicht geprüft.')).toBeVisible();
+    expect(screen.queryByText('Deine Kanäle sind bereit')).toBeNull();
+    expect(screen.queryByRole('link', { name: /prüfen|ansehen/ })).toBeNull();
+  });
+
+  it.each([
+    ['all of it', [refused]],
+    ['a part of it', [granted, refused]],
+  ])('keeps an old refusal out of lists without multicast: %s', async (_, grants) => {
+    server({
+      ...checked(null, grants),
+      'GET /admin/live/lists': () =>
+        json({ lists: [list(1, 'Schweiz', [{ ...eins, multicast: false }])], withoutList: 0 }),
+    });
+    renderPart(<StepDone sourceId={7} groupIds={[1]} />);
+    expect(await screen.findByRole('heading', { name: 'Deine Kanäle sind bereit' })).toBeVisible();
+    expect(screen.queryByText(/abgelehnt/)).toBeNull();
+  });
+
+  it('finds a refused multicast channel behind the first ones of a list', async () => {
+    const first = { ...eins, multicast: false };
+    server({
+      ...checked(null, [refused]),
+      'GET /admin/live/lists': () =>
+        json({ lists: [{ ...list(1, 'Schweiz', [first]), count: 2 }], withoutList: 0 }),
+      'GET /admin/live/lists/1/members': () => json({ members: [first, member(13, 'Drei')] }),
+    });
+    renderPart(<StepDone sourceId={7} groupIds={[1]} />);
+    expect(
+      await screen.findByRole('heading', { name: 'Gespeichert, Netzwerk abgelehnt' }),
+    ).toBeVisible();
+  });
+
   const waiting: Routes = {
     'GET /admin/live/grants': () =>
       json({

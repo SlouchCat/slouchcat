@@ -15,7 +15,10 @@ interface StepOriginProps {
   /** «Andere Quelle nehmen»: the page asks, discards the draft and starts over. */
   onOther: () => void;
   onNext: () => void;
-  /** The new name was refused after this step was left, where nobody would see it any more. */
+  /**
+   * The new name was refused after this step was left, where nobody would see it any more; null
+   * once another one is on its way.
+   */
   onRenameFailed: (error: unknown) => void;
 }
 
@@ -49,6 +52,7 @@ export function StepOrigin({ source, onOther, onNext, onRenameFailed }: StepOrig
     if (stored.current.name === wanted) return stored.current.done;
     const before = stored.current;
     setError(null);
+    onRenameFailed(null);
     const done = updateLiveSource(source.id, { name: wanted }).then(
       async () => {
         await invalidateLiveTv(queryClient);

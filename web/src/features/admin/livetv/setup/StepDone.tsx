@@ -41,6 +41,7 @@ const OUTCOMES = {
   partly: { title: 'partlyTitle', lead: 'partlyLead', action: 'network', network: 'open' },
   silent: { title: 'silentTitle', lead: 'silentLead', action: 'checkAgain', network: 'open' },
   unchecked: { title: 'saved', lead: 'uncheckedLead', action: 'check' },
+  idle: { title: 'saved', lead: 'uncheckedLead' },
 } as const satisfies Record<
   Reception,
   { title: string; lead: string; action?: string; network?: 'open' | 'todo' }

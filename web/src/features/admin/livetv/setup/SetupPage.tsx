@@ -343,6 +343,7 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
     if (result.current) return result.current;
     setSaving(true);
     setFailure(null);
+    setRenameFailure(null);
     setDropped(false);
     try {
       // A draft on its way counts first: the save names the revision it makes.

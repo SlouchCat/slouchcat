@@ -8,14 +8,15 @@ import { checkedChannelsQuery } from './useSignalChecks';
 const CHECK_POLL_MS = 3_000;
 
 /**
- * What is known of the reception of a saved source (step 5): `ready` needs no network of its own or
- * a checked channel arrived; `open` waits for a grant or the companion; `refused` has only refused
+ * What is known of the reception of a saved source (step 5): `ready` has no multicast channel in
+ * the lists or a checked channel arrived; `open` waits for a grant or the companion; `refused` has only refused
  * networks; `partly` has some of them, and no answer says which channels those are, so it never
  * counts as ready; `silent` had checks and none arrived; `unchecked` has no result, as after a
- * restart of the server, which keeps them in memory only.
+ * restart of the server, which keeps them in memory only; `idle` has none either, and its channels
+ * are all off or gone from the source, so there is nothing to check.
  */
 export type Reception =
-  'loading' | 'ready' | 'open' | 'refused' | 'partly' | 'silent' | 'unchecked';
+  'loading' | 'ready' | 'open' | 'refused' | 'partly' | 'silent' | 'unchecked' | 'idle';
 
 export function useReception(sourceId: number): Reception {
   const sources = useQuery(liveSourcesQuery);
@@ -28,7 +29,7 @@ export function useReception(sourceId: number): Reception {
   );
   const isGranted = decided.some((grant) => grant.state === 'granted');
   const isRefused = decided.some((grant) => grant.state === 'refused');
-  const asks = isGranted && !isOpen;
+  const asks = decided.length > 0 && !isOpen;
   const status = useQuery({
     ...liveStatusQuery,
     refetchOnMount: 'always',
@@ -45,14 +46,18 @@ export function useReception(sourceId: number): Reception {
   if (isOpen) return 'open';
   if (grants.isPending || multicast.isPending) return 'loading';
   if (grants.isError) return 'unchecked';
-  if (!isGranted) return isRefused ? 'refused' : 'ready';
-  if (status.isPending || checked.isPending) return 'loading';
+  if (decided.length === 0) return 'ready';
+  if (checked.isPending) return 'loading';
+  // An old decision whose channels are in no list any more says nothing about these lists.
+  if (checked.data?.hasMulticast === false) return 'ready';
+  if (!isGranted) return 'refused';
   if (checked.isError) return 'unchecked';
+  if (status.isPending) return 'loading';
   const best = isRefused ? 'partly' : 'ready';
-  // An old grant whose channels are in no list any more: nothing there to check.
-  if (checked.data.length === 0) return best;
+  const { channelIds } = checked.data;
+  if (channelIds.length === 0) return isRefused ? 'partly' : 'idle';
   const ended = (status.data?.checks ?? []).filter(
-    (check) => checked.data.includes(check.channelId) && !isChecking(check),
+    (check) => channelIds.includes(check.channelId) && !isChecking(check),
   );
   if (ended.some((check) => check.state === 'ok')) return best;
   return ended.length > 0 ? 'silent' : 'unchecked';
