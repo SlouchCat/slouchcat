@@ -17,9 +17,7 @@ object ServerCode {
 
     private const val PREFIX = "SLOUCHCAT-SERVER"
     private const val VERSION = "1"
-    private const val KEY_LENGTH = 43
     private val version = Regex("[1-9][0-9]{0,2}")
-    private val base64Url = Regex("[A-Za-z0-9_-]+")
 
     sealed interface Read {
         /** [address] normalised as [ServerAddress.parse] does it; [serverKey] is the key its server must have. */
@@ -38,9 +36,8 @@ object ServerCode {
         return (ServerAddress.parse(text) as? ParsedAddress.Valid)?.url
     }
 
-    /** Whether [text] is a server key: 32 bytes as base64url without padding. */
-    fun isKey(text: String): Boolean =
-        text.length == KEY_LENGTH && base64Url.matches(text) && Base64Url.decode(text)?.size == Ed25519.PUBLIC_KEY_BYTES
+    /** Whether [text] is a server key: 32 bytes as canonical base64url. */
+    fun isKey(text: String): Boolean = canonical(text)?.size == Ed25519.PUBLIC_KEY_BYTES
 
     /** The code for an [address] of this object or of [ServerAddress.parse]; `null` without a valid key or when it gets too long. */
     fun encode(address: HttpUrl, serverKey: String): String? {
@@ -62,11 +59,16 @@ object ServerCode {
     }
 
     private fun decode(field: String): String? {
-        if (!base64Url.matches(field)) return null
         return try {
-            Base64Url.decode(field)?.decodeToString(throwOnInvalidSequence = true)
+            canonical(field)?.decodeToString(throwOnInvalidSequence = true)
         } catch (e: CharacterCodingException) {
             null
         }
     }
+
+    /**
+     * The bytes of [field], `null` unless it is the one way to write them: no padding, no other
+     * alphabet, no spare bits set in the last character. So the same server has one key and one code.
+     */
+    private fun canonical(field: String): ByteArray? = Base64Url.decode(field)?.takeIf { it.isNotEmpty() && Base64Url.encode(it) == field }
 }
