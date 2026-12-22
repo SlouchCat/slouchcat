@@ -139,9 +139,30 @@ const STEPS_ON = [
   'Begleiter starten',
 ];
 
-/** Presses the button of the card and says yes to the question. */
+const SWITCH_HELP =
+  'Beim Ein- und Ausschalten startet Slouchcat kurz neu. Laufende Wiedergaben brechen ab.';
+const findSwitch = (card: HTMLElement) =>
+  within(card).findByRole('switch', { name: 'Multicast-Begleiter' });
+const switchOf = (card: HTMLElement) =>
+  within(card).getByRole('switch', { name: 'Multicast-Begleiter' });
+
+/** The switch shows how it is; locked, its description goes on with the reason below it. */
+function expectSwitch(card: HTMLElement, is: 'on' | 'off', isLocked = false) {
+  const control = switchOf(card);
+  if (is === 'on') expect(control).toBeChecked();
+  else expect(control).not.toBeChecked();
+  if (!isLocked) {
+    expect(control).not.toHaveAttribute('aria-readonly');
+    expect(control).toHaveAccessibleDescription(SWITCH_HELP);
+    return;
+  }
+  expect(control).toHaveAttribute('aria-readonly', 'true');
+  expect(control).toHaveAccessibleDescription(/brechen ab\. \S.+/);
+}
+
+/** Moves the switch of the card and says yes to the question. */
 async function press(user: ReturnType<typeof userEvent.setup>, card: HTMLElement, name: string) {
-  await user.click(await within(card).findByRole('button', { name }));
+  await user.click(await findSwitch(card));
   const confirm = await screen.findByRole('alertdialog');
   await user.click(within(confirm).getByRole('button', { name }));
 }
@@ -162,14 +183,14 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
     name: string;
     data: LiveMulticast;
     state: string;
-    button?: string;
+    ready?: boolean;
     shows?: (string | RegExp)[];
     guide?: boolean;
     commands?: string[];
     folded?: string;
   }
   const rows: Row[] = [
-    { name: 'off', data: off, state: 'Aus', button: 'Einschalten' },
+    { name: 'off', data: off, state: 'Aus', ready: true },
     {
       name: 'off, the updater refuses',
       data: { ...off, switch: refuses },
@@ -237,7 +258,7 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       name: 'running',
       data: on,
       state: 'Läuft',
-      button: 'Ausschalten',
+      ready: true,
       shows: ['eth0 (Standardroute), eth1'],
     },
     {
@@ -256,6 +277,9 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       name: 'running, no updater',
       data: { ...on, configured: 'unknown', switch: { state: 'missing' } },
       state: 'Läuft (von Hand verwaltet)',
+      shows: [
+        'Der Multicast-Begleiter läuft. Slouchcat kann ihn nicht selbst schalten, weil der Updater fehlt.',
+      ],
       folded: 'Von Hand ausschalten',
     },
     {
@@ -277,6 +301,20 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       guide: true,
     },
     {
+      name: 'running, the updater does not say whether it is set up',
+      data: { ...on, configured: 'unknown' },
+      state: 'Läuft (von Hand verwaltet)',
+      shows: [/weil der Updater nicht meldet, ob er in den Compose-Dateien steht\.$/],
+      folded: 'Von Hand ausschalten',
+    },
+    {
+      name: 'no answer, the updater does not say whether it is set up',
+      data: { ...off, configured: 'unknown' },
+      state: 'Antwortet nicht',
+      shows: [/weil der Updater nicht meldet, ob er in den Compose-Dateien steht\.$/],
+      folded: 'Schritte von Hand',
+    },
+    {
       name: 'running outside the project',
       data: { ...on, configured: 'no' },
       state: 'Läuft, nicht von Slouchcat eingerichtet',
@@ -287,7 +325,7 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
       name: 'switched on, does not answer',
       data: { ...off, configured: 'yes' },
       state: 'Eingeschaltet, antwortet nicht',
-      button: 'Ausschalten',
+      ready: true,
       shows: ['docker compose logs multicast'],
       commands: ['Protokoll des Begleiters'],
     },
@@ -301,7 +339,7 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
   ];
 
   it.each(rows)('$name', async (row) => {
-    const { data, state, button, shows = [], commands = [], folded, guide = false } = row;
+    const { data, state, ready = false, shows = [], commands = [], folded, guide = false } = row;
     server(data);
     const user = setup();
     const card = await openCard(user);
@@ -311,8 +349,8 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
         'Nur für Sender, die dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp:// oder rtp://. Für alle anderen Sender brauchst du den Begleiter nicht.',
       ),
     ).toBeVisible();
-    if (button) expect(within(card).getByRole('button', { name: button })).toBeVisible();
-    else expect(within(card).queryByRole('button', { name: /^(Ein|Aus)schalten$/ })).toBeNull();
+    expect(within(card).getByText(SWITCH_HELP)).toBeVisible();
+    expectSwitch(card, /^(Läuft|Eingeschaltet)/.test(state) ? 'on' : 'off', !ready);
     for (const text of shows) expect(await within(card).findByText(text)).toBeVisible();
     if (commands.length > 0) await within(card).findByRole('group', { name: commands[0] });
     expect(groups(card)).toEqual(commands);
@@ -362,12 +400,12 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
   });
 
   it.each([
-    ['off', { ...off, switch: busy }, 'Einschalten'],
-    ['off, too slow to say more', { ...off, configured: 'unknown', switch: busy }, 'Einschalten'],
-    ['running', { ...on, switch: busy }, 'Ausschalten'],
+    ['off', { ...off, switch: busy }, 'off'],
+    ['off, too slow to say more', { ...off, configured: 'unknown', switch: busy }, 'off'],
+    ['running', { ...on, switch: busy }, 'on'],
   ] as const)(
     'a busy updater is no fault (%s): a quiet hint without steps, until the page has asked again',
-    async (_name, data, button) => {
+    async (_name, data, is) => {
       const { state } = server(data);
       const user = setup();
       const card = await openCard(user);
@@ -376,14 +414,14 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
           'Der Updater ist noch beschäftigt. In etwa einer Minute kannst du den Begleiter hier wieder schalten.',
         ),
       ).toBeVisible();
-      expect(within(card).queryByRole('button', { name: button })).toBeNull();
+      expectSwitch(card, is, true);
       expect(within(card).queryByText('an order ended less than a minute ago')).toBeNull();
       expect(within(card).queryByRole('button', { name: /von Hand/i })).toBeNull();
       expect(groups(card)).toEqual([]);
 
       state.multicast = data.companion === 'running' ? on : off;
       await act(() => vi.advanceTimersByTimeAsync(5_000));
-      expect(await within(card).findByRole('button', { name: button })).toBeVisible();
+      await waitFor(() => expectSwitch(card, is));
       expect(within(card).queryByText(/noch beschäftigt/)).toBeNull();
     },
   );
@@ -418,7 +456,7 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
     const card = await openCard(setup());
     expect(await within(card).findByText('interrupted')).toBeVisible();
     expect(within(card).queryByText(/^Beendet: /)).toBeNull();
-    expect(within(card).getByRole('button', { name: 'Einschalten' })).toBeVisible();
+    expectSwitch(card, 'off');
 
     state.multicast = { ...off, order: order('rolled_back') };
     window.dispatchEvent(new Event('visibilitychange'));
@@ -446,7 +484,7 @@ describe('switching the companion', () => {
     });
     const user = setup();
     const card = await openCard(user);
-    await user.click(await within(card).findByRole('button', { name: 'Einschalten' }));
+    await user.click(await findSwitch(card));
     const confirm = await screen.findByRole('alertdialog', {
       name: 'Multicast-Begleiter einschalten?',
     });
@@ -458,12 +496,19 @@ describe('switching the companion', () => {
     expect(posts(calls)).toHaveLength(0);
     await user.click(within(confirm).getByRole('button', { name: 'Einschalten' }));
 
-    // Up to a minute: the button says that the updater checks, and a second press does nothing.
-    const checking = await within(card).findByRole('button', { name: 'Updater prüft …' });
+    // Up to a minute: beside the switch stands that the updater checks. The switch still shows how
+    // it is, keeps the focus, and moving it does nothing.
+    const control = switchOf(card);
+    await waitFor(() => expect(control).toHaveAttribute('aria-readonly', 'true'));
+    expect(control).not.toBeChecked();
     expect(
-      within(card).getByText(/^Der Updater prüft gerade, ob es geht\. Das kann bis zu einer/),
+      within(card).getByText('Updater prüft … Das kann bis zu einer Minute dauern.'),
     ).toBeVisible();
-    await user.click(checking);
+    await waitFor(() => expect(control).toHaveFocus());
+    await user.click(control);
+    await user.keyboard(' ');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(control).not.toBeChecked();
     expect(posts(calls)).toHaveLength(1);
 
     state.multicast = { ...off, order: order('starting') };
@@ -474,7 +519,7 @@ describe('switching the companion', () => {
     const panel = title.closest<HTMLElement>('[tabindex="-1"]')!;
     await waitFor(() => expect(panel).toHaveFocus());
     expect(within(panel).getByText('Der Updater trägt die Änderung in .env ein.')).toBeVisible();
-    expect(within(card).queryByRole('button', { name: /schalten|prüft/ })).toBeNull();
+    expectSwitch(card, 'off', true);
     const current = () => within(panel).getByRole('listitem', { current: 'step' });
     expect(current()).toHaveTextContent('Vorbereitung');
     await act(() => vi.advanceTimersByTimeAsync(2_000));
@@ -495,12 +540,33 @@ describe('switching the companion', () => {
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
     expect(panel).not.toBeInTheDocument();
-    const toggle = within(card).getByRole('button', { name: 'Multicast-Begleiter' });
-    await waitFor(() => expect(toggle).toHaveFocus());
+    await waitFor(() => expect(switchOf(card)).toHaveFocus());
+    expectSwitch(card, 'on', true);
     expect(within(card).getByText(/noch beschäftigt/)).toBeVisible();
     state.multicast = { ...on, order: order('done') };
     await act(() => vi.advanceTimersByTimeAsync(5_000));
-    expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    await waitFor(() => expectSwitch(card, 'on'));
+  });
+
+  it('asks on Space, shows how it is meanwhile, and stays as it was on «Abbrechen»', async () => {
+    const { calls } = server(on);
+    const user = setup();
+    const card = await openCard(user);
+    const control = await findSwitch(card);
+    act(() => control.focus());
+    for (const leave of ['Abbrechen', 'Escape']) {
+      await user.keyboard(' ');
+      const confirm = await screen.findByRole('alertdialog', {
+        name: 'Multicast-Begleiter ausschalten?',
+      });
+      expect(control).toBeChecked();
+      if (leave === 'Escape') await user.keyboard('{Escape}');
+      else await user.click(within(confirm).getByRole('button', { name: leave }));
+      await waitFor(() => expect(confirm).not.toBeInTheDocument());
+      await waitFor(() => expect(control).toHaveFocus());
+      expectSwitch(card, 'on');
+    }
+    expect(posts(calls)).toHaveLength(0);
   });
 
   it('says how many sources receive nothing before switching off', async () => {
@@ -511,7 +577,7 @@ describe('switching the companion', () => {
     state.grants = [grant(1, 7), grant(2, 7), grant(3, 8), { ...grant(4, 9), state: 'refused' }];
     const user = setup();
     const card = await openCard(user);
-    await user.click(await within(card).findByRole('button', { name: 'Ausschalten' }));
+    await user.click(await findSwitch(card));
     const confirm = await screen.findByRole('alertdialog', {
       name: 'Multicast-Begleiter ausschalten?',
     });
@@ -533,7 +599,7 @@ describe('switching the companion', () => {
     });
     const user = setup();
     const card = await openCard(user);
-    await user.click(await within(card).findByRole('button', { name: 'Einschalten' }));
+    await user.click(await findSwitch(card));
     const confirm = await screen.findByRole('alertdialog');
     await user.click(within(confirm).getByRole('button', { name: 'Einschalten' }));
     const alert = await within(card).findByRole('alert');
@@ -550,10 +616,10 @@ describe('switching the companion', () => {
     expect(
       within(alert).getByText('COMPOSE_FILE=compose.yaml:compose.multicast.yaml'),
     ).toBeVisible();
-    expect(within(card).getByRole('button', { name: 'Einschalten' })).toBeVisible();
+    expectSwitch(card, 'off');
   });
 
-  it('moves the focus to the reason when the refusal takes the button away', async () => {
+  it('moves the focus to the reason when the refusal locks the switch', async () => {
     const { state } = server(off, {
       'POST /admin/live/multicast/enable': () => {
         state.multicast = { ...off, switch: refuses };
@@ -562,13 +628,11 @@ describe('switching the companion', () => {
     });
     const user = setup();
     const card = await openCard(user);
-    await user.click(await within(card).findByRole('button', { name: 'Einschalten' }));
+    await user.click(await findSwitch(card));
     const confirm = await screen.findByRole('alertdialog');
     await user.click(within(confirm).getByRole('button', { name: 'Einschalten' }));
     const alert = await within(card).findByRole('alert');
-    await waitFor(() =>
-      expect(within(card).queryByRole('button', { name: /^(Einschalten|Updater)/ })).toBeNull(),
-    );
+    await waitFor(() => expectSwitch(card, 'off', true));
     await waitFor(() => expect(alert.parentElement).toHaveFocus());
     // The reason stands there once, not again in the state below. It says what to put right: the
     // steps by hand would start the other version.
@@ -586,7 +650,7 @@ describe('switching the companion', () => {
     });
     const user = setup();
     const card = await openCard(user);
-    await user.click(await within(card).findByRole('button', { name: 'Einschalten' }));
+    await user.click(await findSwitch(card));
     const confirm = await screen.findByRole('alertdialog');
     await user.click(within(confirm).getByRole('button', { name: 'Einschalten' }));
     expect(
@@ -607,7 +671,7 @@ describe('switching the companion', () => {
     });
     const user = setup();
     const card = await openCard(user);
-    await user.click(await within(card).findByRole('button', { name: 'Einschalten' }));
+    await user.click(await findSwitch(card));
     const confirm = await screen.findByRole('alertdialog');
     await user.click(within(confirm).getByRole('button', { name: 'Einschalten' }));
     expect(
@@ -621,9 +685,7 @@ describe('switching the companion', () => {
         'Einschalten des Multicast-Begleiters fehlgeschlagen: Slouchcat wurde nach dem Neustart nicht gesund. Mehr dazu steht unter «Einstellungen» auf der Karte «Multicast-Begleiter».',
       ),
     ).toBeVisible();
-    await waitFor(() =>
-      expect(within(card).getByRole('button', { name: 'Multicast-Begleiter' })).toHaveFocus(),
-    );
+    await waitFor(() => expect(switchOf(card)).toHaveFocus());
   });
 
   it('joins an order of another window without moving the focus at its end', async () => {
@@ -648,8 +710,6 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
   const T2 = '2026-12-22T10:00:00Z';
   const earlier = order('done', { startedAt: T1, finishedAt: '2026-12-22T08:01:00Z' });
   const LOST = 'Keine Antwort auf den Auftrag';
-  const toggleOf = (card: HTMLElement) =>
-    within(card).getByRole('button', { name: 'Multicast-Begleiter' });
   const lostOrder =
     (state: { multicast: LiveMulticast | null }, next: LiveMulticast | null) => () => {
       state.multicast = next;
@@ -681,8 +741,8 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     await advance(500);
     window.dispatchEvent(new Event('visibilitychange'));
     await advance(6_000);
-    // The order it only checks yet changes nothing: the button goes on saying that.
-    expect(within(card).getByRole('button', { name: 'Updater prüft …' })).toBeVisible();
+    // The order it only checks yet changes nothing: the card goes on saying that.
+    expect(within(card).getByText(/^Updater prüft …/)).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Schritte des Umschaltens' })).toBeNull();
     refuse();
     expect(
@@ -703,7 +763,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     expect(await screen.findByText('Der Updater prüft, ob es geht.')).toBeVisible();
     state.multicast = { ...on, order: earlier };
     await advance(2_000);
-    expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    await waitFor(() => expectSwitch(card, 'on'));
     await advance(1_000);
     expect(screen.queryByText(/^Der Multicast-Begleiter ist (ein|aus)geschaltet\.$/)).toBeNull();
   });
@@ -735,8 +795,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
     expect(within(card).queryByText(LOST)).toBeNull();
     expect(within(card).getByText('Läuft')).toBeVisible();
-    // No panel took the focus here: it stays on the button of the card, or comes to its heading.
-    await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
+    await waitFor(() => expect(switchOf(card)).toHaveFocus());
   });
 
   it('says that no such order runs when the server answers without one', async () => {
@@ -755,7 +814,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
         'Slouchcat meldet keinen neuen Auftrag. Versuche es noch einmal.',
       ),
     ).toBeVisible();
-    expect(within(card).getByRole('button', { name: 'Einschalten' })).toBeVisible();
+    expectSwitch(card, 'off');
     await advance(20_000);
     expect(within(card).getByText(LOST)).toBeVisible();
     expect(screen.queryByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeNull();
@@ -782,7 +841,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
     await advance(2_000);
     expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
-    await waitFor(() => expect(toggleOf(card)).toHaveFocus());
+    await waitFor(() => expect(switchOf(card)).toHaveFocus());
   });
 
   it('comes back to the notice when the updater refuses an order whose answer got lost', async () => {
@@ -804,7 +863,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     const notice = await within(card).findByText(LOST);
     await waitFor(() => expect(notice.closest('[tabindex="-1"]')).toHaveFocus());
     expect(within(card).getByText('recreating the server would change its image')).toBeVisible();
-    // The reason stands beside it and there is no button: nothing to try again.
+    // The reason stands above it and the switch is locked: nothing to try again.
     expect(within(card).getByText('Slouchcat meldet keinen neuen Auftrag.')).toBeVisible();
     expect(screen.queryByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeNull();
   });
@@ -817,7 +876,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     const user = setup();
     const card = await openCard(user);
     await press(user, card, 'Einschalten');
-    expect(await within(card).findByRole('button', { name: 'Updater prüft …' })).toBeVisible();
+    expect(await within(card).findByText(/^Updater prüft …/)).toBeVisible();
     state.multicast = { ...off, order: order('restarting', { startedAt: T2 }) };
     await advance(5_000);
     const title = await screen.findByText('Der Multicast-Begleiter wird eingeschaltet', {
@@ -827,9 +886,9 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
     await advance(2_000);
     expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
-    await waitFor(() => expect(toggleOf(card)).toHaveFocus());
+    await waitFor(() => expect(switchOf(card)).toHaveFocus());
     expect(within(card).getByText('Läuft')).toBeVisible();
-    expect(within(card).getByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    expectSwitch(card, 'on');
     expect(within(card).queryByText(/Updater prüft/)).toBeNull();
   });
 
@@ -844,7 +903,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
     await advance(5_000);
     expect(await screen.findByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
-    expect(within(card).getByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    expectSwitch(card, 'on');
   });
 
   it('does not go back to an answer that comes after the order ended', async () => {
@@ -860,11 +919,11 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     await press(user, card, 'Einschalten');
     state.multicast = { ...on, order: order('done', { startedAt: T2 }) };
     await advance(5_000);
-    expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    await waitFor(() => expectSwitch(card, 'on'));
     accept();
     await advance(500);
     expect(screen.queryByRole('list', { name: 'Schritte des Umschaltens' })).toBeNull();
-    expect(within(card).getByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    expectSwitch(card, 'on');
   });
 
   it('gives way to another reason the updater refuses for by now, but not to a busy one', async () => {
@@ -929,7 +988,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     // By now the page asks slowly, and still notices it.
     state.multicast = on;
     await advance(30_000);
-    expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    await waitFor(() => expectSwitch(card, 'on'));
     expect(within(card).queryByText('started with -f')).toBeNull();
     expect(within(card).queryByText(/nicht eingeschaltet/)).toBeNull();
   });
@@ -950,7 +1009,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     expect(within(card).getByText(calm)).toBeVisible();
     state.multicast = off;
     await advance(5_000);
-    expect(await within(card).findByRole('button', { name: 'Einschalten' })).toBeVisible();
+    await waitFor(() => expectSwitch(card, 'off'));
     expect(within(card).queryByText(calm)).toBeNull();
   });
 
@@ -967,7 +1026,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     expect(
       await screen.findByText('Der Multicast-Begleiter ist schon eingeschaltet.'),
     ).toBeVisible();
-    expect(await within(card).findByRole('button', { name: 'Ausschalten' })).toBeVisible();
+    await waitFor(() => expectSwitch(card, 'on'));
     expect(within(card).queryByRole('alert')).toBeNull();
   });
 
@@ -992,7 +1051,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     });
     const user = setup();
     const card = await openCard(user);
-    await user.click(await within(card).findByRole('button', { name: 'Ausschalten' }));
+    await user.click(await findSwitch(card));
     const confirm = await screen.findByRole('alertdialog');
     expect(
       within(confirm).getByText(
@@ -1151,8 +1210,11 @@ describe('where a source needs the companion', () => {
     window.dispatchEvent(new Event('visibilitychange'));
     await user.click(await screen.findByRole('button', { name: 'Begleiter ansehen' }));
     const toggle = await screen.findByRole('button', { name: 'Multicast-Begleiter' });
-    await waitFor(() => expect(toggle).toHaveFocus());
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // On the locked switch, which names the reason.
+    const control = screen.getByRole('switch', { name: 'Multicast-Begleiter' });
+    await waitFor(() => expect(control).toHaveFocus());
+    expect(control).toHaveAccessibleDescription(/Ohne den Updater richtest du ihn von Hand ein/);
   });
 
   it('asks in «Freigaben» while groups are granted, by the same rule', async () => {

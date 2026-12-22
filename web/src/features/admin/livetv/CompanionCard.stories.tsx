@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createRef } from 'react';
 import { healthQueryKey } from '@/features/system/useHealth';
 import { companionView, type CompanionDirection } from './companion';
 import { CompanionCard } from './CompanionCard';
@@ -65,6 +66,7 @@ function Example({
           silent: false,
           ask: nothing,
           start: () => Promise.resolve(false),
+          switchRef: createRef(),
           showCard: nothing,
           focusProgress: () => Promise.resolve(),
         }}

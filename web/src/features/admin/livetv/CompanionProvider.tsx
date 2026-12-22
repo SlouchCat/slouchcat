@@ -117,6 +117,7 @@ export function CompanionProvider({
   // The running order and where it was asked for; without a place it is one of another window.
   const followed = useRef<{ order: LiveMulticastOrder; place: CompanionPlace | null } | null>(null);
   const sent = useRef<Sent | null>(null);
+  const switchRef = useRef<HTMLInputElement>(null);
   const unmounted = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -338,8 +339,10 @@ export function CompanionProvider({
     if (!(await start(direction, place))) return;
     const signal = unmounted.current?.signal;
     await afterDialogsClosed(signal);
-    // The button went with the order; the reader may have gone on during the checks.
-    if (!signal?.aborted && focusLost()) progressRef.current?.focus();
+    // The button went with the order, or the reader still is on the switch of the card. He may
+    // have gone on during the checks.
+    const isWaiting = focusLost() || document.activeElement === switchRef.current;
+    if (!signal?.aborted && isWaiting) progressRef.current?.focus();
   };
 
   const pending = isPending && isChecked ? variables.direction : null;
@@ -361,6 +364,7 @@ export function CompanionProvider({
       silent,
       ask,
       start,
+      switchRef,
       showCard: () => onReturn({ at: 'card' }),
       focusProgress,
     }),

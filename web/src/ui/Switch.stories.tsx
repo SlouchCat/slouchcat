@@ -16,5 +16,11 @@ export const On: Story = { args: { defaultSelected: true } };
 
 export const Disabled: Story = { args: { isDisabled: true } };
 
+/** Locked for now: looks disabled, but takes the focus, so the reason beside it is reached. */
+export const ReadOnly: Story = {
+  args: { isReadOnly: true, defaultSelected: true },
+  tags: ['press:Tab'],
+};
+
 /** Tab, then Space switches it on. */
 export const Focused: Story = { tags: ['press:Tab+Space'] };

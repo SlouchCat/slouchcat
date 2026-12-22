@@ -7568,6 +7568,7 @@
       "companion": {
         "title": "Multicast-Begleiter",
         "help": "Nur für Sender, die dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp:// oder rtp://. Für alle anderen Sender brauchst du den Begleiter nicht.",
+        "switchHelp": "Beim Ein- und Ausschalten startet Slouchcat kurz neu. Laufende Wiedergaben brechen ab.",
         "interfaces": "Schnittstellen",
         "states": {
           "off": "Aus",
@@ -7584,10 +7585,11 @@
         "is": {
           "unread": "Slouchcat hat noch nicht gemeldet, ob der Multicast-Begleiter läuft. Die Seite fragt weiter.",
           "unknown": "Der Multicast-Begleiter antwortet nicht.",
+          "unclear": "Slouchcat kann den Multicast-Begleiter nicht schalten, weil der Updater nicht meldet, ob er in den Compose-Dateien steht.",
           "off": "Der Multicast-Begleiter ist aus.",
           "silent": "Der Multicast-Begleiter antwortet nicht. Ohne den Updater richtest du ihn von Hand ein. Hast du das schon, nennt docker compose logs multicast den Grund.",
           "running": "Der Multicast-Begleiter läuft.",
-          "byHand": "Der Multicast-Begleiter läuft. Slouchcat kann ihn nicht selbst ausschalten.",
+          "byHand": "Der Multicast-Begleiter läuft. Slouchcat kann ihn nicht selbst schalten, weil der Updater fehlt.",
           "outside": "Der Multicast-Begleiter läuft, steht aber nicht in den Compose-Dateien von Slouchcat. Slouchcat kann ihn darum nicht ausschalten.",
           "stuck": "Der Multicast-Begleiter ist eingeschaltet, antwortet aber nicht. Sein Protokoll nennt den Grund; oft stimmt die Schnittstelle in SLOUCHCAT_MULTICAST_INTERFACES nicht."
         },
@@ -7600,6 +7602,7 @@
         "disable": "Ausschalten",
         "pending": {
           "action": "Updater prüft …",
+          "status": "Updater prüft … Das kann bis zu einer Minute dauern.",
           "body": "Der Updater prüft gerade, ob es geht. Das kann bis zu einer Minute dauern."
         },
         "confirm": {

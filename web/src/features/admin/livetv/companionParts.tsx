@@ -184,7 +184,9 @@ export function companionSentence(t: TFunction, view: CompanionView, data: LiveM
       ? `${t('admin.tv.companion.is.unknown')} ${companionReason(t, data.switch.code, data.switch.message)}`
       : t('admin.tv.companion.is.unknown');
   }
-  return t(`admin.tv.companion.is.${view.state}`);
+  // Its sentence names the missing updater as the reason; elsewhere it just runs.
+  const state = view.state === 'byHand' && view.obstacle !== 'missing' ? 'running' : view.state;
+  return t(`admin.tv.companion.is.${state}`);
 }
 
 /** Refusals that pass by themselves, or because the companion is already as wanted. */

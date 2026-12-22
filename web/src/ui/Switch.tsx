@@ -9,7 +9,8 @@ interface SwitchProps extends Omit<AriaSwitchProps, 'className' | 'children' | '
 
 /**
  * On/off switch (react-aria, role switch): Space toggles, Tab moves on; the label is part of the
- * control, so a click on it toggles as well.
+ * control, so a click on it toggles as well. `isReadOnly` locks it for now, for a reason that
+ * stands beside it: it looks disabled but stays in the tab order, so that reason is reached.
  */
 export function Switch({ children, ...rest }: SwitchProps) {
   return (

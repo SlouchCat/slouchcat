@@ -45,6 +45,17 @@
   gap: var(--sc-space-4);
 }
 
+/* What stands below the switch of the companion; nothing, not even a gap, without a reason. */
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.reasons:empty {
+  display: none;
+}
+
 /* Steps in their order; the number stands beside the first line of each. */
 .numbered {
   display: flex;

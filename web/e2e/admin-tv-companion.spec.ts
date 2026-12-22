@@ -51,6 +51,8 @@ async function mockCompanion(page: Page) {
 const card = (page: Page) => page.getByRole('region', { name: 'Multicast-Begleiter' });
 const toggleOf = (page: Page) =>
   card(page).getByRole('button', { name: 'Multicast-Begleiter', exact: true });
+const switchOf = (page: Page) =>
+  card(page).getByRole('switch', { name: 'Multicast-Begleiter', exact: true });
 const progress = (page: Page): Locator =>
   page
     .getByRole('status')
@@ -73,13 +75,17 @@ test('switch the companion on and off from its card, through the restart @keyboa
   const mock = await mockCompanion(page);
   await openCard(page);
   await expect(card(page)).toContainText('Aus');
-  const enable = card(page).getByRole('button', { name: 'Einschalten' });
+  const control = switchOf(page);
   await page.keyboard.press('Tab');
-  await expectFocusOn(page, enable);
+  await expectFocusOn(page, control);
   await expectVisibleFocus(page);
 
-  // The confirmation: Tab stays in it, Escape gives the focus back and orders nothing.
-  await page.keyboard.press('Enter');
+  await expect(control).not.toBeChecked();
+  await expect(card(page)).toContainText('startet Slouchcat kurz neu. Laufende Wiedergaben');
+
+  // Space asks. Tab stays in the question, Escape gives the focus back and orders nothing; the
+  // switch shows how it is all the while.
+  await page.keyboard.press('Space');
   const confirm = page.getByRole('alertdialog', { name: 'Multicast-Begleiter einschalten?' });
   await expectFocusOn(page, confirm.getByRole('button', { name: 'Einschalten' }));
   await expect(confirm).toContainText('Laufende Wiedergaben brechen ab.');
@@ -87,16 +93,18 @@ test('switch the companion on and off from its card, through the restart @keyboa
   await expectFocusOn(page, confirm.getByRole('button', { name: 'Abbrechen' }));
   await page.keyboard.press('Escape');
   await expect(confirm).toHaveCount(0);
-  await expectFocusOn(page, enable);
+  await expectFocusOn(page, control);
+  await expect(control).not.toBeChecked();
   expect(mock.orders).toEqual([]);
 
-  // Enter, Enter: the panel above the tabs takes the focus and shows the steps.
-  await page.keyboard.press('Enter');
+  // Space, Enter: the panel above the tabs takes the focus and shows the steps.
+  await page.keyboard.press('Space');
   await expectFocusOn(page, confirm.getByRole('button', { name: 'Einschalten' }));
   await page.keyboard.press('Enter');
   await expectFocusOn(page, progress(page));
   expect(mock.orders).toEqual(['POST enable']);
-  await expect(enable).toHaveCount(0);
+  await expect(control).not.toBeChecked();
+  await expect(control).toHaveAttribute('aria-readonly', 'true');
   const current = progress(page).locator('[aria-current="step"]');
   await expect(current).toHaveText(/^Vorbereitung/);
   mock.answer = { ...OFF, order: { direction: 'on', phase: 'restarting' } };
@@ -108,21 +116,23 @@ test('switch the companion on and off from its card, through the restart @keyboa
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
 
-  // The end: back at the card, which waits for the busy updater by itself and then can switch off.
+  // The end: back at the switch, which is on but locked: the card waits for the busy updater by itself and then can switch off.
   await progress(page).focus();
   mock.answer = { ...ON, switch: BUSY, order: { direction: 'on', phase: 'done' } };
   await expect(page.getByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
   await expect(progress(page)).toHaveCount(0);
-  await expectFocusOn(page, toggleOf(page));
+  await expectFocusOn(page, control);
+  await expectVisibleFocus(page);
+  await expect(control).toBeChecked();
   await expect(card(page)).toContainText('Der Updater ist noch beschäftigt.');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(control).toBeChecked();
   await expect(card(page).getByRole('button', { name: /von Hand/ })).toHaveCount(0);
   mock.answer = { ...ON, order: { direction: 'on', phase: 'done' } };
-  const disable = card(page).getByRole('button', { name: 'Ausschalten' });
-  await expect(disable).toBeVisible();
+  await expect(control).not.toHaveAttribute('aria-readonly');
 
-  await page.keyboard.press('Tab');
-  await expectFocusOn(page, disable);
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
   const confirmOff = page.getByRole('alertdialog', { name: 'Multicast-Begleiter ausschalten?' });
   await expectFocusOn(page, confirmOff.getByRole('button', { name: 'Ausschalten' }));
   await page.keyboard.press('Enter');
@@ -139,10 +149,11 @@ test('switch the companion on and off from its card, through the restart @keyboa
       message: 'the server did not get healthy',
     },
   };
-  await expectFocusOn(page, toggleOf(page));
+  await expectFocusOn(page, control);
   await expect(card(page)).toContainText('Ausschalten des Multicast-Begleiters fehlgeschlagen');
   await expect(card(page)).toContainText('the server did not get healthy');
-  await expect(disable).toBeVisible();
+  await expect(control).toBeChecked();
+  await expect(control).not.toHaveAttribute('aria-readonly');
   await expect(page.locator('#content')).not.toContainText('{{');
   await resetFocus(page);
   await expectNoFocusTrap(page, 120);
@@ -212,11 +223,15 @@ test('without an updater the card has the steps by hand, also on a phone @keyboa
   await page.setViewportSize({ width: 390, height: 844 });
   await openCard(page);
   await expect(card(page)).toContainText('Antwortet nicht');
-  await expect(card(page).getByRole('button', { name: /^(Ein|Aus)schalten$/ })).toHaveCount(0);
   await expect(card(page)).toContainText('Ohne den Updater richtest du ihn von Hand ein.');
   const line = card(page).getByText('COMPOSE_FILE=compose.yaml:compose.multicast.yaml');
   await expect(line).toBeHidden();
   const steps = card(page).getByRole('button', { name: 'Schritte von Hand' });
+  // The locked switch is a stop of its own: it names the reason that stands below it.
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, switchOf(page));
+  await expect(switchOf(page)).toHaveAttribute('aria-readonly', 'true');
+  await expect(switchOf(page)).toHaveAccessibleDescription(/Ohne den Updater richtest du ihn/);
   await page.keyboard.press('Tab');
   await expectFocusOn(page, steps);
   await expectVisibleFocus(page);

@@ -7568,6 +7568,7 @@
       "companion": {
         "title": "Multicast companion",
         "help": "Only for channels your provider delivers into the home network by multicast. Their addresses start with udp:// or rtp://. You do not need the companion for any other channel.",
+        "switchHelp": "Slouchcat restarts briefly when this is switched on or off. Running playbacks stop.",
         "interfaces": "Interfaces",
         "states": {
           "off": "Off",
@@ -7584,10 +7585,11 @@
         "is": {
           "unread": "Slouchcat has not reported yet whether the multicast companion is running. The page keeps asking.",
           "unknown": "The multicast companion does not answer.",
+          "unclear": "Slouchcat cannot switch the multicast companion because the updater does not report whether it is in the Compose files.",
           "off": "The multicast companion is off.",
           "silent": "The multicast companion does not answer. Without the updater you set it up by hand. If you already did, docker compose logs multicast names the reason.",
           "running": "The multicast companion is running.",
-          "byHand": "The multicast companion is running. Slouchcat cannot switch it off itself.",
+          "byHand": "The multicast companion is running. Slouchcat cannot switch it itself because the updater is missing.",
           "outside": "The multicast companion is running but is not in the Compose files of Slouchcat, so Slouchcat cannot switch it off.",
           "stuck": "The multicast companion is switched on but does not answer. Its log names the reason; often the interface in SLOUCHCAT_MULTICAST_INTERFACES is wrong."
         },
@@ -7600,6 +7602,7 @@
         "disable": "Switch off",
         "pending": {
           "action": "Updater is checking …",
+          "status": "Updater is checking … This can take up to a minute.",
           "body": "The updater is checking whether this works. It can take up to a minute."
         },
         "confirm": {

@@ -1,4 +1,4 @@
-import { createContext, use } from 'react';
+import { createContext, use, type RefObject } from 'react';
 import type { CompanionDirection, CompanionView } from './companion';
 import type { LiveMulticast } from './queries';
 
@@ -54,6 +54,8 @@ export interface Companion {
     place: CompanionPlace,
     isOpen?: () => boolean,
   ) => Promise<boolean>;
+  /** The switch of the card: a reader whose focus is on it goes along with the order. */
+  switchRef: RefObject<HTMLInputElement | null>;
   /** Opens the card «Multicast-Begleiter» in «Einstellungen». */
   showCard: () => void;
   /** Moves the focus to the panel of the running order once every dialog is closed. */
