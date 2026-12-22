@@ -495,13 +495,13 @@ describe('a table wider than its frame', () => {
   it('is a stop of Tab with its name when nothing inside brings the keyboard there', async () => {
     wide(columns.slice(0, 2));
     await userEvent.tab();
-    expect(screen.getByRole('region', { name: 'Jobarten' })).toHaveFocus();
+    expect(screen.getByRole('group', { name: 'Jobarten' })).toHaveFocus();
   });
 
   it('adds no stop when a control inside does', async () => {
     wide(columns);
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'Starten Bibliotheksscan' })).toHaveFocus();
-    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('group')).toBeNull();
   });
 });

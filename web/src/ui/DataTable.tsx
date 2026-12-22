@@ -401,7 +401,7 @@ export function DataTable<T>({
     <div
       ref={frameRef}
       className={styles.frame}
-      {...(needsStop ? { role: 'region', 'aria-label': caption, tabIndex: 0 } : {})}
+      {...(needsStop ? { role: 'group', 'aria-label': caption, tabIndex: 0 } : {})}
     >
       <table
         className={`${styles.table} ${layout === 'fixed' ? styles.fixed : ''}`}
