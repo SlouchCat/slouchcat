@@ -684,7 +684,9 @@ Zweig (`.omc/ct190-*.sh`) fallen weg.
   es ein anderer Zweig ist. Mehrere Sessions nebeneinander überschreiben sich so nicht still.
 - **Daten sind Wegwerfware.** Migrationen laufen nur vorwärts, und zwei Zweige können dieselbe
   Migrationsnummer verschieden füllen. Darum frischt das Skript dev **immer** auf, ausser es läuft
-  derselbe Zweig weiter und der Aufruf nennt `--keep-data`.
+  derselbe Zweig weiter und der Aufruf nennt `--keep-data`. Seit dem 22. Dezember 2026 geht das mit
+  `--replace` auch für einen anderen Zweig, dessen Stand auf dem laufenden Commit aufsetzt
+  (Entscheidungsprotokoll).
 - **Kein Updater, kein Kanal.** Die Update-Prüfung hat auf dev keine Bedeutung. Der Bau stempelt
   Zweig-Images so, dass die Verwaltung sie als Entwicklungsstand führt und kein «Installieren»
   anbietet; ein Stand nach `git describe` gälte heute als Release (`internal/admin/update.go`,
