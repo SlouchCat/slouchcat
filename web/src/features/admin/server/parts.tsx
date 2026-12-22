@@ -41,6 +41,7 @@ import { integrationDetail, integrationHref, serviceHref } from '../integrations
 import { formatSeconds, typeName } from '../jobsFormat';
 import { dashboardQuery } from '../queries';
 import { reloadPage, RESTART_POLL_MS, restartedSince } from '../restart';
+import { StepList } from '../StepList';
 import { arrErrorText, serviceName } from '../wishes/progress';
 import styles from './Server.module.css';
 
@@ -711,39 +712,19 @@ const UPDATER_GUIDE =
 const PULL_COMMAND = 'docker compose pull';
 const UP_COMMAND = 'docker compose up -d';
 
-/** A step before, at and after the current one. */
-const STEP_STATES = ['done', 'current', 'pending'] as const;
-
 const installStatusKey = ['admin', 'update', 'status'] as const;
 
 /** The steps of a running install: the done ones, the current one, the ones still to come. */
 function InstallSteps({ install }: { install: UpdateInstallStatus }) {
   const { t } = useTranslation();
-  const current = INSTALL_STEPS.findIndex((step) =>
-    (step.phases as readonly string[]).includes(install.phase),
-  );
   return (
-    <ol className={styles.steps} aria-label={t('admin.home.install.stepsLabel')}>
-      {INSTALL_STEPS.map((step, index) => {
-        const state = STEP_STATES[Math.sign(index - current) + 1] ?? STEP_STATES[2];
-        return (
-          <li
-            key={step.key}
-            className={styles.step}
-            aria-current={state === 'current' ? 'step' : undefined}
-          >
-            <StatusDot
-              state={state === 'done' ? 'success' : state === 'current' ? 'active' : 'pending'}
-            />
-            {t(`admin.home.install.steps.${step.key}`)}
-            <VisuallyHidden>
-              {t('format.separator')}
-              {t(`admin.home.install.stepState.${state}`)}
-            </VisuallyHidden>
-          </li>
-        );
-      })}
-    </ol>
+    <StepList
+      label={t('admin.home.install.stepsLabel')}
+      steps={INSTALL_STEPS.map(({ key }) => ({ key, label: t(`admin.home.install.steps.${key}`) }))}
+      current={INSTALL_STEPS.findIndex((step) =>
+        (step.phases as readonly string[]).includes(install.phase),
+      )}
+    />
   );
 }
 
@@ -1094,8 +1075,8 @@ export function updaterOutdated(update: Dashboard['update']): boolean {
   return diff < 0;
 }
 
-/** The hint to lift a companion that does not update itself, with the one command for it. */
-export function UpdaterOutdated({ version }: { version: string }) {
+/** The one command that lifts the updater companion to `version` by hand. */
+export function UpdaterLift({ version }: { version: string }) {
   const { t } = useTranslation();
   // The line may be missing from an .env of an older install: then it is appended.
   const line = `SLOUCHCAT_UPDATER_VERSION=${version}`;
@@ -1105,11 +1086,21 @@ export function UpdaterOutdated({ version }: { version: string }) {
     `sed -i 's/^SLOUCHCAT_UPDATER_VERSION=.*/${line}/' .env || echo '${line}' >> .env) && ` +
     'docker compose up -d updater';
   return (
-    <Notice tone="warning" live={false} title={t('admin.home.install.outdated.title')}>
+    <>
       <Command code={command} label={t('admin.home.install.outdated.command')} />
       <Text tone="secondary" variant="caption">
         {t('admin.home.install.outdated.files')}
       </Text>
+    </>
+  );
+}
+
+/** The hint to lift a companion that does not update itself, with the one command for it. */
+export function UpdaterOutdated({ version }: { version: string }) {
+  const { t } = useTranslation();
+  return (
+    <Notice tone="warning" live={false} title={t('admin.home.install.outdated.title')}>
+      <UpdaterLift version={version} />
     </Notice>
   );
 }
