@@ -298,7 +298,7 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 	if ferr != nil {
 		verr = mergeValidation(verr, ferr)
 	}
-	if in.TakeMissing {
+	if in.TakeMissing && !in.Setup {
 		verr = mergeValidation(verr, (&model.ValidationError{}).Add("take", "required"))
 	}
 	if verr != nil {
@@ -338,10 +338,13 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 		if err != nil {
 			return fmt.Errorf("insert source: %w", err)
 		}
-		if res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), ans.list, ans.keys, true); err != nil {
+		if res, err = s.syncLocked(ctx, q, id, createMode(in.Choose || in.Setup), ans.list, ans.keys, true); err != nil {
 			return err
 		}
-		return s.ensureDerivedGuide(ctx, q, id, name, ans.guideURL) // xmltv.php (13.1)
+		if err := s.ensureDerivedGuide(ctx, q, id, name, ans.guideURL); err != nil { // xmltv.php (13.1)
+			return err
+		}
+		return s.startSetup(ctx, q, id, in.Setup)
 	})
 	if err != nil {
 		return model.LiveSource{}, err

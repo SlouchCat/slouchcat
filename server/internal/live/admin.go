@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/m3u"
 	"github.com/slouchcat/slouchcat/server/internal/live/probe"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -72,9 +73,13 @@ func (s *Service) getSource(ctx context.Context, id int64) (model.LiveSource, er
 // multicast stream with its one channel; it is not fetched (only the companion joins it, 8.2).
 // An Xtream login (the three fields, or the address with asXtream) logs in and brings its channels
 // (section 10). Programme data (XMLTV) becomes a programme source of the kind guide (13.1).
+//
+// Concept 34 (section 4.1): with in.Setup nothing comes into television and the source gets a draft
+// (startSetup); an address in the home network then needs in.AllowLocal, which grants exactly this
+// address, reads it and finds out its kind. in.GuideHint: createGuideHint.
 func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
-	if in.Setup || in.AllowLocal || in.GuideHint != "" {
-		return s.createForSetup(ctx, in)
+	if in.GuideHint != "" {
+		return s.createGuideHint(ctx, in)
 	}
 	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	if in.AsXtream || in.Xtream != nil {
@@ -115,12 +120,25 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 		ua = f.UserAgent.String
 	}
 	var err error
-	if needsGrant, _ := s.localState(ctx, address); needsGrant {
+	set := noGrants.set
+	var allowed []grants.Target // of in.AllowLocal, stored with the source
+	needsGrant, _ := s.localState(ctx, address)
+	if needsGrant && in.AllowLocal {
+		if allowed, err = s.allowedLocal(ctx, address); err != nil {
+			return model.LiveSource{}, err
+		}
+		needsGrant, set = false, grants.NewSet(allowed)
+	}
+	if needsGrant && in.Setup {
+		// Stored unread it would be a single address, the wrong channel for a list (concept 34, 4.1).
+		return model.LiveSource{}, (&model.ValidationError{}).Add("address", model.LiveAddressLocal)
+	}
+	if needsGrant {
 		// A target in the home network is not fetched before its grant (K31-S-02): it is stored as a
 		// single address with its proposal; after «Freigeben» it is received like any other.
 		kind = model.LiveProbeStream
 	} else {
-		err = s.fetchAddress(ctx, address, loginOf(0, model.LiveSourceStream, address, ""), ua, noGrants.set, func(k string, r io.Reader) error {
+		err = s.fetchAddress(ctx, address, loginOf(0, model.LiveSourceStream, address, ""), ua, set, func(k string, r io.Reader) error {
 			kind = k
 			if k == model.LiveProbeList {
 				l, err := m3u.Read(r)
@@ -140,9 +158,9 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	}
 	switch kind {
 	case model.LiveProbeGuide:
-		return s.createGuide(ctx, name, address, f)
+		return s.createGuide(ctx, name, address, f, allowed, in.AccountID)
 	case model.LiveProbeList:
-		if in.TakeMissing {
+		if in.TakeMissing && !in.Setup {
 			return model.LiveSource{}, (&model.ValidationError{}).Add("take", "required")
 		}
 	default: // stream or HLS: a single address
@@ -165,14 +183,19 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 			return fmt.Errorf("insert source: %w", err)
 		}
 		id = src.ID
-		if kind == model.LiveSourceList {
-			res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), list, nil, true)
+		if err := s.storeAllowed(ctx, q, id, allowed, in.AccountID); err != nil {
 			return err
+		}
+		if kind == model.LiveSourceList {
+			if res, err = s.syncLocked(ctx, q, id, createMode(in.Choose || in.Setup), list, nil, true); err != nil {
+				return err
+			}
+			return s.startSetup(ctx, q, id, in.Setup)
 		}
 		if _, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: id, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
 			return fmt.Errorf("insert channel: %w", err)
 		}
-		return nil
+		return s.startSetup(ctx, q, id, in.Setup)
 	})
 	if err != nil {
 		return model.LiveSource{}, err
@@ -217,7 +240,7 @@ func (s *Service) createMulticast(ctx context.Context, in model.LiveSourceInput,
 		if _, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: id, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
 			return fmt.Errorf("insert channel: %w", err)
 		}
-		return nil
+		return s.startSetup(ctx, q, id, in.Setup)
 	})
 	if err != nil {
 		return model.LiveSource{}, err
@@ -529,6 +552,10 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 	}
 	if st == stateDisturbed {
 		out.Problem = string(p)
+	}
+	cat := s.cat.Load()
+	if out.GuideHint = guideHintOf(r.Kind, cat.sourceAddr[r.ID]); out.GuideHint != "" {
+		out.GuideHintSourceID = cat.hintSource()
 	}
 	return out
 }

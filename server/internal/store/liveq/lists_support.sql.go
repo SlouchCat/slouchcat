@@ -48,3 +48,183 @@ func (q *Queries) GetLiveEntryLogoSource(ctx context.Context, id int64) (GetLive
 	)
 	return i, err
 }
+
+const getLiveQualityEntry = `-- name: GetLiveQualityEntry :one
+SELECT e.id, e.source_id, e.source_key, e.source_group_id, e.name, e.tvg_id, e.tvg_name, e.logo_url_enc,
+       e.http_user_agent, e.http_referrer, e.stream_url_enc, e.drm, e.missing_since, sg.title AS group_title,
+       CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id,
+       CAST(coalesce(c.own_name, c.name, '') AS TEXT) AS channel_name
+FROM live_source_entries AS e
+JOIN live_source_groups AS sg ON sg.id = e.source_group_id
+LEFT JOIN live_channels AS c ON c.entry_id = e.id
+WHERE e.id = ?1
+`
+
+type GetLiveQualityEntryRow struct {
+	ID            int64
+	SourceID      int64
+	SourceKey     string
+	SourceGroupID int64
+	Name          string
+	TvgID         sql.NullString
+	TvgName       sql.NullString
+	LogoUrlEnc    sql.NullString
+	HttpUserAgent sql.NullString
+	HttpReferrer  sql.NullString
+	StreamUrlEnc  string
+	Drm           int64
+	MissingSince  sql.NullInt64
+	GroupTitle    string
+	ChannelID     int64
+	ChannelName   string
+}
+
+// An entry with every value a channel takes over from its source and the channel that has the entry
+// in television (0: none), for the switch of the quality.
+func (q *Queries) GetLiveQualityEntry(ctx context.Context, id int64) (GetLiveQualityEntryRow, error) {
+	row := q.db.QueryRowContext(ctx, getLiveQualityEntry, id)
+	var i GetLiveQualityEntryRow
+	err := row.Scan(
+		&i.ID,
+		&i.SourceID,
+		&i.SourceKey,
+		&i.SourceGroupID,
+		&i.Name,
+		&i.TvgID,
+		&i.TvgName,
+		&i.LogoUrlEnc,
+		&i.HttpUserAgent,
+		&i.HttpReferrer,
+		&i.StreamUrlEnc,
+		&i.Drm,
+		&i.MissingSince,
+		&i.GroupTitle,
+		&i.ChannelID,
+		&i.ChannelName,
+	)
+	return i, err
+}
+
+const listLiveQualitySiblings = `-- name: ListLiveQualitySiblings :many
+SELECT e.id, e.name, e.quality, e.source_group_id, CAST(e.missing_since IS NOT NULL AS INTEGER) AS missing,
+       CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id
+FROM live_source_entries AS e
+LEFT JOIN live_channels AS c ON c.entry_id = e.id
+WHERE e.source_group_id = (SELECT x.source_group_id FROM live_source_entries AS x WHERE x.id = ?1)
+ORDER BY e.id
+`
+
+type ListLiveQualitySiblingsRow struct {
+	ID            int64
+	Name          string
+	Quality       string
+	SourceGroupID int64
+	Missing       int64
+	ChannelID     int64
+}
+
+// The entries of the source group of an entry, for the qualities of its tile (tileKeyOf decides which
+// belong together), with the channel in television that has each (0: none).
+func (q *Queries) ListLiveQualitySiblings(ctx context.Context, id int64) ([]ListLiveQualitySiblingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveQualitySiblings, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveQualitySiblingsRow{}
+	for rows.Next() {
+		var i ListLiveQualitySiblingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Quality,
+			&i.SourceGroupID,
+			&i.Missing,
+			&i.ChannelID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setLiveGrantInterface = `-- name: SetLiveGrantInterface :exec
+UPDATE live_grants SET interface = ?1 WHERE id = ?2 AND kind = 'multicast'
+`
+
+type SetLiveGrantInterfaceParams struct {
+	Interface string
+	ID        int64
+}
+
+// setLiveGrantInterface: one granted multicast group joins on another interface.
+func (q *Queries) SetLiveGrantInterface(ctx context.Context, arg SetLiveGrantInterfaceParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveGrantInterface, arg.Interface, arg.ID)
+	return err
+}
+
+const switchLiveChannelEntry = `-- name: SwitchLiveChannelEntry :exec
+UPDATE live_channels
+SET entry_id = ?1, source_key = ?2, name = ?3, tvg_id = ?4, tvg_name = ?5,
+    group_title = ?6, logo_url_enc = ?7, http_user_agent = ?8,
+    http_referrer = ?9, stream_url_enc = ?10, unplayable = ?11,
+    missing_since = NULL, formats = NULL,
+    logo_state = CASE WHEN CAST(?12 AS INTEGER) = 1 THEN 'none' ELSE logo_state END,
+    epg_mode = CASE WHEN epg_mode IN ('id', 'name') AND epg_source_id IS NOT NULL THEN 'manual' ELSE epg_mode END
+WHERE id = ?13
+`
+
+type SwitchLiveChannelEntryParams struct {
+	EntryID       sql.NullInt64
+	SourceKey     string
+	Name          string
+	TvgID         sql.NullString
+	TvgName       sql.NullString
+	GroupTitle    sql.NullString
+	LogoUrlEnc    sql.NullString
+	HttpUserAgent sql.NullString
+	HttpReferrer  sql.NullString
+	StreamUrlEnc  string
+	Unplayable    sql.NullString
+	LogoChanged   int64
+	ID            int64
+}
+
+// The channel stands for another entry of its source from now on: every value of the source is that of
+// the new entry, what the stream of the old one taught (formats, unplayable) is gone, and an automatic
+// mapping becomes one by hand, so the next load keeps it. Its own values stay.
+func (q *Queries) SwitchLiveChannelEntry(ctx context.Context, arg SwitchLiveChannelEntryParams) error {
+	_, err := q.db.ExecContext(ctx, switchLiveChannelEntry,
+		arg.EntryID,
+		arg.SourceKey,
+		arg.Name,
+		arg.TvgID,
+		arg.TvgName,
+		arg.GroupTitle,
+		arg.LogoUrlEnc,
+		arg.HttpUserAgent,
+		arg.HttpReferrer,
+		arg.StreamUrlEnc,
+		arg.Unplayable,
+		arg.LogoChanged,
+		arg.ID,
+	)
+	return err
+}
+
+const switchOffLiveSingleChannel = `-- name: SwitchOffLiveSingleChannel :exec
+UPDATE live_channels SET enabled = 0 WHERE source_id = ?1 AND entry_id IS NULL
+`
+
+// A single address made in the guided steps: its one channel is off until a channel list has it.
+func (q *Queries) SwitchOffLiveSingleChannel(ctx context.Context, sourceID int64) error {
+	_, err := q.db.ExecContext(ctx, switchOffLiveSingleChannel, sourceID)
+	return err
+}
