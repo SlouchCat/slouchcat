@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -65,7 +66,8 @@ func TestLiveListsSupportOverHTTP(t *testing.T) {
 			"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n"+
 			"#EXTINF:-1 tvg-id=\"eins.de\" tvg-logo=\""+logoAddress+"\",Eins HD\nhttps://liste.example/eins-hd.ts\n"+
 			"#EXTINF:-1 tvg-id=\"eins.de\",Eins FHD\nhttps://liste.example/eins-fhd.ts\n"+
-			"#EXTINF:-1 tvg-id=\"zwei.de\",Zwei\nhttps://liste.example/zwei.ts\n\r\n--registry--\r\n",
+			"#EXTINF:-1 tvg-id=\"zwei.de\",Zwei\nhttps://liste.example/zwei.ts\n"+
+			"#EXTINF:-1,Gruppe\nudp://@239.192.0.1:5000\n\r\n--registry--\r\n",
 		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: status %d (%s)", rec.Code, rec.Body.String())
@@ -128,6 +130,20 @@ func TestLiveListsSupportOverHTTP(t *testing.T) {
 		http.StatusUnprocessableEntity, "validation_failed", "guideSourceId")
 
 	base := fmt.Sprintf("/admin/live/sources/%d", src.Id)
+	// The draft names a multicast group: shown, not decidable.
+	if _, err := pf.f.DB.Write.Exec(`UPDATE live_sources SET setup = ? WHERE id = ?`,
+		`{"step":4,"changes":{"lists":[{"key":"a","name":"A","add":[{"entryId":`+entry("Gruppe")+`}]}]}}`, src.Id); err != nil {
+		t.Fatal(err)
+	}
+	var grants gen.LiveGrantOverview
+	call(http.MethodGet, "/admin/live/grants", "", http.StatusOK, &grants)
+	if len(grants.Proposals) != 1 || grants.Proposals[0].SourceId != src.Id || grants.Proposals[0].Draft == nil || !*grants.Proposals[0].Draft ||
+		len(grants.Proposals[0].Items) != 1 || grants.Proposals[0].Items[0].Target != "239.192.0.1" {
+		t.Fatalf("grants of a draft %+v", grants)
+	}
+	refusedWith(t, h, http.MethodPost, base+"/grants", `{"kind":"multicast","decision":"grant"}`, http.StatusUnprocessableEntity, "validation_failed", "kind")
+
+	// Saving ends the draft.
 	call(http.MethodPost, "/admin/live/lists", fmt.Sprintf(`{"sourceId":%d,"changes":{"lists":[{"key":"n","name":"Alle","add":[{"entryId":%s},{"entryId":%s}]}]}}`,
 		src.Id, hd, zwei), http.StatusOK, nil)
 	refusedWith(t, h, http.MethodDelete, base+"?onlySetup=true", "", http.StatusConflict, "live_setup_done", "")
@@ -141,6 +157,15 @@ func TestLiveListsSupportOverHTTP(t *testing.T) {
 	refusedWith(t, h, http.MethodPatch, "/admin/live/channels/"+eins, `{"entryId":`+zwei+`}`, http.StatusUnprocessableEntity, "validation_failed", "entryId")
 	call(http.MethodPost, "/admin/live/lists", fmt.Sprintf(`{"changes":{"lists":[{"key":"n","name":"Zweite","add":[{"entryId":%s}]}]}}`, hd), http.StatusOK, nil)
 	refusedWith(t, h, http.MethodPatch, "/admin/live/channels/"+eins, `{"entryId":`+hd+`}`, http.StatusConflict, "live_quality_in_use", "")
+
+	var check gen.LiveChannelCheck
+	call(http.MethodPost, "/admin/live/channels/"+eins+"/check", "", http.StatusAccepted, &check)
+	var status gen.LiveStatus
+	call(http.MethodGet, "/admin/live/status", "", http.StatusOK, &status)
+	if check.Id == 0 || strconv.FormatInt(check.ChannelId, 10) != eins || check.RequestedAt.IsZero() || status.Checks == nil || len(*status.Checks) != 1 ||
+		(*status.Checks)[0].Id != check.Id || status.OpenGrants != 0 {
+		t.Fatalf("check %+v, status %+v", check, status)
+	}
 
 	refusedWith(t, h, http.MethodPut, base+"/grants/interface", `{"interface":"eth1"}`, http.StatusUnprocessableEntity, "validation_failed", "interface")
 

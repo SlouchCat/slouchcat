@@ -181,6 +181,10 @@ type reception struct {
 	// opened is set once a connection of the reception opened (read by the admission of a viewer,
 	// startWait: before it the reception may still wait for the lock time of its login).
 	opened atomic.Bool
+	// onEntry, if not nil, is told of the next start point, and fault is the class of the last break
+	// since data arrived (checks.go); guarded by mu.
+	onEntry func()
+	fault   problem
 }
 
 // losses are the losses of a reception: gaps of the video PID seen by the checker, access points
@@ -678,6 +682,7 @@ func (rc *reception) loop() error {
 			continue
 		}
 		fault = multicastFault(err)
+		rc.broke(classify(err))
 		rc.setState(stateRecovering, fault)
 		rc.log.Info("live reception broken, reconnecting", append([]any{"attempt", failures + 1, "err", rc.scrub(err.Error())},
 			rc.faultAttrs(err)...)...)
@@ -824,8 +829,13 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 				if !arrived {
 					arrived = true
 					rc.setState(stateReceiving, problemNone) // ends a fault of 8.5 shown while recovering
+					rc.broke(problemNone)
 					rc.recovered()
 				}
+			}
+			if f.entry && ferr == nil {
+				f.entry = false
+				rc.entryPoint()
 			}
 			if ferr != nil {
 				if errors.Is(ferr, ts.ErrNotMPEGTS) {
@@ -859,6 +869,7 @@ type feeder struct {
 	clock     streamClock
 	encrypted bool
 	started   bool // a start point arrived on this connection
+	entry     bool // one arrived since the reception was told last
 	passed    int  // packets of the current feed that went into the ring
 	formats   []string
 	learned   bool   // formats changed with the tables of the current feed
@@ -927,7 +938,7 @@ func (f *feeder) packet(pkt []byte) {
 	if res.RAP != ts.RAPNone {
 		r.markRAPLocked(res.RAPBack, res.RAP, true)
 		r.scan = scanOf(f.checker.Interlaced()) // before the viewers wake (feed notifies them)
-		f.started = true
+		f.started, f.entry = true, true
 	}
 }
 

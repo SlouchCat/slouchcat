@@ -683,6 +683,9 @@ type LiveGrantProposal struct {
 	Count     int    // channels
 	Interface string
 	Items     []LiveGrantTarget
+	// Draft: at least one target is needed only by a draft (concept 34) and cannot be decided before
+	// saveLiveLists.
+	Draft bool
 }
 
 // LiveGrantTarget is one target of a proposal.
@@ -871,6 +874,7 @@ type LiveStatus struct {
 	Warm       []LiveWarmChannel
 	OpenGrants int
 	Problems   []LiveStatusProblem
+	Checks     []LiveChannelCheck // of checkLiveChannel, in the order they were asked for
 }
 
 // LiveStatusSource is a source with its reception slots; Notice is "" or "active_cons".
@@ -912,7 +916,12 @@ type LiveStatusProblem struct {
 	Detail   string
 }
 
-// LiveChannelCheck is the state of a check of a channel: "queued" or "running".
+// LiveChannelCheck is the last check of a channel (checkLiveChannel): "queued", "running" or its result,
+// "ok", "no_signal" or "failed", with FinishedAt and, unless ok, the class Problem (LiveProblem*). ID is
+// new with every check.
 type LiveChannelCheck struct {
-	State string
+	ID, ChannelID           int64
+	State                   string
+	Problem                 string
+	RequestedAt, FinishedAt time.Time // FinishedAt zero without a result
 }

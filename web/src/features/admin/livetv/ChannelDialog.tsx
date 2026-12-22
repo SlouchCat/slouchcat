@@ -121,8 +121,13 @@ export function ChannelDialog({
   });
   const check = useMutation({
     mutationFn: () => checkLiveChannel(channel.id),
+    // Says only that the check waits or began; its result stands in `getLiveStatus`.
     onSuccess: (result) =>
-      onMessage(t(`admin.tv.channels.check.${result.state}`, { name: channel.name })),
+      onMessage(
+        t(`admin.tv.channels.check.${result.state === 'queued' ? 'queued' : 'running'}`, {
+          name: channel.name,
+        }),
+      ),
   });
   const errors = save.error ? formErrors(t, save.error) : null;
   // A number another channel has: the contract's `number_taken`, or the field code `taken` of a

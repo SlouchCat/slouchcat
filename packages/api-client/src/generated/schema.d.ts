@@ -7766,7 +7766,8 @@ export interface paths {
          *     `multicast` (the groups with port and interface) or `local` (scheme, address, port and path in
          *     the home network). Exactly what the proposal names is stored; names are resolved now and the
          *     addresses shown are granted. Never grantable: loopback, link-local, unspecified addresses and
-         *     the networks of the server's own interfaces.
+         *     the networks of the server's own interfaces. What only a draft needs is not decided before
+         *     `saveLiveLists` (`no_proposal` when there is nothing else; `LiveGrantProposal.draft`).
          */
         post: operations["decideLiveGrants"];
         delete?: never;
@@ -7808,6 +7809,12 @@ export interface paths {
          * The proposed and decided network grants of all TV sources (contract 1.59.0)
          * @description Since contract 1.59.0 (concept 31 package 2, section 8.4). One proposal per source and kind,
          *     with the summarised range as text and every target; and every decided grant.
+         *
+         *     Since contract 1.62.0 (concept 34, section 4.5) the proposals also name what a draft
+         *     (`LiveSource.setup`) will need: the channels its `changes` put into a list and the channel of a
+         *     single address, with `LiveGrantProposal.draft`. These are for the display only until
+         *     `saveLiveLists`; afterwards the same targets come without `draft`, unless another source has the
+         *     multicast group granted already. The order of `items` may differ.
          */
         get: operations["listLiveGrants"];
         put?: never;
@@ -8089,6 +8096,10 @@ export interface paths {
          * @description Since contract 1.59.0 (concept 31 package 8, sections 5.6 and 11.6). Receives the channel briefly
          *     and records what it delivers (formats, a reason it cannot play); it waits in memory for a free
          *     slot (`queued`), not across a restart.
+         *
+         *     Since contract 1.62.0 (concept 34, section 4.5) with the result: poll `getLiveStatus` and find
+         *     the check by its `id` in `LiveStatus.checks`. While a check of the channel waits or runs, the
+         *     answer is that check; otherwise a new one replaces the last result.
          */
         post: operations["checkLiveChannel"];
         delete?: never;
@@ -17162,9 +17173,33 @@ export interface components {
             epgSourceId?: number;
             epgChannelId?: string;
         };
+        /**
+         * @description The last check of a channel (`checkLiveChannel`). Since contract 1.62.0 (concept 34, section 4.5)
+         *     with its result. Only in memory: unknown after a restart, dropped an hour after the result and when
+         *     the channel gets another address.
+         */
         LiveChannelCheck: {
-            /** @enum {string} */
-            state: "queued" | "running";
+            /**
+             * Format: int64
+             * @description New with every check, also across a restart.
+             */
+            id: number;
+            /** Format: int64 */
+            channelId: number;
+            /**
+             * @description `queued` (waits for a slot), `running`, `ok` (a picture or sound a device can start with arrived
+             *     after the check began), `no_signal` (connected, but nothing usable arrived) or `failed`.
+             * @enum {string}
+             */
+            state: "queued" | "running" | "ok" | "no_signal" | "failed";
+            problem?: components["schemas"]["LiveSourceProblem"];
+            /** Format: date-time */
+            requestedAt: string;
+            /**
+             * Format: date-time
+             * @description When the result came; absent while `queued` or `running`.
+             */
+            finishedAt?: string;
         };
         /**
          * @description Since concept 31 package 14 (section 20.3.4). What the first read of a list or a login brings into
@@ -18694,6 +18729,11 @@ export interface components {
             /** @description The interface of a multicast proposal. */
             interface?: string;
             items: components["schemas"]["LiveGrantTarget"][];
+            /**
+             * @description Since contract 1.62.0 (concept 34, section 4.5). `true` when at least one target is needed only by
+             *     a draft: it cannot be decided before `saveLiveLists`. Absent otherwise.
+             */
+            draft?: boolean;
         };
         LiveGrant: {
             /** Format: int64 */
@@ -18989,6 +19029,11 @@ export interface components {
             /** @description Open proposals of network grants. */
             openGrants: number;
             problems: components["schemas"]["LiveStatusProblem"][];
+            /**
+             * @description Since contract 1.62.0 (concept 34, section 4.5). The last check of every channel that was checked
+             *     (`checkLiveChannel`), in the order they were asked for.
+             */
+            checks?: components["schemas"]["LiveChannelCheck"][];
         };
     };
     responses: {

@@ -106,6 +106,86 @@ func (q *Queries) GetLiveQualityEntry(ctx context.Context, id int64) (GetLiveQua
 	return i, err
 }
 
+const listLiveDraftEntries = `-- name: ListLiveDraftEntries :many
+SELECT e.id, e.source_id, e.stream_url_enc
+FROM live_source_entries AS e
+WHERE e.id IN (/*SLICE:ids*/?) AND e.missing_since IS NULL
+  AND NOT EXISTS (SELECT 1 FROM live_channels AS c WHERE c.entry_id = e.id)
+`
+
+type ListLiveDraftEntriesRow struct {
+	ID           int64
+	SourceID     int64
+	StreamUrlEnc string
+}
+
+// Entries a draft would bring into television: listed by their source and no channel yet.
+func (q *Queries) ListLiveDraftEntries(ctx context.Context, ids []int64) ([]ListLiveDraftEntriesRow, error) {
+	query := listLiveDraftEntries
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveDraftEntriesRow{}
+	for rows.Next() {
+		var i ListLiveDraftEntriesRow
+		if err := rows.Scan(&i.ID, &i.SourceID, &i.StreamUrlEnc); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveDrafts = `-- name: ListLiveDrafts :many
+SELECT id, CAST(setup AS TEXT) AS setup FROM live_sources WHERE setup IS NOT NULL ORDER BY id
+`
+
+type ListLiveDraftsRow struct {
+	ID    int64
+	Setup string
+}
+
+// The drafts of the sources that are not saved yet.
+func (q *Queries) ListLiveDrafts(ctx context.Context) ([]ListLiveDraftsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveDrafts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveDraftsRow{}
+	for rows.Next() {
+		var i ListLiveDraftsRow
+		if err := rows.Scan(&i.ID, &i.Setup); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveMatchChannels = `-- name: ListLiveMatchChannels :many
 SELECT id, CAST(coalesce(entry_id, 0) AS INTEGER) AS entry_id, name, own_name, tvg_id, epg_source_id, epg_channel_id, epg_mode,
        CAST(missing_since IS NOT NULL AS INTEGER) AS missing

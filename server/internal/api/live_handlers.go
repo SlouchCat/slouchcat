@@ -675,8 +675,12 @@ func (s *server) ListLiveGrants(ctx context.Context, _ gen.ListLiveGrantsRequest
 			items = append(items, gen.LiveGrantTarget{Target: t.Target, Port: t.Port, Scheme: optString(t.Scheme), Path: optString(t.Path),
 				SourceAddress: optString(t.SourceAddress), Channels: t.Channels})
 		}
-		out.Proposals = append(out.Proposals, gen.LiveGrantProposal{SourceId: p.SourceID, Kind: gen.LiveGrantKind(p.Kind), Summary: p.Summary,
-			Count: p.Count, Interface: optString(p.Interface), Items: items})
+		row := gen.LiveGrantProposal{SourceId: p.SourceID, Kind: gen.LiveGrantKind(p.Kind), Summary: p.Summary,
+			Count: p.Count, Interface: optString(p.Interface), Items: items}
+		if p.Draft {
+			row.Draft = &p.Draft
+		}
+		out.Proposals = append(out.Proposals, row)
 	}
 	for _, g := range o.Grants {
 		out.Grants = append(out.Grants, gen.LiveGrant{Id: g.ID, SourceId: g.SourceID, Kind: gen.LiveGrantKind(g.Kind), State: gen.LiveGrantState(g.State),
@@ -889,7 +893,20 @@ func (s *server) CheckLiveChannel(ctx context.Context, req gen.CheckLiveChannelR
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	return gen.CheckLiveChannel202JSONResponse{State: gen.LiveChannelCheckState(c.State)}, nil
+	return gen.CheckLiveChannel202JSONResponse(toLiveChannelCheck(c)), nil
+}
+
+func toLiveChannelCheck(c model.LiveChannelCheck) gen.LiveChannelCheck {
+	out := gen.LiveChannelCheck{Id: c.ID, ChannelId: c.ChannelID, State: gen.LiveChannelCheckState(c.State), RequestedAt: c.RequestedAt.UTC()}
+	if c.Problem != "" {
+		p := gen.LiveSourceProblem(c.Problem)
+		out.Problem = &p
+	}
+	if !c.FinishedAt.IsZero() {
+		at := c.FinishedAt.UTC()
+		out.FinishedAt = &at
+	}
+	return out
 }
 
 func (s *server) ListLiveGroups(ctx context.Context, _ gen.ListLiveGroupsRequestObject) (gen.ListLiveGroupsResponseObject, error) {
@@ -1126,6 +1143,11 @@ func (s *server) GetLiveStatus(ctx context.Context, _ gen.GetLiveStatusRequestOb
 		out.Problems = append(out.Problems, gen.LiveStatusProblem{Kind: p.Kind, Since: p.Since.UTC(), SourceId: optID(p.SourceID),
 			Channels: p.Channels, Detail: optString(p.Detail)})
 	}
+	checks := make([]gen.LiveChannelCheck, 0, len(st.Checks))
+	for _, c := range st.Checks {
+		checks = append(checks, toLiveChannelCheck(c))
+	}
+	out.Checks = &checks
 	return gen.GetLiveStatus200JSONResponse(out), nil
 }
 
