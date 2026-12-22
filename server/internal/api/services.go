@@ -762,8 +762,9 @@ type LiveService interface {
 	// connections of the source. model.ErrNotFound, *model.ValidationError as CreateSource.
 	UpdateSource(ctx context.Context, sourceID int64, in model.LiveSourceInput) (model.LiveSource, error)
 	// DeleteSource removes the source and its channel and ends a running reception;
-	// model.ErrNotFound for an unknown one.
-	DeleteSource(ctx context.Context, sourceID int64) error
+	// model.ErrNotFound for an unknown one. With onlySetup a source saved already stays:
+	// model.ErrLiveSetupDone.
+	DeleteSource(ctx context.Context, sourceID int64, onlySetup bool) error
 
 	// Contract 1.59.0 (concept 31 packages 2 to 8).
 

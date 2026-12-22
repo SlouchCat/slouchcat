@@ -128,12 +128,9 @@ func TestLiveListsSupportOverHTTP(t *testing.T) {
 		http.StatusUnprocessableEntity, "validation_failed", "guideSourceId")
 
 	base := fmt.Sprintf("/admin/live/sources/%d", src.Id)
-	take := func(ids string) {
-		t.Helper()
-		call(http.MethodPost, base+"/list/apply", fmt.Sprintf(`{"steps":[{"kind":"mark","entryIds":[%s]}],"listVersion":%s}`, ids,
-			text(`SELECT list_version FROM live_sources WHERE id = ?`, src.Id)), http.StatusOK, nil)
-	}
-	take(hd + "," + zwei)
+	call(http.MethodPost, "/admin/live/lists", fmt.Sprintf(`{"sourceId":%d,"changes":{"lists":[{"key":"n","name":"Alle","add":[{"entryId":%s},{"entryId":%s}]}]}}`,
+		src.Id, hd, zwei), http.StatusOK, nil)
+	refusedWith(t, h, http.MethodDelete, base+"?onlySetup=true", "", http.StatusConflict, "live_setup_done", "")
 	channel := func(entry string) string { return text(`SELECT id FROM live_channels WHERE entry_id = ?`, entry) }
 	eins := channel(hd)
 	var ch gen.LiveAdminChannel
@@ -142,7 +139,7 @@ func TestLiveListsSupportOverHTTP(t *testing.T) {
 		t.Fatalf("switched %+v", ch)
 	}
 	refusedWith(t, h, http.MethodPatch, "/admin/live/channels/"+eins, `{"entryId":`+zwei+`}`, http.StatusUnprocessableEntity, "validation_failed", "entryId")
-	take(hd)
+	call(http.MethodPost, "/admin/live/lists", fmt.Sprintf(`{"changes":{"lists":[{"key":"n","name":"Zweite","add":[{"entryId":%s}]}]}}`, hd), http.StatusOK, nil)
 	refusedWith(t, h, http.MethodPatch, "/admin/live/channels/"+eins, `{"entryId":`+hd+`}`, http.StatusConflict, "live_quality_in_use", "")
 
 	refusedWith(t, h, http.MethodPut, base+"/grants/interface", `{"interface":"eth1"}`, http.StatusUnprocessableEntity, "validation_failed", "interface")

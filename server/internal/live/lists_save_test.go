@@ -585,3 +585,43 @@ func TestDraftKeepsOut(t *testing.T) {
 		t.Fatalf("something changed:\n%s\n\n%s", before, after)
 	}
 }
+
+// TestDeleteOnlySetup is «Verwerfen» (concept 34 section 5.1): only a source with a draft goes. One saved
+// right before the write stays with its channel; without onlySetup a saved source goes as before.
+func TestDeleteOnlySetup(t *testing.T) {
+	e := savingFixture(t)
+	ctx := t.Context()
+	there := func(id int64) bool {
+		t.Helper()
+		return sqlText(t, e, `SELECT count(*) FROM live_sources WHERE id = ?`, id) == "1"
+	}
+	if err := e.s.DeleteSource(ctx, 999, true); !errors.Is(err, model.ErrNotFound) {
+		t.Fatalf("unknown source: %v", err)
+	}
+	if err := e.s.DeleteSource(ctx, 1, true); !errors.Is(err, model.ErrLiveSetupDone) || !there(1) {
+		t.Fatalf("saved source: %v", err)
+	}
+
+	startDraft(t, e)
+	saving := func() {
+		if _, err := e.s.SaveLists(ctx, model.LiveListsSave{SourceID: 3, Changes: model.LiveListChanges{
+			Lists: []model.LiveListChange{{LiveListKey: inList(20), Add: []model.LiveEntryRef{singleRef}}}}}); err != nil {
+			t.Error(err)
+		}
+	}
+	e.s.txBegin.Store(&saving) // between the click and the write of the delete
+	if err := e.s.DeleteSource(ctx, 3, true); !errors.Is(err, model.ErrLiveSetupDone) || !there(3) {
+		t.Fatalf("saved right before: %v", err)
+	}
+	if on := sqlText(t, e, `SELECT enabled FROM live_channels WHERE id = 1100`); on != "1" {
+		t.Fatalf("channel of the saved source enabled %s", on)
+	}
+
+	startDraft(t, e)
+	if err := e.s.DeleteSource(ctx, 3, true); err != nil || there(3) {
+		t.Fatalf("draft: %v", err)
+	}
+	if err := e.s.DeleteSource(ctx, 1, false); err != nil || there(1) {
+		t.Fatalf("saved source without onlySetup: %v", err)
+	}
+}

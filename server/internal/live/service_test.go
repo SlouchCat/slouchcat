@@ -58,10 +58,10 @@ func TestServiceAdmin(t *testing.T) {
 	if _, err := e.s.UpdateSource(ctx, 999, model.LiveSourceInput{Name: &name}); !isNotFound(err) {
 		t.Fatalf("update unknown: %v", err)
 	}
-	if err := e.s.DeleteSource(ctx, 999); !isNotFound(err) {
+	if err := e.s.DeleteSource(ctx, 999, false); !isNotFound(err) {
 		t.Fatalf("delete unknown: %v", err)
 	}
-	if err := e.s.DeleteSource(ctx, src.ID); err != nil {
+	if err := e.s.DeleteSource(ctx, src.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if list, _ := e.s.ListSources(ctx); len(list) != 0 {
@@ -526,7 +526,7 @@ func TestServiceSourceChangeEndsReception(t *testing.T) {
 		if e.opens() != 2 {
 			t.Fatalf("%d opens", e.opens())
 		}
-		if err := e.s.DeleteSource(t.Context(), src.ID); err != nil {
+		if err := e.s.DeleteSource(t.Context(), src.ID, false); err != nil {
 			t.Fatal(err)
 		}
 		if err := <-g.done; err != nil {

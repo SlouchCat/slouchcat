@@ -7415,6 +7415,9 @@ export interface paths {
          * Remove a TV source (contract 1.58.0)
          * @description Since contract 1.58.0. Removes the source and its channel; a running reception ends at once and
          *     the connections of the source close.
+         *
+         *     Since contract 1.62.0 (concept 34, section 5.1) with `onlySetup` for «Verwerfen»: only a source with
+         *     a draft is removed, one saved in the meantime stays.
          */
         delete: operations["deleteLiveSource"];
         options?: never;
@@ -7610,6 +7613,10 @@ export interface paths {
          *     `numberFrom` in the order group of the source, then entry. Afterwards the programme sources and
          *     the logo job are queued. A sync in between answers 409 `live_list_changed` and nothing changes;
          *     the browser fetches the preview with the same steps again.
+         *
+         *     Since contract 1.62.0 (concept 34) a source with a draft of the guided steps answers 422
+         *     `validation_failed` (`steps`, `invalid_value`): only `saveLiveLists` brings its channels into
+         *     television.
          */
         post: operations["applyLiveSourceList"];
         delete?: never;
@@ -7953,6 +7960,9 @@ export interface paths {
          *     (`suggested`). Unknown ids are skipped; an unknown group answers 404 and nothing changes. A
          *     `selection` whose channels are no longer `selection.expected` many when the change is stored
          *     answers 409 `live_selection_changed` and nothing changes.
+         *
+         *     Since contract 1.62.0 (concept 34) `enabled: true`, `addGroupId` and `addGroupName` leave out the
+         *     channels of sources with a draft without an error; `updated` does not count them.
          */
         patch: operations["updateLiveChannels"];
         trace?: never;
@@ -8011,7 +8021,9 @@ export interface paths {
          *
          *     Since contract 1.62.0 (concept 34, section 4.3): `entryId` switches the quality. The channel keeps
          *     its id, number, lists, favourites and recording rules and takes the values of the other entry; its
-         *     programme data stay as a mapping by hand.
+         *     programme data stay as a mapping by hand. The channel of a source with a draft is neither switched on
+         *     (`enabled`) nor put into a list (`groupIds`): 422 `validation_failed` with `invalid_value`; only
+         *     `saveLiveLists` brings it into television.
          */
         patch: operations["updateLiveChannel"];
         trace?: never;
@@ -8137,8 +8149,13 @@ export interface paths {
          *     name stays in it, behind the ones in `order`. References of unknown entries, and of missing ones that
          *     are not in television, are left out.
          *
-         *     With `dryRun` nothing is stored; the answer says what the request would do. After saving the programme
-         *     data are read anew and the logos fetched.
+         *     The channels of a source with a draft come into a list only with that source as `sourceId`; else the
+         *     request answers 422 (`changes`, `invalid_value`).
+         *
+         *     With `dryRun` nothing is stored; the answer says what the request would do. After saving, the programme
+         *     data are read anew when channels came into television, mappings were stored or a draft ended; logos
+         *     are fetched when channels came into television. Names, order and channels taken out alone load
+         *     nothing.
          */
         post: operations["saveLiveLists"];
         delete?: never;
@@ -8324,7 +8341,8 @@ export interface paths {
          *     same step (a move between two groups); `fromGroupId` = `groupId` or no `fromGroupId` keeps
          *     them in their other groups (ordering, adding). Unknown channel ids are skipped. Taking a channel
          *     out of a group stays `updateLiveChannels` `removeGroupId`. A channel left without effect ends its
-         *     streams and pauses at once.
+         *     streams and pauses at once. Since contract 1.62.0 (concept 34) the channels of sources with a draft
+         *     are skipped like unknown ids.
          */
         post: operations["placeLiveGroupChannels"];
         delete?: never;
@@ -19108,7 +19126,8 @@ export interface components {
          * @description Since concept 31 package 14 (section 20.3.7). A value is invalid (`validation_failed`): a step
          *     invalid or more than 200 steps or 5000 ids in one (`steps`), the filter (`filter`), `offset`,
          *     `limit`, `ids`, `numberFrom` outside 0 to 99999 (`invalid_value`) or the last number of the new
-         *     channels past 99999 (`numbers_exceed_max`), a target naming an unknown group (`targets`).
+         *     channels past 99999 (`numbers_exceed_max`), a target naming an unknown group (`targets`). Since
+         *     contract 1.62.0 `steps` (`invalid_value`) also when a source with a draft is to be stored.
          */
         LiveListInvalid: {
             headers: {
@@ -19121,7 +19140,8 @@ export interface components {
         /**
          * @description Since contract 1.62.0 (concept 34). A value is invalid (`validation_failed`): `changes`, `guide`,
          *     `mappings` or `step` with `invalid_value` (a reference naming neither or both of entry and channel,
-         *     a channel list naming neither or both of `groupId` and `key`, a key used twice) or `too_many`
+         *     a channel list naming neither or both of `groupId` and `key`, a key used twice, a channel of a
+         *     source with a draft other than `sourceId`) or `too_many`
          *     (more than 2000 lists, 5000 references in a field or 25000 in all); a list name with `required`,
          *     `too_long` or `taken` on `changes.lists.<index>.name`; more than 2000 lists in all
          *     (`too_many_groups` on `changes`).
@@ -19142,7 +19162,7 @@ export interface components {
          *     `numbers_exceed_max`), `numberOrder` and `epg`, `too_many_groups` on `addGroupName`, and
          *     `keep_warm_exceeds_slots` carries `extensions.sourceId` and `extensions.slots` of the source.
          *     Since contract 1.62.0 `entryId` (`invalid_value`) for an entry that is no other quality of the
-         *     channel.
+         *     channel, and `enabled` or `groupIds` (`invalid_value`) for the channel of a source with a draft.
          */
         LiveChannelInvalid: {
             headers: {
@@ -33621,7 +33641,13 @@ export interface operations {
     };
     deleteLiveSource: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Since contract 1.62.0. Remove the source only while it has a draft; one saved already answers
+                 *     409 `live_setup_done` and nothing changes.
+                 */
+                onlySetup?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Source id (`LiveSource.id`, contract 1.58.0). */
@@ -33642,6 +33668,15 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             /** @description Unknown source (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Since contract 1.62.0. With `onlySetup`: the source is saved already (`live_setup_done`). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
