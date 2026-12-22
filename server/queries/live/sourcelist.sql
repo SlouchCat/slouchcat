@@ -62,9 +62,10 @@ SET own_name = (SELECT e.kept_own_name FROM live_source_entries AS e WHERE e.id 
 WHERE entry_id IN (SELECT e.id FROM live_source_entries AS e WHERE e.id IN (sqlc.slice('entry_ids')));
 
 -- name: ClearLiveOfferedEntries :exec
--- Entries that came into the offer: not new any more, nothing kept (it is on the channel again).
+-- Entries that came into the offer: not new any more, nothing kept (it is on the channel again), and
+-- no longer the former entry of another channel.
 UPDATE live_source_entries
-SET is_new = 0, kept_own_name = NULL, kept_epg_source_id = NULL, kept_epg_channel_id = NULL
+SET is_new = 0, kept_own_name = NULL, kept_epg_source_id = NULL, kept_epg_channel_id = NULL, former_channel_id = NULL
 WHERE id IN (sqlc.slice('ids'));
 
 -- name: ClearLiveSourceEntriesNew :execrows

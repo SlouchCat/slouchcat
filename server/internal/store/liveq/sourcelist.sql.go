@@ -22,11 +22,12 @@ func (q *Queries) BumpLiveSourceListVersion(ctx context.Context, id int64) error
 
 const clearLiveOfferedEntries = `-- name: ClearLiveOfferedEntries :exec
 UPDATE live_source_entries
-SET is_new = 0, kept_own_name = NULL, kept_epg_source_id = NULL, kept_epg_channel_id = NULL
+SET is_new = 0, kept_own_name = NULL, kept_epg_source_id = NULL, kept_epg_channel_id = NULL, former_channel_id = NULL
 WHERE id IN (/*SLICE:ids*/?)
 `
 
-// Entries that came into the offer: not new any more, nothing kept (it is on the channel again).
+// Entries that came into the offer: not new any more, nothing kept (it is on the channel again), and
+// no longer the former entry of another channel.
 func (q *Queries) ClearLiveOfferedEntries(ctx context.Context, ids []int64) error {
 	query := clearLiveOfferedEntries
 	var queryParams []interface{}

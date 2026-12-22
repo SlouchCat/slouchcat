@@ -7,8 +7,8 @@ import (
 
 // Qualities of a channel (concept 34, section 4.3): a provider lists «RTL FHD», «RTL HD» and «RTL SD»
 // as three entries, the administration shows one tile. The grouping is computed when read, never
-// stored; the tiles (tiles.go), the switch of the quality
-// (lists_support.go) and the references of an old browser (lists_save.go) use it.
+// stored; the tiles (tiles.go) and the switch of the quality
+// (lists_support.go) use it.
 
 // qualityOrder is the preselection, the best first (concept 34, W-3): some browsers play 4K and HEVC
 // only after a conversion in the server.

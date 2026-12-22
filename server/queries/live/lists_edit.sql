@@ -17,9 +17,10 @@ UPDATE live_source_entries SET is_new = 0 WHERE source_id = @source_id AND is_ne
 
 -- name: ListLiveRefEntries :many
 -- Entries by id with what putting them into a channel list needs: their channel (0: not in
--- television), whether the source still lists them and whether the source has a draft.
+-- television), the one that had the entry before its quality was switched (0: none), whether the
+-- source still lists them and whether the source has a draft.
 SELECT e.id, e.source_id, CAST(e.missing_since IS NOT NULL AS INTEGER) AS missing,
-       CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup
+       CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id, CAST(coalesce(e.former_channel_id, 0) AS INTEGER) AS former_channel_id, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup
 FROM live_source_entries AS e
 JOIN live_sources AS s ON s.id = e.source_id
 LEFT JOIN live_channels AS c ON c.entry_id = e.id

@@ -61,6 +61,8 @@ func TestMigration00118LiveSetup(t *testing.T) {
 		`SELECT count(*) FROM pragma_foreign_key_check`:                                        "0",
 		`SELECT sum(chosen) FROM live_source_groups`:                                           "0",
 		`SELECT count(*) FROM live_sources WHERE setup IS NOT NULL`:                            "0",
+		`SELECT count(*) FROM live_sources WHERE setup_revision <> 0`:                          "0",
+		`SELECT count(*) FROM live_source_entries WHERE former_channel_id IS NOT NULL`:         "0",
 		`SELECT count(*) FROM live_source_ids WHERE last = (SELECT max(id) FROM live_sources)`: "1",
 	} {
 		if got := text(db, query); got != want {
@@ -70,6 +72,12 @@ func TestMigration00118LiveSetup(t *testing.T) {
 	mustExec(t, db.Write, `UPDATE live_sources SET setup = '{"step":2}' WHERE id = 2`)
 	if _, err := db.Write.ExecContext(ctx, `UPDATE live_sources SET setup = 'no json' WHERE id = 2`); err == nil {
 		t.Error("a draft that is no JSON was stored")
+	}
+	// An entry forgets a channel that is deleted: its id may come back for another one.
+	mustExec(t, db.Write, `UPDATE live_source_entries SET former_channel_id = (SELECT max(id) FROM live_channels) WHERE id = (SELECT min(id) FROM live_source_entries)`)
+	mustExec(t, db.Write, `DELETE FROM live_channels WHERE id = (SELECT max(id) FROM live_channels)`)
+	if got := text(db, `SELECT count(*) FROM live_source_entries WHERE former_channel_id IS NOT NULL`); got != "0" {
+		t.Errorf("%s former entries of a deleted channel", got)
 	}
 	// The counter follows every insert and never goes back.
 	mustExec(t, db.Write, `INSERT INTO live_sources (id, kind, name, address_enc, origin, created_at, updated_at) VALUES (500, 'stream', 'Neu', 'enc', 'https://tv.example', 1, 1)`)
