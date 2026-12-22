@@ -133,11 +133,11 @@ describe('step 1 of «Kanäle hinzufügen»', () => {
   }
   const next = () => screen.getByRole('button', { name: 'Weiter: Kanallisten' });
 
-  it('is reached from «Fernsehen» with «Kanäle hinzufügen»', async () => {
+  it('is reached from «Fernsehen» with «Quelle hinzufügen»', async () => {
     mockApi(routes());
     const { history } = renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Kanäle hinzufügen' }));
+    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Kanäle hinzufügen' }),
     ).toBeVisible();

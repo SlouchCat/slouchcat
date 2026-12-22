@@ -705,7 +705,7 @@ describe('switching the companion', () => {
     expect(
       await screen.findByText('Der Updater wartet, bis Slouchcat wieder gesund ist.'),
     ).toBeVisible();
-    const add = screen.getByRole('button', { name: 'Kanäle hinzufügen' });
+    const add = screen.getByRole('button', { name: 'Quelle hinzufügen' });
     add.focus();
     state.multicast = { ...on, order: order('done') };
     await act(() => vi.advanceTimersByTimeAsync(2_000));

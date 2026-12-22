@@ -59,7 +59,7 @@ test('take a file through the first steps, leave the draft and discard it @keybo
     await resetFocus(page);
     await tabTo(
       page,
-      page.getByRole('button', { name: 'Kanäle hinzufügen' }),
+      page.getByRole('button', { name: 'Quelle hinzufügen' }),
       TABS_TO_PAGE_ACTION + 4,
     );
     await page.keyboard.press('Enter');
