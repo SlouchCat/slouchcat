@@ -1248,7 +1248,7 @@ beenden», an dem Bibliothek, Radio, Fernsehen und Aufnahmen hängen [E].
 | Form | Für | Weg | ffmpeg |
 |---|---|---|---|
 | **Original** | Geräte, die MPEG-TS und die Codecs der Aufnahme können (die Android-Apps melden das) | HLS-Playlist, die der Server aus dem Index bildet; die Segmente sind Stücke der Aufnahmedatei zwischen zwei Einstiegspunkten | nein |
-| **Wandlung** | alle anderen (Browser; Geräte ohne passenden Decoder; Grenzen des Profils) | vorhandener Transcoder: Remux (Bild kopiert, Ton nach Bedarf gewandelt) oder Transcode, als HLS mit fMP4 wie bei der Bibliothek | ja |
+| **Wandlung** | alle anderen (Browser; Geräte ohne passenden Decoder; Grenzen des Profils) | vorhandener Transcoder: Remux (Bild kopiert, Ton immer als AAC kodiert, 11.6) oder Transcode, als HLS mit fMP4 wie bei der Bibliothek | ja |
 
 Welche Form gilt, entscheidet `Decide` aus Probe, Fähigkeiten des Geräts und Grenzen des Profils. Die Probe
 (ffprobe) entsteht einmal, sobald die Aufnahme genug Daten hat, und steht an der Aufnahme, ohne Dateinamen. Auch
