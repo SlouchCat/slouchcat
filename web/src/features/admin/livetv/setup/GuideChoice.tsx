@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { Notice, Skeleton } from '@/ui';
@@ -15,6 +15,7 @@ import {
 } from '../queries';
 import { errorVerdict } from '../verdict';
 import type { LiveSetup } from './queries';
+import { StepFoot } from './StepFrame';
 import styles from './Steps.module.css';
 
 /** A programme source the server knows and creates by itself (W-4); its name is no text. */
@@ -50,6 +51,10 @@ interface GuideChoiceProps {
   isAsking: boolean;
   /** Back to the programme that is chosen already. */
   onCancel?: () => void;
+  /** The way back of the page, while nothing is chosen yet. */
+  back?: ReactNode;
+  /** What the foot says while the page saves. */
+  note?: string;
 }
 
 /** Where the programme comes from: a source that is there, an own address, or none (4.4). */
@@ -83,6 +88,8 @@ function GuideForm({
   noneLabel,
   isAsking,
   onCancel,
+  back,
+  note,
 }: GuideChoiceProps & { sources: readonly LiveEpgSource[] }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -94,6 +101,7 @@ function GuideForm({
     const own = sources.find((entry) => entry.derivedFrom === source.id);
     return own ? String(own.id) : null;
   });
+  const formId = useId();
   const [address, setAddress] = useState('');
   const [missing, setMissing] = useState(false);
 
@@ -173,6 +181,7 @@ function GuideForm({
 
   return (
     <Form
+      id={formId}
       className={styles.stack}
       onSubmit={onSubmit}
       validationErrors={addressError ? { address: addressError } : {}}
@@ -200,16 +209,18 @@ function GuideForm({
           maxLength={2048}
         />
       )}
-      <div className={styles.actions}>
-        <AriaButton type="submit" variant="primary" isPending={waits}>
-          {value === 'none' ? noneLabel : t('admin.tv.setupGuide.take')}
-        </AriaButton>
-        {onCancel && (
-          <AriaButton variant="ghost" onPress={onCancel}>
+      <StepFoot info={note}>
+        {onCancel ? (
+          <AriaButton variant="secondary" onPress={onCancel}>
             {t('common.cancel')}
           </AriaButton>
+        ) : (
+          back
         )}
-      </div>
+        <AriaButton type="submit" form={formId} variant="primary" isPending={waits}>
+          {value === 'none' ? noneLabel : t('admin.tv.setupGuide.take')}
+        </AriaButton>
+      </StepFoot>
     </Form>
   );
 }

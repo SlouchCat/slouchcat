@@ -41,7 +41,7 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const sources = useQuery(liveSourcesQuery);
-  const { save, dialog } = useSaveLists();
+  const { save, dialog, isStoring } = useSaveLists();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   // A link brings a source with a search or its new channels; it stays in the address until the
@@ -170,7 +170,7 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
           aria-label={t('admin.tv.lists.unsaved')}
         >
           <p className={setupStyles.footInfo} role="status">
-            {t(saving ? 'common.saving' : 'admin.tv.lists.unsaved')}
+            {t(isStoring ? 'common.saving' : 'admin.tv.lists.unsaved')}
           </p>
           <div className={setupStyles.footButtons}>
             <AriaButton

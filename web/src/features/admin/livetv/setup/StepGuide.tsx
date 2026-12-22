@@ -35,7 +35,9 @@ import {
 } from './guideMatches';
 import { GuideMatchDialog } from './GuideMatchDialog';
 import { type LiveEntryTile, REFS_MAX, tileLogoUrl } from './queries';
+import { UndoLine } from './lists/UndoLine';
 import { keyOf } from './setupState';
+import { StepFoot } from './StepFrame';
 import {
   entryMatchesQuery,
   GUIDE_POLL_MS,
@@ -47,11 +49,11 @@ import type { DraftContent } from './useDraftSave';
 import { useEntryTiles } from './useEntryTiles';
 
 /** Rows shown at first of what needs a look and of what is in order, and added with «Mehr zeigen». */
-const FIRST = { check: 5, none: 5, hand: 25, auto: 25 } as const;
+const FIRST = { check: 5, none: 5, confirmed: 25, hand: 25, auto: 25 } as const;
 const MORE = 100;
 
 /** Folded away: there is nothing to do. */
-const FOLDED = ['hand', 'auto'] as const;
+const FOLDED = ['confirmed', 'hand', 'auto'] as const;
 
 type GroupName = keyof typeof FIRST;
 
@@ -70,6 +72,11 @@ interface StepGuideProps {
   noneLabel: string;
   /** Where it leads is not known yet. */
   isAsking?: boolean;
+  /** The ways back and on of the page; the way on comes with a choice, or it would be lost. */
+  back?: ReactNode;
+  next?: ReactNode;
+  /** What the foot says while the page saves. */
+  note?: string;
 }
 
 const NO_MATCHES: LiveEntryMatch[] = [];
@@ -90,6 +97,9 @@ export function StepGuide({
   onNone,
   noneLabel,
   isAsking = false,
+  back,
+  next,
+  note,
 }: StepGuideProps) {
   const { t } = useTranslation();
   const titleRef = useRef<HTMLDivElement>(null);
@@ -100,17 +110,19 @@ export function StepGuide({
     await afterRender();
     focusTitleIfLost(titleRef);
   };
-  const onChosen = (next: NonNullable<DraftContent['guide']>) => {
-    const isSame = guide?.kind === next.kind && guide.sourceId === next.sourceId;
+  const onChosen = (choice: NonNullable<DraftContent['guide']>) => {
+    const isSame = guide?.kind === choice.kind && guide.sourceId === choice.sourceId;
     const mappings =
-      next.kind === 'none'
+      choice.kind === 'none'
         ? [] // «Ohne Programm» stores no mapping
         : isSame
           ? setup.mappings
           : withoutPins(setup.mappings);
-    onChange({ ...setup, guide: next, mappings });
+    onChange({ ...setup, guide: choice, mappings });
     setChoosing(false);
-    if (next.kind === 'none') onNone();
+    if (choice.kind === 'none') onNone();
+    // The result stands at the top, the button that led to it in the foot.
+    else window.scrollTo({ top: 0 });
     void toTitle();
   };
 
@@ -130,6 +142,8 @@ export function StepGuide({
           onChosen={onChosen}
           noneLabel={noneLabel}
           isAsking={isAsking}
+          back={back}
+          note={note}
           onCancel={
             guide
               ? () => {
@@ -140,17 +154,23 @@ export function StepGuide({
           }
         />
       ) : guide.kind === 'none' || guide.sourceId === undefined ? (
-        <Notice
-          live={false}
-          title={t('admin.tv.setupGuide.none')}
-          actions={
-            <AriaButton size="sm" onPress={() => setChoosing(true)}>
-              {t('admin.tv.setupGuide.other')}
-            </AriaButton>
-          }
-        >
-          {t('admin.tv.setupGuide.noneHelp')}
-        </Notice>
+        <>
+          <Notice
+            live={false}
+            title={t('admin.tv.setupGuide.none')}
+            actions={
+              <AriaButton size="sm" onPress={() => setChoosing(true)}>
+                {t('admin.tv.setupGuide.other')}
+              </AriaButton>
+            }
+          >
+            {t('admin.tv.setupGuide.noneHelp')}
+          </Notice>
+          <StepFoot info={note}>
+            {back}
+            {next}
+          </StepFoot>
+        </>
       ) : (
         <GuideResult
           key={guide.sourceId}
@@ -161,6 +181,9 @@ export function StepGuide({
           removed={removed}
           onChange={onChange}
           onOther={() => setChoosing(true)}
+          back={back}
+          next={next}
+          note={note}
         />
       )}
     </div>
@@ -180,6 +203,9 @@ function GuideResult({
   removed = NONE,
   onChange,
   onOther,
+  back,
+  next: onward,
+  note,
 }: GuideResultProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
@@ -235,18 +261,20 @@ function GuideResult({
   const shown = {
     check: groups.check.slice(0, limits.check),
     none: groups.none.slice(0, limits.none),
+    confirmed: groups.confirmed.slice(0, limits.confirmed),
     hand: groups.hand.slice(0, limits.hand),
     auto: groups.auto.slice(0, limits.auto),
   };
-  const [open, setOpen] = useState({ hand: false, auto: false });
+  const [open, setOpen] = useState({ confirmed: false, hand: false, auto: false });
   const { tiles, isPending: namesPending } = useEntryTiles(source.id, refs, [
     ...[...shown.check, ...shown.none].map((row) => row.key),
-    ...(open.hand ? shown.hand.map((row) => row.key) : []),
-    ...(open.auto ? shown.auto.map((row) => row.key) : []),
+    ...FOLDED.flatMap((name) => (open[name] ? shown[name].map((row) => row.key) : [])),
   ]);
   const nameOf = (row: GuideRow) => tiles.get(row.key)?.name ?? t('admin.tv.setupGuide.unnamed');
 
   const [status, say] = useStatusMessage();
+  /** The channels «Alle n bestätigen» mapped last, until something else is decided. */
+  const [undo, setUndo] = useState<ReadonlySet<string> | null>(null);
   const [editing, setEditing] = useState<GuideRow | null>(null);
   const checkRef = useRef<HTMLDivElement>(null);
   const checkTitle = useRef<HTMLHeadingElement>(null);
@@ -270,6 +298,7 @@ function GuideResult({
   const decide = (rows: readonly GuideRow[], targetFor: (row: GuideRow) => GuideTarget | null) => {
     const next = rows.map((row) => mappingOf(row.ref, targetFor(row)));
     onChange({ ...setup, mappings: withMappings(setup.mappings, next) });
+    setUndo(null);
   };
   const confirm = (row: GuideRow, index: number) => {
     const [first] = row.candidates;
@@ -279,9 +308,18 @@ function GuideResult({
     void focusRow(index);
   };
   const confirmAll = () => {
-    const count = groups.check.length;
     decide(groups.check, (row) => row.candidates[0] ?? null);
-    say(t('admin.tv.setupGuide.mappedAll', { count }));
+    say(null);
+    setUndo(new Set(groups.check.map((row) => row.key)));
+    void focusRow(0);
+  };
+  const takeBack = () => {
+    if (!undo) return;
+    onChange({
+      ...setup,
+      mappings: setup.mappings.filter((mapping) => !undo.has(keyOf(mapping.ref))),
+    });
+    setUndo(null);
     void focusRow(0);
   };
   const pick = (row: GuideRow, target: GuideTarget | null) => {
@@ -312,25 +350,51 @@ function GuideResult({
         })
       : t('admin.tv.setupGuide.notRunning');
 
-  if (query.isPending && refs.length > 0) return <Skeleton shape="block" />;
+  // Nothing here holds the page up: the way on stands in every state.
+  const foot = (
+    <StepFoot
+      // The same foot before and after the answer: a button in it keeps the focus.
+      key="foot"
+      info={
+        note ??
+        (data && groups.check.length > 0
+          ? t('admin.tv.setupGuide.open', { count: groups.check.length })
+          : undefined)
+      }
+    >
+      {back}
+      {onward}
+    </StepFoot>
+  );
+  if (query.isPending && refs.length > 0) {
+    return (
+      <>
+        <Skeleton shape="block" />
+        {foot}
+      </>
+    );
+  }
   if (query.isError && !data) {
     return (
-      <Notice
-        tone="danger"
-        title={problemMessage(t, query.error)}
-        actions={
-          <>
-            <AriaButton size="sm" onPress={() => void query.refetch()}>
-              {t('common.retry')}
-            </AriaButton>
-            <AriaButton size="sm" onPress={onOther}>
-              {t('admin.tv.setupGuide.other')}
-            </AriaButton>
-          </>
-        }
-      >
-        {t('admin.tv.setupGuide.goOn')}
-      </Notice>
+      <>
+        <Notice
+          tone="danger"
+          title={problemMessage(t, query.error)}
+          actions={
+            <>
+              <AriaButton size="sm" onPress={() => void query.refetch()}>
+                {t('common.retry')}
+              </AriaButton>
+              <AriaButton size="sm" onPress={onOther}>
+                {t('admin.tv.setupGuide.other')}
+              </AriaButton>
+            </>
+          }
+        >
+          {t('admin.tv.setupGuide.goOn')}
+        </Notice>
+        {foot}
+      </>
     );
   }
   const again = () => {
@@ -338,7 +402,8 @@ function GuideResult({
     load.mutate(false);
   };
   const waits = !settled && (isLoading || load.isPending);
-  const mapped = groups.auto.length + groups.hand.filter((row) => row.target).length;
+  const mapped =
+    groups.auto.length + groups.confirmed.length + groups.hand.filter((row) => row.target).length;
 
   const more = (name: GroupName) => {
     const rest = groups[name].length - limits[name];
@@ -389,7 +454,10 @@ function GuideResult({
           <span role="status" className={styles.score}>
             {waits
               ? t('admin.tv.setupGuide.loading', { count: refs.length })
-              : t('admin.tv.setupGuide.score', { mapped, count: refs.length })}
+              : t('admin.tv.setupGuide.score', {
+                  count: mapped,
+                  of: t('admin.tv.setupGuide.scoreOf', { count: refs.length }),
+                })}
           </span>
           {waits ? (
             <ProgressBar
@@ -415,6 +483,12 @@ function GuideResult({
         </AriaButton>
       </div>
       <StatusRegion message={status} />
+      {undo && (
+        <UndoLine
+          text={t('admin.tv.setupGuide.mappedAll', { count: undo.size })}
+          onUndo={takeBack}
+        />
+      )}
       {removed !== null && removed.length > REFS_MAX && (
         <Notice tone="warning" live={false}>
           {t('admin.tv.setupGuide.manyRemoved', { count: REFS_MAX })}
@@ -437,7 +511,7 @@ function GuideResult({
               </h3>
               {groups.check.length > 1 && (
                 <AriaButton size="sm" onPress={confirmAll}>
-                  {t('admin.tv.setupGuide.confirmAll')}
+                  {t('admin.tv.setupGuide.confirmAll', { count: groups.check.length })}
                 </AriaButton>
               )}
             </div>
@@ -502,6 +576,7 @@ function GuideResult({
           onPick={(target) => pick(editing, target)}
         />
       )}
+      {foot}
     </>
   );
 }

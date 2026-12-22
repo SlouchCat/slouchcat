@@ -22,6 +22,8 @@ import styles from './Setup.module.css';
 
 /** An address worth checking: a scheme and something after it. */
 const CHECKABLE = /^[a-z][a-z0-9+.-]*:\/\/\S+$/i;
+/** What an address begins with; the start of one of these is no mistake while somebody types. */
+const SCHEMES = ['http://', 'https://', 'udp://', 'rtp://'];
 /** 50 MB after unpacking plus the frame of the upload (B.19). */
 const MAX_FILE_BYTES = 51 * 1024 * 1024;
 
@@ -38,7 +40,7 @@ type ProbeState =
   | { address: string; state: 'done'; result: LiveProbe }
   | { address: string; state: 'failed'; error: unknown };
 
-/** A name to start with: the provider's domain without its ending; none for a bare number. */
+/** A name to start with: the provider's domain without its ending, or the number of the server. */
 export function suggestedName(address: string): string {
   let host: string;
   try {
@@ -46,9 +48,16 @@ export function suggestedName(address: string): string {
   } catch {
     return '';
   }
-  if (host === '' || /^[\d.]+$/.test(host) || host.startsWith('[')) return '';
+  if (host.startsWith('[')) return host.slice(1, -1);
+  if (/^[\d.]+$/.test(host)) return host;
   const parts = host.split('.');
   return parts.length > 1 ? parts.at(-2)! : host;
+}
+
+/** What the foot of the page needs: why the way on is closed, and whether the source is made. */
+export interface SourceState {
+  missing: string | null;
+  pending: boolean;
 }
 
 interface StepSourceProps {
@@ -56,7 +65,7 @@ interface StepSourceProps {
   onCreated: (source: LiveSource) => void;
   /** «Weiter: Kanallisten» of the frame submits this form. */
   formId: string;
-  onState: (state: { ready: boolean; pending: boolean }) => void;
+  onState: (state: SourceState) => void;
 }
 
 /**
@@ -72,6 +81,8 @@ export function StepSource({ onCreated, formId, onState }: StepSourceProps) {
   const [input, setInput] = useState<Input>({ kind: 'address' });
   const [address, setAddress] = useState('');
   const [left, setLeft] = useState<string | null>(null);
+  /** The address at the last pause of the typing, when it is no address. */
+  const [paused, setPaused] = useState<string | null>(null);
   const [probe, setProbe] = useState<ProbeState | null>(null);
   const [server, setServer] = useState('');
   const [username, setUsername] = useState('');
@@ -87,6 +98,16 @@ export function StepSource({ onCreated, formId, onState }: StepSourceProps) {
   const withLogin = hasLogin(typed);
   const leftNow = withLogin && left === typed;
   const checking = input.kind === 'address' && CHECKABLE.test(typed) && (!withLogin || leftNow);
+  // Not an address at all: said when the field is left, or when the typing pauses after something
+  // that will not become one.
+  const isNoAddress = input.kind === 'address' && typed !== '' && !CHECKABLE.test(typed);
+  const isBeginning = SCHEMES.some((scheme) => scheme.startsWith(typed.toLowerCase()));
+  useEffect(() => {
+    if (!isNoAddress) return undefined;
+    const timer = window.setTimeout(() => setPaused(typed), PROBE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [isNoAddress, typed]);
+  const saysNoAddress = isNoAddress && (left === typed || (paused === typed && !isBeginning));
   // As in SourceDialog: once typing pauses; a newer address ends the older check.
   useEffect(() => {
     if (!checking) return undefined;
@@ -134,28 +155,6 @@ export function StepSource({ onCreated, formId, onState }: StepSourceProps) {
   const atHome = home ?? result?.kind === 'multicast';
   const tooLarge = input.kind === 'file' && input.file.size > MAX_FILE_BYTES;
 
-  const known =
-    input.kind === 'login'
-      ? CHECKABLE.test(server.trim()) && username.trim() !== '' && password !== ''
-      : input.kind === 'address'
-        ? result !== undefined && !isGuide && !askLocal
-        : !tooLarge;
-  // The server names the origin of a stored address only, not its path: the same provider is a
-  // hint; the same user on it is the same access.
-  const same = sources.data?.find((source) => {
-    if (input.kind === 'found' || input.kind === 'login') {
-      const [at, user] =
-        input.kind === 'found' ? [input.server, input.username] : [server, username.trim()];
-      return (
-        source.kind === 'xtream' &&
-        source.xtream?.username === user &&
-        sameOrigin(source.xtream?.server ?? source.origin, at)
-      );
-    }
-    if (input.kind !== 'address' || !result || isGuide || source.kind === 'guide') return false;
-    return source.origin !== '' && sameOrigin(source.origin, typed);
-  });
-
   const create = useMutation({
     // No variables: the login would stay in the mutation cache.
     mutationFn: () => {
@@ -176,16 +175,69 @@ export function StepSource({ onCreated, formId, onState }: StepSourceProps) {
     },
     onSuccess: (source) => onCreated(source),
   });
-  const ready = known && name.trim() !== '' && (slots.trim() === '' || slotsInRange(slots));
+
+  const isWrongFile = input.kind === 'file' && errorVerdict(t, create.error)?.tone === 'danger';
+
+  const known =
+    input.kind === 'login'
+      ? CHECKABLE.test(server.trim()) && username.trim() !== '' && password !== ''
+      : input.kind === 'address'
+        ? result !== undefined && !isGuide && !askLocal
+        : !tooLarge && !isWrongFile;
+  // The server names the origin of a stored address only, not its path: the same provider is a
+  // hint; the same user on it is the same access.
+  const same = sources.data?.find((source) => {
+    if (input.kind === 'found' || input.kind === 'login') {
+      const [at, user] =
+        input.kind === 'found' ? [input.server, input.username] : [server, username.trim()];
+      return (
+        source.kind === 'xtream' &&
+        source.xtream?.username === user &&
+        sameOrigin(source.xtream?.server ?? source.origin, at)
+      );
+    }
+    if (input.kind !== 'address' || !result || isGuide || source.kind === 'guide') return false;
+    return source.origin !== '' && sameOrigin(source.origin, typed);
+  });
+
+  const hasSlots = slots.trim() === '' || slotsInRange(slots);
+  const missing = missingText();
+  const ready = missing === null;
   useEffect(
-    () => onState({ ready, pending: create.isPending }),
-    [create.isPending, onState, ready],
+    () => onState({ missing, pending: create.isPending }),
+    [create.isPending, missing, onState],
   );
 
-  const refusal = create.error ? errorVerdict(t, create.error) : null;
+  /** Why «Weiter» is closed, one thing at a time; null when nothing is missing. */
+  function missingText(): string | null {
+    if (!known) {
+      if (input.kind === 'login') return t('admin.tv.setup.source.missing.login');
+      if (input.kind === 'file') return t('admin.tv.setup.source.missing.file');
+      if (typed === '') return t('admin.tv.setup.source.missing.link');
+      if (isNoAddress) return t('admin.tv.setup.source.missing.address');
+      if (isGuide) return t('admin.tv.setup.source.missing.guide');
+      if (askLocal) return t('admin.tv.setup.source.missing.local');
+      if (current?.state === 'failed') return t('admin.tv.setup.source.missing.other');
+      return t('admin.tv.setup.source.missing.check');
+    }
+    if (name.trim() === '') return t('admin.tv.setup.source.missing.name');
+    return hasSlots ? null : t('admin.tv.setup.source.missing.slots');
+  }
+
+  const isNoList =
+    input.kind === 'file' && isApiError(create.error) && create.error.code === 'not_tv_data';
+  const refusal: Verdict | null = isNoList
+    ? {
+        tone: 'danger',
+        text: t('admin.tv.setup.source.fileNoList', { name: input.file.name }),
+      }
+    : create.error
+      ? errorVerdict(t, create.error)
+      : null;
   const errors = create.error && !refusal ? formErrors(t, create.error) : null;
   const verdict = refusal ?? probeProblem();
   function probeProblem(): Verdict | null {
+    if (saysNoAddress) return { tone: 'danger', text: t('admin.tv.setup.source.noAddress') };
     if (tooLarge) return { tone: 'danger', text: t('admin.tv.dialog.fileTooLarge') };
     if (current?.state !== 'failed') return null;
     const code = isApiError(current.error)

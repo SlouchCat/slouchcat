@@ -927,7 +927,11 @@
         "source": {
           "creating": "Slouchcat liest die Kanäle der Quelle. Bei großen Quellen dauert das einen Moment.",
           "sameTitle": "Von diesem Anbieter gibt es schon „{{name}}“",
-          "homeAnywhere": "Auch außer Haus"
+          "homeAnywhere": "Auch außer Haus",
+          "fileNoList": "In „{{name}}“ stehen keine Kanäle. Wähle eine M3U-Datei, ihr Name endet auf .m3u oder .m3u8.",
+          "missing": {
+            "slots": "Prüfe unter „Weitere Einstellungen“ die Zahl der Kanäle."
+          }
         }
       },
       "lists": {
@@ -937,7 +941,7 @@
         "pageFailed": "Ein Teil der Kanäle ließ sich nicht laden.",
         "wall": "Kanäle für „{{name}}“",
         "orderList": "Kanäle in „{{name}}“",
-        "orderEmpty": "Diese Liste ist noch leer. Wechsle zu „Kanäle hinzufügen“.",
+        "orderEmpty": "Diese Liste ist noch leer. Wechsle zu „Aus Quelle wählen“.",
         "sortFailed": "Nicht sortiert: Einige Namen ließen sich nicht laden. Versuch es noch einmal.",
         "done": {
           "put_one": "{{count, number}} Kanal in „{{name}}“ gelegt.",

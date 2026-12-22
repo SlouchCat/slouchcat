@@ -10,6 +10,7 @@ import { AppLink, Notice, Skeleton } from '@/ui';
 import { AdminPage, afterRender, AriaButton, ConfirmDialog } from '@/ui/aria';
 import { listErrorText } from '../listErrors';
 import { invalidateLiveTv, liveSourcesQuery, type LiveSource } from '../queries';
+import { markArrival } from './arrival';
 import { ChannelInfoStore } from './lists/channelInfo';
 import { ListsEditor } from './lists/ListsEditor';
 import { ListGone } from './lists/ListGone';
@@ -35,16 +36,16 @@ import {
 import { StepDone } from './StepDone';
 import { StepGuide } from './StepGuide';
 import { StepNetwork } from './StepNetwork';
-import { Stepper, type StepEntry } from './Stepper';
-import { StepSource } from './StepSource';
+import { StepFoot, StepFrame, type Step } from './StepFrame';
+import { StepOrigin } from './StepOrigin';
+import type { StepEntry } from './Stepper';
+import { StepSource, type SourceState } from './StepSource';
 import { useDraftNetwork } from './useDraftNetwork';
 import { useDraftSave, type DraftContent } from './useDraftSave';
 import { useKnownLists } from './useKnownLists';
 import { useLeaving } from './useLeaving';
 
 const route = getRouteApi('/_authed/_active/_chrome/admin/tv/quelle/$sourceId/einrichten');
-
-type Step = 1 | 2 | 3 | 4 | 5;
 
 function useAllowed(): boolean {
   const session = useActiveSession();
@@ -62,57 +63,6 @@ function NotAllowed() {
   );
 }
 
-interface FrameProps {
-  step: Step;
-  steps: readonly StepEntry[];
-  actions?: ReactNode;
-  title: string;
-  lead?: string;
-  children: ReactNode;
-  /** The words at the start of the foot and its buttons; no foot without. */
-  info?: ReactNode;
-  buttons?: ReactNode;
-}
-
-/** The frame of every step: the steps, the title of this one, and the foot with the way on. */
-function Frame({ step, steps, actions, title, lead, children, info, buttons }: FrameProps) {
-  const { t } = useTranslation();
-  const titleId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
-  // Another step starts at its title: the button that led here is gone.
-  const shown = useRef(step);
-  useEffect(() => {
-    if (shown.current === step) return;
-    shown.current = step;
-    window.scrollTo({ top: 0 });
-    heading.current?.focus({ preventScroll: true });
-  }, [step]);
-  return (
-    <AdminPage title={t('admin.tv.setup.title')} actions={actions}>
-      <div className={styles.setup}>
-        <Stepper steps={steps} />
-        <section className={styles.body} aria-labelledby={titleId}>
-          <div className={styles.title}>
-            <h2 id={titleId} ref={heading} tabIndex={-1}>
-              {title}
-            </h2>
-            {lead && <p>{lead}</p>}
-          </div>
-          {children}
-        </section>
-        {buttons && (
-          <div className={styles.foot} data-setup-foot="">
-            <div className={styles.footInfo} aria-live="polite">
-              {info}
-            </div>
-            <div className={styles.footButtons}>{buttons}</div>
-          </div>
-        )}
-      </div>
-    </AdminPage>
-  );
-}
-
 /** `/admin/tv/neu`: step 1, before there is a source. */
 export function SetupStartPage() {
   const { t } = useTranslation();
@@ -125,27 +75,15 @@ function SetupStart() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const formId = useId();
-  const [state, setState] = useState({ ready: false, pending: false });
+  const [state, setState] = useState<SourceState>({ missing: null, pending: false });
   const labels = useStepLabels();
   return (
-    <Frame
+    <StepFrame
       step={1}
       steps={labels.map((label, index) => ({ label, state: index === 0 ? 'now' : 'todo' }))}
       actions={<AppLink href={paths.adminTv}>{t('common.cancel')}</AppLink>}
       title={t('admin.tv.setup.source.title')}
       lead={t('admin.tv.setup.source.lead')}
-      info={state.pending ? t('admin.tv.setup.source.creating') : null}
-      buttons={
-        <AriaButton
-          type="submit"
-          form={formId}
-          variant="primary"
-          isDisabled={!state.ready}
-          isPending={state.pending}
-        >
-          {t('admin.tv.setup.toLists')}
-        </AriaButton>
-      }
     >
       <StepSource
         formId={formId}
@@ -153,12 +91,24 @@ function SetupStart() {
         onCreated={(source) => {
           void invalidateLiveTv(queryClient);
           // An address that turned out to be programme data has no channels to choose.
+          if (source.setup) markArrival();
           void router.navigate({
             href: source.setup ? paths.adminTvSetup(source.id, 2) : paths.adminTvGuide,
           });
         }}
       />
-    </Frame>
+      <StepFoot info={state.pending ? t('admin.tv.setup.source.creating') : state.missing}>
+        <AriaButton
+          type="submit"
+          form={formId}
+          variant="primary"
+          isDisabled={state.missing !== null}
+          isPending={state.pending}
+        >
+          {t('admin.tv.setup.toLists')}
+        </AriaButton>
+      </StepFoot>
+    </StepFrame>
   );
 }
 
@@ -173,7 +123,7 @@ function useStepLabels(): [string, string, string, string, string] {
   ];
 }
 
-/** `/admin/tv/quelle/$sourceId/einrichten?schritt=2..5`. */
+/** `/admin/tv/quelle/$sourceId/einrichten?schritt=1..5`. */
 export function SetupPage() {
   const { t } = useTranslation();
   useDocumentTitle(t('admin.tv.setup.title'));
@@ -267,29 +217,30 @@ function SavedSource({ source, step }: { source: LiveSource; step: number | unde
       label,
       state: index + 1 === now ? 'now' : index + 1 < now ? 'done' : 'todo',
     }));
-  if (step === 4) {
+  if (step === 4 || step === 5) {
+    // One frame for both, so the way from one to the other ends at the new title.
     return (
-      <Frame
-        step={4}
-        steps={steps(4)}
+      <StepFrame
+        step={step}
+        steps={steps(step)}
         actions={<AppLink href={paths.adminTv}>{t('admin.tv.setup.toTv')}</AppLink>}
-        title={t('admin.tv.setup.network.title')}
-        lead={t('admin.tv.setup.network.lead')}
+        title={t(step === 4 ? 'admin.tv.setup.network.title' : 'admin.tv.setup.finished.saved')}
+        lead={t(step === 4 ? 'admin.tv.setup.network.lead' : 'admin.tv.setup.finished.lead')}
       >
-        <StepNetwork
-          sourceId={source.id}
-          onDone={() => void router.navigate({ href: paths.adminTvSetup(source.id, 5) })}
-        />
-      </Frame>
-    );
-  }
-  if (step === 5) {
-    return (
-      <Finished
-        steps={steps(5)}
-        sourceId={source.id}
-        groupIds={(lists.data?.lists ?? []).filter((list) => list.count > 0).map(({ id }) => id)}
-      />
+        {step === 4 ? (
+          <StepNetwork
+            sourceId={source.id}
+            onDone={() => void router.navigate({ href: paths.adminTvSetup(source.id, 5) })}
+          />
+        ) : (
+          <StepDone
+            sourceId={source.id}
+            groupIds={(lists.data?.lists ?? [])
+              .filter((list) => list.count > 0)
+              .map(({ id }) => id)}
+          />
+        )}
+      </StepFrame>
     );
   }
   return (
@@ -311,29 +262,6 @@ function AlreadySaved({ name }: { name: string }) {
   );
 }
 
-function Finished({
-  steps,
-  sourceId,
-  groupIds,
-}: {
-  steps: readonly StepEntry[];
-  sourceId: number;
-  groupIds: number[];
-}) {
-  const { t } = useTranslation();
-  return (
-    <Frame
-      step={5}
-      steps={steps}
-      actions={<AppLink href={paths.adminTv}>{t('admin.tv.setup.toTv')}</AppLink>}
-      title={t('admin.tv.setup.finished.title')}
-      lead={t('admin.tv.setup.finished.lead')}
-    >
-      <StepDone sourceId={sourceId} groupIds={groupIds} />
-    </Frame>
-  );
-}
-
 interface DraftProps {
   source: LiveSource;
   stored: LiveSetup;
@@ -344,7 +272,7 @@ interface DraftProps {
 }
 
 /**
- * Steps 2 to 5 of a source that is not saved yet. The page holds the draft and stores it as it
+ * Steps 2 to 5 of a source that is not saved yet, and the look back at step 1. The page holds the draft and stores it as it
  * changes; nothing reaches television before `saveLiveLists`, which stores the lists, the mappings
  * and the end of the draft in one go.
  */
@@ -368,21 +296,24 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [asking, setAsking] = useState(false);
+  /** «Andere Quelle nehmen» discards as well, and starts over at step 1. */
+  const [startsOver, setStartsOver] = useState(false);
   const [done, setDone] = useState(false);
-  const { save, dialog } = useSaveLists();
+  const { save, dialog, isStoring } = useSaveLists();
 
   const chosen = chosenKeys(edits);
   const leaving = useLeaving(edits, lists.data?.lists ?? []);
   // The step of the address, as far as there is something for it to work on.
   let step: Step =
-    wanted !== undefined && wanted >= 2 && wanted <= 5 ? (wanted as Step) : (stored.step as Step);
+    wanted !== undefined && wanted >= 1 && wanted <= 5 ? (wanted as Step) : (stored.step as Step);
   if (saved) step = step >= 4 ? step : (saved.next ?? 5);
   else {
     if (step === 5) step = 4;
-    if (chosen.length === 0) step = 2;
+    if (chosen.length === 0 && step !== 1) step = 2;
   }
   const setup: DraftContent = {
-    step: Math.min(4, step),
+    // Step 1 is only a look back: the draft goes on where there is something to do.
+    step: Math.min(4, Math.max(2, step)),
     changes: toChanges(edits),
     ...guide,
   };
@@ -498,11 +429,10 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
       !saved &&
       !saving &&
       n !== step &&
-      n >= 2 &&
       n <= 4 &&
       !skip &&
       n <= reached &&
-      (n === 2 || chosen.length > 0);
+      (n <= 2 || chosen.length > 0);
     return {
       label,
       state:
@@ -512,19 +442,25 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
     };
   });
 
-  if (saved && step === 5) {
-    return <Finished steps={steps} sourceId={source.id} groupIds={saved.groupIds} />;
-  }
-
   const isChanged = setupChanged(draftError);
   const problem = isChanged ? null : (failure ?? draftError);
   const actions = saved ? (
     <AppLink href={paths.adminTv}>{t('admin.tv.setup.toTv')}</AppLink>
   ) : (
     <>
-      <AriaButton variant="ghost" isDisabled={saving} onPress={() => setAsking(true)}>
-        {t('admin.tv.setup.discard')}
-      </AriaButton>
+      {/* On a phone only the overview and step 1 discard: the header has one line there. */}
+      <span className={styles.discard}>
+        <AriaButton
+          variant="ghost"
+          isDisabled={saving}
+          onPress={() => {
+            setStartsOver(false);
+            setAsking(true);
+          }}
+        >
+          {t('admin.tv.setup.discard')}
+        </AriaButton>
+      </span>
       <AriaButton
         variant="secondary"
         isDisabled={saving}
@@ -537,56 +473,39 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
       </AriaButton>
     </>
   );
+  const hasLists = listViews(edits, lists.data?.lists ?? []).length > 0;
   const texts = {
-    2: { title: t('admin.tv.setup.lists.title'), lead: t('admin.tv.setup.lists.lead') },
+    1: { title: t('admin.tv.setup.origin.title'), lead: t('admin.tv.setup.origin.lead') },
+    2: hasLists
+      ? { title: t('admin.tv.setup.lists.title'), lead: t('admin.tv.setup.lists.lead') }
+      : { title: t('admin.tv.setup.lists.firstTitle'), lead: t('admin.tv.setup.lists.firstLead') },
     3: { title: t('admin.tv.setup.guide.title'), lead: t('admin.tv.setup.guide.lead') },
     4: { title: t('admin.tv.setup.network.title'), lead: t('admin.tv.setup.network.lead') },
-  }[step as 2 | 3 | 4];
+    5: { title: t('admin.tv.setup.finished.saved'), lead: t('admin.tv.setup.finished.lead') },
+  }[step];
   const back = (to: Step) => (
     <AriaButton variant="secondary" isDisabled={saving} onPress={() => go(to)}>
       {t('common.back')}
     </AriaButton>
   );
-  const buttons =
-    step === 2 ? (
-      <AriaButton variant="primary" isDisabled={chosen.length === 0} onPress={() => go(3)}>
-        {t('admin.tv.setup.toGuide')}
+  /** The way on from the programme: it comes with a choice, see StepGuide. */
+  const fromGuide =
+    network === 'asking' ? (
+      <AriaButton variant="primary" isPending>
+        {t('admin.tv.setup.next')}
       </AriaButton>
-    ) : step === 3 ? (
-      <>
-        {back(2)}
-        {/* The way on comes with a choice: a source picked but not taken would be lost. */}
-        {!guide.guide ? null : network === 'asking' ? (
-          <AriaButton variant="primary" isPending>
-            {t('admin.tv.setup.next')}
-          </AriaButton>
-        ) : network === 'needed' ? (
-          <AriaButton variant="primary" onPress={() => go(4)}>
-            {t('admin.tv.setup.toNetwork')}
-          </AriaButton>
-        ) : (
-          <AriaButton variant="primary" isPending={saving} onPress={() => void finish()}>
-            {t('admin.tv.setup.saveAll')}
-          </AriaButton>
-        )}
-      </>
-    ) : null; // the network step has the foot itself
+    ) : network === 'needed' ? (
+      <AriaButton variant="primary" onPress={() => go(4)}>
+        {t('admin.tv.setup.toNetwork')}
+      </AriaButton>
+    ) : (
+      <AriaButton variant="primary" isPending={saving} onPress={() => void finish()}>
+        {t('admin.tv.setup.saveAll')}
+      </AriaButton>
+    );
 
   return (
-    <Frame
-      step={step}
-      steps={steps}
-      actions={actions}
-      {...texts}
-      info={
-        step === 2
-          ? (listsDetail ?? t('admin.tv.setup.lists.needOne'))
-          : saving
-            ? t('common.saving')
-            : null
-      }
-      buttons={buttons}
-    >
+    <StepFrame step={step} steps={steps} actions={actions} {...texts}>
       {isChanged && <ChangedElsewhere onReload={onReload} />}
       {dropped && <ListGone />}
       {problem !== null && (
@@ -604,17 +523,35 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
           {changesErrorText(t, problem)}
         </Notice>
       )}
-      {step === 2 && (
-        <ListsEditor
-          edits={edits}
-          onChange={(next) => {
-            setDropped(false);
-            setEdits(next);
-          }}
-          info={info}
+      {step === 1 && (
+        <StepOrigin
           source={source}
-          sources={sources.data ?? [source]}
+          onOther={() => {
+            setStartsOver(true);
+            setAsking(true);
+          }}
+          onNext={() => go(2)}
         />
+      )}
+      {step === 2 && (
+        <>
+          <ListsEditor
+            edits={edits}
+            onChange={(next) => {
+              setDropped(false);
+              setEdits(next);
+            }}
+            info={info}
+            source={source}
+            sources={sources.data ?? [source]}
+          />
+          <StepFoot info={listsDetail ?? t('admin.tv.setup.lists.needOne')}>
+            {back(1)}
+            <AriaButton variant="primary" isDisabled={chosen.length === 0} onPress={() => go(3)}>
+              {t('admin.tv.setup.toGuide')}
+            </AriaButton>
+          </StepFoot>
+        </>
       )}
       {step === 3 && (
         <div className={styles.lockable} inert={saving}>
@@ -630,6 +567,10 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
             // «Ohne Programm» leaves nothing to do in this step, and stores no mapping.
             onNone={() => (network === 'needed' ? go(4) : void finish([]))}
             isAsking={network === 'asking'}
+            back={back(2)}
+            next={fromGuide}
+            // Not before the yes in «Was wegfällt»: until then nothing is saved.
+            note={isStoring ? t('common.saving') : undefined}
             noneLabel={
               network === 'needed' || network === 'asking'
                 ? t('admin.tv.setupGuide.takeNone')
@@ -644,13 +585,16 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
           sourceId={source.id}
           // Saved already, here or by «Speichern und fertigstellen»: only the network is left.
           save={saved ? undefined : () => saveAll()}
+          isAsking={saving && !isStoring}
           onDone={() => go(5)}
           back={back(3)}
         />
       )}
+      {step === 5 && saved && <StepDone sourceId={source.id} groupIds={saved.groupIds} />}
       {dialog}
       <DiscardDialog
         source={source}
+        startsOver={startsOver}
         isOpen={asking}
         onOpenChange={setAsking}
         onStart={() => void draft.hold()}
@@ -664,10 +608,11 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
         }}
         onGone={() => {
           void invalidateLiveTv(queryClient);
-          void router.navigate({ href: paths.adminTv });
+          if (startsOver) markArrival();
+          void router.navigate({ href: startsOver ? paths.adminTvNew : paths.adminTv });
         }}
       />
-    </Frame>
+    </StepFrame>
   );
 }
 
@@ -700,6 +645,8 @@ function ChangedElsewhere({ onReload }: { onReload: () => Promise<void> }) {
 
 interface DiscardDialogProps {
   source: LiveSource;
+  /** A new step 1 follows, not the overview. */
+  startsOver: boolean;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onStart: () => void;
@@ -710,6 +657,7 @@ interface DiscardDialogProps {
 /** «Entwurf verwerfen»: the source goes with its draft; it has nothing in television yet. */
 function DiscardDialog({
   source,
+  startsOver,
   isOpen,
   onOpenChange,
   onStart,
@@ -736,9 +684,9 @@ function DiscardDialog({
     <ConfirmDialog
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      title={t('admin.tv.setup.discardTitle')}
+      title={t(startsOver ? 'admin.tv.setup.origin.otherTitle' : 'admin.tv.setup.discardTitle')}
       body={t('admin.tv.setup.discardBody', { name: source.name })}
-      confirmLabel={t('admin.tv.setup.discard')}
+      confirmLabel={t(startsOver ? 'admin.tv.setup.origin.otherConfirm' : 'admin.tv.setup.discard')}
       cancelLabel={t('common.cancel')}
       tone="danger"
       defaultFocus="cancel"

@@ -22,7 +22,9 @@ export interface GuideGroups {
   check: GuideRow[];
   /** Not in the programme data. */
   none: GuideRow[];
-  /** Decided by hand, also «Ohne Programm lassen» (without a target). */
+  /** A suggestion somebody said yes to. */
+  confirmed: GuideRow[];
+  /** Something else chosen by hand, also «Ohne Programm lassen» (without a target). */
   hand: GuideRow[];
 }
 
@@ -81,13 +83,15 @@ export function guideGroups(
   picked: ReadonlyMap<string, GuideTarget>,
 ): GuideGroups {
   const held = new Map(mappings.map((mapping) => [keyOf(mapping.ref), mapping]));
-  const groups: GuideGroups = { auto: [], check: [], none: [], hand: [] };
+  const groups: GuideGroups = { auto: [], check: [], none: [], confirmed: [], hand: [] };
   for (const match of matches) {
     const key = keyOf(match.ref);
     const { ref, candidates } = match;
     const mapping = held.get(key);
     if (mapping) {
-      groups[mapping.pinned ? 'auto' : 'hand'].push({
+      // Without a hit of the server its best guess was a suggestion; so it holds after a reload.
+      const isConfirmed = !match.hit && isTarget(mapping, candidates[0]);
+      groups[mapping.pinned ? 'auto' : isConfirmed ? 'confirmed' : 'hand'].push({
         key,
         ref,
         candidates,

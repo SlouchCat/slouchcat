@@ -24,6 +24,7 @@ import styles from './LiveTv.module.css';
 import { OverviewHome } from './OverviewHome';
 import {
   LIVE_STATUS_POLL_MS,
+  liveGrantsQuery,
   liveSourcesQuery,
   endLiveViewer,
   liveStatusQuery,
@@ -34,6 +35,8 @@ import {
   type LiveWarmChannel,
 } from './queries';
 import { problemHint, problemLabel } from './problems';
+import { liveListsQuery } from './setup/queries';
+import { useNetworkOpen } from './setup/useNetworkOpen';
 
 /** The chip of a source's runtime state (as in «Quellen»). */
 const stateTone = {
@@ -87,6 +90,9 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
   };
   // The offer of each source, for the way into the clean-up (its count, no list of channels).
   const offers = useQuery(liveSourcesQuery);
+  const lists = useQuery(liveListsQuery);
+  const { data: grants } = useQuery(liveGrantsQuery);
+  const waiting = useNetworkOpen();
   const status = useQuery({
     ...liveStatusQuery,
     refetchInterval: confirmOpen ? false : LIVE_STATUS_POLL_MS,
@@ -106,7 +112,24 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
 
   if (status.isPending) return <Skeleton shape="block" />;
   if (status.isError) return <Notice tone="danger" title={problemMessage(t, status.error)} />;
-  const { sources, viewers, warm, openGrants, problems } = status.data;
+  const { sources: reported, viewers, warm, openGrants, problems } = status.data;
+  // A draft receives nothing yet; it stands above with the way to go on.
+  const drafts = new Set((offers.data ?? []).filter((source) => source.setup).map(({ id }) => id));
+  const sources = reported.filter((source) => !drafts.has(source.id));
+  // Said once: at its source above, or by the draft that decides it at its end.
+  const proposals = grants?.proposals ?? [];
+  const saysGrants =
+    openGrants > 0 &&
+    waiting.size === 0 &&
+    !(proposals.length > 0 && proposals.every((proposal) => proposal.draft));
+  // Nothing was ever set up: the way to the first channels stands alone.
+  const isBare =
+    offers.isSuccess &&
+    lists.isSuccess &&
+    lists.data.lists.length === 0 &&
+    sources.length === 0 &&
+    offers.data.length === drafts.size &&
+    viewers.length + warm.length + problems.length === 0;
   const sourceName = new Map(sources.map((source) => [source.id, source.name]));
   const since = (iso: string) => <time dateTime={iso}>{formatDateTime(iso, locale)}</time>;
 
@@ -278,6 +301,13 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
     },
   ];
 
+  if (isBare) {
+    return (
+      <div className={styles.tab}>
+        <OverviewHome titleRef={titleRef} onMessage={onMessage} />
+      </div>
+    );
+  }
   return (
     <div className={styles.tab}>
       <OverviewHome titleRef={titleRef} onMessage={onMessage} />
@@ -298,17 +328,11 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
             value: count.format(problems.length),
             tone: problems.length > 0 ? 'warning' : 'neutral',
           },
-          {
-            key: 'grants',
-            label: t('admin.tv.overview.grants'),
-            value: count.format(openGrants),
-            tone: openGrants > 0 ? 'warning' : 'neutral',
-          },
         ]}
       />
       {end.error && <Notice tone="danger">{problemMessage(t, end.error)}</Notice>}
       {refusal?.place.at === 'overview' && <CompanionRefusalNotice refusal={refusal} />}
-      {openGrants > 0 && (
+      {saysGrants && (
         <Notice
           tone="warning"
           live={false}

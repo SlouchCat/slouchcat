@@ -32,13 +32,22 @@ describe('guideGroups', () => {
 
   it('puts what was chosen by hand over it, also «Ohne Programm lassen»', () => {
     const mappings = [mappingOf({ entryId: 3 }, guide('drei')), mappingOf({ entryId: 1 }, null)];
-    const { hand, auto, check } = guideGroups(all, mappings, none);
-    expect(hand.map((row) => [row.key, row.target?.name])).toEqual([
-      ['e1', undefined],
-      ['e3', 'drei'],
-    ]);
+    const { hand, confirmed, auto, check } = guideGroups(all, mappings, none);
+    expect(hand.map((row) => [row.key, row.target?.name])).toEqual([['e1', undefined]]);
+    // The yes to the server's first suggestion is no change by hand.
+    expect(confirmed.map((row) => [row.key, row.target?.name])).toEqual([['e3', 'drei']]);
     expect(keys(auto)).toEqual(['e2']);
     expect(check).toEqual([]);
+  });
+
+  it('keeps another candidate than the first with the hand', () => {
+    const { hand, confirmed } = guideGroups(
+      all,
+      [mappingOf({ entryId: 3 }, guide('drei-hd'))],
+      none,
+    );
+    expect(keys(hand)).toEqual(['e3']);
+    expect(confirmed).toEqual([]);
   });
 
   it('counts a pin of the server’s own hit as automatic', () => {

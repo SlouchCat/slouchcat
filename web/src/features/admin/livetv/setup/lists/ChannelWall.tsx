@@ -11,7 +11,6 @@ import styles from './Lists.module.css';
 import { LogoPlate } from './LogoPlate';
 import { PlaceGrid } from './PlaceGrid';
 import { DRAG_TYPE } from './drag';
-import { qualityText } from './texts';
 
 /** From this many tiles on only those near the view are in the document. */
 const VIRTUAL_FROM = 100;
@@ -129,18 +128,18 @@ interface TileProps {
 
 function Tile({ tile, stop, isIn, others, onToggle }: TileProps) {
   const { t } = useTranslation();
-  const quality =
-    tile.qualities.length > 1
-      ? t('admin.tv.lists.qualities', {
-          count: tile.qualities.length,
-          quality: qualityText(t, tile.quality),
-        })
-      : tile.quality;
+  // The group of the provider stands in the filter above; here it is only better than nothing.
+  const quality = [
+    tile.quality,
+    tile.qualities.length > 1 && t('admin.tv.lists.qualities', { count: tile.qualities.length }),
+  ]
+    .filter(Boolean)
+    .join(t('format.separator'));
   const detail = tile.missing
     ? t('admin.tv.lists.missing')
     : others.length > 0
       ? t('admin.tv.lists.alsoIn', { names: others.join(', ') })
-      : [quality, tile.sourceGroupTitle].filter(Boolean).join(t('format.separator'));
+      : quality || tile.sourceGroupTitle;
   return (
     <button
       type="button"

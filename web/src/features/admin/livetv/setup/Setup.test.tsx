@@ -131,15 +131,58 @@ describe('step 1 of «Kanäle hinzufügen»', () => {
   }
   const next = () => screen.getByRole('button', { name: 'Weiter: Kanallisten' });
 
-  it('is reached from «Fernsehen» with «Quelle hinzufügen»', async () => {
+  it('is reached from «Fernsehen» with «Kanäle hinzufügen»', async () => {
     mockApi(routes());
     const { history } = renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+    await user.click(await screen.findByRole('button', { name: 'Kanäle hinzufügen' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Kanäle hinzufügen' }),
     ).toBeVisible();
     expect(history.location.pathname).toBe('/admin/tv/neu');
+  });
+
+  it('says what an address needs, and why there is no way on yet', async () => {
+    const { user, link } = await open({ kind: 'list', channels: 3 });
+    const wrong = /^Das ist noch keine gültige Adresse\. Sie beginnt mit http/;
+    expect(screen.getByText('Füge zuerst einen Link ein oder wähle eine Datei.')).toBeVisible();
+    expect(next()).toBeDisabled();
+    await user.type(link, 'tv.anbieter.example');
+    await user.tab();
+    expect(await screen.findByText(wrong)).toBeVisible();
+    expect(screen.getByText('Der Link ist noch nicht vollständig.')).toBeVisible();
+    await user.clear(link);
+    await user.type(link, 'https://tv.anbieter.example/liste.m3u');
+    expect(screen.queryByText(wrong)).toBeNull();
+    expect(
+      await screen.findByRole('heading', { name: 'M3U-Liste mit 3 Kanälen' }, { timeout: 3000 }),
+    ).toBeVisible();
+    expect(next()).toBeEnabled();
+    expect(screen.queryByText('Der Link ist noch nicht vollständig.')).toBeNull();
+  });
+
+  it('starts step 2 at its title when step 1 led there', async () => {
+    let made = false;
+    const { user, link } = await open(
+      { kind: 'list', channels: 3 },
+      {
+        'GET /admin/live/sources': () => json({ sources: made ? [source()] : [] }),
+        'POST /admin/live/sources': () => {
+          made = true;
+          return json(source(), 201);
+        },
+      },
+    );
+    await user.type(link, 'https://tv.anbieter.example/liste.m3u');
+    await screen.findByRole('heading', { name: 'M3U-Liste mit 3 Kanälen' }, { timeout: 3000 });
+    await user.click(next());
+    await waitFor(
+      () =>
+        expect(
+          screen.getByRole('heading', { level: 2, name: 'Welche Kanallisten möchtest du?' }),
+        ).toHaveFocus(),
+      { timeout: 3000 },
+    );
   });
 
   it('says how many channels come by multicast and unicast, and makes a source with a draft', async () => {
@@ -263,9 +306,10 @@ describe('step 1 of «Kanäle hinzufügen»', () => {
     });
   });
 
-  it('proposes a name from the address, none for a bare number', () => {
+  it('proposes a name from the address, the number of a server without a name', () => {
     expect(suggestedName('https://tv.anbieter.example/x')).toBe('anbieter');
-    expect(suggestedName('udp://@239.1.1.1:5000')).toBe('');
+    expect(suggestedName('udp://@239.1.1.1:5000')).toBe('239.1.1.1');
+    expect(suggestedName('http://[2001:db8::1]:8080/x')).toBe('2001:db8::1');
     expect(suggestedName('nichts')).toBe('');
   });
 });
@@ -285,12 +329,16 @@ describe('the draft of a source', () => {
   it('puts a channel into a new list by a press and stores the draft with it', async () => {
     const { calls, user } = open();
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Fülle deine Kanallisten' }),
+      await screen.findByRole('heading', { level: 2, name: 'Welche Kanallisten möchtest du?' }),
     ).toBeVisible();
     const on = screen.getByRole('button', { name: 'Weiter: Programm' });
     expect(on).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: 'Name der neuen Kanalliste' }), 'Abend');
     await user.click(screen.getByRole('button', { name: 'Erstellen' }));
+    // With the first list the step is about its channels.
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Fülle deine Kanallisten' }),
+    ).toBeVisible();
     await user.click(await screen.findByRole('button', { name: /^Arena 1/ }));
     expect(screen.getByRole('button', { name: /^Arena 1/ })).toHaveAttribute(
       'aria-pressed',
@@ -438,6 +486,96 @@ describe('the draft of a source', () => {
         { refs: [{ entryId: 1 }], removed: [{ entryId: 3 }], guideSourceId: 50 },
       ]),
     );
+  });
+
+  it('leaves the focus alone when the page is opened from outside', async () => {
+    open();
+    const title = await screen.findByRole('heading', { level: 2, name: /^Welche Kanallisten/ });
+    await screen.findByRole('textbox', { name: 'Name der neuen Kanalliste' });
+    expect(title).not.toHaveFocus();
+  });
+
+  it('goes back to step 1, renames the source there and makes no second one', async () => {
+    let name = 'anbieter';
+    const { calls, user, history } = open(
+      {
+        'GET /admin/live/sources': () => json({ sources: [source({ name })] }),
+        'GET /admin/live/sources/7/setup': () => json(withArena),
+        'PATCH /admin/live/sources/7': (call) => {
+          name = (call.body as { name: string }).name;
+          return json(source({ name }));
+        },
+      },
+      '/admin/tv/quelle/7/einrichten?schritt=2',
+    );
+    await user.click(await screen.findByRole('button', { name: 'Zurück' }));
+    const title = await screen.findByRole('heading', { level: 2, name: 'Deine Quelle' });
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(history.location.search).toContain('schritt=1');
+    // Its address may carry a login: only what it is called and how much it has.
+    expect(document.body.textContent).not.toContain(source().origin);
+    const field = screen.getByRole('textbox', { name: /^Name der Quelle/ });
+    await user.clear(field);
+    await user.type(field, 'Zu Hause');
+    await user.click(screen.getByRole('button', { name: 'Weiter: Kanallisten' }));
+    expect(await screen.findByRole('button', { name: /^Arena 1/ })).toBeVisible();
+    expect(of(calls, 'PATCH', '/admin/live/sources/7').map((call) => call.body)).toEqual([
+      { name: 'Zu Hause' },
+    ]);
+    expect(of(calls, 'POST', '/admin/live/sources')).toHaveLength(0);
+  });
+
+  it('takes another source only after a question, and starts over', async () => {
+    let gone = false;
+    const { calls, user, history } = open(
+      {
+        'GET /admin/live/sources': () => json({ sources: gone ? [] : [source()] }),
+        'GET /admin/live/sources/7/setup': () => json(withArena),
+        'DELETE /admin/live/sources/7': () => {
+          gone = true;
+          return new Response(null, { status: 204 });
+        },
+      },
+      '/admin/tv/quelle/7/einrichten?schritt=1',
+    );
+    await user.click(await screen.findByRole('button', { name: 'Andere Quelle nehmen' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Andere Quelle nehmen?' });
+    expect(of(calls, 'DELETE', '/admin/live/sources/7')).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Verwerfen und neu beginnen' }));
+    await waitFor(() => expect(history.location.pathname).toBe('/admin/tv/neu'));
+    expect(await screen.findByRole('textbox', { name: /^Link zur Quelle/ })).toHaveValue('');
+  });
+
+  it('says that it saves only after the yes to «Was wegfällt»', async () => {
+    const { calls, user } = open(
+      {
+        'GET /admin/live/lists': () =>
+          json({
+            lists: [{ id: 3, name: 'Kinder', hidden: false, count: 1, first: [] }],
+            withoutList: 0,
+          }),
+        'GET /admin/live/lists/3/members': () => json({ members: [] }),
+        'GET /admin/live/sources/7/setup': () =>
+          json({
+            ...withArena,
+            changes: { ...withArena.changes, deletedGroupIds: [3] },
+            guide: { kind: 'none' },
+          }),
+        'GET /admin/live/grants': () => json({ proposals: [], grants: [] }),
+        'POST /admin/live/lists': (call) =>
+          (call.body as { dryRun?: boolean }).dryRun
+            ? json({ ...nothingSaved, removal: facts })
+            : new Promise<Response>(() => undefined),
+      },
+      '/admin/tv/quelle/7/einrichten?schritt=3',
+    );
+    await user.click(await screen.findByRole('button', { name: 'Speichern und fertigstellen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(screen.queryByText('Wird gespeichert …')).toBeNull();
+    const buttons = within(dialog).getAllByRole('button');
+    await user.click(buttons.at(-1)!);
+    expect(await screen.findByText('Wird gespeichert …')).toBeVisible();
+    expect(of(calls, 'POST', '/admin/live/lists')).toHaveLength(2);
   });
 
   it('says in plain words that the changes are too many, before «Was wegfällt»', async () => {

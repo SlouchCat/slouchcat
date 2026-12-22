@@ -101,6 +101,22 @@ describe('AdminPage inside the administration’s frame (build plan 2.5, 2.6)', 
     expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
   });
 
+  it('keeps the way elsewhere in the page of a guided task; a phone hides it', () => {
+    const page = (guided: boolean) => (
+      <AdminFrame value={frame}>
+        <AdminPage title="Kanäle hinzufügen" guided={guided}>
+          Inhalt
+        </AdminPage>
+      </AdminFrame>
+    );
+    const { rerender } = render(page(false));
+    const tabs = () => screen.getByRole('navigation', { name: frame.tabs.label });
+    const plain = tabs().parentElement!.className;
+    rerender(page(true));
+    // jsdom applies no media query: the class that hides it on a phone stands around the tabs.
+    expect(tabs().parentElement!.className).not.toBe(plain);
+  });
+
   describe('a long intro', () => {
     const long =
       'Sender aus dem Verzeichnis von radio-browser.info nach Land und Name hinzufügen, eigene Sender mit Adresse anlegen und die Liste der Zuschauer pflegen.';

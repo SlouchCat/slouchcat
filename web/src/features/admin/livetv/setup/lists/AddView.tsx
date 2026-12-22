@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { pagedListQuery } from '@/lib/pagedList';
-import { ChoiceChips, SearchField, SelectField } from '@/ui';
-import { AriaButton } from '@/ui/aria';
+import { ChoiceChips, SearchField } from '@/ui';
+import { AriaButton, ComboField } from '@/ui/aria';
 import {
   listSuggestionsQuery,
   REFS_MAX,
@@ -19,7 +19,7 @@ import { ChannelWall } from './ChannelWall';
 import styles from './Lists.module.css';
 import { themeOfName } from './texts';
 
-/** Up to this many groups of the source stand as chips; more go into a select. */
+/** Up to this many groups of the source stand as chips; more go into a field to search them. */
 const GROUP_CHIPS = 12;
 const SEARCH_DELAY_MS = 250;
 
@@ -31,6 +31,8 @@ export interface WallStart {
 
 interface AddViewProps {
   sourceId: number;
+  /** What the provider's list counts, with every quality as an entry of its own. */
+  entries?: number;
   /** The search or filter a link brought; the reader's first own choice ends it. */
   start?: WallStart;
   onStartLeft?: () => void;
@@ -54,6 +56,7 @@ interface AddViewProps {
  */
 export function AddView({
   sourceId,
+  entries,
   start,
   onStartLeft,
   listName,
@@ -157,6 +160,24 @@ export function AddView({
             onStartLeft?.();
           }}
         />
+        {groups.length > GROUP_CHIPS && (
+          <ComboField
+            label={t('admin.tv.lists.group')}
+            value={chosen.startsWith('g') ? chosen : 'all'}
+            items={[
+              { id: 'all', label: t('admin.tv.lists.groupAny') },
+              ...groups.map((group) => ({
+                id: `g${group.id}`,
+                label: group.title || t('admin.tv.lists.noGroup'),
+                detail: number.format(group.count),
+              })),
+            ]}
+            onChange={(value) => choose(value ?? 'all')}
+            openLabel={t('admin.tv.lists.groupOpen')}
+            emptyLabel={t('admin.tv.lists.groupNoHit')}
+            moreLabel={(count) => t('admin.tv.lists.groupMore', { count })}
+          />
+        )}
         {chips.length > 1 && (
           <div className={styles.chips}>
             <ChoiceChips
@@ -168,23 +189,6 @@ export function AddView({
             />
           </div>
         )}
-        {groups.length > GROUP_CHIPS && (
-          <SelectField
-            label={t('admin.tv.lists.group')}
-            value={chosen.startsWith('g') ? chosen : ''}
-            options={[
-              { value: '', label: t('admin.tv.lists.groupAny') },
-              ...groups.map((group) => ({
-                value: `g${group.id}`,
-                label: t('admin.tv.lists.groupOption', {
-                  name: group.title || t('admin.tv.lists.noGroup'),
-                  count: group.count,
-                }),
-              })),
-            ]}
-            onChange={(value) => choose(value || 'all')}
-          />
-        )}
       </div>
       {total !== undefined && total > 0 && (
         <div className={styles.countLine}>
@@ -195,6 +199,15 @@ export function AddView({
               : ''}
           </p>
           {!few && <span className={styles.hint}>{t('admin.tv.lists.narrow')}</span>}
+          {/* The provider names a bigger number: every quality is an entry of its own there. */}
+          {chosen === 'all' && !searching && entries !== undefined && entries > total && (
+            <span className={styles.hint}>
+              {t('admin.tv.setup.entriesMerged', {
+                entries: t('admin.tv.setup.entryCount', { count: entries }),
+                channels: t('admin.tv.lists.channels', { count: total }),
+              })}
+            </span>
+          )}
           {keys && inside && keys.length > 1 && (
             // One button for both ways keeps the focus where it is.
             <AriaButton

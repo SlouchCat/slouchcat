@@ -24,6 +24,11 @@ interface AdminPageProps {
   liveSeconds?: number;
   /** The page's main action(s), at the end of the header line. */
   actions?: ReactNode;
+  /**
+   * One task in steps, not a place to look around: on a phone the area's tabs go and the header
+   * keeps to one line, so the step itself begins near the top (concept 34).
+   */
+  guided?: boolean;
   /** Counters right below the header (StatusStrip, S-4). */
   status?: ReactNode;
   /**
@@ -125,12 +130,20 @@ function FramedPage({
   actions,
   status,
   titleRef,
+  guided = false,
   children,
   frame,
 }: AdminPageProps & { frame: AdminFrameValue }) {
   return (
-    <div className={styles.page}>
-      {frame.tabs && <AreaTabs {...frame.tabs} />}
+    <div className={guided ? `${styles.page} ${styles.guided}` : styles.page}>
+      {frame.tabs &&
+        (guided ? (
+          <div className={styles.guidedTabs}>
+            <AreaTabs {...frame.tabs} />
+          </div>
+        ) : (
+          <AreaTabs {...frame.tabs} />
+        ))}
       <header className={styles.framed}>
         <div className={styles.heading}>
           <p className={styles.eyebrow}>{frame.eyebrow}</p>

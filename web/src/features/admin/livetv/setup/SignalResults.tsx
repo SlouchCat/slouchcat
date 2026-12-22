@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { Notice, StationLogo, StatusDot } from '@/ui';
-import { AriaButton } from '@/ui/aria';
+import { AriaButton, DisclosureGroup } from '@/ui/aria';
 import { networkProblem } from '../verdict';
 import { tileLogoUrl } from './queries';
 import styles from './Steps.module.css';
@@ -22,7 +22,9 @@ const RESULT_DOTS = {
   unknown: 'warning',
 } as const satisfies Record<CheckState, string>;
 
-const CAUSES = ['router', 'firewall', 'querier', 'filter'] as const;
+/** The two usual reasons stand open; the others need somebody who knows the network. */
+const CAUSES = ['interface', 'router'] as const;
+const DETAILS = ['setting', 'firewall', 'querier', 'filter'] as const;
 
 interface SignalResultsProps {
   checks: SignalChecks;
@@ -62,9 +64,6 @@ export function SignalResults({ checks: run, others, isMoving, onMove }: SignalR
             </li>
           ))}
         </ul>
-      )}
-      {state === 'running' && (
-        <p className={styles.lead}>{t('admin.tv.setupNetwork.checkTakes')}</p>
       )}
       {state === 'done' && checks.length === CHECKED_LISTS_MAX && (
         <p className={styles.lead}>
@@ -164,11 +163,17 @@ function Outcome({ checks, fault, others, isMoving, onMove, onAgain }: OutcomePr
         >
           <p>{t('admin.tv.setupNetwork.noSignal')}</p>
           <ul className={styles.causes}>
-            {others.length === 0 && <li>{t('admin.tv.setupNetwork.causes.interface')}</li>}
             {CAUSES.map((cause) => (
               <li key={cause}>{t(`admin.tv.setupNetwork.causes.${cause}`)}</li>
             ))}
           </ul>
+          <DisclosureGroup title={t('admin.tv.setupNetwork.details')}>
+            <ul className={styles.causes}>
+              {DETAILS.map((cause) => (
+                <li key={cause}>{t(`admin.tv.setupNetwork.causes.${cause}`)}</li>
+              ))}
+            </ul>
+          </DisclosureGroup>
         </Notice>
       )}
       {silent.length > 0 && arrived.length > 0 && (

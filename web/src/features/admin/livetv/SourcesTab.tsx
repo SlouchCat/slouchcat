@@ -259,7 +259,12 @@ export function SourcesTab({ titleRef, onEdit, onMessage, arriveAt, onArrived }:
       header: t('admin.tv.columns.state'),
       cell: (source) => (
         <span className={styles.state}>
-          <Chip tone={stateTone[source.state]}>{t(`admin.tv.states.${source.state}`)}</Chip>
+          {/* A source that is still being set up receives nothing, so it is not «Bereit» either. */}
+          {source.setup ? (
+            <Chip tone="outline">{t('admin.tv.sources.draft')}</Chip>
+          ) : (
+            <Chip tone={stateTone[source.state]}>{t(`admin.tv.states.${source.state}`)}</Chip>
+          )}
           {source.problem && (
             <span className={styles.problem}>{t(`admin.tv.problems.${source.problem}`)}</span>
           )}

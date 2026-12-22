@@ -77,11 +77,54 @@ describe('the step «Fertig» (concept 34, 4.6)', () => {
         }),
     });
     renderPart(<StepDone sourceId={7} groupIds={[1]} />);
-    expect(await screen.findByText('Netzwerk noch nicht freigegeben')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'Gespeichert, Netzwerk noch offen' }),
+    ).toBeVisible();
     expect(screen.getByRole('link', { name: 'Jetzt freigeben' })).toHaveAttribute(
       'href',
       '/admin/tv/quelle/7/einrichten?schritt=4',
     );
+  });
+
+  const granted = {
+    id: 1,
+    sourceId: 7,
+    kind: 'multicast',
+    state: 'granted',
+    target: '239.77.0.1',
+    port: 5000,
+    scheme: 'udp',
+    decidedAt: '2026-12-22T08:00:00Z',
+  };
+  const checked = (state: 'ok' | 'failed' | null): Routes => ({
+    'GET /admin/live/grants': () => json({ proposals: [], grants: [granted] }),
+    'GET /admin/live/status': () =>
+      json({
+        sources: [],
+        viewers: [],
+        warm: [],
+        openGrants: 0,
+        problems: [],
+        checks: state ? [{ id: 1, channelId: 11, state, requestedAt: '2026-12-22T08:00:00Z' }] : [],
+      }),
+  });
+
+  it.each([
+    ['ok', 'Deine Kanäle sind bereit', null],
+    ['failed', 'Gespeichert, noch kein Empfang', 'Empfang nochmals prüfen'],
+    // The server keeps results in memory only: after its restart nothing is claimed.
+    [null, 'Deine Kanäle sind gespeichert', 'Empfang prüfen'],
+  ] as const)('says what is known of the reception: %s', async (state, title, action) => {
+    server(checked(state));
+    renderPart(<StepDone sourceId={7} groupIds={[1]} />);
+    expect(await screen.findByRole('heading', { level: 2, name: title })).toBeVisible();
+    const watch = await screen.findByRole('link', { name: 'Fernsehen starten' });
+    expect(watch.className).toMatch(action ? /secondary/ : /primary/);
+    if (action) {
+      expect(screen.getByRole('link', { name: action }).className).toMatch(/primary/);
+    } else {
+      expect(screen.queryByRole('link', { name: /prüfen/ })).toBeNull();
+    }
   });
 
   it('shows an empty state and a failed read', async () => {

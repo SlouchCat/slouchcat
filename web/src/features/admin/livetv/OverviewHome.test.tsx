@@ -66,6 +66,12 @@ describe('the start of «Fernsehen» (concept 34, section 6)', () => {
       'href',
       '/admin/tv/neu',
     );
+    // One way in, and nothing that counts or lists what is not there.
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Kanäle hinzufügen' })).toBeNull(),
+    );
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Zuschauer' })).toBeNull());
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('goes on with a draft where it stopped', async () => {
@@ -153,6 +159,42 @@ describe('the start of «Fernsehen» (concept 34, section 6)', () => {
     renderApp('/admin/tv');
     await screen.findByRole('region', { name: 'Quellen in Gebrauch' });
     expect(screen.queryByText('Netzwerk noch nicht freigegeben')).toBeNull();
+  });
+
+  it('names an open grant once, at its source', async () => {
+    const proposal = { sourceId: 7, kind: 'multicast', summary: 'x', count: 1, items: [] };
+    server([source()], {
+      'GET /admin/live/grants': () => json({ proposals: [proposal], grants: [] }),
+      'GET /admin/live/status': () =>
+        json({ sources: [], viewers: [], warm: [], openGrants: 1, problems: [] }),
+    });
+    renderApp('/admin/tv');
+    expect(await screen.findByText('Netzwerk noch nicht freigegeben')).toBeVisible();
+    await screen.findByRole('heading', { name: 'Zuschauer' });
+    await waitFor(() =>
+      expect(screen.queryByText('1 Netzwerkfreigabe wartet auf dich')).toBeNull(),
+    );
+  });
+
+  it('does not call a draft «Bereit»', async () => {
+    server([source({ setup: true })], {
+      'GET /admin/live/status': () =>
+        json({
+          sources: [{ id: 7, name: 'TV7', kind: 'list', state: 'idle', slots: 2, slotsInUse: 0 }],
+          viewers: [],
+          warm: [],
+          openGrants: 0,
+          problems: [],
+        }),
+    });
+    const view = renderApp('/admin/tv');
+    await screen.findByRole('region', { name: 'TV7: angefangen' });
+    expect(screen.queryByText('Bereit')).toBeNull();
+    view.unmount();
+    server([source({ setup: true })]);
+    renderApp('/admin/tv?tab=quellen');
+    expect(await screen.findByText('Entwurf')).toBeVisible();
+    expect(screen.queryByText('Bereit')).toBeNull();
   });
 
   it('reports new channels until they are seen', async () => {

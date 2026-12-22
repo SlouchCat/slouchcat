@@ -38,6 +38,7 @@ import { NameForm } from './NameForm';
 import { OrderView } from './OrderView';
 import { themeName, themeOfName } from './texts';
 import { changedKeys, holdsTile, tileKeys } from './tiles';
+import { UndoLine } from './UndoLine';
 import { WithoutListView } from './WithoutListView';
 
 /** Suggestions offered at once. */
@@ -210,7 +211,7 @@ export function ListsEditor({
   if (views.length === 0 && withoutCount === 0) {
     return (
       <div ref={root} className={styles.start}>
-        {undo && undo.after === edits && <UndoLine undo={undo} onUndo={takeBack} />}
+        {undo && undo.after === edits && <UndoLine text={undo.text} onUndo={takeBack} />}
         {source && <Suggested source={source} info={info} onPick={(name) => create(name)} />}
         <section className={styles.ownName}>
           <h3>{t('admin.tv.lists.ownName')}</h3>
@@ -287,7 +288,7 @@ export function ListsEditor({
       </aside>
 
       <div className={styles.main}>
-        {undo && undo.after === edits && <UndoLine undo={undo} onUndo={takeBack} />}
+        {undo && undo.after === edits && <UndoLine text={undo.text} onUndo={takeBack} />}
         {showWithout && (
           <WithoutListView
             count={withoutCount}
@@ -433,6 +434,7 @@ export function ListsEditor({
                   <AddView
                     key={`${active.id}-${source.id}`}
                     sourceId={source.id}
+                    entries={source.offer?.total}
                     start={start}
                     onStartLeft={onStartLeft}
                     listName={active.name}
@@ -489,18 +491,6 @@ export function ListsEditor({
           </>
         )}
       </div>
-    </div>
-  );
-}
-
-function UndoLine({ undo, onUndo }: { undo: Undo; onUndo: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <div className={styles.undo} role="status">
-      <span>{undo.text}</span>
-      <AriaButton variant="ghost" size="sm" data-undo="" onPress={onUndo}>
-        {t('admin.tv.lists.undo')}
-      </AriaButton>
     </div>
   );
 }

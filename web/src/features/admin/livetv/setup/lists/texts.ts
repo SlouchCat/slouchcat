@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
-import type { LiveListTheme, LiveQuality } from '../queries';
+import type { LiveListTheme } from '../queries';
 
 /** The themes of the server's suggestions, each with a name in the locales. */
 export const THEMES = [
@@ -26,9 +26,6 @@ export const themeName = (t: TFunction, theme: LiveListTheme): string =>
 /** The theme a list is named after, so «Passend zu «Sport»» can show its suggestions. */
 export const themeOfName = (t: TFunction, name: string): LiveListTheme | undefined =>
   THEMES.find((theme) => themeName(t, theme).toLowerCase() === name.trim().toLowerCase());
-
-export const qualityText = (t: TFunction, quality: LiveQuality): string =>
-  quality === '' ? t('admin.tv.lists.qualityNone') : quality;
 
 /**
  * The sentence of a refused draft or save. `changes` with `too_many` is the only limit a reader can

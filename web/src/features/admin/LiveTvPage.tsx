@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +25,7 @@ import { RecordingsTab } from './livetv/RecordingsTab';
 import { SettingsTab } from './livetv/SettingsTab';
 import { SourceDialog } from './livetv/SourceDialog';
 import { SourcesTab } from './livetv/SourcesTab';
-import { invalidateLiveTv, type LiveSource } from './livetv/queries';
+import { invalidateLiveTv, liveSourcesQuery, type LiveSource } from './livetv/queries';
 import { ChannelInfoStore } from './livetv/setup/lists/channelInfo';
 import { ListsTab } from './livetv/setup/lists/ListsTab';
 import { isDirty, NO_EDITS, type Edits } from './livetv/setup/setupState';
@@ -48,7 +48,7 @@ const TABS = [
  * (the sources with their reception slots and state, «Bearbeiten», «Entfernen»), «Alle Kanäle»
  * (every channel in television as a table), «Programmdaten» (the mappings, their suggestions and
  * the programme sources, package 6), «Einstellungen» and «Aufnahmen» (concept 32, 14.7: the recording folder,
- * the quotas and what the recordings do now). The tab is `?tab=` (S-14). «Quelle hinzufügen» is
+ * the quotas and what the recordings do now). The tab is `?tab=` (S-14). «Kanäle hinzufügen» is
  * the page's main action from every tab and leads into the guided steps (concept 34, /admin/tv/neu);
  * «Programmdaten» adds its programme sources in a dialog. An order that switches the multicast
  * companion (concept 33) shows its steps above the tabs from every tab, since it restarts the
@@ -77,6 +77,10 @@ function LiveTvContent() {
   const router = useRouter();
   const [message, setMessage] = useStatusMessage();
   const [tab, selectTab] = useSearchSelection('tab', TABS, 'uebersicht', { normalise: true });
+  // The empty overview has the same way in its middle; two would be one too many.
+  const isOverview = tab === 'uebersicht';
+  const { data: sources } = useQuery({ ...liveSourcesQuery, enabled: isOverview });
+  const isEmpty = isOverview && (sources?.every((source) => source.kind === 'guide') ?? false);
   // «Alle Kanäle» says what was done at the bottom, in the bar's place: a line of another tab would
   // stand stale above it, since nothing there replaces it any more. Whenever the shown tab becomes
   // this one (a click, Back/Forward, a link, selectTab), the line goes; derived from the tab in
@@ -134,13 +138,15 @@ function LiveTvContent() {
       help={t('admin.tv.intro')}
       titleRef={titleRef}
       actions={
-        <AriaButton
-          variant="primary"
-          icon="plus"
-          onPress={() => void router.navigate({ href: paths.adminTvNew })}
-        >
-          {t('admin.tv.add')}
-        </AriaButton>
+        !isEmpty && (
+          <AriaButton
+            variant="primary"
+            icon="plus"
+            onPress={() => void router.navigate({ href: paths.adminTvNew })}
+          >
+            {t('admin.tv.add')}
+          </AriaButton>
+        )
       }
     >
       <CompanionProgress ref={progressRef} />

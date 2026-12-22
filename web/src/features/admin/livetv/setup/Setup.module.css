@@ -143,7 +143,15 @@ button.step:focus-visible {
   background-color: var(--sc-color-bg-base);
 }
 
+/* The step puts its foot in here; the slot itself takes no room and no part in the sticking. */
+.footSlot,
+.discard {
+  display: contents;
+}
+
 .footInfo {
+  flex: 1 1 16rem;
+  min-width: 0;
   color: var(--sc-color-text-secondary);
 }
 
@@ -157,7 +165,12 @@ button.step:focus-visible {
 }
 
 .footButtons {
+  justify-content: flex-end;
   margin-inline-start: auto;
+}
+
+.footInfo:empty {
+  display: none;
 }
 
 /* While it is saved it takes no change, and looks like that. */
@@ -225,6 +238,7 @@ button.step:focus-visible {
 
   .steps li {
     flex: 0 1 auto;
+    min-width: 0;
   }
 
   .steps li[data-state='now'] {
@@ -243,7 +257,7 @@ button.step:focus-visible {
 }
 
 @media (width <= 600px) {
-  /* The foot of the network step has a row more. */
+  /* The foot has the words of the step over its buttons. */
   :global(:root:has([data-setup-foot])) {
     scroll-padding-block-end: 9rem;
   }
@@ -254,13 +268,44 @@ button.step:focus-visible {
     min-height: var(--sc-size-control-height);
   }
 
-  .footButtons,
-  .footButtons > button {
+  /* The overview discards a draft, and step 1 does; the header keeps to one line. */
+  .discard {
+    display: none;
+  }
+
+  .foot {
+    padding-block: var(--sc-space-2);
+  }
+
+  .footInfo {
+    flex-basis: 100%;
+    font-size: var(--sc-font-size-sm);
+  }
+
+  .footButtons {
     flex: 1;
   }
 
-  .foot button {
-    line-height: var(--sc-font-line-height-snug);
-    white-space: normal;
+  /* The way on is the widest; a long one takes a line of its own. */
+  .footButtons > button {
+    flex: 0 1 auto;
+    padding-inline: var(--sc-space-3);
+    font-size: var(--sc-font-size-sm);
+  }
+
+  .footButtons > button:last-child {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+}
+
+/* The five steps still fit beside each other on the narrowest phones. */
+@container (width <= 20rem) {
+  .steps ol {
+    gap: var(--sc-space-1);
+  }
+
+  .step {
+    padding-inline: 0;
   }
 }

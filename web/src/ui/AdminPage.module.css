@@ -215,3 +215,32 @@
     min-height: var(--sc-size-control-height);
   }
 }
+
+/* A guided task on a phone: what leads elsewhere goes, title and way out share one line. */
+@media (width < 768px) {
+  .guidedTabs,
+  .guided .eyebrow {
+    display: none;
+  }
+
+  .guided {
+    gap: var(--sc-space-4);
+  }
+
+  .guided .framed {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .guided .heading {
+    flex: 1 1 0;
+  }
+
+  .guided .framedTitle {
+    font-size: var(--sc-font-size-lg);
+  }
+
+  .guided .framedActions {
+    flex: 0 1 auto;
+  }
+}

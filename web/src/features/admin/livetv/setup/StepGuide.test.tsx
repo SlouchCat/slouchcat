@@ -270,9 +270,38 @@ describe('the summary and the suggestions', () => {
   it('confirms all at once', async () => {
     server();
     renderStep(chosen);
-    await user().click(await screen.findByRole('button', { name: 'Alle Vorschläge stimmen' }));
+    await user().click(await screen.findByRole('button', { name: 'Alle 2 bestätigen' }));
     expect(await screen.findByText('2 Vorschläge übernommen.')).toBeVisible();
     expect(screen.getByText('4 von 5 Kanälen haben ein Programm')).toBeVisible();
+  });
+
+  it('takes back what was confirmed at once, and nothing else', async () => {
+    server();
+    const latest = renderStep(chosen);
+    const events = user();
+    await events.click(await screen.findByRole('button', { name: 'Alle 2 bestätigen' }));
+    expect(screen.getByRole('button', { name: /^Von dir bestätigt/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Von Hand geändert/ })).toBeNull();
+    expect(screen.queryByText(/noch offen/)).toBeNull();
+    await events.click(screen.getByRole('button', { name: 'Rückgängig' }));
+    expect(await screen.findByRole('button', { name: 'Alle 2 bestätigen' })).toBeVisible();
+    expect(
+      screen.getByText('2 Vorschläge noch offen. Du kannst sie auch später prüfen.'),
+    ).toBeVisible();
+    // The server's own hit of the second channel keeps its pin.
+    expect(latest.setup.mappings.map((entry) => entry.ref.entryId)).toEqual([2]);
+  });
+
+  it('puts the sentence in the singular for one channel with a programme', async () => {
+    server({
+      answer: {
+        matches: [match(1, { mode: 'name', hit: target('eins', 'Eins') })],
+        loading: false,
+        needsLoad: false,
+      },
+    });
+    renderStep(chosen);
+    expect(await screen.findByText('1 von 5 Kanälen hat ein Programm')).toBeVisible();
   });
 
   it('corrects by hand with a search', async () => {

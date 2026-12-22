@@ -547,7 +547,7 @@ const adminTvSetupRoute = createRoute({
   path: '/tv/quelle/$sourceId/einrichten',
   validateSearch: (search: Record<string, unknown>): TvSetupSearch => {
     const step = Number(search.schritt);
-    return Number.isInteger(step) && step >= 2 && step <= 5 ? { schritt: step } : {};
+    return Number.isInteger(step) && step >= 1 && step <= 5 ? { schritt: step } : {};
   },
   component: lazyRouteComponent(
     () => import('@/features/admin/livetv/setup/SetupPage'),

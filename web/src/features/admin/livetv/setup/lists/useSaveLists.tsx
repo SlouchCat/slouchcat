@@ -19,7 +19,7 @@ const mayLose = ({ changes }: LiveListsSave): boolean =>
  * leaves television is said in «Was wegfällt» before it is stored. Saying no rejects with an
  * `AbortError` (isCancelled) and changes nothing. `before` runs after the yes and before the lists
  * are stored, for what else a form stores; it answers the body to store when that changed it. The
- * holder renders `dialog`.
+ * holder renders `dialog`. `isStoring` is true only from the yes on, while it is really stored.
  */
 export function useSaveLists(): {
   save: (
@@ -27,9 +27,11 @@ export function useSaveLists(): {
     before?: () => Promise<LiveListsSave | undefined>,
   ) => Promise<LiveListsSaved>;
   dialog: ReactNode;
+  isStoring: boolean;
 } {
   const queryClient = useQueryClient();
   const [facts, setFacts] = useState<LiveRemovalFacts | null>(null);
+  const [isStoring, setIsStoring] = useState(false);
   const answer = useRef<((yes: boolean) => void) | null>(null);
   const settle = useCallback((yes: boolean) => {
     setFacts(null);
@@ -51,14 +53,20 @@ export function useSaveLists(): {
           if (!yes) throw new DOMException('Cancelled', 'AbortError');
         }
       }
-      const saved = await saveLiveLists((await before?.()) ?? body);
-      await invalidateLiveTv(queryClient);
-      return saved;
+      setIsStoring(true);
+      try {
+        const saved = await saveLiveLists((await before?.()) ?? body);
+        await invalidateLiveTv(queryClient);
+        return saved;
+      } finally {
+        setIsStoring(false);
+      }
     },
     [queryClient],
   );
   return {
     save,
+    isStoring,
     dialog: (
       <LossDialog facts={facts} onCancel={() => settle(false)} onConfirm={() => settle(true)} />
     ),

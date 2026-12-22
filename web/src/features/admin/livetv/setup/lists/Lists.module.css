@@ -254,9 +254,15 @@
 /* ---------- adding channels ---------- */
 
 .tools {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   gap: var(--sc-space-3);
+  align-items: end;
+}
+
+.chips {
+  grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .countLine {
@@ -528,5 +534,10 @@
 
   .chips > div > div {
     flex-wrap: nowrap;
+  }
+
+  /* A chip is as wide as its words: the row scrolls to the side instead. */
+  .chips button {
+    flex: none;
   }
 }

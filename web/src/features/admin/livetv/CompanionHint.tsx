@@ -119,7 +119,7 @@ export function CompanionHint({ place, title, actions, onSwitching }: CompanionH
           )}
           {inDialog && view?.obstacle === 'outdated' && <CompanionUpdaterLift />}
           {inDialog && !waits && view?.state === 'stuck' && <CompanionLogs />}
-          {help && <CompanionHelpBlock help={help} direction="on" />}
+          {help && <CompanionHelpBlock help={help} direction="on" isOpen={place.at === 'setup'} />}
         </div>
       </Notice>
     </>

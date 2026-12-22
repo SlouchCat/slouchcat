@@ -18,7 +18,6 @@ import { companionView } from '../companion';
 import { samePlace, useCompanion, type CompanionPlace } from '../companionContext';
 import { CompanionHint } from '../CompanionHint';
 import { CompanionReason, CompanionRefusalNotice } from '../companionParts';
-import { CompanionProgress } from '../CompanionProgress';
 import { CompanionProvider } from '../CompanionProvider';
 import { Proposal, proposalsOf } from '../GrantDecisions';
 import { targetText } from '../grantText';
@@ -34,8 +33,8 @@ import { changesErrorText } from './lists/texts';
 import { isCancelled } from './lists/useSaveLists';
 import { SignalResults } from './SignalResults';
 import type { LiveListsSaved } from './queries';
+import { StepFoot, StepHead } from './StepFrame';
 import { setLiveGrantInterface } from './stepQueries';
-import frame from './Setup.module.css';
 import styles from './Steps.module.css';
 import { useSignalChecks } from './useSignalChecks';
 
@@ -46,6 +45,8 @@ interface StepNetworkProps {
    * and the step goes on at the next open point.
    */
   save?: () => Promise<LiveListsSaved>;
+  /** The save waits for the yes in «Was wegfällt»: nothing is stored yet, and nothing says so. */
+  isAsking?: boolean;
   onDone: () => void;
   /** The way back of the frame; it stands in the foot until everything is saved. */
   back?: ReactNode;
@@ -57,7 +58,7 @@ interface StepNetworkProps {
  * before it. Nothing is remembered in the browser: what is still open follows from the grants and
  * the companion, so the step goes on by itself after the restart and in a new window.
  */
-export function StepNetwork({ sourceId, save, onDone, back }: StepNetworkProps) {
+export function StepNetwork({ sourceId, save, isAsking, onDone, back }: StepNetworkProps) {
   const { t } = useTranslation();
   const titleRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -83,6 +84,7 @@ export function StepNetwork({ sourceId, save, onDone, back }: StepNetworkProps) 
         <NetworkSteps
           sourceId={sourceId}
           save={save}
+          isAsking={isAsking}
           onDone={onDone}
           back={back}
           say={say}
@@ -100,6 +102,9 @@ interface NetworkStepsProps extends StepNetworkProps {
   progressRef: RefObject<HTMLDivElement | null>;
 }
 
+/** The phases of the order in which Slouchcat itself is away or just coming back. */
+const RESTARTS: readonly string[] = ['restarting', 'waiting'];
+
 /** Why the sequence stopped although nothing failed: the next part needs another yes. */
 type Halt = 'networks' | 'companion';
 
@@ -115,6 +120,7 @@ const targetsOf = (proposal: LiveGrantProposal | undefined): string[] =>
 function NetworkSteps({
   sourceId,
   save,
+  isAsking = false,
   onDone,
   back,
   say,
@@ -124,7 +130,7 @@ function NetworkSteps({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const companion = useCompanion();
-  const { data: multicast, view, refusal, pending } = companion;
+  const { data: multicast, view, refusal, pending, away, silent } = companion;
   const grants = useQuery({ ...liveGrantsQuery, refetchOnMount: 'always' });
   const checks = useSignalChecks(sourceId);
 
@@ -139,7 +145,8 @@ function NetworkSteps({
   const [picked, setPicked] = useState<string | null>(null);
   // Held while the sequence runs: a second press before the next render starts nothing.
   const running = useRef(false);
-  const actionsRef = useRef<HTMLDivElement>(null);
+  const goRef = useRef<HTMLButtonElement>(null);
+  const laterRef = useRef<HTMLButtonElement>(null);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -205,9 +212,7 @@ function NetworkSteps({
           // A no in «Was wegfällt»: as before the press, with the focus on its button again.
           setActed(false);
           void afterDialogsClosed().then(() => {
-            // «Später» is the first button of the foot, the way on the last.
-            const buttons = [...(actionsRef.current?.querySelectorAll('button') ?? [])];
-            buttons.at(button === 'later' ? 0 : -1)?.focus();
+            (button === 'later' ? laterRef : goRef).current?.focus();
           });
         } else setFault({ at: 'save', error });
         return;
@@ -325,7 +330,8 @@ function NetworkSteps({
     onDone();
   }, [goesOn, onDone]);
 
-  const isWorking = busy !== null || isSwitching || checkState === 'running';
+  const isWorking =
+    (busy !== null && !(busy === 'save' && isAsking)) || isSwitching || checkState === 'running';
   useEffect(() => {
     if (!acted) return;
     const controller = new AbortController();
@@ -338,14 +344,14 @@ function NetworkSteps({
 
   if (grants.isPending) return <Skeleton shape="block" />;
 
+  const starts = needsCompanion && canSwitch;
   const steps = [
     ...(saves ? (['save'] as const) : []),
     'grant' as const,
-    ...(switched || isSwitching ? (['companion'] as const) : []),
+    ...(switched || isSwitching || starts ? (['companion'] as const) : []),
     'check' as const,
   ];
   const current = busy ?? (isSwitching ? 'companion' : 'check');
-  const starts = needsCompanion && canSwitch;
   let label: 'save' | 'saveGrant' | 'saveStart' | 'grant' | 'grantStart' | 'start' | null;
   if (!saved) label = starts ? 'saveStart' : proposal ? 'saveGrant' : 'save';
   else if (proposal) label = starts ? 'grantStart' : 'grant';
@@ -353,9 +359,37 @@ function NetworkSteps({
   const refusedHere = refusal && samePlace(refusal.place, place) ? refusal : null;
   const needsHand = needsCompanion && view !== undefined && !canSwitch && !isSwitching;
   const isPlanned = !isWorking && checkState === 'idle';
+  // Something of the network is still missing although everything is saved.
+  const isShort =
+    saved &&
+    (fault !== null ||
+      halt !== null ||
+      refusedHere !== null ||
+      (view?.failed != null && needsCompanion) ||
+      checkState === 'failed' ||
+      (checkState === 'done' && !isGood));
 
   return (
     <>
+      {/* A check that starts because somebody looks in sets nothing up: the step keeps its title. */}
+      {isWorking && (acted || busy !== null || isSwitching) ? (
+        <StepHead
+          title={t('admin.tv.setupNetwork.working')}
+          lead={t('admin.tv.setupNetwork.workingHelp')}
+        />
+      ) : isShort && !isWorking ? (
+        <StepHead
+          title={t('admin.tv.setupNetwork.almostTitle')}
+          lead={t('admin.tv.setupNetwork.almost')}
+        />
+      ) : (
+        checkState === 'done' && (
+          <StepHead
+            title={t('admin.tv.setupNetwork.readyTitle')}
+            lead={t('admin.tv.setupNetwork.ready')}
+          />
+        )
+      )}
       {grants.isError && (
         <Notice
           tone="danger"
@@ -385,26 +419,46 @@ function NetworkSteps({
       {refusedHere && !needsHand && <CompanionRefusalNotice refusal={refusedHere} />}
 
       {isWorking && (
-        <div className={styles.block}>
-          <h3 className={styles.blockTitle}>{t('admin.tv.setupNetwork.working')}</h3>
-          <p className={styles.lead}>{t('admin.tv.setupNetwork.workingHelp')}</p>
+        <div ref={progressRef} tabIndex={-1} className={styles.block}>
           <StepList
             label={t('admin.tv.setupNetwork.stepsLabel')}
             steps={steps.map((key) => ({ key, label: t(`admin.tv.setupNetwork.steps.${key}`) }))}
             current={steps.findIndex((key) => key === current)}
           />
-          {pending && <p className={styles.lead}>{t('admin.tv.companion.pending.body')}</p>}
-          <CompanionProgress ref={progressRef} />
+          {/* Always there, so the restart is announced. The page connects again by itself. */}
+          <p role="status" className={styles.outcome}>
+            {isSwitching && (away || RESTARTS.includes(view?.running?.phase ?? ''))
+              ? t('admin.tv.setupNetwork.restarting')
+              : null}
+          </p>
+          {silent && (
+            <Notice tone="warning" live={false} title={t('admin.tv.setupNetwork.silentTitle')}>
+              {t('admin.tv.setupNetwork.silent')}
+            </Notice>
+          )}
         </div>
       )}
       {isPlanned && (hasMulticast || !saved) && (
         <>
-          <Found
-            proposal={proposal}
-            granted={granted.length}
-            iface={iface}
-            isUnknown={!hasMulticast}
-          />
+          <div className={styles.pair}>
+            <Found
+              proposal={proposal}
+              granted={granted.length}
+              iface={iface}
+              isUnknown={!hasMulticast}
+              starts={starts}
+            />
+            {label && (
+              <WhatHappens
+                parts={[
+                  ...(saved ? [] : (['save'] as const)),
+                  ...(proposal ? (['grant'] as const) : []),
+                  ...(starts ? (['companion'] as const) : []),
+                  ...(!needsHand ? (['check'] as const) : []),
+                ]}
+              />
+            )}
+          </div>
           {proposal && interfaces.length > 1 && (
             <SelectField
               label={t('admin.tv.setupNetwork.interface')}
@@ -418,16 +472,15 @@ function NetworkSteps({
               onChange={setPicked}
             />
           )}
-          {needsHand && <CompanionHint place={place} onSwitching={() => undefined} />}
-          {label && (
-            <WhatHappens
-              parts={[
-                ...(saved ? [] : (['save'] as const)),
-                ...(proposal ? (['grant'] as const) : []),
-                ...(starts ? (['companion'] as const) : []),
-                ...(!needsHand ? (['check'] as const) : []),
-              ]}
-            />
+          {needsHand && (
+            <>
+              {view.help === 'steps' && (
+                <p className={styles.lead}>
+                  {t(label ? 'admin.tv.setupNetwork.handAfter' : 'admin.tv.setupNetwork.handNow')}
+                </p>
+              )}
+              <CompanionHint place={place} onSwitching={() => undefined} />
+            </>
           )}
         </>
       )}
@@ -461,36 +514,44 @@ function NetworkSteps({
         ))}
 
       {(!isWorking || (checkState === 'running' && busy === null)) && (
-        <div ref={actionsRef} className={frame.foot} data-setup-foot="">
-          <div className={frame.footInfo}>
-            {isPlanned && label && (
-              <AriaButton variant="ghost" onPress={later}>
-                {t(saved ? 'admin.tv.setupNetwork.later' : 'admin.tv.setupNetwork.saveLater')}
-              </AriaButton>
-            )}
-          </div>
-          <div className={frame.footButtons}>
-            {isWorking ? (
-              <AriaButton variant="ghost" onPress={onDone}>
-                {t('admin.tv.setupNetwork.skip')}
-              </AriaButton>
-            ) : isPlanned && label ? (
-              <>
-                {!saved && back}
-                <AriaButton variant="primary" onPress={go} isDisabled={grants.isError}>
-                  {t(`admin.tv.setupNetwork.go.${label}`)}
-                </AriaButton>
-              </>
-            ) : (
+        <StepFoot
+          info={isPlanned && label && starts ? t('admin.tv.setupNetwork.restartNote') : undefined}
+        >
+          {isWorking ? (
+            <AriaButton variant="ghost" onPress={onDone}>
+              {t('admin.tv.setupNetwork.skip')}
+            </AriaButton>
+          ) : isPlanned && label ? (
+            <>
+              {!saved && back}
+              {/* Short on the button; the whole sentence says that everything else is saved. */}
               <AriaButton
-                variant={isGood || checkState === 'idle' ? 'primary' : 'secondary'}
-                onPress={onDone}
+                ref={laterRef}
+                variant="ghost"
+                aria-label={t(
+                  saved ? 'admin.tv.setupNetwork.later' : 'admin.tv.setupNetwork.saveLater',
+                )}
+                isDisabled={busy !== null}
+                onPress={later}
               >
-                {t('admin.tv.setupNetwork.finish')}
+                {t('admin.tv.setupNetwork.laterShort')}
               </AriaButton>
-            )}
-          </div>
-        </div>
+              <AriaButton
+                ref={goRef}
+                variant="primary"
+                onPress={go}
+                isDisabled={grants.isError}
+                isPending={busy !== null}
+              >
+                {t(`admin.tv.setupNetwork.go.${label}`)}
+              </AriaButton>
+            </>
+          ) : (
+            <AriaButton variant="primary" onPress={onDone}>
+              {t('admin.tv.setupNetwork.finish')}
+            </AriaButton>
+          )}
+        </StepFoot>
       )}
     </>
   );
@@ -502,12 +563,15 @@ function Found({
   granted,
   iface,
   isUnknown,
+  starts,
 }: {
   proposal: LiveGrantProposal | undefined;
   granted: number;
   /** Known only from the companion; empty while it is off. */
   iface: string;
   isUnknown: boolean;
+  /** The press below switches the companion on. */
+  starts: boolean;
 }) {
   const { t } = useTranslation();
   const { data, view } = useCompanion();
@@ -544,7 +608,9 @@ function Found({
           <dt>{t('admin.tv.companion.title')}</dt>
           <dd>
             {view
-              ? t(`admin.tv.companion.states.${view.state}`)
+              ? starts
+                ? t('admin.tv.setupNetwork.companionOff')
+                : t(`admin.tv.companion.states.${view.state}`)
               : t('admin.tv.setupNetwork.companionUnread')}
           </dd>
         </dl>

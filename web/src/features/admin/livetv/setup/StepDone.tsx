@@ -11,7 +11,8 @@ import { ButtonLink, Notice, ProgressBar, Skeleton, StationLogo } from '@/ui';
 import { AriaButton, ToggleToolbar } from '@/ui/aria';
 import { listMembersQuery, type LiveList, liveListsQuery, tileLogoUrl } from './queries';
 import styles from './Steps.module.css';
-import { useNetworkOpen } from './useNetworkOpen';
+import { StepHead } from './StepFrame';
+import { useReception, type Reception } from './useReception';
 
 const FIRST_ROWS = 25;
 /** The programmes load after saving: until some are there the preview asks again now and then. */
@@ -23,15 +24,26 @@ interface StepDoneProps {
   groupIds: number[];
 }
 
+/** What the title says, and where the way on leads until a picture is sure to come. */
+const OUTCOMES = {
+  loading: { title: 'saved', lead: 'lead' },
+  ready: { title: 'title', lead: 'lead' },
+  open: { title: 'openTitle', lead: 'openLead', action: 'grantNow' },
+  silent: { title: 'silentTitle', lead: 'silentLead', action: 'checkAgain' },
+  unchecked: { title: 'saved', lead: 'uncheckedLead', action: 'check' },
+} as const satisfies Record<Reception, { title: string; lead: string; action?: string }>;
+
 /**
  * Step 5, «Fertig» (concept 34, 4.6): the lists as television has them now, with logos and what
- * runs. No moving picture: a preview must not take a reception slot. The way on is the player.
+ * runs. No moving picture: a preview must not take a reception slot. The way on is the player, or
+ * the network step while nothing can arrive or nothing arrived.
  */
 export function StepDone({ sourceId, groupIds }: StepDoneProps) {
   const { t, i18n } = useTranslation();
   const count = new Intl.NumberFormat(intlLocale(i18n.language));
   const lists = useQuery({ ...liveListsQuery, refetchOnMount: 'always' });
-  const isNetworkOpen = useNetworkOpen().has(sourceId);
+  const reception = useReception(sourceId);
+  const outcome = OUTCOMES[reception];
   const [picked, setPicked] = useState<number | null>(null);
   const all = lists.data?.lists ?? [];
   const own = all.filter((list) => groupIds.includes(list.id));
@@ -40,19 +52,16 @@ export function StepDone({ sourceId, groupIds }: StepDoneProps) {
 
   return (
     <div className={styles.step}>
-      {isNetworkOpen && (
-        <Notice
-          tone="warning"
-          live={false}
-          title={t('admin.tv.setupDone.networkTitle')}
-          actions={
-            <ButtonLink size="sm" variant="primary" href={paths.adminTvSetup(sourceId, 4)}>
-              {t('admin.tv.overview.home.grantNow')}
-            </ButtonLink>
-          }
-        >
-          {t('admin.tv.setupDone.network')}
-        </Notice>
+      <StepHead
+        title={t(`admin.tv.setup.finished.${outcome.title}`)}
+        lead={t(`admin.tv.setup.finished.${outcome.lead}`)}
+      />
+      {'action' in outcome && (
+        <div className={styles.actions}>
+          <ButtonLink variant="primary" href={paths.adminTvSetup(sourceId, 4)}>
+            {t(`admin.tv.setupDone.${outcome.action}`)}
+          </ButtonLink>
+        </div>
       )}
       {lists.isPending && <Skeleton shape="block" />}
       {lists.isError && (
@@ -82,7 +91,7 @@ export function StepDone({ sourceId, groupIds }: StepDoneProps) {
               onChange={(value) => setPicked(Number(value))}
             />
           )}
-          <ListPreview key={list.id} list={list} />
+          <ListPreview key={list.id} list={list} isReady={reception === 'ready'} />
         </>
       )}
       <div className={styles.actions}>
@@ -97,7 +106,7 @@ export function StepDone({ sourceId, groupIds }: StepDoneProps) {
   );
 }
 
-function ListPreview({ list }: { list: LiveList }) {
+function ListPreview({ list, isReady }: { list: LiveList; isReady: boolean }) {
   const { t } = useTranslation();
   const headingId = useId();
   const now = useProgrammeClock();
@@ -127,7 +136,7 @@ function ListPreview({ list }: { list: LiveList }) {
           {list.name}
         </h3>
         <ButtonLink
-          variant="primary"
+          variant={isReady ? 'primary' : 'secondary'}
           icon="play"
           href={first ? paths.tvChannel(first.channelId, group) : paths.tv()}
         >
