@@ -162,7 +162,10 @@ func TestSwitchQuality(t *testing.T) {
 		return 0
 	}
 	sd, hd, fhd := entry("sd"), entry("hd"), entry("fhd")
-	e.offerByName("RTL SD")
+	e.offerByName("RTL SD") // as saveLiveLists: the channel comes and the draft ends
+	if _, err := e.db.Write.Exec(`UPDATE live_sources SET setup = NULL`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := e.db.Write.Exec(`UPDATE live_channels SET number = 7, own_name = 'Mein RTL', formats = '["h264","aac"]', unplayable = 'encrypted',
 		epg_mode = 'id', epg_channel_id = 'rtl.sd', epg_source_id = source_id, logo_state = 'ok', logo_hash = 'fit-x'`); err != nil {
 		t.Fatal(err)

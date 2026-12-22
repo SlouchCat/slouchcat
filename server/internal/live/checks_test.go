@@ -176,7 +176,7 @@ func TestCheckChannelFails(t *testing.T) {
 						running++
 					}
 				}
-				if running != checksAtOnce {
+				if name == "silent" && running != checksAtOnce { // the others may end between two requests
 					t.Fatalf("%d checks at a time", running)
 				}
 				time.Sleep(2 * (checkLimit + 15*time.Second))
