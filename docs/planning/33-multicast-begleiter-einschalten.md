@@ -182,9 +182,10 @@ multicast`). Scheitert das, bleibt das Update gültig, und die Meldung nennt es.
 ### 3.6 Sicherungen von `.env`
 
 Jede Sicherung trägt alle Geheimnisse aus `.env`. Darum zwei feste Muster, `.bak-vor-multicast-an`
-und `.bak-vor-multicast-aus` (mit `-2`, `-3` … wie heute, nie über eine bestehende), und nach einem
-erfolgreichen Auftrag bleiben je Muster die drei jüngsten; ältere **dieser zwei Muster** räumt der
-Updater weg. Sicherungen des Updates (`.bak-vor-<Version>`) und solche von Hand fasst er nie an.
+und `.bak-vor-multicast-aus` (mit `-2`, `-3` … wie heute, nie über eine bestehende), und nach jedem
+Ende eines Auftrags bleiben je Muster höchstens die drei jüngsten; ältere **dieser zwei Muster**
+räumt der Updater weg. Ein gescheiterter oder zurückgenommener Auftrag löscht auch seine eigene
+Sicherung, sobald `.env` wieder auf der alten Liste steht. Sicherungen des Updates (`.bak-vor-<Version>`) und solche von Hand fasst er nie an.
 
 ## 4. Zustand und Wiederaufnahme
 
@@ -228,8 +229,16 @@ er beim nächsten Start nach der Phase und nach dem, was er vorfindet:
 Zurück kommt aus der Sicherung nur der Wert von `COMPOSE_FILE`, nie die ganze Datei: Eine
 untergeschobene oder alte Sicherung bringt so keine alte Fassung zurück, und andere Änderungen an
 `.env` bleiben. Vor einem Neustart des Servers vergleicht der Updater auch hier das Image (3.2,
-`env_drift`); weicht es ab, startet er nichts neu und endet mit `failed`. Widerspricht die gespeicherte Phase den Labels, ändert der Updater nichts und endet
-mit `failed`.
+`env_drift`); weicht es ab, startet er nichts neu und endet mit `failed`. Fehlt der Container
+`slouchcat`, vergleicht er mit dem Image des Begleiters; ist auch dieser weg, geht das Zurückholen
+des Servers vor.
+
+Einen fehlenden Server holt der Updater nur mit der Marke `.multicast-restarting` zurück. Er legt
+sie vor jedem Neuerstellen des Servers in den Projektordner, den der Server nicht einhängt, und
+entfernt sie bei jedem Ende; Richtung und Beginn darin müssen zu `multicast.json` passen, sonst
+startet er nichts und endet mit `failed`.
+
+Widerspricht die gespeicherte Phase den Labels, ändert der Updater nichts und endet mit `failed`.
 
 ### 4.3 Gegenseitiger Ausschluss
 

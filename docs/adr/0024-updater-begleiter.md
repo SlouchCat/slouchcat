@@ -320,8 +320,10 @@ Server den Docker-Socket nie sieht (Punkt 1).
    sonst lehnt der Updater ab (`compose_file_not_in_env`, `compose_file_unsupported`,
    `compose_file_mismatch`). Die Sicherungen heissen `.env.bak-vor-multicast-an` und
    `.env.bak-vor-multicast-aus` (bei belegtem Namen `-2`, `-3`, …). Von diesen zwei Mustern bleiben nach
-   einem erfolgreichen Auftrag je die drei jüngsten. Das ist die einzige Ausnahme von «Er löscht nie eine
-   Sicherung»; die Sicherungen des Updates und solche von Hand fasst er weiter nie an.
+   jedem Ende eines Auftrags höchstens je die drei jüngsten; steht `.env` nach einem gescheiterten oder
+   zurückgenommenen Auftrag wieder auf der alten Liste, löscht er auch dessen eigene Sicherung. Das ist die
+   einzige Ausnahme von «Er löscht nie eine Sicherung»; die Sicherungen des Updates und solche von Hand
+   fasst er weiter nie an.
 4. **Auch der Dienst `multicast`** (Punkte 6 und 13), nicht mehr nur `slouchcat`. Der Updater startet ihn mit
    `up -d --no-deps --no-build --pull never multicast` und entfernt ihn über seinen Containernamen
    (`docker rm -f slouchcat-multicast`), nie über `docker compose stop` oder `rm` und nie mit
@@ -344,7 +346,11 @@ Server den Docker-Socket nie sieht (Punkt 1).
    im geteilten Ordner, geschrieben nur vom Updater und atomar wie `state.json`. `state.json` kennt weiter
    nur Installationen: Ein Schaltauftrag lässt sie unberührt und löst kein Ereignis aus. Was der Updater
    beim Start aus `multicast.json` liest, gilt als ungeprüft; der Name der Sicherung muss einem der zwei
-   Muster aus Punkt 3 entsprechen.
+   Muster aus Punkt 3 entsprechen. Bevor der Updater den Server für einen Schaltauftrag neu erstellt, legt
+   er im Projektordner, den der Server nicht einhängt, die Marke `.multicast-restarting` ab (`0600`,
+   Richtung und Beginn) und entfernt sie bei jedem Ende. Nur wenn sie zu `multicast.json` passt, holt er
+   einen verschwundenen Container `slouchcat` zurück; sonst könnte ein übernommener Server eine
+   Wiederaufnahme vortäuschen und so rückgängig machen, dass jemand ihn absichtlich entfernt hat.
 8. **Ausschluss** (Punkt 16): Der Schaltauftrag zählt wie eine Installation. Er wird mit 409 abgelehnt,
    solange eine Installation (`update_running`), eine Sicherung oder Wiederherstellung (`backup_busy`)
    läuft oder ein Neustart ansteht (`restart_pending`). Solange er läuft, antworten Installation,

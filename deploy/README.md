@@ -455,7 +455,8 @@ Einstellungen) ein und aus. Beides erstellt den Container `slouchcat` neu; laufe
   `busy`, `already_on`, `already_off`, `no_compose_labels`, `outside_deploy_dir`, `env_drift` (das Image aus
   `.env` ist nicht das laufende), `container_name_taken`, `deploy_files`.
 - **Sicherungen:** `.env.bak-vor-multicast-an` und `.env.bak-vor-multicast-aus` (bei belegtem Namen `-2`,
-  `-3`, …); nach einem erfolgreichen Auftrag bleiben je die drei jüngsten.
+  `-3`, …); nach jedem Ende eines Auftrags bleiben höchstens je die drei jüngsten. Ein gescheiterter oder
+  zurückgenommener Auftrag löscht seine eigene Sicherung, sobald `.env` wieder auf der alten Liste steht.
 - **Zustand:** `updater/multicast.json` mit den Phasen `checking`, `preparing`, `starting`, `restarting`,
   `waiting`, `removing`, dann `done`, `rolled_back` oder `failed`. Ein unterbrochener Auftrag wird beim
   nächsten Start des Updater-Begleiters abgeschlossen oder zurückgenommen.
