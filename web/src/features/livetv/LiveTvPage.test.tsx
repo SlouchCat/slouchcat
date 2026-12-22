@@ -17,7 +17,7 @@ describe('live TV channel list', () => {
     });
     renderApp('/tv');
     const sentence = await screen.findByText(
-      'Gerade ist hier kein Sender verfügbar; manche Sender gibt es nur im Heimnetz.',
+      'Gerade ist hier kein Kanal verfügbar; manche Kanäle gibt es nur im Heimnetz.',
     );
     expect(sentence.tagName).toBe('P');
     expect(screen.queryByRole('alert')).toBeNull();
@@ -51,7 +51,7 @@ describe('live TV channel list', () => {
     });
     const { router } = renderApp('/tv');
     const user = userEvent.setup();
-    const groups = await screen.findByRole('group', { name: 'Gruppen' });
+    const groups = await screen.findByRole('group', { name: 'Kanallisten' });
     const chips = within(groups).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(['Alle', 'Sport', 'Nachrichten']);
 

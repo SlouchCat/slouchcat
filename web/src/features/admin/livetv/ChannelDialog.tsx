@@ -41,7 +41,7 @@ interface ChannelDialogProps {
   /** The name of the channel's source (the facts at the top). */
   sourceName: string;
   onClose: () => void;
-  /** Where «Sender prüfen» says what it started: the quiet line at the bottom of «Sender». */
+  /** Where «Kanal prüfen» says what it started: the quiet line at the bottom of «Alle Kanäle». */
   onMessage: (text: string) => void;
   /** The channel as the server stored it. */
   onSaved: (channel: LiveAdminChannel) => void;
@@ -54,7 +54,7 @@ interface ChannelDialogProps {
  * in several (concept 34, 4.3). The own settings hang on the channel's stable key and survive every
  * sync. A channel whose groups are all hidden says so (package 12): it is off until one is shown.
  * At the top the facts from the source (package 14, the mockup's dialog «channel»): its source,
- * its name there and «Gruppe der Quelle … (gewählt)»; «Sender prüfen» receives it once (5.6).
+ * its name there and «Gruppe der Quelle … (gewählt)»; «Kanal prüfen» receives it once (5.6).
  */
 export function ChannelDialog({
   channel,
@@ -322,7 +322,7 @@ export function ChannelDialog({
   );
 }
 
-/** What «Sender prüfen» found; a named reason is never told as a missing signal. */
+/** What «Kanal prüfen» found; a named reason is never told as a missing signal. */
 function CheckOutcome({ check }: { check: LiveChannelCheck | null }) {
   const { t } = useTranslation();
   if (check?.state === 'ok') {

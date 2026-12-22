@@ -5,7 +5,7 @@ import { SELECTION_IDS_MAX, selectionRequest, type Selection } from '@/lib/selec
 import { listErrorText } from '../listErrors';
 import type { LiveAdminChannelFilter, LiveChannelsUpdate, LiveSource } from '../queries';
 
-// The one way a change of «Sender» reaches the server (concept 31, 20.3.6): the chosen ids, or
+// The one way a change of «Alle Kanäle» reaches the server (concept 31, 20.3.6): the chosen ids, or
 // «nach Filter, ausser diesen» after «Alle n Treffer auswählen», with exactly one change. The
 // refusals of these requests read the same wherever they show (under a row, in the bulk bar, in
 // a dialog).

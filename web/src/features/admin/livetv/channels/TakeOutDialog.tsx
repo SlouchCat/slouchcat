@@ -21,7 +21,7 @@ interface TakeOutDialogProps {
 }
 
 /**
- * «Aus dem Angebot nehmen …» always asks (the mockup's «Bestätigung»): the facts of the server's
+ * «Aus dem Fernsehen nehmen …» always asks (the mockup's «Bestätigung»): the facts of the server's
  * dry run, then the danger button that names the action and the count.
  */
 export function TakeOutDialog({ target, sources, onClose, onDone }: TakeOutDialogProps) {

@@ -6899,7 +6899,6 @@
         "state": "状態",
         "actions": "操作",
         "kind": "種類とアドレス",
-        "channels": "チャンネル",
         "slots": "受信枠"
       },
       "states": {
@@ -6953,16 +6952,7 @@
         "create": "追加",
         "save": "保存",
         "saving": "保存中…",
-        "addressOrFile": "アドレスまたはファイル",
-        "fileOr": "または",
-        "filePick": "ファイルを選択…",
-        "filePickOther": "別のファイルを選択…",
-        "fileRemove": "ファイルを外す",
         "fileTooLarge": "ファイルが50 MBを超えています。",
-        "groups": "グループ",
-        "groupsIn": "{{in}} / {{all}}",
-        "groupsLabel": "取り込むグループ",
-        "groupsHelp": "選択を外したグループのチャンネルは、今後の同期でも取り込まれません。",
         "slotsSection": "受信枠",
         "slots": "枠",
         "slotsHelp": "プロバイダーが同時に許可する接続数です。空欄：種類ごとの既定値（通常は1）。",
@@ -6995,7 +6985,6 @@
         "settings": "設定",
         "guide": "番組表データ",
         "overview": "概要",
-        "groups": "グループ",
         "recordings": "録画"
       },
       "kinds": {
@@ -7008,8 +6997,6 @@
       "fromFile": "ファイルから",
       "slotsValue": "{{slots}}枠中{{inUse}}枠使用中",
       "channels": {
-        "caption": "チャンネル",
-        "empty": "チャンネルはまだありません。",
         "count_other": "{{count}}チャンネル",
         "columns": {
           "number": "番号",
@@ -7021,7 +7008,6 @@
           "actions": "操作"
         },
         "states": {
-          "missing": "ソースにありません",
           "unplayable": "再生不可",
           "groupHidden": "グループが非表示"
         },
@@ -7064,65 +7050,7 @@
         }
       },
       "groups": {
-        "caption": "グループ",
-        "empty": "グループはまだありません。ソースの新しいチャンネルは、それぞれのグループと一緒に取り込まれます。",
-        "add": "グループを追加",
-        "moveUp": "{{name}}を上へ移動",
-        "moveDown": "{{name}}を下へ移動",
-        "rename": "名前を変更",
-        "remove": "削除",
-        "dialog": {
-          "addTitle": "グループを追加",
-          "renameTitle": "{{name}}の名前を変更",
-          "name": "名前",
-          "nameHelp": "同じ名前は1つしか使えません。"
-        },
-        "confirm": {
-          "title": "{{name}}を削除しますか？",
-          "bodyEmpty": "このグループにチャンネルはありません。",
-          "confirm": "削除"
-        },
-        "created": "{{name}}を追加しました。",
-        "renamed": "名前を{{name}}に変更しました。",
-        "moved": "{{name}}は{{position}}番目になりました。",
-        "errors": {
-          "taken": "このグループはすでに存在します。",
-          "too_many_groups": "グループは2000個までです。"
-        },
-        "hiddenColumn": "非表示",
-        "hiddenLabel": "{{name}}を非表示",
-        "hiddenMark": "非表示",
-        "hiddenOn": "{{name}}を非表示にしました。表示中のグループに入っていない限り、そのチャンネルはオフです。",
-        "hiddenOff": "{{name}}を再び表示しました。",
-        "arrange": "チャンネルを整理",
-        "tool": {
-          "title": "チャンネルを整理",
-          "summary": "左に1つのグループ、右に別のグループまたは全チャンネル",
-          "help": "チャンネルを反対側の列へドラッグすると移動し、グループ内でドラッグすると並べ替えられます。キーボードの場合：Spaceで選択、右矢印で行のハンドルへ移動、そこでEnterを押すとドラッグ開始、Tabで位置を選び、Enterで配置、Escapeでキャンセルします。すべての操作はボタンでも行え、すぐに保存されます。",
-          "left": "左の列",
-          "right": "右の列",
-          "all": "すべてのチャンネル",
-          "search": "チャンネルを検索",
-          "hiddenOption": "{{name}}（非表示）",
-          "listGroup": "{{name}}のチャンネル",
-          "empty": "このグループにチャンネルはありません。ここへチャンネルをドラッグするか、ボタンで追加してください。",
-          "noMatch": "検索に一致するチャンネルはありません。",
-          "selected_other": "{{count}}件選択中",
-          "actions": "{{name}}列の操作",
-          "moveRight": "右へ移動",
-          "moveLeft": "左へ移動",
-          "copyRight": "右にも追加",
-          "copyLeft": "左にも追加",
-          "take": "{{name}}に追加",
-          "remove": "グループから外す",
-          "up": "上へ移動",
-          "down": "下へ移動",
-          "moved_other": "{{count}}チャンネルを{{name}}へ移動しました。",
-          "copied_other": "{{count}}チャンネルを{{name}}に追加しました。",
-          "removed_other": "{{count}}チャンネルを{{name}}から外しました。",
-          "ordered": "{{name}}の並び順を保存しました。",
-          "off": "オフ"
-        }
+        "hiddenMark": "非表示"
       },
       "settings": {
         "slotsCard": "受信枠",
@@ -7204,8 +7132,6 @@
         "localStream": "ホームネットワーク内：Slouchcatは許可を得てからアドレスにアクセスし、単一ストリームとして扱います。ホームネットワーク内のチャンネルリストはファイルとしてアップロードしてください。"
       },
       "sync": {
-        "refresh": "更新",
-        "refreshLabel": "{{name}}を更新",
         "file": "新しいファイル",
         "fileLabel": "{{name}}の新しいファイル",
         "done": "{{name}}を同期しました：新規{{added}}、変更{{changed}}、ソースにない{{missing}}。",
@@ -7261,7 +7187,6 @@
         "revokeLater": "許可は設定でいつでも取り消せます。",
         "dialogTitle": "{{name}}のネットワーク許可",
         "intro": "これらの許可が必要なチャンネルは、決定するまでオフのままです。",
-        "introCreated": "{{name}}を追加しました。これらの許可が必要なチャンネルは、決定するまでオフのままです。",
         "waitingTitle": "{{name}}はネットワーク許可を待っています",
         "waiting": "Multicastまたはホームネットワーク内のアドレスが必要なチャンネルは、決定するまでオフのままです。",
         "open": "許可を表示",
@@ -7421,7 +7346,6 @@
         "some_groups_silent": "一部のグループからデータが届きません：チャンネルが停止したか、アドレスが変わりました。ソースを同期してください。"
       },
       "xtream": {
-        "enter": "Xtreamログインを入力",
         "leave": "アドレスまたはファイルを入力",
         "section": "Xtreamログイン",
         "server": "サーバー",
@@ -7431,9 +7355,6 @@
         "passwordHelp": "暗号化して保存され、二度と表示されません。",
         "passwordKeep": "保存済みのパスワードを使い続ける場合は空欄のままにします。パスワードは表示されません。",
         "passwordOtherServer": "別のサーバーを使う場合は、パスワードを入力し直してください：保存済みのパスワードは元のサーバーにのみ有効です。パスワードは表示されません。",
-        "foundTitle": "Xtreamログインを検出しました",
-        "found": "サーバー{{server}}、ユーザー{{username}}。アドレスに含まれるパスワードは、ソースの追加時にサーバーが取り込みます。二度と表示されません。",
-        "discard": "破棄",
         "check": "ログインを確認",
         "checkLabel": "{{name}}のログインを確認",
         "user": "ユーザー{{username}}",
@@ -7577,23 +7498,14 @@
         "proxy_names_no_device": "プロキシがデバイスのアドレスを転送していません：X-Forwarded-Forヘッダーを設定させてください。それまでは、これらのデバイスは外出先とみなされます。",
         "guide_failed": "「番組表データ」タブで番組表データのアドレスを確認してください。"
       },
-      "first": {
-        "title": "「{{name}}」を設定しました",
-        "body": "最初のチャンネルは{{number}} {{name}}です。",
-        "play": "最初のチャンネルを再生"
-      },
-      "quoted": "「{{name}}」",
       "sources": {
         "columns": {
           "offer": "ラインナップ",
-          "sourceGroups": "ソースのグループ",
           "slots": "枠"
         },
         "share": "ラインナップ：{{total, number}}件中{{taken, number}}件",
         "shareMeter": "{{taken, number}} / {{total, number}}",
         "channels_other": "{{count, number}}チャンネル",
-        "chosen_other": "{{count, number}}件選択",
-        "partly_other": "{{count, number}}件一部選択",
         "newGroups_other": "新しいグループ{{count, number}}件",
         "newChannels_other": "新しいチャンネル{{count, number}}件",
         "none": "–",
@@ -7613,8 +7525,6 @@
         "headingPlanned": "定期同期 {{when}}",
         "line": "{{heading}}：{{parts}}。",
         "partSeparator": "；",
-        "newInChosen_other": "選択済みのグループ「{{group}}」に新しいチャンネル{{count, number}}件、ラインナップに追加してオン",
-        "newInChosenGroups": "選択済みの{{groups, number}}グループに新しいチャンネル{{count, number}}件、ラインナップに追加してオン",
         "newInPartly_other": "一部選択のグループ「{{group}}」に新しいチャンネル{{count, number}}件、チャンネルリストのみ",
         "newElsewhere_other": "他のグループに新しいチャンネル{{count, number}}件、チャンネルリストのみ",
         "newGroups_other": "{{channels}}を含む新しいグループ{{count, number}}件、チャンネルリストのみ",
@@ -7624,210 +7534,16 @@
         "showNew": "新規を表示",
         "showNewLabel": "{{name}}の新規を表示",
         "dismissLabel": "{{name}}の同期結果を閉じる",
-        "doneSaid": "「{{name}}」の同期が完了しました：{{parts}}。",
         "newInPartlyGroups_other": "一部選択の{{count, number}}グループに新しいチャンネル"
       },
       "sourceForm": {
-        "checking": "アドレスを確認中…",
-        "checkingLogin": "ログインを確認中…",
-        "checkBusy": "確認中…",
-        "autoCheck": "アドレスを入力すると、自動で確認が始まります。",
-        "found": "{{kind}}を検出：{{groups}}に{{channels}}。",
-        "foundChannels_other": "{{count, number}}チャンネル",
-        "foundGroups_other": "{{count, number}}グループ",
-        "foundSaid": "チャンネルリストを検出：{{groups}}に{{channels}}。",
-        "take": {
-          "legend": "ラインナップに何を追加しますか？",
-          "all": "すべて取り込む",
-          "allHelpBig_other": "{{count, number}}チャンネル。サーバーはすべてのロゴと番組表データを取得します。",
-          "allHelpSmall_other": "{{count, number}}チャンネル、すべてのグループを選択。新しいチャンネルは同期のたびに追加されます。",
-          "choose": "選択…",
-          "chooseHelp": "次にソースのチャンネルリストが開きます。適用するまで、ラインナップには何も追加されません。",
-          "presetBig": "{{threshold, number}}チャンネル以上の場合、「選択…」があらかじめ選ばれます。",
-          "presetSmall": "{{threshold, number}}チャンネル未満の場合、「すべて取り込む」があらかじめ選ばれます。",
-          "unknownCount": "チャンネル数は後で分かるため、「選択…」があらかじめ選ばれています。"
-        },
-        "addAndChoose": "追加して選択",
         "nameHelp": "管理画面でのソースの名前です。",
         "listRow": {
-          "title": "チャンネルリスト",
-          "summary": "ラインナップ：{{total, number}}チャンネル中{{taken, number}}チャンネル。{{groups}}を選択。",
-          "groups_other": "{{count, number}}グループ",
           "open": "チャンネルリストを開く"
-        },
-        "done": {
-          "title": "「{{name}}」を追加しました",
-          "head": "{{groups}}に{{channels}}。",
-          "channels_other": "{{count, number}}チャンネルがラインナップにあります",
-          "groups_other": "{{count, number}}グループ",
-          "numberOne": "番号{{number}}。",
-          "numbers": "番号{{from}}～{{to}}。",
-          "body": "すべてのグループが選択されています。新しいチャンネルは同期のたびに追加されます。ロゴと番組表データは取得中です。",
-          "said": "「{{name}}」を追加しました。すべてのチャンネルがラインナップにあります。"
         }
-      },
-      "sourceList": {
-        "crumb": "チャンネルリスト",
-        "title": "「{{name}}」のチャンネルリスト",
-        "head": {
-          "size": "{{groups}}に{{channels}}",
-          "channels_other": "{{count, number}}チャンネル",
-          "groups_other": "{{count, number}}グループ",
-          "chosen_other": "{{count, number}}グループを選択",
-          "singles_other": "{{count, number}}件を個別にマーク",
-          "share": "ラインナップ：{{total, number}}チャンネル中{{taken, number}}チャンネル",
-          "edit": "ソースを編集",
-          "firstTitle": "ラインナップにはまだ何もありません。",
-          "firstText": "グループを選択するかチャンネルをマークしてから、「適用」を押してください。"
-        },
-        "groups": {
-          "title": "ソースのグループ",
-          "count": "{{shown, number}} / {{total, number}}",
-          "search": "グループを検索",
-          "searchPlaceholder": "グループを検索（例：「alpine」）",
-          "show": {
-            "label": "表示するグループ",
-            "all": "すべて {{count, number}}",
-            "offered": "ラインナップ {{count, number}}",
-            "new": "新規あり {{count, number}}"
-          },
-          "prefix": {
-            "label": "プレフィックス",
-            "all": "すべて（{{count, number}}）",
-            "value_other": "「{{prefix}}」 · {{count, number}}グループ",
-            "none_other": "プレフィックスなし · {{count, number}}グループ"
-          },
-          "chooseAll": "{{count, number}}件すべて選択",
-          "unchooseAll": "{{count, number}}件すべて選択解除",
-          "searchAll": "ソースの全{{count, number}}チャンネルを検索",
-          "choose": "{{name}}を選択：新しいものを含むすべてのチャンネル",
-          "new": "新規",
-          "newCount": "新規{{count, number}}",
-          "channels_other": "{{count, number}}チャンネル",
-          "draft": "下書き：{{words}}",
-          "draftNothing": "下書き：なし",
-          "empty": "一致するグループはありません。",
-          "chosenSaid_other": "「{{name}}」を選択しました：{{count, number}}チャンネル。新しいチャンネルは同期のたびに追加されます。まだ適用されていません。",
-          "noneSaid": "「{{name}}」：マークはなくなりました。まだ適用されていません。",
-          "allChosenSaid_other": "{{count, number}}グループを選択しました。まだ適用されていません。",
-          "allUnchosenSaid_other": "{{count, number}}グループの選択を解除しました。まだ適用されていません。"
-        },
-        "words": {
-          "all": "すべて、新規も追加",
-          "allBut": "{{count, number}}件を除くすべて、新規も追加",
-          "marked": "{{total, number}}件中{{marked, number}}件をマーク、新規は追加しない"
-        },
-        "channels": {
-          "back": "すべてのグループ",
-          "allTitle": "ソースのすべてのチャンネル",
-          "groupTitle": "「{{name}}」",
-          "count_other": "{{count, number}}チャンネル",
-          "searchGroup": "このグループを検索",
-          "searchAll": "チャンネルリスト全体を検索",
-          "searchPlaceholder": "名前",
-          "searchHelp": "複数の語：すべてに一致する必要があります。「-backup」で除外します。",
-          "hits_other": "{{count, number}}チャンネル",
-          "hitsInGroup": "このグループ内",
-          "hitsInList": "チャンネルリスト内",
-          "markAll": "{{count, number}}件すべてマーク",
-          "demarkAll": "{{count, number}}件すべてマーク解除",
-          "seen": "{{count, number}}件の「新規」表示をやめる",
-          "seenDone_other": "{{count, number}}チャンネルの「新規」表示をやめました。チャンネルリストには残ります。",
-          "markedSaid_other": "{{count, number}}チャンネルをマークしました。まだ適用されていません。",
-          "demarkedSaid_other": "{{count, number}}チャンネルのマークを解除しました。まだ適用されていません。",
-          "table": "ソースのチャンネル",
-          "tableGroup": "{{name}}のチャンネル",
-          "columns": {
-            "marked": "マーク",
-            "logo": "ロゴ",
-            "epgId": "番組表ID"
-          },
-          "mark": "{{name}}をマーク",
-          "yes": "あり",
-          "no": "なし",
-          "state": {
-            "joins": "追加される",
-            "becomesException": "例外になる",
-            "leaves": "外れる",
-            "offered": "ラインナップ",
-            "leftOut": "除外"
-          },
-          "emptyFiltered": "検索とフィルターに一致するチャンネルはありません。",
-          "emptyGroup": "このグループにチャンネルはありません。",
-          "pendingSaid": "変更のあるグループとチャンネルのみ表示しています。「下書き」フィルターはチップの中にあります。",
-          "facts": "ロゴ：{{logo}} · 番組表ID：{{epg}}"
-        },
-        "mode": {
-          "legend": "このグループからラインナップに追加するもの",
-          "all": "マーク解除したもの以外のすべてのチャンネル",
-          "allHelp": "新しいチャンネルは同期のたびに追加されます。",
-          "restored_other": "以前の{{count, number}}件の例外は除外されたままです。",
-          "marked": "マークしたもののみ",
-          "markedHelp": "新しいチャンネルは追加されません。",
-          "kept_other": "元に戻す場合に備えて、{{count, number}}件の例外は記憶されます。",
-          "none": "なし",
-          "allSaid": "「{{name}}」：すべてのチャンネル、新規も追加されます。",
-          "markedSaid": "「{{name}}」：マークしたもののみ。新規は追加されなくなります。",
-          "noneSaid": "「{{name}}」：なし。",
-          "loading": "グループの例外を読み込み中…"
-        },
-        "exceptions": {
-          "title": "除外（{{count, number}}）",
-          "remark": "再びマーク",
-          "remarkLabel": "再びマーク：{{name}}",
-          "more": "ほか{{count, number}}件。フィルター「マーク：選択済みグループから除外」で表示できます。",
-          "said": "「{{name}}」は「{{group}}」の例外です。グループの新しいチャンネルは引き続き追加されます。"
-        },
-        "bar": {
-          "label": "チャンネルリストの下書き",
-          "added_other": "{{count, number}}件追加",
-          "removed_other": "{{count, number}}件削除",
-          "groupsOnly": "選択済みグループの変更",
-          "notApplied": "未適用",
-          "group": "「{{name}}」{{words}}",
-          "moreChosen_other": "ほか{{count, number}}グループを選択",
-          "stopsFollowing": "「{{name}}」は新規を追加しなくなります",
-          "moreUnchosen_other": "ほか{{count, number}}グループの選択を解除",
-          "singles_other": "{{count, number}}チャンネルを個別にマーク",
-          "more": "その他",
-          "showChanges": "変更のみ表示",
-          "apply": "適用…",
-          "empty": "下書きはありません。マークと選択は「適用」を押すまでラインナップに反映されません。",
-          "discarded": "下書きを破棄しました。",
-          "shortAdded_other": "+{{count, number}}",
-          "shortRemoved_other": "−{{count, number}}"
-        },
-        "apply": {
-          "title": "「{{name}}」のチャンネルリストを適用",
-          "joins_other": "{{count, number}}チャンネルがラインナップに追加されます",
-          "viaGroups_other": "{{count, number}}チャンネルは選択済みグループから追加され、そのグループの新しいチャンネルは同期のたびに追加されます。どのグループに入れますか？",
-          "groupFor": "{{name}}のグループ",
-          "restGroups_other": "残りの{{count, number}}グループには、それぞれプレフィックスを除いた名前で新しいグループが作られます。後で「グループ」で変更できます。",
-          "singlesGroup_other": "個別にマークした{{count, number}}チャンネルのグループ",
-          "singlesHint": "個別にマークしたチャンネルは単独で追加され、そのグループの新しいチャンネルは追加されません。",
-          "numbersFrom": "開始番号",
-          "numberOne": "新しいチャンネルには番号{{number}}が付きます。使用中の番号は飛ばされます。",
-          "numbers": "新しいチャンネルには{{from}}～{{to}}が付きます。使用中の番号は飛ばされます。",
-          "fetch_other": "その後、サーバーはこの{{count, number}}チャンネルのロゴと番組表データのみを取得します。進行状況は上の「進行中」に表示されます。",
-          "followOffTitle": "選択済みグループ",
-          "followOff": "「{{name}}」は新しいチャンネルを追加しなくなります。マークしたものはラインナップに残ります。",
-          "leaves_other": "{{count, number}}チャンネルがラインナップから外れます",
-          "confirmBoth": "適用：追加{{added, number}}、削除{{removed, number}}",
-          "confirmAdd_other": "{{count, number}}チャンネルをラインナップに追加",
-          "confirmRemove_other": "{{count, number}}チャンネルをラインナップから外す",
-          "done": "適用しました：{{parts}}。",
-          "doneUnderway": "適用しました：{{parts}}。ロゴと番組表データは取得中です。",
-          "doneAdded_other": "{{count, number}}チャンネルをラインナップに追加",
-          "doneRemoved_other": "{{count, number}}チャンネルをラインナップから削除",
-          "doneGroups": "選択済みグループを変更",
-          "doneSeparator": "、"
-        },
-        "crumbLabel": "テレビ内のパス"
       },
       "removal": {
         "watchingTitle": "視聴中",
-        "watching": "{{who}}が「{{channel}}」（{{number}}番）を視聴中です。映像は数秒以内に停止します。",
-        "watchingOn": "{{who}}が「{{channel}}」（{{number}}番）を視聴中です。「{{device}}」の映像は数秒以内に停止します。",
         "watchingMore_other": "ほか{{count, number}}件の再生",
         "losesTitle": "失われるもの",
         "numberFree": "番号{{number}}が空きます。",
@@ -7835,8 +7551,6 @@
         "ownGroups": "独自グループ内の位置：{{list}}。",
         "ownGroup": "「{{name}}」に{{count, number}}件",
         "keepWarm_other": "{{count, number}}チャンネルの常時受信。",
-        "emptyGroups_other": "ソースから作られ、空になる{{count, number}}グループは削除されます。独自グループは空でも残ります。",
-        "emptyGroupsNamed_other": "ソースから作られ、空になる{{count, number}}グループは削除されます：{{names}}。独自グループは空でも残ります。",
         "noFetch": "サーバーはこれらのロゴと番組表データを取得しなくなります。",
         "keptTitle": "保持されるもの",
         "kept": "{{items}}。再びマークする場合に備えて保存されます。",
@@ -7845,9 +7559,6 @@
         "keptMappings_other": "{{count, number}}件の確定済み番組表データの割り当て",
         "keptGeneric": "独自の名前と確定済みの番組表データ。再びマークする場合に備えて保存されます。",
         "stillInList": "チャンネル自体は、ソースのチャンネルリストに残ります。",
-        "exceptionsOne": "「{{name}}」は選択されたままです。これらのチャンネルはそこで例外になり、新しいチャンネルは引き続き追加されます。",
-        "exceptionsMany": "{{names}}は選択されたままです。これらのチャンネルはそこで例外になり、新しいチャンネルは引き続き追加されます。",
-        "exceptionsMore": "{{names}}とほか{{count, number}}件は選択されたままです。これらのチャンネルはそこで例外になり、新しいチャンネルは引き続き追加されます。",
         "stays_other": "{{count, number}}チャンネルがラインナップに残ります",
         "staysNone": "このソースのチャンネルはラインナップに残りません",
         "staysGroup": "{{name}}（{{count, number}}）",
@@ -7867,7 +7578,6 @@
         "summaryAll": "すべて",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "{{facet}}を検索",
-        "facetPlaceholder": "{{facet}}を検索",
         "noValue": "一致する値はありません。",
         "showAll": "{{count, number}}件すべて表示",
         "showLess": "表示を減らす",
@@ -7881,7 +7591,6 @@
           "none": "有効なフィルターはありません。"
         },
         "reset": "フィルターをリセット",
-        "onlyNewWithoutGuide": "ラインナップに新規追加、番組表データなし（{{count, number}}）",
         "facets": {
           "source": {
             "title": "ソース"
@@ -7945,50 +7654,11 @@
             "no": "予備チャンネルを除く",
             "hint": "「backup」、「+1」、「ALT」を含む名前。"
           },
-          "mark": {
-            "title": "マーク",
-            "marked": "マーク済み",
-            "excepted": "選択済みグループから除外",
-            "unmarked": "マークなし"
-          },
-          "draft": {
-            "title": "下書き",
-            "changed": "変更あり、未適用",
-            "unchanged": "変更なし"
-          },
-          "isNew": {
-            "title": "新規",
-            "yes": "はい（同期で追加）",
-            "no": "いいえ、既存",
-            "hint": "「新規」は、チャンネルをマークするか「新規表示をやめる」を選ぶまで残ります。"
-          },
-          "sourceLogo": {
-            "title": "ソースのロゴ",
-            "yes": "ロゴあり",
-            "no": "ロゴなし"
-          },
-          "epgId": {
-            "title": "番組表ID",
-            "yes": "あり",
-            "no": "なし",
-            "hint": "IDがあれば、サーバーは番組表データを確実に見つけられます。"
-          },
           "addedSince": {
-            "title": "ラインナップへの追加日",
-            "value": "{{when}}"
+            "title": "ラインナップへの追加日"
           }
         },
         "tooManyWords": "10語までです。"
-      },
-      "window": {
-        "gapChannels_other": "間の{{count, number}}チャンネルは読み込まれていません",
-        "gapGroups_other": "間の{{count, number}}グループは読み込まれていません",
-        "gapRows": "（{{total, number}}行中{{from, number}}～{{to, number}}行）。",
-        "loadMore": "さらに{{count, number}}件読み込む",
-        "loadedSplit": "読み込み済み：{{total, number}}行中1～{{headEnd, number}}行と{{tailStart, number}}～{{total, number}}行。",
-        "loadedAll": "{{count, number}}件すべて読み込みました。",
-        "loadedSome": "{{total, number}}件中{{shown, number}}件読み込み済み · スクロールするとさらに読み込みます",
-        "loadedPart": "{{total, number}}件中{{shown, number}}件読み込み済み。"
       },
       "groupPicker": {
         "placeholder": "グループを検索するか、新しい名前を入力",
@@ -7996,9 +7666,7 @@
         "newNamed": "新しいグループ「{{name}}」",
         "newAsk": "新しいグループ…",
         "newAskHint": "（名前を入力）",
-        "none": "グループなし（「すべて」のみ）",
-        "more_other": "ほか{{count, number}}件。続けて入力してください。",
-        "typeName": "新しいグループの名前を入力してください。"
+        "more_other": "ほか{{count, number}}件。続けて入力してください。"
       },
       "channelList": {
         "count_other": "{{count, number}}チャンネル",
@@ -8016,14 +7684,10 @@
           "groupsEmpty": "–"
         },
         "table": "ラインナップのチャンネル",
-        "selectAllHits": "該当するすべてを選択（{{count, number}}件）",
         "row": {
-          "inSource": "ソース「{{name}}」内",
           "groups": "グループ：{{list}}",
           "groupsNone": "なし",
-          "watched": "視聴中",
           "missingSince_other": "{{count, number}}日前からソースにありません",
-          "suggestion": "候補",
           "editLabel": "編集：{{name}}"
         },
         "empty": {
@@ -8076,8 +7740,6 @@
             "guideNone_other": "{{count, number}}チャンネルの番組表データを外しました。",
             "guideSearch_other": "{{count, number}}チャンネルの番組表データを「{{name}}」で検索します。",
             "takeOut_other": "{{count, number}}チャンネルをラインナップから外しました。",
-            "takeOutDropped_other": "{{count, number}}チャンネルをラインナップから外し、{{groups}}が削除されました。",
-            "groups_other": "{{count, number}}グループ",
             "skippedSingle_other": "単一アドレスの{{count, number}}チャンネルはどのチャンネルリストにも属さないため、スキップしました。"
           },
           "on": "オンにする",
@@ -8131,7 +7793,6 @@
           "none": "番組表データなし",
           "source": "番組表ソース",
           "sourceNever": "{{name}}（未読み込み）",
-          "searchHint": "サーバーはこのソースで各チャンネルを検索します：まずIDで、次に完全な名前で。確実に一致しないものは候補になります。確定済みの割り当てはそのまま残ります。",
           "neverLoaded": "「{{name}}」はまだ一度も読み込まれていません。これから読み込みます。それまでチャンネルには「読み込み中」と表示されます。",
           "noneHint": "以後、チャンネルには現在の番組が表示されません。次回の読み込み後も同様です。",
           "actionConfirm_other": "{{count, number}}件の候補を確定",
@@ -8163,70 +7824,6 @@
         },
         "selectLoaded": "読み込み済みを選択"
       },
-      "groupList": {
-        "lead": "視聴者はこの順序で、グループごとにチャンネルを選びます。グループは、作成したときか、チャンネルリストでソースのグループを選択したときにできます。",
-        "origin": {
-          "label": "由来",
-          "all": "すべて",
-          "own": "独自",
-          "from": "「{{name}}」から",
-          "rowFrom": "「{{name}}」から",
-          "rowOwn": "独自"
-        },
-        "show": {
-          "shown": "表示中",
-          "hidden": "非表示 {{count, number}}",
-          "empty": "空 {{count, number}}"
-        },
-        "count_other": "{{count, number}}グループ",
-        "ofTotal": "/ {{total, number}}",
-        "arrowsHint": "矢印はフィルターなしのリストで使えます。「移動…」はいつでも使えます。",
-        "selection": {
-          "selected_other": "{{count, number}}グループを選択中",
-          "dropped_other": "選択中の{{count, number}}グループは新しいフィルターに一致しないため、選択を解除しました。"
-        },
-        "bulk": {
-          "label": "選択したグループの操作",
-          "hide": "非表示",
-          "show": "表示",
-          "delete": "削除…",
-          "hidden_other": "{{count, number}}グループを非表示にしました。",
-          "shown_other": "{{count, number}}グループを表示しました。",
-          "deleted_other": "{{count, number}}グループを削除しました。"
-        },
-        "columns": {
-          "order": "順序"
-        },
-        "arrangeLabel": "チャンネルを整理：{{name}}",
-        "renameLabel": "名前を変更：{{name}}",
-        "deleteLabel": "削除：{{name}}",
-        "move": {
-          "action": "移動…",
-          "label": "移動：{{name}}、現在{{position, number}}番目",
-          "title": "「{{name}}」を移動",
-          "now": "現在{{total, number}}件中{{position, number}}番目。",
-          "field": "移動先の位置",
-          "between": "移動後は{{before}}と{{after}}の間になります。",
-          "start": "先頭",
-          "end": "末尾",
-          "range": "1～{{max, number}}の整数を入力してください。",
-          "top": "先頭へ",
-          "bottom": "末尾へ",
-          "confirm": "{{position, number}}番目へ移動",
-          "confirmPlain": "移動"
-        },
-        "deleteDialog": {
-          "titleMany": "{{count, number}}グループを削除しますか？",
-          "staysOne_other": "{{count, number}}チャンネルはラインナップに残ります。このグループに入らなくなるだけです。",
-          "staysMany_other": "{{count, number}}チャンネルはラインナップに残ります。これらのグループに入らなくなるだけです。",
-          "emptyMany": "これらのグループにチャンネルはありません。",
-          "orphans_other": "{{count, number}}チャンネルはどのグループにも入らなくなり、「すべて」にのみ表示されます。",
-          "recreateOne": "「{{name}}」は選択済みのソースのグループから作られています。同期でそこに新しいチャンネルが追加されると、サーバーはグループを末尾に再作成します。これを避けるには、チャンネルリストで「マークしたもののみ」を選んでください。",
-          "becomeVisible_other": "{{count, number}}チャンネルは非表示のグループにのみ入っていたため、視聴者に表示されるようになります。",
-          "recreateMany": "そのうち{{count, number}}件は選択済みのソースのグループから作られています。同期でそこに新しいチャンネルが追加されると、サーバーはグループを末尾に再作成します。これを避けるには、チャンネルリストで「マークしたもののみ」を選んでください。",
-          "confirmMany": "{{count, number}}件を削除"
-        }
-      },
       "guidePage": {
         "tiles": {
           "mapped": "割り当て済み",
@@ -8245,8 +7842,7 @@
         "state": {
           "running": "読み込み中、{{percent}}%",
           "queued": "空き枠を待機中",
-          "never": "未読み込み",
-          "waiting_other": "{{count, number}}チャンネルが待機中"
+          "never": "未読み込み"
         },
         "actions": {
           "loading": "読み込み中…",
@@ -8260,8 +7856,7 @@
         "said": {
           "loading": "「{{name}}」を読み込んでいます。",
           "queued": "「{{name}}」は実行中のソースが終わるまで待機します。",
-          "all": "すべての番組表ソースを順番に読み込みます。",
-          "loaded_other": "「{{name}}」を読み込みました：{{count, number}}チャンネル中{{mapped, number}}チャンネルに番組表データがあります。"
+          "all": "すべての番組表ソースを順番に読み込みます。"
         },
         "suggestions": {
           "title": "候補と古い割り当て",
@@ -8279,38 +7874,22 @@
       "underway": {
         "titleNew_other": "進行中：ラインナップに新規追加された{{count, number}}チャンネル",
         "titleDone_other": "準備完了：ラインナップに新規追加された{{count, number}}チャンネル",
-        "titleGuide": "進行中：番組表データ",
-        "titleLogos": "進行中：ロゴ",
         "logos": "ロゴ",
         "logosProgress": "{{total, number}}件中{{done, number}}件取得済み",
-        "logosOffer": "{{total, number}}チャンネル中{{done, number}}チャンネル取得済み",
         "noLogo_other": "{{count, number}}チャンネルはソースにロゴがありません",
         "logosFailed_other": "{{count, number}}件失敗",
-        "guide": "番組表データ",
         "guideQueued": "「{{name}}」は空き枠を待機中",
         "guideRunning": "「{{name}}」を読み込み中、{{percent}}%",
         "guideRunningNoSize": "「{{name}}」を読み込み中",
         "guideFailed": "「{{name}}」失敗",
-        "guideFor_other": "{{count, number}}チャンネル分",
-        "mapped": "割り当て済み{{count, number}}",
-        "suggested": "候補あり{{count, number}}",
-        "without": "なし{{count, number}}",
-        "from": "{{names}}から",
-        "searchedIn": "「{{name}}」で検索",
-        "namesAnd": "{{first}}と{{second}}",
         "partSeparator": "、",
-        "noGuide_other": "{{count, number}}チャンネルにはまだ番組表データがありません。別の番組表ソースにあるかもしれません。",
-        "searchOther": "別の番組表ソースで検索…",
         "show": "これらのチャンネルを表示",
         "details": "詳細",
         "hide": "非表示",
         "hideLabel": "非表示：「進行中」のお知らせ",
-        "jobs": "バックグラウンドジョブ",
         "sum": {
           "logos": "ロゴ {{done, number}} / {{total, number}}",
           "guideDone": "番組表データ割り当て済み",
-          "guidePercent": "番組表データ {{percent}}%",
-          "guideWaiting": "番組表データ待機中",
           "source": "「{{name}}」{{percent}}%",
           "sourceWaiting": "「{{name}}」待機中"
         }
@@ -8396,7 +7975,6 @@
         "quotasHelp": "空欄は既定値（{{gb}} GB）です。「保存」は変更した行だけを保存し、エラーは該当する行に表示されます。",
         "columns": {
           "account": "アカウント",
-          "used": "使用量",
           "quota": "上限（GB）",
           "load": "使用率",
           "channel": "チャンネル",

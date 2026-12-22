@@ -47,7 +47,7 @@ import styles from './channels/Channels.module.css';
 import {
   liveEpgQuery,
   liveGroupsQuery,
-  liveOfferedSourceGroupsQuery,
+  liveSourceGroupTitlesQuery,
   liveSourcesQuery,
   type LiveAdminChannel,
   type LiveAdminChannelSort,
@@ -90,7 +90,7 @@ function useMatches(query: string): boolean {
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /**
- * The links of «Nicht im Angebot, aber in der Senderliste: …» into the source lists. Its own
+ * The links of «Nicht im Fernsehen: …» into «Kanallisten» with that source and search. Its own
  * component without children, so the sentence keeps it in place across renders (Trans would wrap
  * an element with children in a new component every time).
  */
@@ -99,7 +99,7 @@ function OutsideLinks({ outside, query }: { outside: readonly LiveOutsideCount[]
   return outside.map((o, index) => (
     <span key={o.sourceId}>
       {index > 0 && t('format.listSeparator')}
-      <AppLink href={paths.adminTvSource(o.sourceId, { q: query })}>
+      <AppLink href={paths.adminTvListsFrom(o.sourceId, { q: query })}>
         {t('admin.tv.channelList.listHintItem', {
           count: o.entries,
           query,
@@ -116,7 +116,7 @@ interface ChannelsTabProps {
 }
 
 /**
- * «Sender» (concept 31 package 14, 20.3.5 to 20.3.8; the mockup 31-live-tv-senderverwaltung):
+ * «Alle Kanäle» (concept 31 package 14, 20.3.5 to 20.3.8; the mockup 31-live-tv-senderverwaltung):
  * the offer of every source, searched and narrowed by facets whose counts come from the server,
  * read in windows (never whole). A selection is the chosen rows, or «Alle n Treffer» of the filter
  * without the rows taken out; after a filter change what still matches stays chosen and the page
@@ -196,7 +196,7 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
   const needsGroupTitles = Object.keys(page?.facets?.sourceGroups ?? {}).length > 0;
   const groupTitles = useQueries({
     queries: listSources.map((s) => ({
-      ...liveOfferedSourceGroupsQuery(s.id),
+      ...liveSourceGroupTitlesQuery(s.id),
       enabled: needsGroupTitles,
     })),
     combine: (results) =>

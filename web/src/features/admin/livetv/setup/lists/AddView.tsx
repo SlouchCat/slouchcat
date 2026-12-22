@@ -23,8 +23,17 @@ import { themeOfName } from './texts';
 const GROUP_CHIPS = 12;
 const SEARCH_DELAY_MS = 250;
 
+/** What a link to the wall asks for: a search, or only the channels new since a sync. */
+export interface WallStart {
+  q?: string;
+  isNew?: boolean;
+}
+
 interface AddViewProps {
   sourceId: number;
+  /** The search or filter a link brought; the reader's first own choice ends it. */
+  start?: WallStart;
+  onStartLeft?: () => void;
   listName: string;
   info: ChannelInfoStore;
   isIn: (tile: LiveEntryTile) => boolean;
@@ -45,6 +54,8 @@ interface AddViewProps {
  */
 export function AddView({
   sourceId,
+  start,
+  onStartLeft,
   listName,
   info,
   isIn,
@@ -57,10 +68,10 @@ export function AddView({
 }: AddViewProps) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(intlLocale(i18n.language));
-  const [text, setText] = useState('');
-  const [q, setQ] = useState('');
-  // `theme` (the suggestion that fits the list), `all`, or a group of the source.
-  const [show, setShow] = useState('theme');
+  const [text, setText] = useState(start?.q ?? '');
+  const [q, setQ] = useState(text);
+  // `theme` (the suggestion that fits the list), `new`, `all`, or a group of the source.
+  const [show, setShow] = useState(start?.isNew ? 'new' : 'theme');
   useEffect(() => {
     const timer = window.setTimeout(
       () => setQ(text.trim()),
@@ -69,15 +80,21 @@ export function AddView({
     return () => window.clearTimeout(timer);
   }, [text]);
 
+  const choose = (value: string) => {
+    setShow(value);
+    onStartLeft?.();
+  };
+
   const suggestions = useQuery(listSuggestionsQuery(sourceId));
   const theme = themeOfName(t, listName);
   const fitting = suggestions.data?.find((suggestion) => suggestion.theme === theme);
   const chosen = show === 'theme' && !fitting ? 'all' : show;
-  // A search goes through every channel, except within a group the reader chose.
+  // A search goes through every channel, except within a group or the new ones the reader chose.
   const searching = q !== '';
   const filter: TileFilter = {
     ...(searching ? { q } : {}),
     ...(chosen.startsWith('g') ? { sourceGroupIds: [Number(chosen.slice(1))] } : {}),
+    ...(chosen === 'new' ? { onlyNew: true } : {}),
     ...(chosen === 'theme' && !searching && fitting ? { theme: fitting.theme } : {}),
   };
 
@@ -85,6 +102,8 @@ export function AddView({
   // it is the same query the wall reads for «Alle».
   const whole = useQuery(pagedListQuery(tilesSource(sourceId, {}), 0));
   const groups = whole.data?.groups ?? [];
+  const fresh = useQuery(pagedListQuery(tilesSource(sourceId, { onlyNew: true }), 0)).data
+    ?.matching;
   const matching = useQuery(pagedListQuery(tilesSource(sourceId, filter), 0));
   const total = matching.data?.matching;
   const few = total !== undefined && total <= REFS_MAX;
@@ -99,6 +118,16 @@ export function AddView({
             value: 'theme',
             label: t('admin.tv.lists.fitting', { name: listName }),
             count: number.format(fitting.count),
+          },
+        ]
+      : []),
+    // Marked as seen meanwhile: the choice stays while it is the one made.
+    ...((fresh ?? 0) > 0 || chosen === 'new'
+      ? [
+          {
+            value: 'new',
+            label: t('admin.tv.lists.new'),
+            ...(fresh === undefined ? {} : { count: number.format(fresh) }),
           },
         ]
       : []),
@@ -123,7 +152,10 @@ export function AddView({
           label={t('admin.tv.lists.search')}
           placeholder={t('admin.tv.lists.searchPlaceholder')}
           value={text}
-          onChange={setText}
+          onChange={(value) => {
+            setText(value);
+            onStartLeft?.();
+          }}
         />
         {chips.length > 1 && (
           <div className={styles.chips}>
@@ -131,7 +163,7 @@ export function AddView({
               label={t('admin.tv.lists.show')}
               options={chips}
               value={searching && chosen === 'theme' ? 'all' : chosen}
-              onChange={setShow}
+              onChange={choose}
               roving
             />
           </div>
@@ -150,7 +182,7 @@ export function AddView({
                 }),
               })),
             ]}
-            onChange={(value) => setShow(value || 'all')}
+            onChange={(value) => choose(value || 'all')}
           />
         )}
       </div>
@@ -196,7 +228,11 @@ export function AddView({
         isIn={isIn}
         otherLists={otherLists}
         onToggle={onToggle}
-        emptyText={searching ? t('admin.tv.lists.noHit', { q }) : t('admin.tv.lists.sourceEmpty')}
+        emptyText={
+          searching
+            ? t('admin.tv.lists.noHit', { q })
+            : t(chosen === 'new' ? 'admin.tv.lists.noNew' : 'admin.tv.lists.sourceEmpty')
+        }
       />
     </>
   );

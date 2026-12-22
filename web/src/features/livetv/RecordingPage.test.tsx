@@ -60,7 +60,7 @@ describe('the page of a recording', () => {
     expect(screen.getByText('Film')).toBeVisible();
     expect(screen.getByText('Unvollständig')).toBeVisible();
     expect(screen.getByText('2024 · Eins · 1 h · 1 GB · Originalqualität')).toBeVisible();
-    expect(screen.getByText('Der Sender lieferte kein Bild.')).toBeVisible();
+    expect(screen.getByText('Der Kanal lieferte kein Bild.')).toBeVisible();
     expect(screen.getByText('6 Minuten fehlen')).toBeVisible();
     expect(screen.getByText('2 Unterbrechungen')).toBeVisible();
     expect(screen.getByText('Ein Fall in Münster.')).toBeVisible();

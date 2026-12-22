@@ -7153,7 +7153,6 @@
         "state": "Állapot",
         "actions": "Műveletek",
         "kind": "Típus és cím",
-        "channels": "Csatornák",
         "slots": "Vételi helyek"
       },
       "states": {
@@ -7207,16 +7206,7 @@
         "create": "Hozzáadás",
         "save": "Mentés",
         "saving": "Mentés…",
-        "addressOrFile": "Cím vagy fájl",
-        "fileOr": "vagy",
-        "filePick": "Fájl választása…",
-        "filePickOther": "Másik fájl választása…",
-        "fileRemove": "Fájl eltávolítása",
         "fileTooLarge": "A fájl nagyobb 50 MB-nál.",
-        "groups": "Csoportok",
-        "groupsIn": "{{in}} / {{all}}",
-        "groupsLabel": "Átvett csoportok",
-        "groupsHelp": "A kihagyott csoportok csatornái nem kerülnek át, a későbbi szinkronizálásoknál sem.",
         "slotsSection": "Vételi helyek",
         "slots": "Helyek",
         "slotsHelp": "Ennyi kapcsolatot engedélyez a szolgáltató egyszerre. Üresen: a típus alapértéke, többnyire 1.",
@@ -7249,7 +7239,6 @@
         "settings": "Beállítások",
         "guide": "Műsoradatok",
         "overview": "Áttekintés",
-        "groups": "Csoportok",
         "recordings": "Felvételek"
       },
       "kinds": {
@@ -7262,8 +7251,6 @@
       "fromFile": "Fájlból",
       "slotsValue": "{{inUse}} / {{slots}} foglalt",
       "channels": {
-        "caption": "Csatornák",
-        "empty": "Még nincs csatorna.",
         "count_one": "{{count}} csatorna",
         "count_other": "{{count}} csatorna",
         "columns": {
@@ -7276,7 +7263,6 @@
           "actions": "Műveletek"
         },
         "states": {
-          "missing": "Hiányzik a forrásból",
           "unplayable": "Nem játszható le",
           "groupHidden": "A csoport el van rejtve"
         },
@@ -7321,69 +7307,7 @@
         }
       },
       "groups": {
-        "caption": "Csoportok",
-        "empty": "Még nincs csoport. A forrás új csatornái magukkal hozzák a csoportjaikat.",
-        "add": "Csoport hozzáadása",
-        "moveUp": "Feljebb: {{name}}",
-        "moveDown": "Lejjebb: {{name}}",
-        "rename": "Átnevezés",
-        "remove": "Törlés",
-        "dialog": {
-          "addTitle": "Csoport hozzáadása",
-          "renameTitle": "Átnevezés: {{name}}",
-          "name": "Név",
-          "nameHelp": "Minden név csak egyszer létezik."
-        },
-        "confirm": {
-          "title": "Törli ezt: {{name}}?",
-          "bodyEmpty": "A csoportban nincs csatorna.",
-          "confirm": "Törlés"
-        },
-        "created": "Hozzáadva: {{name}}.",
-        "renamed": "Új név: {{name}}.",
-        "moved": "{{name}} új helye: {{position}}.",
-        "errors": {
-          "taken": "Ez a csoport már létezik.",
-          "too_many_groups": "2000-nél több csoport nem lehetséges."
-        },
-        "hiddenColumn": "Elrejtve",
-        "hiddenLabel": "Elrejtve: {{name}}",
-        "hiddenMark": "Elrejtve",
-        "hiddenOn": "El van rejtve: {{name}}. A csatornái ki vannak kapcsolva, amíg egyetlen megjelenített csoportban sincsenek.",
-        "hiddenOff": "Újra megjelenik: {{name}}.",
-        "arrange": "Csatornák rendezése",
-        "tool": {
-          "title": "Csatornák rendezése",
-          "summary": "Balra egy csoport, jobbra egy második csoport vagy az összes csatorna",
-          "help": "Húzza a csatornákat a másik oszlopba az áthelyezéshez, vagy egy csoporton belül a sorrendezéshez. Billentyűzettel: a szóköz kijelöl, a jobbra nyíl a sor fogantyújához visz, azon az Enter elindítja a húzást, a Tab kiválasztja a helyet, az Enter lerakja, az Escape megszakítja. Minden művelet gombként is elérhető; a mentés azonnal megtörténik.",
-          "left": "Bal oszlop",
-          "right": "Jobb oszlop",
-          "all": "Összes csatorna",
-          "search": "Csatornák keresése",
-          "hiddenOption": "{{name}} (elrejtve)",
-          "listGroup": "Csatornák ebben: {{name}}",
-          "empty": "Ebben a csoportban nincs csatorna. Húzza ide a csatornákat, vagy vegye fel őket egy gombbal.",
-          "noMatch": "Egy csatorna sem felel meg a keresésnek.",
-          "selected_one": "{{count}} kijelölve",
-          "selected_other": "{{count}} kijelölve",
-          "actions": "A(z) {{name}} oszlop műveletei",
-          "moveRight": "Áthelyezés jobbra",
-          "moveLeft": "Áthelyezés balra",
-          "copyRight": "Felvétel jobbra is",
-          "copyLeft": "Felvétel balra is",
-          "take": "Felvétel ide: {{name}}",
-          "remove": "Eltávolítás a csoportból",
-          "up": "Feljebb",
-          "down": "Lejjebb",
-          "moved_one": "{{count}} csatorna áthelyezve ide: {{name}}.",
-          "moved_other": "{{count}} csatorna áthelyezve ide: {{name}}.",
-          "copied_one": "{{count}} csatorna felvéve ide: {{name}}.",
-          "copied_other": "{{count}} csatorna felvéve ide: {{name}}.",
-          "removed_one": "{{count}} csatorna eltávolítva innen: {{name}}.",
-          "removed_other": "{{count}} csatorna eltávolítva innen: {{name}}.",
-          "ordered": "A(z) {{name}} sorrendje mentve.",
-          "off": "Ki"
-        }
+        "hiddenMark": "Elrejtve"
       },
       "settings": {
         "slotsCard": "Vételi helyek",
@@ -7468,8 +7392,6 @@
         "localStream": "Az otthoni hálózatban: a Slouchcat a címet csak az Ön engedélye után hívja le, és egyetlen streamként kezeli; az otthoni hálózat csatornalistáját fájlként töltse fel."
       },
       "sync": {
-        "refresh": "Frissítés",
-        "refreshLabel": "Frissítés: {{name}}",
         "file": "Új fájl",
         "fileLabel": "Új fájl ehhez: {{name}}",
         "done": "Szinkronizálva: {{name}}. {{added}} új, {{changed}} módosult, {{missing}} hiányzik a forrásból.",
@@ -7531,7 +7453,6 @@
         "revokeLater": "Az engedélyt bármikor visszavonhatja a Beállításoknál.",
         "dialogTitle": "Hálózati engedély: {{name}}",
         "intro": "Az ilyen engedélyt igénylő csatornák kikapcsolva maradnak, amíg nem dönt.",
-        "introCreated": "Hozzáadva: {{name}}. Az ilyen engedélyt igénylő csatornák kikapcsolva maradnak, amíg nem dönt.",
         "waitingTitle": "{{name}} hálózati engedélyre vár",
         "waiting": "A Multicastot vagy otthoni hálózati címet igénylő csatornák kikapcsolva maradnak, amíg nem dönt.",
         "open": "Engedély megtekintése",
@@ -7695,7 +7616,6 @@
         "some_groups_silent": "Néhány csoport nem szolgáltat: a csatorna le van kapcsolva, vagy megváltozott a címe; szinkronizálja a forrást."
       },
       "xtream": {
-        "enter": "Xtream-hozzáférés megadása",
         "leave": "Cím vagy fájl megadása",
         "section": "Xtream-hozzáférés",
         "server": "Szerver",
@@ -7705,9 +7625,6 @@
         "passwordHelp": "Titkosítva tárolódik, és többé nem jelenik meg.",
         "passwordKeep": "Hagyja üresen a tárolt jelszó megtartásához. Soha nem jelenik meg.",
         "passwordOtherServer": "Másik szervernél adja meg újra a jelszót: a tárolt jelszó csak az eddigi szerverre érvényes. Soha nem jelenik meg.",
-        "foundTitle": "Xtream-hozzáférés felismerve",
-        "found": "Szerver: {{server}}, felhasználó: {{username}}. A címben szereplő jelszót a szerver hozzáadáskor átveszi; többé nem jelenik meg.",
-        "discard": "Elvetés",
         "check": "Bejelentkezés ellenőrzése",
         "checkLabel": "Bejelentkezés ellenőrzése: {{name}}",
         "user": "Felhasználó: {{username}}",
@@ -7856,26 +7773,15 @@
         "proxy_names_no_device": "A proxy nem adja tovább az eszköz címét: állíttassa be vele az X-Forwarded-For fejlécet. Addig ezek az eszközök otthonon kívülinek számítanak.",
         "guide_failed": "Ellenőrizze a műsoradatok címét a Műsoradatok lapon."
       },
-      "first": {
-        "title": "„{{name}}” beállítva",
-        "body": "Az első csatorna: {{number}} {{name}}.",
-        "play": "Az első csatorna lejátszása"
-      },
-      "quoted": "„{{name}}”",
       "sources": {
         "columns": {
           "offer": "A kínálatban",
-          "sourceGroups": "A forrás csoportjai",
           "slots": "Helyek"
         },
         "share": "{{taken, number}} / {{total, number}} a kínálatban",
         "shareMeter": "{{taken, number}} / {{total, number}}",
         "channels_one": "{{count, number}} csatorna",
         "channels_other": "{{count, number}} csatorna",
-        "chosen_one": "{{count, number}} kiválasztva",
-        "chosen_other": "{{count, number}} kiválasztva",
-        "partly_one": "{{count, number}} részben megjelölve",
-        "partly_other": "{{count, number}} részben megjelölve",
         "newGroups_one": "{{count, number}} új csoport",
         "newGroups_other": "{{count, number}} új csoport",
         "newChannels_one": "{{count, number}} új csatorna",
@@ -7897,9 +7803,6 @@
         "headingPlanned": "Ütemezett szinkronizálás: {{when}}",
         "line": "{{heading}}: {{parts}}.",
         "partSeparator": "; ",
-        "newInChosen_one": "{{count, number}} új csatorna a kiválasztott „{{group}}” csoportban, a kínálatban és bekapcsolva",
-        "newInChosen_other": "{{count, number}} új csatorna a kiválasztott „{{group}}” csoportban, a kínálatban és bekapcsolva",
-        "newInChosenGroups": "{{count, number}} új csatorna {{groups, number}} kiválasztott csoportban, a kínálatban és bekapcsolva",
         "newInPartly_one": "{{count, number}} új csatorna a részben megjelölt „{{group}}” csoportban, csak a csatornalistában",
         "newInPartly_other": "{{count, number}} új csatorna a részben megjelölt „{{group}}” csoportban, csak a csatornalistában",
         "newElsewhere_one": "{{count, number}} új csatorna más csoportokban, csak a csatornalistában",
@@ -7914,252 +7817,17 @@
         "showNew": "Újak megjelenítése",
         "showNewLabel": "Az újdonságok megjelenítése: {{name}}",
         "dismissLabel": "A szinkronizálás eredményének bezárása: {{name}}",
-        "doneSaid": "A(z) „{{name}}” szinkronizálása kész: {{parts}}.",
         "newInPartlyGroups_one": "új csatornák egy részben kiválasztott csoportban",
         "newInPartlyGroups_other": "új csatornák {{count, number}} részben kiválasztott csoportban"
       },
       "sourceForm": {
-        "checking": "A cím ellenőrzése…",
-        "checkingLogin": "A bejelentkezés ellenőrzése…",
-        "checkBusy": "Ellenőrzés…",
-        "autoCheck": "Az ellenőrzés magától elindul, amint megad egy címet.",
-        "found": "{{kind}} felismerve: {{channels}}, {{groups}}.",
-        "foundChannels_one": "{{count, number}} csatorna",
-        "foundChannels_other": "{{count, number}} csatorna",
-        "foundGroups_one": "{{count, number}} csoport",
-        "foundGroups_other": "{{count, number}} csoport",
-        "foundSaid": "Csatornalista felismerve: {{channels}}, {{groups}}.",
-        "take": {
-          "legend": "Mi kerüljön a kínálatba?",
-          "all": "Minden átvétele",
-          "allHelpBig_one": "{{count, number}} csatorna; a logókat és a műsoradatokat a szerver mindegyikhez letölti.",
-          "allHelpBig_other": "{{count, number}} csatorna; a logókat és a műsoradatokat a szerver mindegyikhez letölti.",
-          "allHelpSmall_one": "{{count, number}} csatorna, minden csoport kiválasztva; az újak minden szinkronizáláskor bekerülnek.",
-          "allHelpSmall_other": "{{count, number}} csatorna, minden csoport kiválasztva; az újak minden szinkronizáláskor bekerülnek.",
-          "choose": "Kiválasztás…",
-          "chooseHelp": "Ezután megnyílik a forrás csatornalistája. Amíg nem alkalmazza, semmi sem kerül a kínálatba.",
-          "presetBig": "{{threshold, number}} csatornától kezdve a „Kiválasztás…” van előre kijelölve.",
-          "presetSmall": "{{threshold, number}} csatorna alatt a „Minden átvétele” van előre kijelölve.",
-          "unknownCount": "A csatornák számát csak utána lehet látni, ezért a „Kiválasztás…” van előre kijelölve."
-        },
-        "addAndChoose": "Hozzáadás és kiválasztás",
         "nameHelp": "A forrás neve az adminisztrációban.",
         "listRow": {
-          "title": "Csatornalista",
-          "summary": "{{taken, number}} / {{total, number}} csatorna a kínálatban, {{groups}}.",
-          "groups_one": "{{count, number}} csoport kiválasztva",
-          "groups_other": "{{count, number}} csoport kiválasztva",
           "open": "Csatornalista megnyitása"
-        },
-        "done": {
-          "title": "„{{name}}” hozzáadva",
-          "head": "{{channels}}, {{groups}}.",
-          "channels_one": "{{count, number}} csatorna van a kínálatban",
-          "channels_other": "{{count, number}} csatorna van a kínálatban",
-          "groups_one": "{{count, number}} csoportban",
-          "groups_other": "{{count, number}} csoportban",
-          "numberOne": "Szám: {{number}}.",
-          "numbers": "Számok: {{from}} – {{to}}.",
-          "body": "Minden csoport kiválasztva; az új csatornák minden szinkronizáláskor bekerülnek. A logók és a műsoradatok letöltése folyamatban.",
-          "said": "„{{name}}” hozzáadva. Minden csatorna a kínálatban van."
         }
-      },
-      "sourceList": {
-        "crumb": "Csatornalista",
-        "title": "Csatornalista: „{{name}}”",
-        "head": {
-          "size": "{{channels}} {{groups}}",
-          "channels_one": "{{count, number}} csatorna",
-          "channels_other": "{{count, number}} csatorna",
-          "groups_one": "{{count, number}} csoportban",
-          "groups_other": "{{count, number}} csoportban",
-          "chosen_one": "{{count, number}} csoport kiválasztva",
-          "chosen_other": "{{count, number}} csoport kiválasztva",
-          "singles_one": "{{count, number}} egyenként megjelölve",
-          "singles_other": "{{count, number}} egyenként megjelölve",
-          "share": "{{taken, number}} / {{total, number}} csatorna a kínálatban",
-          "edit": "Forrás szerkesztése",
-          "firstTitle": "A kínálat még üres.",
-          "firstText": "Válasszon csoportokat vagy jelöljön meg csatornákat, majd „Alkalmazás”."
-        },
-        "groups": {
-          "title": "A forrás csoportjai",
-          "count": "{{shown, number}} / {{total, number}}",
-          "search": "Csoportok keresése",
-          "searchPlaceholder": "Csoportok keresése, például „alpesi”",
-          "show": {
-            "label": "Csoportok megjelenítése",
-            "all": "Összes ({{count, number}})",
-            "offered": "A kínálatban: {{count, number}}",
-            "new": "Újakkal: {{count, number}}"
-          },
-          "prefix": {
-            "label": "Előtag",
-            "all": "Összes ({{count, number}})",
-            "value_one": "„{{prefix}}” · {{count, number}} csoport",
-            "value_other": "„{{prefix}}” · {{count, number}} csoport",
-            "none_one": "Előtag nélkül · {{count, number}} csoport",
-            "none_other": "Előtag nélkül · {{count, number}} csoport"
-          },
-          "chooseAll": "Összes kiválasztása ({{count, number}})",
-          "unchooseAll": "Összes kijelölésének törlése ({{count, number}})",
-          "searchAll": "Keresés a forrás összes csatornájában ({{count, number}})",
-          "choose": "{{name}} kiválasztása: minden csatorna, az újak is",
-          "new": "új",
-          "newCount": "{{count, number}} új",
-          "channels_one": "{{count, number}} csatorna",
-          "channels_other": "{{count, number}} csatorna",
-          "draft": "Piszkozat: {{words}}",
-          "draftNothing": "Piszkozat: semmi",
-          "empty": "Egy csoport sem felel meg.",
-          "chosenSaid_one": "„{{name}}” kiválasztva: {{count, number}} csatorna, az újak minden szinkronizáláskor bekerülnek. Még nincs alkalmazva.",
-          "chosenSaid_other": "„{{name}}” kiválasztva: {{count, number}} csatorna, az újak minden szinkronizáláskor bekerülnek. Még nincs alkalmazva.",
-          "noneSaid": "„{{name}}”: már semmi sincs megjelölve. Még nincs alkalmazva.",
-          "allChosenSaid_one": "{{count, number}} csoport kiválasztva. Még nincs alkalmazva.",
-          "allChosenSaid_other": "{{count, number}} csoport kiválasztva. Még nincs alkalmazva.",
-          "allUnchosenSaid_one": "{{count, number}} csoport kijelölése törölve. Még nincs alkalmazva.",
-          "allUnchosenSaid_other": "{{count, number}} csoport kijelölése törölve. Még nincs alkalmazva."
-        },
-        "words": {
-          "all": "mind, az újak csatlakoznak",
-          "allBut": "mind, {{count, number}} kivételével, az újak csatlakoznak",
-          "marked": "{{marked, number}} / {{total, number}} megjelölve, az újak nem"
-        },
-        "channels": {
-          "back": "Összes csoport",
-          "allTitle": "A forrás összes csatornája",
-          "groupTitle": "„{{name}}”",
-          "count_one": "{{count, number}} csatorna",
-          "count_other": "{{count, number}} csatorna",
-          "searchGroup": "Keresés ebben a csoportban",
-          "searchAll": "Keresés a teljes csatornalistában",
-          "searchPlaceholder": "Név",
-          "searchHelp": "Több szó: mindnek egyeznie kell; a „-backup” kizár.",
-          "hits_one": "{{count, number}} csatorna",
-          "hits_other": "{{count, number}} csatorna",
-          "hitsInGroup": "ebben a csoportban",
-          "hitsInList": "a csatornalistában",
-          "markAll": "Összes megjelölése ({{count, number}})",
-          "demarkAll": "Összes jelölésének törlése ({{count, number}})",
-          "seen": "Az „új” jelzés elrejtése {{count, number}} csatornánál",
-          "seenDone_one": "{{count, number}} csatornánál már nem jelenik meg az „új” jelzés. A csatornalistában marad.",
-          "seenDone_other": "{{count, number}} csatornánál már nem jelenik meg az „új” jelzés. A csatornalistában marad.",
-          "markedSaid_one": "{{count, number}} csatorna megjelölve. Még nincs alkalmazva.",
-          "markedSaid_other": "{{count, number}} csatorna megjelölve. Még nincs alkalmazva.",
-          "demarkedSaid_one": "{{count, number}} csatorna jelölése törölve. Még nincs alkalmazva.",
-          "demarkedSaid_other": "{{count, number}} csatorna jelölése törölve. Még nincs alkalmazva.",
-          "table": "A forrás csatornái",
-          "tableGroup": "Csatornák ebben: {{name}}",
-          "columns": {
-            "marked": "Megjelölve",
-            "logo": "Logó",
-            "epgId": "Műsorazonosító"
-          },
-          "mark": "Megjelölés: {{name}}",
-          "yes": "igen",
-          "no": "nem",
-          "state": {
-            "joins": "csatlakozik",
-            "becomesException": "új kivétel",
-            "leaves": "kikerül",
-            "offered": "a kínálatban",
-            "leftOut": "kihagyva"
-          },
-          "emptyFiltered": "Egy csatorna sem felel meg a keresésnek és a szűrőknek.",
-          "emptyGroup": "Ebben a csoportban nincs csatorna.",
-          "pendingSaid": "Csak a módosított csoportok és csatornák jelennek meg. A „Piszkozat” szűrő a címkék között található.",
-          "facts": "Logó: {{logo}} · Műsorazonosító: {{epg}}"
-        },
-        "mode": {
-          "legend": "Mi kerül a kínálatba ebből a csoportból",
-          "all": "Minden csatorna, a jelölés nélküliek kivételével",
-          "allHelp": "Az újak minden szinkronizáláskor bekerülnek.",
-          "restored_one": "A korábbi kivétel kihagyva marad.",
-          "restored_other": "A korábbi {{count, number}} kivétel kihagyva marad.",
-          "marked": "Csak a megjelöltek",
-          "markedHelp": "Az újak nem csatlakoznak.",
-          "kept_one": "A kivételt megjegyzi a rendszer, ha visszaváltana.",
-          "kept_other": "A {{count, number}} kivételt megjegyzi a rendszer, ha visszaváltana.",
-          "none": "Semmi",
-          "allSaid": "„{{name}}”: minden csatorna, az újak csatlakoznak.",
-          "markedSaid": "„{{name}}”: csak a megjelöltek; az újak már nem csatlakoznak.",
-          "noneSaid": "„{{name}}”: semmi.",
-          "loading": "A csoport kivételeinek beolvasása…"
-        },
-        "exceptions": {
-          "title": "Kihagyva ({{count, number}})",
-          "remark": "Újra megjelölés",
-          "remarkLabel": "Újra megjelölés: {{name}}",
-          "more": "és még {{count, number}}; szűrő: „Jelölés: Kihagyva egy kiválasztott csoportból”.",
-          "said": "„{{name}}” kivétel ebben a csoportban: „{{group}}”. A csoport új csatornái továbbra is csatlakoznak."
-        },
-        "bar": {
-          "label": "A csatornalista piszkozata",
-          "added_one": "{{count, number}} csatlakozik",
-          "added_other": "{{count, number}} csatlakozik",
-          "removed_one": "{{count, number}} kikerül",
-          "removed_other": "{{count, number}} kikerül",
-          "groupsOnly": "A kiválasztott csoportok változnak",
-          "notApplied": "még nincs alkalmazva",
-          "group": "„{{name}}” {{words}}",
-          "moreChosen_one": "{{count, number}} további csoport kiválasztva",
-          "moreChosen_other": "{{count, number}} további csoport kiválasztva",
-          "stopsFollowing": "„{{name}}” már nem viszi magával az újakat",
-          "moreUnchosen_one": "{{count, number}} további csoport már nincs kiválasztva",
-          "moreUnchosen_other": "{{count, number}} további csoport már nincs kiválasztva",
-          "singles_one": "{{count, number}} csatorna egyenként megjelölve",
-          "singles_other": "{{count, number}} csatorna egyenként megjelölve",
-          "more": "Több",
-          "showChanges": "Csak a változások megjelenítése",
-          "apply": "Alkalmazás…",
-          "empty": "Nincs piszkozat. A megjelölés és a kiválasztás a kínálatot csak az „Alkalmazás” után módosítja.",
-          "discarded": "A piszkozat elvetve.",
-          "shortAdded_one": "{{count, number}} be",
-          "shortAdded_other": "{{count, number}} be",
-          "shortRemoved_one": "{{count, number}} ki",
-          "shortRemoved_other": "{{count, number}} ki"
-        },
-        "apply": {
-          "title": "„{{name}}” csatornalistájának alkalmazása",
-          "joins_one": "{{count, number}} csatorna kerül a kínálatba",
-          "joins_other": "{{count, number}} csatorna kerül a kínálatba",
-          "viaGroups_one": "{{count, number}} csatorna kiválasztott csoportokon keresztül kerül át; ezek új csatornái minden szinkronizáláskor bekerülnek. Melyik csoportba?",
-          "viaGroups_other": "{{count, number}} csatorna kiválasztott csoportokon keresztül kerül át; ezek új csatornái minden szinkronizáláskor bekerülnek. Melyik csoportba?",
-          "groupFor": "Csoport ehhez: {{name}}",
-          "restGroups_one": "A megmaradó csoport egy új csoportot kap, a nevével, előtag nélkül. Ezt utólag módosíthatja a „Csoportok” alatt.",
-          "restGroups_other": "A megmaradó {{count, number}} csoport mindegyike egy új csoportot kap, a nevével, előtag nélkül. Ezt utólag módosíthatja a „Csoportok” alatt.",
-          "singlesGroup_one": "Csoport az egyenként megjelölt {{count, number}} csatornához",
-          "singlesGroup_other": "Csoport az egyenként megjelölt {{count, number}} csatornához",
-          "singlesHint": "Az egyenként megjelölt csatornák egyedül kerülnek át; csoportjuk új csatornái nem követik őket.",
-          "numbersFrom": "Számok innentől",
-          "numberOne": "Az új csatorna száma: {{number}}; a foglalt számokat a rendszer kihagyja.",
-          "numbers": "Az új csatornák számai: {{from}} – {{to}}; a foglalt számokat a rendszer kihagyja.",
-          "fetch_one": "Ezután a szerver a logókat és a műsoradatokat csak ehhez a csatornához tölti le. Az előrehaladás fent látható a „Folyamatban” alatt.",
-          "fetch_other": "Ezután a szerver a logókat és a műsoradatokat csak ehhez a {{count, number}} csatornához tölti le. Az előrehaladás fent látható a „Folyamatban” alatt.",
-          "followOffTitle": "Kiválasztott csoportok",
-          "followOff": "„{{name}}” már nem viszi magával az új csatornákat; a megjelöltek a kínálatban maradnak.",
-          "leaves_one": "{{count, number}} csatorna kikerül a kínálatból",
-          "leaves_other": "{{count, number}} csatorna kikerül a kínálatból",
-          "confirmBoth": "Alkalmazás: {{added, number}} be, {{removed, number}} ki",
-          "confirmAdd_one": "{{count, number}} csatorna felvétele a kínálatba",
-          "confirmAdd_other": "{{count, number}} csatorna felvétele a kínálatba",
-          "confirmRemove_one": "{{count, number}} csatorna kivétele a kínálatból",
-          "confirmRemove_other": "{{count, number}} csatorna kivétele a kínálatból",
-          "done": "Alkalmazva: {{parts}}.",
-          "doneUnderway": "Alkalmazva: {{parts}}. A logók és a műsoradatok letöltése folyamatban.",
-          "doneAdded_one": "{{count, number}} csatorna új a kínálatban",
-          "doneAdded_other": "{{count, number}} csatorna új a kínálatban",
-          "doneRemoved_one": "{{count, number}} csatorna kikerült a kínálatból",
-          "doneRemoved_other": "{{count, number}} csatorna kikerült a kínálatból",
-          "doneGroups": "a kiválasztott csoportok módosultak",
-          "doneSeparator": ", "
-        },
-        "crumbLabel": "Útvonal a TV-ben"
       },
       "removal": {
         "watchingTitle": "Éppen nézik",
-        "watching": "{{who}} éppen nézi: „{{channel}}” ({{number}}. csatorna). A kép másodperceken belül leáll.",
-        "watchingOn": "{{who}} éppen nézi: „{{channel}}” ({{number}}. csatorna). A kép másodperceken belül leáll ezen az eszközön: „{{device}}”.",
         "watchingMore_one": "és még {{count, number}} lejátszás",
         "watchingMore_other": "és még {{count, number}} lejátszás",
         "losesTitle": "Elvész",
@@ -8169,10 +7837,6 @@
         "ownGroup": "„{{name}}”: {{count, number}}",
         "keepWarm_one": "Készenlétben tartva {{count, number}} csatorna.",
         "keepWarm_other": "Készenlétben tartva {{count, number}} csatorna.",
-        "emptyGroups_one": "{{count, number}} csoport, amely a forrásból keletkezett és kiürül, megszűnik. A saját csoportok megmaradnak, üresen is.",
-        "emptyGroups_other": "{{count, number}} csoport, amely a forrásból keletkezett és kiürül, megszűnik. A saját csoportok megmaradnak, üresen is.",
-        "emptyGroupsNamed_one": "{{count, number}} csoport, amely a forrásból keletkezett és kiürül, megszűnik: {{names}}. A saját csoportok megmaradnak, üresen is.",
-        "emptyGroupsNamed_other": "{{count, number}} csoport, amely a forrásból keletkezett és kiürül, megszűnik: {{names}}. A saját csoportok megmaradnak, üresen is.",
         "noFetch": "A logókat és a műsoradatokat a szerver többé nem tölti le hozzájuk.",
         "keptTitle": "Megmarad",
         "kept": "{{items}}, arra az esetre, ha újra megjelöli őket.",
@@ -8183,9 +7847,6 @@
         "keptMappings_other": "{{count, number}} megerősített műsoradat-megfeleltetés",
         "keptGeneric": "Saját nevek és megerősített műsoradatok, arra az esetre, ha újra megjelöli őket.",
         "stillInList": "Maguk a csatornák továbbra is a forrásuk csatornalistájában maradnak.",
-        "exceptionsOne": "„{{name}}” kiválasztva marad; ezek a csatornák ott kivételek lesznek, az új csatornák továbbra is csatlakoznak.",
-        "exceptionsMany": "Kiválasztva maradnak: {{names}}; ezek a csatornák ott kivételek lesznek, az új csatornák továbbra is csatlakoznak.",
-        "exceptionsMore": "Kiválasztva maradnak: {{names}} és még {{count, number}}; ezek a csatornák ott kivételek lesznek, az új csatornák továbbra is csatlakoznak.",
         "stays_one": "{{count, number}} csatorna marad a kínálatban",
         "stays_other": "{{count, number}} csatorna marad a kínálatban",
         "staysNone": "Ebből a forrásból semmi sem marad a kínálatban",
@@ -8209,7 +7870,6 @@
         "summaryAll": "mind",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "Keresés: {{facet}}",
-        "facetPlaceholder": "Keresés: {{facet}}",
         "noValue": "Egy érték sem felel meg.",
         "showAll": "Összes megjelenítése ({{count, number}})",
         "showLess": "Kevesebb megjelenítése",
@@ -8223,7 +7883,6 @@
           "none": "Nincs aktív szűrő."
         },
         "reset": "Minden szűrő visszaállítása",
-        "onlyNewWithoutGuide": "Új a kínálatban, műsoradatok nélkül ({{count, number}})",
         "facets": {
           "source": {
             "title": "Forrás"
@@ -8287,52 +7946,11 @@
             "no": "Tartalék csatornák nélkül",
             "hint": "„backup”, „+1” vagy „ALT” szerepel a névben."
           },
-          "mark": {
-            "title": "Jelölés",
-            "marked": "Megjelölve",
-            "excepted": "Kihagyva egy kiválasztott csoportból",
-            "unmarked": "Nincs megjelölve"
-          },
-          "draft": {
-            "title": "Piszkozat",
-            "changed": "Módosítva, nincs alkalmazva",
-            "unchanged": "Változatlan"
-          },
-          "isNew": {
-            "title": "Új",
-            "yes": "Igen, egy szinkronizálás óta",
-            "no": "Nem, már ismert",
-            "hint": "Az „új” jelzés addig marad, amíg meg nem jelöli a csatornát, vagy az „Az új jelzés elrejtése” lehetőséget nem választja."
-          },
-          "sourceLogo": {
-            "title": "Logó a forrásban",
-            "yes": "Logót szolgáltat",
-            "no": "Logó nélkül"
-          },
-          "epgId": {
-            "title": "Műsorazonosító",
-            "yes": "Van",
-            "no": "Hiányzik",
-            "hint": "Azonosítóval a szerver megbízhatóan megtalálja a műsoradatokat."
-          },
           "addedSince": {
-            "title": "Új a kínálatban ettől",
-            "value": "{{when}}"
+            "title": "Új a kínálatban ettől"
           }
         },
         "tooManyWords": "Legfeljebb 10 szó."
-      },
-      "window": {
-        "gapChannels_one": "A köztes {{count, number}} csatorna nincs betöltve",
-        "gapChannels_other": "A köztes {{count, number}} csatorna nincs betöltve",
-        "gapGroups_one": "A köztes {{count, number}} csoport nincs betöltve",
-        "gapGroups_other": "A köztes {{count, number}} csoport nincs betöltve",
-        "gapRows": "({{from, number}}–{{to, number}}. sor, összesen {{total, number}}).",
-        "loadMore": "További {{count, number}} betöltése",
-        "loadedSplit": "Betöltve: 1–{{headEnd, number}}. és {{tailStart, number}}–{{total, number}}. sor, összesen {{total, number}}.",
-        "loadedAll": "Mind betöltve ({{count, number}}).",
-        "loadedSome": "{{shown, number}} / {{total, number}} betöltve · görgetéskor továbbiak töltődnek be",
-        "loadedPart": "{{shown, number}} / {{total, number}} betöltve."
       },
       "groupPicker": {
         "placeholder": "Keressen csoportot, vagy írjon be új nevet",
@@ -8340,10 +7958,8 @@
         "newNamed": "Új csoport: „{{name}}”",
         "newAsk": "Új csoport…",
         "newAskHint": "(írjon be egy nevet)",
-        "none": "Nincs csoport (csak az „Összes” alatt)",
         "more_one": "még {{count, number}}; folytassa a gépelést.",
-        "more_other": "még {{count, number}}; folytassa a gépelést.",
-        "typeName": "Írja be az új csoport nevét."
+        "more_other": "még {{count, number}}; folytassa a gépelést."
       },
       "channelList": {
         "count_one": "{{count, number}} csatorna",
@@ -8362,15 +7978,11 @@
           "groupsEmpty": "–"
         },
         "table": "Csatornák a kínálatban",
-        "selectAllHits": "Minden találat kijelölése ({{count, number}})",
         "row": {
-          "inSource": "a(z) „{{name}}” forrásban",
           "groups": "Csoportok: {{list}}",
           "groupsNone": "nincs",
-          "watched": "nézik",
           "missingSince_one": "{{count, number}} napja hiányzik a forrásból",
           "missingSince_other": "{{count, number}} napja hiányzik a forrásból",
-          "suggestion": "Javaslat",
           "editLabel": "Szerkesztés: {{name}}"
         },
         "empty": {
@@ -8440,10 +8052,6 @@
             "guideSearch_other": "{{count, number}} csatorna a műsoradatait a(z) „{{name}}” műsorforrásban keresi.",
             "takeOut_one": "{{count, number}} csatorna kivéve a kínálatból.",
             "takeOut_other": "{{count, number}} csatorna kivéve a kínálatból.",
-            "takeOutDropped_one": "{{count, number}} csatorna kivéve a kínálatból, megszűnt: {{groups}}.",
-            "takeOutDropped_other": "{{count, number}} csatorna kivéve a kínálatból, megszűnt: {{groups}}.",
-            "groups_one": "{{count, number}} csoport",
-            "groups_other": "{{count, number}} csoport",
             "skippedSingle_one": "{{count, number}} egyedi címhez tartozó csatorna kimarad; egyetlen csatornalistához sem tartozik.",
             "skippedSingle_other": "{{count, number}} egyedi címhez tartozó csatorna kimarad; egyetlen csatornalistához sem tartoznak."
           },
@@ -8509,7 +8117,6 @@
           "none": "Nincsenek műsoradatok",
           "source": "Műsorforrás",
           "sourceNever": "{{name}} (még nem töltődött be)",
-          "searchHint": "A szerver minden csatornát megkeres ebben a forrásban: először azonosító, majd a teljes név alapján. Ami nem biztosan egyezik, javaslat lesz. A megerősített megfeleltetések megmaradnak.",
           "neverLoaded": "A(z) „{{name}}” még soha nem töltődött be. Most betöltődik; addig a csatornák „Betöltés” állapotot mutatnak.",
           "noneHint": "A csatornák ezután nem mutatnak aktuális műsort, a következő betöltés után sem.",
           "actionConfirm_one": "{{count, number}} javaslat megerősítése",
@@ -8546,80 +8153,6 @@
         },
         "selectLoaded": "Betöltöttek kijelölése"
       },
-      "groupList": {
-        "lead": "A nézők csoportok szerint választanak csatornát, ebben a sorrendben. Egy csoport akkor jön létre, ha Ön létrehozza, vagy a csatornalistában kiválaszt egy forráscsoportot.",
-        "origin": {
-          "label": "Eredet",
-          "all": "Összes",
-          "own": "Saját",
-          "from": "Innen: „{{name}}”",
-          "rowFrom": "innen: „{{name}}”",
-          "rowOwn": "saját"
-        },
-        "show": {
-          "shown": "Megjelenítettek",
-          "hidden": "Elrejtettek {{count, number}}",
-          "empty": "Üresek {{count, number}}"
-        },
-        "count_one": "{{count, number}} csoport",
-        "count_other": "{{count, number}} csoport",
-        "ofTotal": "{{total, number}} közül",
-        "arrowsHint": "A nyilak a szűretlen listában működnek; az „Áthelyezés…” mindig működik.",
-        "selection": {
-          "selected_one": "{{count, number}} csoport kijelölve",
-          "selected_other": "{{count, number}} csoport kijelölve",
-          "dropped_one": "{{count, number}} kijelölt csoport nem felel meg az új szűrőnek, ezért a kijelölése megszűnt.",
-          "dropped_other": "{{count, number}} kijelölt csoport nem felel meg az új szűrőnek, ezért a kijelölése megszűnt."
-        },
-        "bulk": {
-          "label": "A kijelölt csoportok műveletei",
-          "hide": "Elrejtés",
-          "show": "Megjelenítés",
-          "delete": "Törlés…",
-          "hidden_one": "{{count, number}} csoport elrejtve.",
-          "hidden_other": "{{count, number}} csoport elrejtve.",
-          "shown_one": "{{count, number}} csoport megjelenítve.",
-          "shown_other": "{{count, number}} csoport megjelenítve.",
-          "deleted_one": "{{count, number}} csoport törölve.",
-          "deleted_other": "{{count, number}} csoport törölve."
-        },
-        "columns": {
-          "order": "Sorrend"
-        },
-        "arrangeLabel": "Csatornák rendezése: {{name}}",
-        "renameLabel": "Átnevezés: {{name}}",
-        "deleteLabel": "Törlés: {{name}}",
-        "move": {
-          "action": "Áthelyezés…",
-          "label": "Áthelyezés: {{name}}, jelenlegi hely: {{position, number}}",
-          "title": "„{{name}}” áthelyezése",
-          "now": "Jelenlegi hely: {{position, number}} / {{total, number}}.",
-          "field": "Új hely",
-          "between": "Ezután {{before}} és {{after}} között.",
-          "start": "a lista eleje",
-          "end": "a lista vége",
-          "range": "Egész szám 1 és {{max, number}} között.",
-          "top": "Legfelülre",
-          "bottom": "Legalulra",
-          "confirm": "Áthelyezés ide: {{position, number}}. hely",
-          "confirmPlain": "Áthelyezés"
-        },
-        "deleteDialog": {
-          "titleMany": "Töröl {{count, number}} csoportot?",
-          "staysOne_one": "{{count, number}} csatorna a kínálatban marad; csak már nem tartozik ehhez a csoporthoz.",
-          "staysOne_other": "{{count, number}} csatorna a kínálatban marad; csak már nem tartozik ehhez a csoporthoz.",
-          "staysMany_one": "{{count, number}} csatorna a kínálatban marad; csak már nem tartozik ezekhez a csoportokhoz.",
-          "staysMany_other": "{{count, number}} csatorna a kínálatban marad; csak már nem tartozik ezekhez a csoportokhoz.",
-          "emptyMany": "A csoportokban nincs csatorna.",
-          "orphans_one": "{{count, number}} csatorna ezután egyik csoportban sincs, és csak az „Összes” alatt található meg.",
-          "orphans_other": "{{count, number}} csatorna ezután egyik csoportban sincs, és csak az „Összes” alatt található meg.",
-          "recreateOne": "A(z) „{{name}}” egy kiválasztott forráscsoportból származik. Ha a szinkronizálás új csatornát hoz oda, a szerver a csoportot a végén újra létrehozza. Ha ezt nem szeretné: válassza a csatornalistában a „Csak a megjelöltek” lehetőséget.",
-          "becomeVisible_one": "{{count, number}} csatorna csak elrejtett csoportokban volt, és láthatóvá válik a nézők számára.",
-          "becomeVisible_other": "{{count, number}} csatorna csak elrejtett csoportokban volt, és láthatóvá válik a nézők számára.",
-          "recreateMany": "Ezek közül {{count, number}} kiválasztott forráscsoportból származik. Ha a szinkronizálás új csatornát hoz oda, a szerver a csoportot a végén újra létrehozza. Ha ezt nem szeretné: válassza a csatornalistában a „Csak a megjelöltek” lehetőséget.",
-          "confirmMany": "{{count, number}} törlése"
-        }
-      },
       "guidePage": {
         "tiles": {
           "mapped": "Megfeleltetve",
@@ -8640,9 +8173,7 @@
         "state": {
           "running": "Betöltés, {{percent}}%",
           "queued": "Várakozás egy szabad helyre",
-          "never": "Még nem töltődött be",
-          "waiting_one": "{{count, number}} csatorna várja",
-          "waiting_other": "{{count, number}} csatorna várja"
+          "never": "Még nem töltődött be"
         },
         "actions": {
           "loading": "Betöltés…",
@@ -8656,9 +8187,7 @@
         "said": {
           "loading": "A(z) „{{name}}” betöltődik.",
           "queued": "A(z) „{{name}}” megvárja, amíg a futó forrás elkészül.",
-          "all": "Az összes műsorforrás egymás után töltődik be.",
-          "loaded_one": "A(z) „{{name}}” betöltődött. Műsoradata van: {{mapped, number}} / {{count, number}} csatorna.",
-          "loaded_other": "A(z) „{{name}}” betöltődött. Műsoradata van: {{mapped, number}} / {{count, number}} csatorna."
+          "all": "Az összes műsorforrás egymás után töltődik be."
         },
         "suggestions": {
           "title": "Javaslatok és elavult megfeleltetések",
@@ -8678,42 +8207,24 @@
         "titleNew_other": "Folyamatban: {{count, number}} új csatorna a kínálatban",
         "titleDone_one": "Elkészült: {{count, number}} új csatorna a kínálatban",
         "titleDone_other": "Elkészült: {{count, number}} új csatorna a kínálatban",
-        "titleGuide": "Folyamatban: műsoradatok",
-        "titleLogos": "Folyamatban: logók",
         "logos": "Logók",
         "logosProgress": "{{done, number}} / {{total, number}} letöltve",
-        "logosOffer": "{{done, number}} / {{total, number}} csatorna letöltve",
         "noLogo_one": "{{count, number}} csatornának nincs logója a forrásban",
         "noLogo_other": "{{count, number}} csatornának nincs logója a forrásban",
         "logosFailed_one": "{{count, number}} sikertelen",
         "logosFailed_other": "{{count, number}} sikertelen",
-        "guide": "Műsoradatok",
         "guideQueued": "A(z) „{{name}}” szabad helyre vár",
         "guideRunning": "A(z) „{{name}}” betöltődik, {{percent}}%",
         "guideRunningNoSize": "A(z) „{{name}}” betöltődik",
         "guideFailed": "„{{name}}”: sikertelen",
-        "guideFor_one": "{{count, number}} csatornához",
-        "guideFor_other": "{{count, number}} csatornához",
-        "mapped": "{{count, number}} megfeleltetve",
-        "suggested": "{{count, number}} javaslattal",
-        "without": "{{count, number}} nélkül",
-        "from": "forrás: {{names}}",
-        "searchedIn": "keresve itt: „{{name}}”",
-        "namesAnd": "{{first}} és {{second}}",
         "partSeparator": ", ",
-        "noGuide_one": "{{count, number}} csatornának még nincsenek műsoradatai. Lehet, hogy egy másik műsorforrásban megtalálhatók.",
-        "noGuide_other": "{{count, number}} csatornának még nincsenek műsoradatai. Lehet, hogy egy másik műsorforrásban megtalálhatók.",
-        "searchOther": "Keresés másik műsorforrásban…",
         "show": "Ezen csatornák megjelenítése",
         "details": "Részletek",
         "hide": "Elrejtés",
         "hideLabel": "Elrejtés: a „Folyamatban” üzenet",
-        "jobs": "Háttérfeladatok",
         "sum": {
           "logos": "Logók: {{done, number}} / {{total, number}}",
           "guideDone": "Műsoradatok megfeleltetve",
-          "guidePercent": "Műsoradatok: {{percent}}%",
-          "guideWaiting": "Műsoradatok várakoznak",
           "source": "„{{name}}” {{percent}}%",
           "sourceWaiting": "„{{name}}” várakozik"
         }
@@ -8800,7 +8311,6 @@
         "quotasHelp": "Az üres mező az alapértelmezést jelenti ({{gb}} GB). A „Mentés” csak a módosított sorokat menti; a hibák a sornál jelennek meg.",
         "columns": {
           "account": "Fiók",
-          "used": "Foglalt",
           "quota": "Kvó­ta (GB)",
           "load": "Kihasz­náltság",
           "channel": "Csatorna",

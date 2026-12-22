@@ -101,16 +101,16 @@ export const paths = {
   /** «Aufnahmen» of the TV administration (concept 32, 14.7). */
   adminTvRecordings: '/admin/tv?tab=aufnahmen',
   /**
-   * The channel list of one TV source (concept 31 package 14, 20.3.8); `q` starts it with the
-   * channel search across all groups, `isNew` with the filter «Neu».
+   * «Kanallisten» with the channels of one source to add; `q` starts with that search, `isNew`
+   * with the channels new since a sync.
    */
-  adminTvSource: (sourceId: number, start: { q?: string; isNew?: boolean } = {}) => {
-    const query = [
-      ...(start.q ? [`q=${encodeURIComponent(start.q)}`] : []),
-      ...(start.isNew ? ['new=true'] : []),
-    ].join('&');
-    return `/admin/tv/sources/${sourceId}${query ? `?${query}` : ''}`;
-  },
+  adminTvListsFrom: (sourceId: number, start: { q?: string; isNew?: boolean } = {}) =>
+    `/admin/tv?${[
+      'tab=kanallisten',
+      `quelle=${sourceId}`,
+      ...(start.q ? [`suche=${encodeURIComponent(start.q)}`] : []),
+      ...(start.isNew ? ['neue=true'] : []),
+    ].join('&')}`,
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',

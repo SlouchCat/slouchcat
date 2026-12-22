@@ -12,12 +12,9 @@ import type {
 } from './queries';
 
 // Network grants of live TV (concept 31, 8.4, 8.5 and 11.6): a source that needs multicast groups
-// or addresses in the home network shows a proposal per kind after «Hinzufügen», each saying what
-// it opens before «Freigeben»; «Quellen» names a source that waits or a network fault in one
+// or addresses in the home network shows a proposal per kind in «Freigabe ansehen», each saying
+// what it opens before «Freigeben»; «Quellen» names a source that waits or a network fault in one
 // sentence; «Einstellungen» lists the grants with «Entziehen».
-
-/** The check waits for typing to pause (PROBE_DELAY_MS); the answer comes after it. */
-const AFTER_PAUSE = { timeout: 3000 };
 
 const multicastSource: LiveSource = {
   id: 7,
@@ -66,17 +63,11 @@ const noContent = () => new Response(null, { status: 204 });
 /** A server whose proposals go once decided; `extra` adds or replaces routes. */
 function server(proposals: LiveGrantProposal[], extra: Routes = {}, multicast = missing) {
   const overview: LiveGrantOverview = { proposals: [...proposals], grants: [] };
-  const sources: LiveSource[] = [];
+  const sources: LiveSource[] = [multicastSource];
   const routes: Routes = {
     ...signedIn,
     ...noGuideData,
     'GET /admin/live/sources': () => json({ sources }),
-    'POST /admin/live/sources/probe': () =>
-      json({ kind: 'multicast', grantsNeeded: { multicast: 1, local: 0 } }),
-    'POST /admin/live/sources': () => {
-      sources.push(multicastSource);
-      return json(multicastSource, 201);
-    },
     'GET /admin/live/grants': () => json(overview),
     'GET /admin/live/multicast': () => json(multicast),
     'POST /admin/live/sources/7/grants': (call) => {
@@ -89,52 +80,31 @@ function server(proposals: LiveGrantProposal[], extra: Routes = {}, multicast = 
   return { ...mockApi(routes), overview, sources };
 }
 
-async function addMulticast() {
-  renderApp('/admin/tv?tab=programmdaten');
+async function openGrants() {
+  renderApp('/admin/tv?tab=quellen');
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
-  await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Kabel Multicast');
-  await user.type(
-    within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ }),
-    'udp://@239.1.1.1:5000',
+  await user.click(
+    await screen.findByRole('button', { name: 'Freigabe für Kabel Multicast ansehen' }),
   );
-  return { user, dialog };
+  const step = await screen.findByRole('dialog', { name: 'Netzwerkfreigabe für Kabel Multicast' });
+  return { user, step };
 }
 
 const decisions = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.filter((call) => call.path === '/admin/live/sources/7/grants').map((call) => call.body);
 
-/** After the network step: the step «ist hinzugefügt» (package 14.5); «Schliessen» ends the dialog. */
-async function closeDone(user: ReturnType<typeof userEvent.setup>) {
-  const done = await screen.findByRole('dialog', { name: '«Kabel Multicast» ist hinzugefügt' });
-  await user.click(within(done).getByRole('button', { name: 'Schliessen' }));
-}
-
 describe('the network grants of live TV', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('asks for the grant after «Hinzufügen» and says what it opens before «Freigeben»', async () => {
+  it('says what a grant opens before «Freigeben»', async () => {
     const { calls } = server([multicastProposal]);
-    const { user, dialog } = await addMulticast();
-    expect(
-      await within(dialog).findByText(
-        'Erkannt: ein Multicast-Stream mit einem Sender. Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für 1 Multicast-Gruppe.',
-        {},
-        AFTER_PAUSE,
-      ),
-    ).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-
-    const step = await screen.findByRole('dialog', {
-      name: 'Netzwerkfreigabe für Kabel Multicast',
-    });
-    const intro = within(step).getByText(/^Kabel Multicast ist hinzugefügt\. /);
+    const { user, step } = await openGrants();
+    const intro = within(step).getByText(/^Kanäle, die eine dieser Freigaben brauchen/);
     await waitFor(() => expect(intro).toHaveFocus());
     const proposal = within(step).getByRole('region', { name: 'Multicast-Gruppen' });
     expect(
       within(proposal).getByText(
-        'Freigeben öffnet 1 Multicast-Gruppe: 239.1.1.1, Port 5000, für 1 Sender.',
+        'Freigeben öffnet 1 Multicast-Gruppe: 239.1.1.1, Port 5000, für 1 Kanal.',
       ),
     ).toBeVisible();
     // Without the companion a grant brings nothing; the step says so above the proposals, and
@@ -158,11 +128,8 @@ describe('the network grants of live TV', () => {
     const grant = within(proposal).getByRole('button', { name: 'Freigeben' });
     expect(grant).toHaveFocus();
     await user.keyboard('{Enter}');
-    await closeDone(user);
     expect(
-      await screen.findByText(
-        'Kabel Multicast ist hinzugefügt. Die Multicast-Gruppen von Kabel Multicast sind freigegeben.',
-      ),
+      await screen.findByText('Die Multicast-Gruppen von Kabel Multicast sind freigegeben.'),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(decisions(calls)).toEqual([{ kind: 'multicast', decision: 'grant' }]);
@@ -170,19 +137,14 @@ describe('the network grants of live TV', () => {
 
   it('shows an address in the home network apart from the groups, with port and path', async () => {
     const { calls } = server([multicastProposal, localProposal]);
-    const { user, dialog } = await addMulticast();
-    await within(dialog).findByText(/^Erkannt: /, {}, AFTER_PAUSE);
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    const step = await screen.findByRole('dialog', {
-      name: 'Netzwerkfreigabe für Kabel Multicast',
-    });
+    const { user, step } = await openGrants();
     const local = within(step).getByRole('region', { name: 'Adressen im Heimnetz' });
     // Each address stands above the buttons, not only under «Details».
     expect(within(local).getByText('http://192.168.1.20:8080/live/eins.ts')).toBeVisible();
     expect(within(local).getByText('http://192.168.1.20:8080/live/zwei.ts')).toBeVisible();
     expect(
       within(local).getByText(
-        'Freigeben öffnet 2 Adressen im Heimnetz, jede genau mit ihrem Port und Pfad, für 2 Sender:',
+        'Freigeben öffnet 2 Adressen im Heimnetz, jede genau mit ihrem Port und Pfad, für 2 Kanäle:',
       ),
     ).toBeVisible();
 
@@ -193,10 +155,9 @@ describe('the network grants of live TV', () => {
     );
     expect(within(step).getByRole('region', { name: 'Multicast-Gruppen' })).toBeVisible();
     await user.click(within(step).getByRole('button', { name: 'Später entscheiden' }));
-    await closeDone(user);
     expect(
       await screen.findByText(
-        'Kabel Multicast ist hinzugefügt. Die Adressen im Heimnetz von Kabel Multicast sind abgelehnt; ihre Sender bleiben aus.',
+        'Die Adressen im Heimnetz von Kabel Multicast sind abgelehnt; ihre Kanäle bleiben aus.',
       ),
     ).toBeInTheDocument();
     expect(decisions(calls)).toEqual([{ kind: 'local', decision: 'refuse' }]);
@@ -216,21 +177,18 @@ describe('the network grants of live TV', () => {
         switch: { state: 'ready' },
       },
     );
-    const { user, dialog } = await addMulticast();
-    await within(dialog).findByText(/^Erkannt: /, {}, AFTER_PAUSE);
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+    const { user } = await openGrants();
     const proposal = await screen.findByRole('region', { name: 'Multicast-Gruppen' });
     const select = await within(proposal).findByRole('combobox', { name: 'Schnittstelle' });
     expect(
       within(proposal).getByText(
-        'Freigeben öffnet 1 Multicast-Gruppe: 239.1.1.1, Port 5000, über Schnittstelle eth0, für 1 Sender.',
+        'Freigeben öffnet 1 Multicast-Gruppe: 239.1.1.1, Port 5000, über Schnittstelle eth0, für 1 Kanal.',
       ),
     ).toBeVisible();
     expect(screen.queryByText('Diese Quelle braucht den Multicast-Begleiter')).toBeNull();
     await user.selectOptions(select, 'eth1');
-    expect(within(proposal).getByText(/über Schnittstelle eth1, für 1 Sender\.$/)).toBeVisible();
+    expect(within(proposal).getByText(/über Schnittstelle eth1, für 1 Kanal\.$/)).toBeVisible();
     await user.click(within(proposal).getByRole('button', { name: 'Freigeben' }));
-    await closeDone(user);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(decisions(calls)).toEqual([{ kind: 'multicast', decision: 'grant', interface: 'eth1' }]);
   });
@@ -244,7 +202,7 @@ describe('the network grants of live TV', () => {
       problem: 'companion_missing',
     };
     const { sources, calls } = server([multicastProposal]);
-    sources.push(multicastSource, other);
+    sources.push(other);
     renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     expect(
@@ -318,7 +276,7 @@ describe('the network grants of live TV', () => {
     const user = userEvent.setup();
     // The companion is missing while a multicast grant exists.
     expect(
-      await screen.findByText('Freigegebene Sender brauchen den Multicast-Begleiter'),
+      await screen.findByText('Freigegebene Kanäle brauchen den Multicast-Begleiter'),
     ).toBeVisible();
     const group = await screen.findByRole('button', { name: /^Kabel Multicast/ });
     expect(group).toHaveAttribute('aria-expanded', 'false');

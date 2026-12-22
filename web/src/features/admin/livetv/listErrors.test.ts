@@ -33,7 +33,7 @@ describe('listErrorText', () => {
       'Diese Quelle gibt es nicht mehr. Die Liste zeigt den aktuellen Stand.',
     );
     expect(listErrorText(t, refusal(404, 'not_found'), { notFound: 'groupGone' })).toBe(
-      'Diese Gruppe gibt es nicht mehr. Die Liste zeigt den aktuellen Stand.',
+      'Diese Kanalliste gibt es nicht mehr. Die Anzeige zeigt den aktuellen Stand.',
     );
   });
 

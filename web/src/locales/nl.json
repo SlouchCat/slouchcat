@@ -7153,7 +7153,6 @@
         "state": "Status",
         "actions": "Acties",
         "kind": "Soort en adres",
-        "channels": "Zenders",
         "slots": "Ontvangstplekken"
       },
       "states": {
@@ -7207,16 +7206,7 @@
         "create": "Toevoegen",
         "save": "Opslaan",
         "saving": "Opslaan…",
-        "addressOrFile": "Adres of bestand",
-        "fileOr": "of",
-        "filePick": "Bestand kiezen…",
-        "filePickOther": "Ander bestand kiezen…",
-        "fileRemove": "Bestand weghalen",
         "fileTooLarge": "Het bestand is groter dan 50 MB.",
-        "groups": "Groepen",
-        "groupsIn": "{{in}} van {{all}}",
-        "groupsLabel": "Groepen die binnenkomen",
-        "groupsHelp": "Zenders van gedeselecteerde groepen komen niet binnen, ook niet bij latere synchronisaties.",
         "slotsSection": "Ontvangstplekken",
         "slots": "Plekken",
         "slotsHelp": "Zoveel verbindingen staat de aanbieder tegelijk toe. Leeg: de standaardwaarde van de soort, meestal 1.",
@@ -7249,7 +7239,6 @@
         "settings": "Instellingen",
         "guide": "Programmagegevens",
         "overview": "Overzicht",
-        "groups": "Groepen",
         "recordings": "Opnames"
       },
       "kinds": {
@@ -7262,8 +7251,6 @@
       "fromFile": "Uit een bestand",
       "slotsValue": "{{inUse}} van {{slots}} bezet",
       "channels": {
-        "caption": "Zenders",
-        "empty": "Nog geen zender.",
         "count_one": "{{count}} zender",
         "count_other": "{{count}} zenders",
         "columns": {
@@ -7276,7 +7263,6 @@
           "actions": "Acties"
         },
         "states": {
-          "missing": "Ontbreekt in de bron",
           "unplayable": "Niet af te spelen",
           "groupHidden": "Groep verborgen"
         },
@@ -7321,69 +7307,7 @@
         }
       },
       "groups": {
-        "caption": "Groepen",
-        "empty": "Nog geen groep. Nieuwe zenders van een bron nemen hun groepen mee.",
-        "add": "Groep toevoegen",
-        "moveUp": "{{name}} omhoog",
-        "moveDown": "{{name}} omlaag",
-        "rename": "Hernoemen",
-        "remove": "Verwijderen",
-        "dialog": {
-          "addTitle": "Groep toevoegen",
-          "renameTitle": "{{name}} hernoemen",
-          "name": "Naam",
-          "nameHelp": "Elke naam bestaat maar één keer."
-        },
-        "confirm": {
-          "title": "{{name}} verwijderen?",
-          "bodyEmpty": "Er staat geen zender in de groep.",
-          "confirm": "Verwijderen"
-        },
-        "created": "{{name}} is toegevoegd.",
-        "renamed": "Hernoemd naar {{name}}.",
-        "moved": "{{name}} staat nu op plek {{position}}.",
-        "errors": {
-          "taken": "Deze groep bestaat al.",
-          "too_many_groups": "Meer dan 2000 groepen kan niet."
-        },
-        "hiddenColumn": "Verborgen",
-        "hiddenLabel": "{{name}} verborgen",
-        "hiddenMark": "Verborgen",
-        "hiddenOn": "{{name}} is verborgen. De zenders staan uit zolang ze in geen enkele getoonde groep staan.",
-        "hiddenOff": "{{name}} wordt weer getoond.",
-        "arrange": "Zenders ordenen",
-        "tool": {
-          "title": "Zenders ordenen",
-          "summary": "Links een groep, rechts een tweede groep of alle zenders",
-          "help": "Sleep zenders naar de andere kolom om ze te verplaatsen, of binnen een groep om ze te ordenen. Met het toetsenbord: spatie selecteert, pijl naar rechts gaat naar de greep van de rij, Enter daarop begint het slepen, Tab kiest de plek, Enter legt neer, Escape annuleert. Elke actie is er ook als knop; alles wordt meteen opgeslagen.",
-          "left": "Linkerkolom",
-          "right": "Rechterkolom",
-          "all": "Alle zenders",
-          "search": "Zenders zoeken",
-          "hiddenOption": "{{name}} (verborgen)",
-          "listGroup": "Zenders in {{name}}",
-          "empty": "Er staat geen zender in deze groep. Sleep zenders hierheen of voeg ze toe met een knop.",
-          "noMatch": "Geen zender komt overeen met de zoekopdracht.",
-          "selected_one": "{{count}} geselecteerd",
-          "selected_other": "{{count}} geselecteerd",
-          "actions": "Acties van de kolom {{name}}",
-          "moveRight": "Naar rechts verplaatsen",
-          "moveLeft": "Naar links verplaatsen",
-          "copyRight": "Rechts ook toevoegen",
-          "copyLeft": "Links ook toevoegen",
-          "take": "Toevoegen aan {{name}}",
-          "remove": "Uit groep weghalen",
-          "up": "Omhoog",
-          "down": "Omlaag",
-          "moved_one": "{{count}} zender verplaatst naar {{name}}.",
-          "moved_other": "{{count}} zenders verplaatst naar {{name}}.",
-          "copied_one": "{{count}} zender toegevoegd aan {{name}}.",
-          "copied_other": "{{count}} zenders toegevoegd aan {{name}}.",
-          "removed_one": "{{count}} zender weggehaald uit {{name}}.",
-          "removed_other": "{{count}} zenders weggehaald uit {{name}}.",
-          "ordered": "De volgorde van {{name}} is opgeslagen.",
-          "off": "Uit"
-        }
+        "hiddenMark": "Verborgen"
       },
       "settings": {
         "slotsCard": "Ontvangstplekken",
@@ -7468,8 +7392,6 @@
         "localStream": "In het thuisnetwerk: Slouchcat haalt het adres pas op na jouw toestemming en behandelt het als losse stream; een zenderlijst in het thuisnetwerk upload je als bestand."
       },
       "sync": {
-        "refresh": "Vernieuwen",
-        "refreshLabel": "{{name}} vernieuwen",
         "file": "Nieuw bestand",
         "fileLabel": "Nieuw bestand voor {{name}}",
         "done": "{{name}} is gesynchroniseerd: {{added}} nieuw, {{changed}} gewijzigd, {{missing}} ontbreken in de bron.",
@@ -7531,7 +7453,6 @@
         "revokeLater": "Een toestemming kun je altijd intrekken onder Instellingen.",
         "dialogTitle": "Netwerktoestemming voor {{name}}",
         "intro": "Zenders die een van deze toestemmingen nodig hebben, blijven uit totdat je beslist.",
-        "introCreated": "{{name}} is toegevoegd. Zenders die een van deze toestemmingen nodig hebben, blijven uit totdat je beslist.",
         "waitingTitle": "{{name}} wacht op een netwerktoestemming",
         "waiting": "Zenders die multicast of een adres in het thuisnetwerk nodig hebben, blijven uit totdat je beslist.",
         "open": "Toestemming bekijken",
@@ -7695,7 +7616,6 @@
         "some_groups_silent": "Enkele groepen leveren niet: de zender is uitgeschakeld of zijn adres is gewijzigd; synchroniseer de bron."
       },
       "xtream": {
-        "enter": "Xtream-toegang invoeren",
         "leave": "Adres of bestand invoeren",
         "section": "Xtream-toegang",
         "server": "Server",
@@ -7705,9 +7625,6 @@
         "passwordHelp": "Wordt versleuteld opgeslagen en nooit meer getoond.",
         "passwordKeep": "Laat leeg om het opgeslagen wachtwoord te behouden. Het wordt nooit getoond.",
         "passwordOtherServer": "Voer voor een andere server het wachtwoord opnieuw in: het opgeslagen wachtwoord geldt alleen voor de vorige server. Het wordt nooit getoond.",
-        "foundTitle": "Xtream-toegang herkend",
-        "found": "Server {{server}}, gebruiker {{username}}. Het wachtwoord uit het adres neemt de server over bij het toevoegen; het wordt nooit meer getoond.",
-        "discard": "Verwerpen",
         "check": "Inloggen controleren",
         "checkLabel": "Inloggen van {{name}} controleren",
         "user": "Gebruiker {{username}}",
@@ -7856,26 +7773,15 @@
         "proxy_names_no_device": "De proxy geeft het adres van het apparaat niet door: laat hem de header X-Forwarded-For instellen. Tot dan gelden deze apparaten als buitenshuis.",
         "guide_failed": "Controleer het adres van de programmagegevens op het tabblad Programmagegevens."
       },
-      "first": {
-        "title": "“{{name}}” is ingesteld",
-        "body": "De eerste zender is {{number}} {{name}}.",
-        "play": "Eerste zender afspelen"
-      },
-      "quoted": "“{{name}}”",
       "sources": {
         "columns": {
           "offer": "In het aanbod",
-          "sourceGroups": "Groepen van de bron",
           "slots": "Plekken"
         },
         "share": "{{taken, number}} van {{total, number}} in het aanbod",
         "shareMeter": "{{taken, number}} van {{total, number}}",
         "channels_one": "{{count, number}} zender",
         "channels_other": "{{count, number}} zenders",
-        "chosen_one": "{{count, number}} gekozen",
-        "chosen_other": "{{count, number}} gekozen",
-        "partly_one": "{{count, number}} deels gemarkeerd",
-        "partly_other": "{{count, number}} deels gemarkeerd",
         "newGroups_one": "{{count, number}} nieuwe groep",
         "newGroups_other": "{{count, number}} nieuwe groepen",
         "newChannels_one": "{{count, number}} nieuwe zender",
@@ -7897,9 +7803,6 @@
         "headingPlanned": "Geplande synchronisatie {{when}}",
         "line": "{{heading}}: {{parts}}.",
         "partSeparator": "; ",
-        "newInChosen_one": "{{count, number}} nieuwe zender in de gekozen groep “{{group}}”, in het aanbod en ingeschakeld",
-        "newInChosen_other": "{{count, number}} nieuwe zenders in de gekozen groep “{{group}}”, in het aanbod en ingeschakeld",
-        "newInChosenGroups": "{{count, number}} nieuwe zenders in {{groups, number}} gekozen groepen, in het aanbod en ingeschakeld",
         "newInPartly_one": "{{count, number}} nieuwe zender in de deels gemarkeerde groep “{{group}}”, alleen in de zenderlijst",
         "newInPartly_other": "{{count, number}} nieuwe zenders in de deels gemarkeerde groep “{{group}}”, alleen in de zenderlijst",
         "newElsewhere_one": "{{count, number}} nieuwe zender in andere groepen, alleen in de zenderlijst",
@@ -7914,252 +7817,17 @@
         "showNew": "Nieuwe tonen",
         "showNewLabel": "Nieuwe in {{name}} tonen",
         "dismissLabel": "Resultaat van de synchronisatie van {{name}} sluiten",
-        "doneSaid": "Synchronisatie van “{{name}}” klaar: {{parts}}.",
         "newInPartlyGroups_one": "nieuwe zenders in één deels gekozen groep",
         "newInPartlyGroups_other": "nieuwe zenders in {{count, number}} deels gekozen groepen"
       },
       "sourceForm": {
-        "checking": "Adres controleren…",
-        "checkingLogin": "Inloggen controleren…",
-        "checkBusy": "Controleren…",
-        "autoCheck": "De controle start vanzelf zodra er een adres staat.",
-        "found": "{{kind}} herkend: {{channels}} in {{groups}}.",
-        "foundChannels_one": "{{count, number}} zender",
-        "foundChannels_other": "{{count, number}} zenders",
-        "foundGroups_one": "{{count, number}} groep",
-        "foundGroups_other": "{{count, number}} groepen",
-        "foundSaid": "Zenderlijst herkend: {{channels}} in {{groups}}.",
-        "take": {
-          "legend": "Wat komt in het aanbod?",
-          "all": "Alles overnemen",
-          "allHelpBig_one": "{{count, number}} zender; logo’s en programmagegevens haalt de server voor allemaal op.",
-          "allHelpBig_other": "{{count, number}} zenders; logo’s en programmagegevens haalt de server voor allemaal op.",
-          "allHelpSmall_one": "{{count, number}} zender, alle groepen gekozen; nieuwe komen er bij de synchronisatie bij.",
-          "allHelpSmall_other": "{{count, number}} zenders, alle groepen gekozen; nieuwe komen er bij de synchronisatie bij.",
-          "choose": "Kiezen…",
-          "chooseHelp": "Daarna opent de zenderlijst van de bron. Er komt niets in het aanbod totdat je het toepast.",
-          "presetBig": "Vanaf {{threshold, number}} zenders is “Kiezen…” vooraf geselecteerd.",
-          "presetSmall": "Onder {{threshold, number}} zenders is “Alles overnemen” vooraf geselecteerd.",
-          "unknownCount": "Hoeveel zenders het zijn, blijkt pas daarna; daarom is “Kiezen…” vooraf geselecteerd."
-        },
-        "addAndChoose": "Toevoegen en kiezen",
         "nameHelp": "Zo heet de bron in het beheer.",
         "listRow": {
-          "title": "Zenderlijst",
-          "summary": "{{taken, number}} van {{total, number}} zenders in het aanbod, {{groups}} gekozen.",
-          "groups_one": "{{count, number}} groep",
-          "groups_other": "{{count, number}} groepen",
           "open": "Zenderlijst openen"
-        },
-        "done": {
-          "title": "“{{name}}” is toegevoegd",
-          "head": "{{channels}}, in {{groups}}.",
-          "channels_one": "{{count, number}} zender staat in het aanbod",
-          "channels_other": "{{count, number}} zenders staan in het aanbod",
-          "groups_one": "{{count, number}} groep",
-          "groups_other": "{{count, number}} groepen",
-          "numberOne": "Nummer {{number}}.",
-          "numbers": "Nummers {{from}} tot {{to}}.",
-          "body": "Alle groepen zijn gekozen; nieuwe zenders komen er bij de synchronisatie bij. Logo’s en programmagegevens zijn onderweg.",
-          "said": "“{{name}}” is toegevoegd. Alle zenders staan in het aanbod."
         }
-      },
-      "sourceList": {
-        "crumb": "Zenderlijst",
-        "title": "Zenderlijst van “{{name}}”",
-        "head": {
-          "size": "{{channels}} in {{groups}}",
-          "channels_one": "{{count, number}} zender",
-          "channels_other": "{{count, number}} zenders",
-          "groups_one": "{{count, number}} groep",
-          "groups_other": "{{count, number}} groepen",
-          "chosen_one": "{{count, number}} groep gekozen",
-          "chosen_other": "{{count, number}} groepen gekozen",
-          "singles_one": "{{count, number}} afzonderlijk gemarkeerd",
-          "singles_other": "{{count, number}} afzonderlijk gemarkeerd",
-          "share": "{{taken, number}} van {{total, number}} zenders in het aanbod",
-          "edit": "Bron bewerken",
-          "firstTitle": "Nog niets in het aanbod.",
-          "firstText": "Kies groepen of markeer zenders en kies dan “Toepassen”."
-        },
-        "groups": {
-          "title": "Groepen van de bron",
-          "count": "{{shown, number}} van {{total, number}}",
-          "search": "Groepen zoeken",
-          "searchPlaceholder": "Groepen zoeken, bijvoorbeeld “alpen”",
-          "show": {
-            "label": "Groepen tonen",
-            "all": "Alle {{count, number}}",
-            "offered": "In het aanbod {{count, number}}",
-            "new": "Met nieuwe {{count, number}}"
-          },
-          "prefix": {
-            "label": "Voorvoegsel",
-            "all": "Alle ({{count, number}})",
-            "value_one": "“{{prefix}}” · {{count, number}} groep",
-            "value_other": "“{{prefix}}” · {{count, number}} groepen",
-            "none_one": "Zonder voorvoegsel · {{count, number}} groep",
-            "none_other": "Zonder voorvoegsel · {{count, number}} groepen"
-          },
-          "chooseAll": "Alle {{count, number}} kiezen",
-          "unchooseAll": "Alle {{count, number}} deselecteren",
-          "searchAll": "Alle {{count, number}} zenders van de bron doorzoeken",
-          "choose": "{{name}} kiezen: alle zenders, ook nieuwe",
-          "new": "nieuw",
-          "newCount": "{{count, number}} nieuw",
-          "channels_one": "{{count, number}} zender",
-          "channels_other": "{{count, number}} zenders",
-          "draft": "Concept: {{words}}",
-          "draftNothing": "Concept: niets",
-          "empty": "Geen groep komt overeen.",
-          "chosenSaid_one": "“{{name}}” gekozen: {{count, number}} zender, nieuwe komen er bij de synchronisatie bij. Nog niet toegepast.",
-          "chosenSaid_other": "“{{name}}” gekozen: {{count, number}} zenders, nieuwe komen er bij de synchronisatie bij. Nog niet toegepast.",
-          "noneSaid": "“{{name}}”: niets meer gemarkeerd. Nog niet toegepast.",
-          "allChosenSaid_one": "{{count, number}} groep gekozen. Nog niet toegepast.",
-          "allChosenSaid_other": "{{count, number}} groepen gekozen. Nog niet toegepast.",
-          "allUnchosenSaid_one": "{{count, number}} groep gedeselecteerd. Nog niet toegepast.",
-          "allUnchosenSaid_other": "{{count, number}} groepen gedeselecteerd. Nog niet toegepast."
-        },
-        "words": {
-          "all": "alle, nieuwe komen erbij",
-          "allBut": "alle behalve {{count, number}}, nieuwe komen erbij",
-          "marked": "{{marked, number}} van {{total, number}} gemarkeerd, nieuwe niet"
-        },
-        "channels": {
-          "back": "Alle groepen",
-          "allTitle": "Alle zenders van de bron",
-          "groupTitle": "“{{name}}”",
-          "count_one": "{{count, number}} zender",
-          "count_other": "{{count, number}} zenders",
-          "searchGroup": "In deze groep zoeken",
-          "searchAll": "In de hele zenderlijst zoeken",
-          "searchPlaceholder": "Naam",
-          "searchHelp": "Meerdere woorden: alle moeten overeenkomen; “-backup” sluit uit.",
-          "hits_one": "{{count, number}} zender",
-          "hits_other": "{{count, number}} zenders",
-          "hitsInGroup": "in deze groep",
-          "hitsInList": "in de zenderlijst",
-          "markAll": "Alle {{count, number}} markeren",
-          "demarkAll": "Markering van alle {{count, number}} opheffen",
-          "seen": "Bij {{count, number}} niet meer “nieuw” tonen",
-          "seenDone_one": "{{count, number}} zender toont niet meer “nieuw”. Hij blijft in de zenderlijst.",
-          "seenDone_other": "{{count, number}} zenders tonen niet meer “nieuw”. Ze blijven in de zenderlijst.",
-          "markedSaid_one": "{{count, number}} zender gemarkeerd. Nog niet toegepast.",
-          "markedSaid_other": "{{count, number}} zenders gemarkeerd. Nog niet toegepast.",
-          "demarkedSaid_one": "Markering van {{count, number}} zender opgeheven. Nog niet toegepast.",
-          "demarkedSaid_other": "Markering van {{count, number}} zenders opgeheven. Nog niet toegepast.",
-          "table": "Zenders van de bron",
-          "tableGroup": "Zenders in {{name}}",
-          "columns": {
-            "marked": "Gemarkeerd",
-            "logo": "Logo",
-            "epgId": "Programma-ID"
-          },
-          "mark": "{{name}} markeren",
-          "yes": "ja",
-          "no": "nee",
-          "state": {
-            "joins": "komt erbij",
-            "becomesException": "wordt uitzondering",
-            "leaves": "valt weg",
-            "offered": "in het aanbod",
-            "leftOut": "uitgesloten"
-          },
-          "emptyFiltered": "Geen zender komt overeen met de zoekopdracht en de filters.",
-          "emptyGroup": "Deze groep heeft geen zenders.",
-          "pendingSaid": "Alleen groepen en zenders met wijzigingen worden getoond. Het filter “Concept” staat bij de chips.",
-          "facts": "Logo: {{logo}} · Programma-ID: {{epg}}"
-        },
-        "mode": {
-          "legend": "Wat uit deze groep in het aanbod komt",
-          "all": "Alle zenders, behalve de niet-gemarkeerde",
-          "allHelp": "Nieuwe komen er bij de synchronisatie bij.",
-          "restored_one": "De uitzondering van eerder blijft uitgesloten.",
-          "restored_other": "De {{count, number}} uitzonderingen van eerder blijven uitgesloten.",
-          "marked": "Alleen gemarkeerde",
-          "markedHelp": "Nieuwe komen er niet bij.",
-          "kept_one": "De uitzondering blijft onthouden, voor het geval je terugschakelt.",
-          "kept_other": "De {{count, number}} uitzonderingen blijven onthouden, voor het geval je terugschakelt.",
-          "none": "Niets",
-          "allSaid": "“{{name}}”: alle zenders, nieuwe komen erbij.",
-          "markedSaid": "“{{name}}”: alleen de gemarkeerde; nieuwe komen er niet meer bij.",
-          "noneSaid": "“{{name}}”: niets.",
-          "loading": "De uitzonderingen van de groep worden gelezen…"
-        },
-        "exceptions": {
-          "title": "Uitgesloten ({{count, number}})",
-          "remark": "Opnieuw markeren",
-          "remarkLabel": "Opnieuw markeren: {{name}}",
-          "more": "en {{count, number}} meer; filter “Markering: Uitgesloten uit gekozen groep”.",
-          "said": "“{{name}}” is een uitzondering in “{{group}}”. Nieuwe zenders van de groep komen er nog steeds bij."
-        },
-        "bar": {
-          "label": "Concept van de zenderlijst",
-          "added_one": "{{count, number}} komt erbij",
-          "added_other": "{{count, number}} komen erbij",
-          "removed_one": "{{count, number}} valt weg",
-          "removed_other": "{{count, number}} vallen weg",
-          "groupsOnly": "Gekozen groepen wijzigen",
-          "notApplied": "nog niet toegepast",
-          "group": "“{{name}}” {{words}}",
-          "moreChosen_one": "{{count, number}} andere groep gekozen",
-          "moreChosen_other": "{{count, number}} andere groepen gekozen",
-          "stopsFollowing": "“{{name}}” neemt geen nieuwe meer mee",
-          "moreUnchosen_one": "{{count, number}} andere groep niet meer gekozen",
-          "moreUnchosen_other": "{{count, number}} andere groepen niet meer gekozen",
-          "singles_one": "{{count, number}} zender afzonderlijk gemarkeerd",
-          "singles_other": "{{count, number}} zenders afzonderlijk gemarkeerd",
-          "more": "Meer",
-          "showChanges": "Alleen wijzigingen tonen",
-          "apply": "Toepassen…",
-          "empty": "Geen concept. Markeren en kiezen wijzigt het aanbod pas met “Toepassen”.",
-          "discarded": "Concept verworpen.",
-          "shortAdded_one": "{{count, number}} erbij",
-          "shortAdded_other": "{{count, number}} erbij",
-          "shortRemoved_one": "{{count, number}} eraf",
-          "shortRemoved_other": "{{count, number}} eraf"
-        },
-        "apply": {
-          "title": "Zenderlijst van “{{name}}” toepassen",
-          "joins_one": "{{count, number}} zender komt in het aanbod",
-          "joins_other": "{{count, number}} zenders komen in het aanbod",
-          "viaGroups_one": "{{count, number}} zender komt via gekozen groepen; hun nieuwe zenders komen er bij de synchronisatie bij. In welke groep?",
-          "viaGroups_other": "{{count, number}} zenders komen via gekozen groepen; hun nieuwe zenders komen er bij de synchronisatie bij. In welke groep?",
-          "groupFor": "Groep voor {{name}}",
-          "restGroups_one": "De overige groep krijgt een nieuwe groep met haar naam zonder voorvoegsel. Dat kun je daarna wijzigen onder “Groepen”.",
-          "restGroups_other": "De overige {{count, number}} groepen krijgen elk een nieuwe groep met hun naam zonder voorvoegsel. Dat kun je daarna wijzigen onder “Groepen”.",
-          "singlesGroup_one": "Groep voor {{count, number}} afzonderlijk gemarkeerde zender",
-          "singlesGroup_other": "Groep voor {{count, number}} afzonderlijk gemarkeerde zenders",
-          "singlesHint": "Afzonderlijk gemarkeerde zenders komen alleen; nieuwe zenders van hun groep volgen niet.",
-          "numbersFrom": "Nummers vanaf",
-          "numberOne": "De nieuwe zender krijgt nummer {{number}}; bezette nummers worden overgeslagen.",
-          "numbers": "De nieuwe zenders krijgen {{from}} tot {{to}}; bezette nummers worden overgeslagen.",
-          "fetch_one": "Daarna haalt de server logo’s en programmagegevens alleen voor deze zender op. Hoe ver hij is, staat bovenaan onder “Onderweg”.",
-          "fetch_other": "Daarna haalt de server logo’s en programmagegevens alleen voor deze {{count, number}} zenders op. Hoe ver hij is, staat bovenaan onder “Onderweg”.",
-          "followOffTitle": "Gekozen groepen",
-          "followOff": "“{{name}}” neemt geen nieuwe zenders meer mee; de gemarkeerde blijven in het aanbod.",
-          "leaves_one": "{{count, number}} zender valt uit het aanbod",
-          "leaves_other": "{{count, number}} zenders vallen uit het aanbod",
-          "confirmBoth": "Toepassen: {{added, number}} erbij, {{removed, number}} eraf",
-          "confirmAdd_one": "{{count, number}} zender in het aanbod opnemen",
-          "confirmAdd_other": "{{count, number}} zenders in het aanbod opnemen",
-          "confirmRemove_one": "{{count, number}} zender uit het aanbod halen",
-          "confirmRemove_other": "{{count, number}} zenders uit het aanbod halen",
-          "done": "Toegepast: {{parts}}.",
-          "doneUnderway": "Toegepast: {{parts}}. Logo’s en programmagegevens zijn onderweg.",
-          "doneAdded_one": "{{count, number}} zender nieuw in het aanbod",
-          "doneAdded_other": "{{count, number}} zenders nieuw in het aanbod",
-          "doneRemoved_one": "{{count, number}} zender uit het aanbod gehaald",
-          "doneRemoved_other": "{{count, number}} zenders uit het aanbod gehaald",
-          "doneGroups": "gekozen groepen gewijzigd",
-          "doneSeparator": ", "
-        },
-        "crumbLabel": "Pad in tv"
       },
       "removal": {
         "watchingTitle": "Wordt bekeken",
-        "watching": "{{who}} kijkt naar “{{channel}}” (nr. {{number}}). Het beeld stopt binnen enkele seconden.",
-        "watchingOn": "{{who}} kijkt naar “{{channel}}” (nr. {{number}}). Het beeld stopt binnen enkele seconden op “{{device}}”.",
         "watchingMore_one": "en nog {{count, number}} weergave",
         "watchingMore_other": "en nog {{count, number}} weergaven",
         "losesTitle": "Gaat verloren",
@@ -8169,10 +7837,6 @@
         "ownGroup": "{{count, number}} in “{{name}}”",
         "keepWarm_one": "Klaarhouden voor {{count, number}} zender.",
         "keepWarm_other": "Klaarhouden voor {{count, number}} zenders.",
-        "emptyGroups_one": "{{count, number}} groep die uit de bron is ontstaan en leeg wordt, valt weg. Eigen groepen blijven, ook leeg.",
-        "emptyGroups_other": "{{count, number}} groepen die uit de bron zijn ontstaan en leeg worden, vallen weg. Eigen groepen blijven, ook leeg.",
-        "emptyGroupsNamed_one": "{{count, number}} groep die uit de bron is ontstaan en leeg wordt, valt weg: {{names}}. Eigen groepen blijven, ook leeg.",
-        "emptyGroupsNamed_other": "{{count, number}} groepen die uit de bron zijn ontstaan en leeg worden, vallen weg: {{names}}. Eigen groepen blijven, ook leeg.",
         "noFetch": "Logo’s en programmagegevens haalt de server er niet meer voor op.",
         "keptTitle": "Blijft bewaard",
         "kept": "{{items}}, voor het geval je ze weer markeert.",
@@ -8183,9 +7847,6 @@
         "keptMappings_other": "{{count, number}} bevestigde toewijzingen van programmagegevens",
         "keptGeneric": "Eigen namen en bevestigde programmagegevens, voor het geval je ze weer markeert.",
         "stillInList": "De zenders zelf blijven in de zenderlijst van hun bron staan.",
-        "exceptionsOne": "“{{name}}” blijft gekozen; deze zenders worden daar uitzonderingen, nieuwe zenders komen er nog steeds bij.",
-        "exceptionsMany": "{{names}} blijven gekozen; deze zenders worden daar uitzonderingen, nieuwe zenders komen er nog steeds bij.",
-        "exceptionsMore": "{{names}} en {{count, number}} andere blijven gekozen; deze zenders worden daar uitzonderingen, nieuwe zenders komen er nog steeds bij.",
         "stays_one": "{{count, number}} zender blijft in het aanbod",
         "stays_other": "{{count, number}} zenders blijven in het aanbod",
         "staysNone": "Van deze bron blijft niets in het aanbod",
@@ -8209,7 +7870,6 @@
         "summaryAll": "alle",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "{{facet}} doorzoeken",
-        "facetPlaceholder": "{{facet}} zoeken",
         "noValue": "Geen waarde komt overeen.",
         "showAll": "Alle {{count, number}} tonen",
         "showLess": "Minder tonen",
@@ -8223,7 +7883,6 @@
           "none": "Geen filter actief."
         },
         "reset": "Alle filters wissen",
-        "onlyNewWithoutGuide": "Nieuw in het aanbod, zonder programmagegevens ({{count, number}})",
         "facets": {
           "source": {
             "title": "Bron"
@@ -8287,52 +7946,11 @@
             "no": "Zonder reservezenders",
             "hint": "Namen met “backup”, “+1” of “ALT”."
           },
-          "mark": {
-            "title": "Markering",
-            "marked": "Gemarkeerd",
-            "excepted": "Uitgesloten uit gekozen groep",
-            "unmarked": "Niet gemarkeerd"
-          },
-          "draft": {
-            "title": "Concept",
-            "changed": "Gewijzigd, niet toegepast",
-            "unchanged": "Ongewijzigd"
-          },
-          "isNew": {
-            "title": "Nieuw",
-            "yes": "Ja, sinds een synchronisatie",
-            "no": "Nee, al bekend",
-            "hint": "“Nieuw” blijft staan totdat je de zender markeert of “… niet meer ‘nieuw’ tonen” kiest."
-          },
-          "sourceLogo": {
-            "title": "Logo in de bron",
-            "yes": "Levert een logo",
-            "no": "Geen logo"
-          },
-          "epgId": {
-            "title": "Programma-ID",
-            "yes": "Aanwezig",
-            "no": "Ontbreekt",
-            "hint": "Met een ID vindt de server de programmagegevens betrouwbaar."
-          },
           "addedSince": {
-            "title": "Nieuw in het aanbod sinds",
-            "value": "{{when}}"
+            "title": "Nieuw in het aanbod sinds"
           }
         },
         "tooManyWords": "Maximaal 10 woorden."
-      },
-      "window": {
-        "gapChannels_one": "{{count, number}} zender daartussen is niet geladen",
-        "gapChannels_other": "{{count, number}} zenders daartussen zijn niet geladen",
-        "gapGroups_one": "{{count, number}} groep daartussen is niet geladen",
-        "gapGroups_other": "{{count, number}} groepen daartussen zijn niet geladen",
-        "gapRows": "(rijen {{from, number}} tot {{to, number}} van {{total, number}}).",
-        "loadMore": "Nog {{count, number}} laden",
-        "loadedSplit": "Geladen: rijen 1 tot {{headEnd, number}} en {{tailStart, number}} tot {{total, number}} van {{total, number}}.",
-        "loadedAll": "Alle {{count, number}} geladen.",
-        "loadedSome": "{{shown, number}} van {{total, number}} geladen · meer laden tijdens het scrollen",
-        "loadedPart": "{{shown, number}} van {{total, number}} geladen."
       },
       "groupPicker": {
         "placeholder": "Zoek een groep of typ een nieuwe naam",
@@ -8340,10 +7958,8 @@
         "newNamed": "Nieuwe groep “{{name}}”",
         "newAsk": "Nieuwe groep…",
         "newAskHint": "(typ een naam)",
-        "none": "Geen groep (alleen in “Alle”)",
         "more_one": "{{count, number}} meer; typ verder.",
-        "more_other": "{{count, number}} meer; typ verder.",
-        "typeName": "Typ de naam van de nieuwe groep."
+        "more_other": "{{count, number}} meer; typ verder."
       },
       "channelList": {
         "count_one": "{{count, number}} zender",
@@ -8362,15 +7978,11 @@
           "groupsEmpty": "–"
         },
         "table": "Zenders in het aanbod",
-        "selectAllHits": "Alle resultaten selecteren ({{count, number}})",
         "row": {
-          "inSource": "in de bron “{{name}}”",
           "groups": "Groepen: {{list}}",
           "groupsNone": "geen",
-          "watched": "wordt bekeken",
           "missingSince_one": "Ontbreekt in de bron sinds {{count, number}} dag",
           "missingSince_other": "Ontbreekt in de bron sinds {{count, number}} dagen",
-          "suggestion": "Suggestie",
           "editLabel": "Bewerken: {{name}}"
         },
         "empty": {
@@ -8440,10 +8052,6 @@
             "guideSearch_other": "{{count, number}} zenders zoeken hun programmagegevens in “{{name}}”.",
             "takeOut_one": "{{count, number}} zender uit het aanbod gehaald.",
             "takeOut_other": "{{count, number}} zenders uit het aanbod gehaald.",
-            "takeOutDropped_one": "{{count, number}} zender uit het aanbod gehaald, {{groups}} vervallen.",
-            "takeOutDropped_other": "{{count, number}} zenders uit het aanbod gehaald, {{groups}} vervallen.",
-            "groups_one": "{{count, number}} groep",
-            "groups_other": "{{count, number}} groepen",
             "skippedSingle_one": "{{count, number}} zender van een enkel adres is overgeslagen; hij hoort bij geen zenderlijst.",
             "skippedSingle_other": "{{count, number}} zenders van losse adressen zijn overgeslagen; ze horen bij geen zenderlijst."
           },
@@ -8509,7 +8117,6 @@
           "none": "Geen programmagegevens",
           "source": "Programmabron",
           "sourceNever": "{{name}} (nog nooit geladen)",
-          "searchHint": "De server zoekt elke zender in deze bron: eerst op ID, dan op de volledige naam. Wat niet zeker past, wordt een suggestie. Bevestigde toewijzingen blijven.",
           "neverLoaded": "“{{name}}” is nog nooit geladen. Hij wordt nu geladen; tot die tijd tonen de zenders “Laden”.",
           "noneHint": "De zenders tonen daarna geen lopend programma, ook niet na de volgende keer laden.",
           "actionConfirm_one": "{{count, number}} suggestie bevestigen",
@@ -8546,80 +8153,6 @@
         },
         "selectLoaded": "Geladene selecteren"
       },
-      "groupList": {
-        "lead": "Kijkers kiezen zenders per groep, in deze volgorde. Een groep ontstaat als je hem aanmaakt of in de zenderlijst een groep van de bron kiest.",
-        "origin": {
-          "label": "Herkomst",
-          "all": "Alle",
-          "own": "Eigen",
-          "from": "Uit “{{name}}”",
-          "rowFrom": "uit “{{name}}”",
-          "rowOwn": "eigen"
-        },
-        "show": {
-          "shown": "Getoonde",
-          "hidden": "Verborgen {{count, number}}",
-          "empty": "Lege {{count, number}}"
-        },
-        "count_one": "{{count, number}} groep",
-        "count_other": "{{count, number}} groepen",
-        "ofTotal": "van {{total, number}}",
-        "arrowsHint": "Pijlen werken in de ongefilterde lijst; “Verplaatsen…” werkt altijd.",
-        "selection": {
-          "selected_one": "{{count, number}} groep geselecteerd",
-          "selected_other": "{{count, number}} groepen geselecteerd",
-          "dropped_one": "{{count, number}} geselecteerde groep komt niet overeen met het nieuwe filter en is gedeselecteerd.",
-          "dropped_other": "{{count, number}} geselecteerde groepen komen niet overeen met het nieuwe filter en zijn gedeselecteerd."
-        },
-        "bulk": {
-          "label": "Acties voor de geselecteerde groepen",
-          "hide": "Verbergen",
-          "show": "Tonen",
-          "delete": "Verwijderen…",
-          "hidden_one": "{{count, number}} groep verborgen.",
-          "hidden_other": "{{count, number}} groepen verborgen.",
-          "shown_one": "{{count, number}} groep getoond.",
-          "shown_other": "{{count, number}} groepen getoond.",
-          "deleted_one": "{{count, number}} groep verwijderd.",
-          "deleted_other": "{{count, number}} groepen verwijderd."
-        },
-        "columns": {
-          "order": "Volgorde"
-        },
-        "arrangeLabel": "Zenders ordenen: {{name}}",
-        "renameLabel": "Hernoemen: {{name}}",
-        "deleteLabel": "Verwijderen: {{name}}",
-        "move": {
-          "action": "Verplaatsen…",
-          "label": "Verplaatsen: {{name}}, nu op plek {{position, number}}",
-          "title": "“{{name}}” verplaatsen",
-          "now": "Nu op plek {{position, number}} van {{total, number}}.",
-          "field": "Naar plek",
-          "between": "Daarna tussen {{before}} en {{after}}.",
-          "start": "het begin",
-          "end": "het einde",
-          "range": "Een geheel getal van 1 tot {{max, number}}.",
-          "top": "Helemaal naar boven",
-          "bottom": "Helemaal naar beneden",
-          "confirm": "Naar plek {{position, number}} verplaatsen",
-          "confirmPlain": "Verplaatsen"
-        },
-        "deleteDialog": {
-          "titleMany": "{{count, number}} groepen verwijderen?",
-          "staysOne_one": "{{count, number}} zender blijft in het aanbod; hij staat daarna alleen niet meer in deze groep.",
-          "staysOne_other": "{{count, number}} zenders blijven in het aanbod; ze staan daarna alleen niet meer in deze groep.",
-          "staysMany_one": "{{count, number}} zender blijft in het aanbod; hij staat daarna alleen niet meer in deze groepen.",
-          "staysMany_other": "{{count, number}} zenders blijven in het aanbod; ze staan daarna alleen niet meer in deze groepen.",
-          "emptyMany": "In de groepen staat geen zender.",
-          "orphans_one": "{{count, number}} zender staat daarna in geen enkele groep meer en is alleen nog te vinden onder “Alle”.",
-          "orphans_other": "{{count, number}} zenders staan daarna in geen enkele groep meer en zijn alleen nog te vinden onder “Alle”.",
-          "recreateOne": "“{{name}}” komt uit een gekozen groep van de bron. Brengt de synchronisatie daar een nieuwe zender, dan maakt de server de groep aan het einde opnieuw aan. Wil je dat niet: kies in de zenderlijst “Alleen gemarkeerde”.",
-          "becomeVisible_one": "{{count, number}} zender stond alleen in verborgen groepen en wordt zichtbaar voor kijkers.",
-          "becomeVisible_other": "{{count, number}} zenders stonden alleen in verborgen groepen en worden zichtbaar voor kijkers.",
-          "recreateMany": "{{count, number}} daarvan komen uit gekozen groepen van de bron. Brengt de synchronisatie daar een nieuwe zender, dan maakt de server de groep aan het einde opnieuw aan. Wil je dat niet: kies in de zenderlijst “Alleen gemarkeerde”.",
-          "confirmMany": "{{count, number}} verwijderen"
-        }
-      },
       "guidePage": {
         "tiles": {
           "mapped": "Toegewezen",
@@ -8640,9 +8173,7 @@
         "state": {
           "running": "Laden, {{percent}}%",
           "queued": "Wacht op een vrije plek",
-          "never": "Nog nooit geladen",
-          "waiting_one": "{{count, number}} zender wacht erop",
-          "waiting_other": "{{count, number}} zenders wachten erop"
+          "never": "Nog nooit geladen"
         },
         "actions": {
           "loading": "Laden…",
@@ -8656,9 +8187,7 @@
         "said": {
           "loading": "“{{name}}” wordt geladen.",
           "queued": "“{{name}}” wacht tot de lopende bron klaar is.",
-          "all": "Alle programmabronnen worden na elkaar geladen.",
-          "loaded_one": "“{{name}}” is geladen: {{mapped, number}} van {{count, number}} zender heeft programmagegevens.",
-          "loaded_other": "“{{name}}” is geladen: {{mapped, number}} van {{count, number}} zenders hebben programmagegevens."
+          "all": "Alle programmabronnen worden na elkaar geladen."
         },
         "suggestions": {
           "title": "Suggesties en verouderde toewijzingen",
@@ -8678,42 +8207,24 @@
         "titleNew_other": "Onderweg: {{count, number}} zenders nieuw in het aanbod",
         "titleDone_one": "Klaar: {{count, number}} zender nieuw in het aanbod",
         "titleDone_other": "Klaar: {{count, number}} zenders nieuw in het aanbod",
-        "titleGuide": "Onderweg: programmagegevens",
-        "titleLogos": "Onderweg: logo’s",
         "logos": "Logo’s",
         "logosProgress": "{{done, number}} van {{total, number}} opgehaald",
-        "logosOffer": "{{done, number}} van {{total, number}} zenders opgehaald",
         "noLogo_one": "{{count, number}} zender levert er geen in de bron",
         "noLogo_other": "{{count, number}} zenders leveren er geen in de bron",
         "logosFailed_one": "{{count, number}} mislukt",
         "logosFailed_other": "{{count, number}} mislukt",
-        "guide": "Programmagegevens",
         "guideQueued": "“{{name}}” wacht op een vrije plek",
         "guideRunning": "“{{name}}” wordt geladen, {{percent}}%",
         "guideRunningNoSize": "“{{name}}” wordt geladen",
         "guideFailed": "“{{name}}” mislukt",
-        "guideFor_one": "voor {{count, number}} zender",
-        "guideFor_other": "voor {{count, number}} zenders",
-        "mapped": "{{count, number}} toegewezen",
-        "suggested": "{{count, number}} met suggestie",
-        "without": "{{count, number}} zonder",
-        "from": "uit {{names}}",
-        "searchedIn": "gezocht in “{{name}}”",
-        "namesAnd": "{{first}} en {{second}}",
         "partSeparator": ", ",
-        "noGuide_one": "{{count, number}} zender heeft nog geen programmagegevens. Misschien heeft een andere programmabron ze.",
-        "noGuide_other": "{{count, number}} zenders hebben nog geen programmagegevens. Misschien heeft een andere programmabron ze.",
-        "searchOther": "In een andere programmabron zoeken…",
         "show": "Deze zenders tonen",
         "details": "Details",
         "hide": "Verbergen",
         "hideLabel": "Verbergen: de melding “Onderweg”",
-        "jobs": "Achtergrondtaken",
         "sum": {
           "logos": "Logo’s {{done, number}} van {{total, number}}",
           "guideDone": "Programmagegevens toegewezen",
-          "guidePercent": "Programmagegevens {{percent}}%",
-          "guideWaiting": "Programmagegevens wachten",
           "source": "“{{name}}” {{percent}}%",
           "sourceWaiting": "“{{name}}” wacht"
         }
@@ -8800,7 +8311,6 @@
         "quotasHelp": "Leeg betekent de standaard ({{gb}} GB). “Opslaan” slaat alleen gewijzigde rijen op; fouten staan bij de rij.",
         "columns": {
           "account": "Account",
-          "used": "Gebruikt",
           "quota": "Quo­tum (GB)",
           "load": "Bezet­ting",
           "channel": "Zender",

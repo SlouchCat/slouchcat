@@ -7153,7 +7153,6 @@
         "state": "Durum",
         "actions": "İşlemler",
         "kind": "Tür ve adres",
-        "channels": "Kanallar",
         "slots": "Alım yuvaları"
       },
       "states": {
@@ -7207,16 +7206,7 @@
         "create": "Ekle",
         "save": "Kaydet",
         "saving": "Kaydediliyor…",
-        "addressOrFile": "Adres veya dosya",
-        "fileOr": "veya",
-        "filePick": "Dosya seç…",
-        "filePickOther": "Başka dosya seç…",
-        "fileRemove": "Dosyayı kaldır",
         "fileTooLarge": "Dosya 50 MB’dan büyük.",
-        "groups": "Gruplar",
-        "groupsIn": "{{in}} / {{all}}",
-        "groupsLabel": "Alınacak gruplar",
-        "groupsHelp": "Seçimi kaldırılan grupların kanalları alınmaz; sonraki eşitlemelerde de alınmaz.",
         "slotsSection": "Alım yuvaları",
         "slots": "Yuvalar",
         "slotsHelp": "Sağlayıcının aynı anda izin verdiği bağlantı sayısı. Boşsa türün varsayılanı geçerlidir, çoğunlukla 1.",
@@ -7249,7 +7239,6 @@
         "settings": "Ayarlar",
         "guide": "Program verileri",
         "overview": "Genel bakış",
-        "groups": "Gruplar",
         "recordings": "Kayıtlar"
       },
       "kinds": {
@@ -7262,8 +7251,6 @@
       "fromFile": "Dosyadan",
       "slotsValue": "{{inUse}} / {{slots}} dolu",
       "channels": {
-        "caption": "Kanallar",
-        "empty": "Henüz kanal yok.",
         "count_one": "{{count}} kanal",
         "count_other": "{{count}} kanal",
         "columns": {
@@ -7276,7 +7263,6 @@
           "actions": "İşlemler"
         },
         "states": {
-          "missing": "Kaynakta yok",
           "unplayable": "Oynatılamıyor",
           "groupHidden": "Grup gizli"
         },
@@ -7321,69 +7307,7 @@
         }
       },
       "groups": {
-        "caption": "Gruplar",
-        "empty": "Henüz grup yok. Bir kaynağın yeni kanalları gruplarını da getirir.",
-        "add": "Grup ekle",
-        "moveUp": "{{name}} grubunu yukarı taşı",
-        "moveDown": "{{name}} grubunu aşağı taşı",
-        "rename": "Yeniden adlandır",
-        "remove": "Sil",
-        "dialog": {
-          "addTitle": "Grup ekle",
-          "renameTitle": "{{name}} grubunu yeniden adlandır",
-          "name": "Ad",
-          "nameHelp": "Her ad yalnızca bir kez bulunur."
-        },
-        "confirm": {
-          "title": "{{name}} grubu silinsin mi?",
-          "bodyEmpty": "Grupta kanal yok.",
-          "confirm": "Sil"
-        },
-        "created": "{{name}} grubu eklendi.",
-        "renamed": "Yeni adı: {{name}}.",
-        "moved": "{{name}} grubu artık {{position}}. sırada.",
-        "errors": {
-          "taken": "Bu grup zaten var.",
-          "too_many_groups": "2000’den fazla grup olamaz."
-        },
-        "hiddenColumn": "Gizli",
-        "hiddenLabel": "{{name}} grubu gizli",
-        "hiddenMark": "Gizli",
-        "hiddenOn": "{{name}} grubu gizlendi. Kanalları gösterilen bir grupta yer almadığı sürece kapalıdır.",
-        "hiddenOff": "{{name}} grubu yeniden gösteriliyor.",
-        "arrange": "Kanalları düzenle",
-        "tool": {
-          "title": "Kanalları düzenle",
-          "summary": "Solda bir grup, sağda ikinci bir grup ya da tüm kanallar",
-          "help": "Kanalları taşımak için diğer sütuna, sıralamak için grup içinde sürükleyin. Klavyeyle: Boşluk seçer, sağ ok satırın tutamacına gider, tutamaçta Enter sürüklemeyi başlatır, Tab yeri seçer, Enter bırakır, Escape iptal eder. Her işlem bir düğme olarak da vardır; değişiklikler hemen kaydedilir.",
-          "left": "Sol sütun",
-          "right": "Sağ sütun",
-          "all": "Tüm kanallar",
-          "search": "Kanal ara",
-          "hiddenOption": "{{name}} (gizli)",
-          "listGroup": "{{name}} grubundaki kanallar",
-          "empty": "Bu grupta kanal yok. Kanalları buraya sürükleyin ya da bir düğmeyle ekleyin.",
-          "noMatch": "Aramayla eşleşen kanal yok.",
-          "selected_one": "{{count}} seçili",
-          "selected_other": "{{count}} seçili",
-          "actions": "{{name}} sütununun işlemleri",
-          "moveRight": "Sağa taşı",
-          "moveLeft": "Sola taşı",
-          "copyRight": "Sağa da ekle",
-          "copyLeft": "Sola da ekle",
-          "take": "{{name}} grubuna ekle",
-          "remove": "Gruptan kaldır",
-          "up": "Yukarı taşı",
-          "down": "Aşağı taşı",
-          "moved_one": "{{count}} kanal {{name}} grubuna taşındı.",
-          "moved_other": "{{count}} kanal {{name}} grubuna taşındı.",
-          "copied_one": "{{count}} kanal {{name}} grubuna eklendi.",
-          "copied_other": "{{count}} kanal {{name}} grubuna eklendi.",
-          "removed_one": "{{count}} kanal {{name}} grubundan kaldırıldı.",
-          "removed_other": "{{count}} kanal {{name}} grubundan kaldırıldı.",
-          "ordered": "{{name}} grubunun sırası kaydedildi.",
-          "off": "Kapalı"
-        }
+        "hiddenMark": "Gizli"
       },
       "settings": {
         "slotsCard": "Alım yuvaları",
@@ -7468,8 +7392,6 @@
         "localStream": "Ev ağında: Slouchcat adresi yalnızca sizin izninizle çağırır ve tek bir yayın olarak alır; ev ağındaki bir kanal listesini dosya olarak yükleyin."
       },
       "sync": {
-        "refresh": "Yenile",
-        "refreshLabel": "{{name}} kaynağını yenile",
         "file": "Yeni dosya",
         "fileLabel": "{{name}} kaynağı için yeni dosya",
         "done": "{{name}} kaynağı eşitlendi: {{added}} yeni, {{changed}} değişen, {{missing}} kaynakta eksik.",
@@ -7531,7 +7453,6 @@
         "revokeLater": "Bir izni istediğiniz zaman Ayarlar’dan geri alabilirsiniz.",
         "dialogTitle": "{{name}} için ağ izni",
         "intro": "Bu izinlerden birine ihtiyaç duyan kanallar, siz karar verene kadar kapalı kalır.",
-        "introCreated": "{{name}} kaynağı eklendi. Bu izinlerden birine ihtiyaç duyan kanallar, siz karar verene kadar kapalı kalır.",
         "waitingTitle": "{{name}} kaynağı bir ağ izni bekliyor",
         "waiting": "Multicast ya da ev ağında bir adrese ihtiyaç duyan kanallar, siz karar verene kadar kapalı kalır.",
         "open": "İzni görüntüle",
@@ -7695,7 +7616,6 @@
         "some_groups_silent": "Bazı gruplar veri vermiyor: kanal kapatılmış ya da adresi değişmiş; kaynağı eşitleyin."
       },
       "xtream": {
-        "enter": "Xtream bilgilerini gir",
         "leave": "Adres ya da dosya gir",
         "section": "Xtream girişi",
         "server": "Sunucu",
@@ -7705,9 +7625,6 @@
         "passwordHelp": "Şifreli saklanır ve bir daha gösterilmez.",
         "passwordKeep": "Kayıtlı şifreyi korumak için boş bırakın. Hiçbir zaman gösterilmez.",
         "passwordOtherServer": "Başka bir sunucu için şifreyi yeniden girin: kayıtlı şifre yalnızca önceki sunucu için geçerlidir. Hiçbir zaman gösterilmez.",
-        "foundTitle": "Xtream girişi tanındı",
-        "found": "Sunucu {{server}}, kullanıcı {{username}}. Sunucu şifreyi kaynak eklenirken adresten alır; bir daha gösterilmez.",
-        "discard": "Vazgeç",
         "check": "Girişi denetle",
         "checkLabel": "{{name}} girişini denetle",
         "user": "Kullanıcı {{username}}",
@@ -7856,26 +7773,15 @@
         "proxy_names_no_device": "Proxy cihazın adresini iletmiyor: X-Forwarded-For başlığını ayarlamasını sağlayın. O zamana kadar bu cihazlar evin dışında sayılır.",
         "guide_failed": "Program verilerinin adresini Program verileri sekmesinde denetleyin."
       },
-      "first": {
-        "title": "“{{name}}” kuruldu",
-        "body": "İlk kanal {{number}} {{name}}.",
-        "play": "İlk kanalı oynat"
-      },
-      "quoted": "“{{name}}”",
       "sources": {
         "columns": {
           "offer": "Katalogda",
-          "sourceGroups": "Kaynağın grupları",
           "slots": "Yuvalar"
         },
         "share": "{{taken, number}} / {{total, number}} katalogda",
         "shareMeter": "{{taken, number}} / {{total, number}}",
         "channels_one": "{{count, number}} kanal",
         "channels_other": "{{count, number}} kanal",
-        "chosen_one": "{{count, number}} seçili",
-        "chosen_other": "{{count, number}} seçili",
-        "partly_one": "{{count, number}} kısmen işaretli",
-        "partly_other": "{{count, number}} kısmen işaretli",
         "newGroups_one": "{{count, number}} yeni grup",
         "newGroups_other": "{{count, number}} yeni grup",
         "newChannels_one": "{{count, number}} yeni kanal",
@@ -7897,9 +7803,6 @@
         "headingPlanned": "Planlı eşitleme: {{when}}",
         "line": "{{heading}}: {{parts}}.",
         "partSeparator": "; ",
-        "newInChosen_one": "seçili “{{group}}” grubunda {{count, number}} yeni kanal, katalogda ve açık",
-        "newInChosen_other": "seçili “{{group}}” grubunda {{count, number}} yeni kanal, katalogda ve açık",
-        "newInChosenGroups": "seçili {{groups, number}} grupta {{count, number}} yeni kanal, katalogda ve açık",
         "newInPartly_one": "kısmen işaretli “{{group}}” grubunda {{count, number}} yeni kanal, yalnızca kanal listesinde",
         "newInPartly_other": "kısmen işaretli “{{group}}” grubunda {{count, number}} yeni kanal, yalnızca kanal listesinde",
         "newElsewhere_one": "diğer gruplarda {{count, number}} yeni kanal, yalnızca kanal listesinde",
@@ -7914,252 +7817,17 @@
         "showNew": "Yenileri göster",
         "showNewLabel": "{{name}} kaynağındaki yenileri göster",
         "dismissLabel": "{{name}} kaynağının eşitleme sonucunu kapat",
-        "doneSaid": "“{{name}}” eşitlemesi tamamlandı: {{parts}}.",
         "newInPartlyGroups_one": "kısmen seçili bir grupta yeni kanallar",
         "newInPartlyGroups_other": "kısmen seçili {{count, number}} grupta yeni kanallar"
       },
       "sourceForm": {
-        "checking": "Adres denetleniyor…",
-        "checkingLogin": "Giriş denetleniyor…",
-        "checkBusy": "Denetleniyor…",
-        "autoCheck": "Bir adres girilir girilmez denetim kendiliğinden başlar.",
-        "found": "{{kind}} bulundu: {{groups}} içinde {{channels}}.",
-        "foundChannels_one": "{{count, number}} kanal",
-        "foundChannels_other": "{{count, number}} kanal",
-        "foundGroups_one": "{{count, number}} grup",
-        "foundGroups_other": "{{count, number}} grup",
-        "foundSaid": "Kanal listesi bulundu: {{groups}} içinde {{channels}}.",
-        "take": {
-          "legend": "Kataloğa ne eklensin?",
-          "all": "Hepsini al",
-          "allHelpBig_one": "{{count, number}} kanal; sunucu hepsi için logoları ve program verilerini alır.",
-          "allHelpBig_other": "{{count, number}} kanal; sunucu hepsi için logoları ve program verilerini alır.",
-          "allHelpSmall_one": "{{count, number}} kanal, tüm gruplar seçili; yeniler her eşitlemede eklenir.",
-          "allHelpSmall_other": "{{count, number}} kanal, tüm gruplar seçili; yeniler her eşitlemede eklenir.",
-          "choose": "Seç…",
-          "chooseHelp": "Ardından kaynağın kanal listesi açılır. Siz uygulayana kadar kataloğa hiçbir şey eklenmez.",
-          "presetBig": "{{threshold, number}} kanaldan itibaren “Seç…” önceden seçilidir.",
-          "presetSmall": "{{threshold, number}} kanalın altında “Hepsini al” önceden seçilidir.",
-          "unknownCount": "Kaç kanal olduğu ancak sonra görüneceğinden “Seç…” önceden seçilidir."
-        },
-        "addAndChoose": "Ekle ve seç",
         "nameHelp": "Kaynağın yönetimdeki adı.",
         "listRow": {
-          "title": "Kanal listesi",
-          "summary": "{{total, number}} kanaldan {{taken, number}} tanesi katalogda, {{groups}} seçili.",
-          "groups_one": "{{count, number}} grup",
-          "groups_other": "{{count, number}} grup",
           "open": "Kanal listesini aç"
-        },
-        "done": {
-          "title": "“{{name}}” eklendi",
-          "head": "{{groups}} içinde {{channels}}.",
-          "channels_one": "{{count, number}} kanal katalogda",
-          "channels_other": "{{count, number}} kanal katalogda",
-          "groups_one": "{{count, number}} grup",
-          "groups_other": "{{count, number}} grup",
-          "numberOne": "Numara {{number}}.",
-          "numbers": "{{from}} ile {{to}} arası numaralar.",
-          "body": "Tüm gruplar seçili; yeni kanallar her eşitlemede eklenir. Logolar ve program verileri yolda.",
-          "said": "“{{name}}” eklendi. Tüm kanallar katalogda."
         }
-      },
-      "sourceList": {
-        "crumb": "Kanal listesi",
-        "title": "“{{name}}” kaynağının kanal listesi",
-        "head": {
-          "size": "{{groups}} içinde {{channels}}",
-          "channels_one": "{{count, number}} kanal",
-          "channels_other": "{{count, number}} kanal",
-          "groups_one": "{{count, number}} grup",
-          "groups_other": "{{count, number}} grup",
-          "chosen_one": "{{count, number}} grup seçili",
-          "chosen_other": "{{count, number}} grup seçili",
-          "singles_one": "{{count, number}} tek tek işaretli",
-          "singles_other": "{{count, number}} tek tek işaretli",
-          "share": "{{total, number}} kanaldan {{taken, number}} tanesi katalogda",
-          "edit": "Kaynağı düzenle",
-          "firstTitle": "Katalogda henüz bir şey yok.",
-          "firstText": "Grup seçin ya da kanalları işaretleyin, sonra “Uygula”ya basın."
-        },
-        "groups": {
-          "title": "Kaynağın grupları",
-          "count": "{{shown, number}} / {{total, number}}",
-          "search": "Grup ara",
-          "searchPlaceholder": "Grup ara, örneğin “spor”",
-          "show": {
-            "label": "Grupları göster",
-            "all": "Tümü {{count, number}}",
-            "offered": "Katalogda {{count, number}}",
-            "new": "Yenili {{count, number}}"
-          },
-          "prefix": {
-            "label": "Önek",
-            "all": "Tümü ({{count, number}})",
-            "value_one": "“{{prefix}}” · {{count, number}} grup",
-            "value_other": "“{{prefix}}” · {{count, number}} grup",
-            "none_one": "Önek yok · {{count, number}} grup",
-            "none_other": "Önek yok · {{count, number}} grup"
-          },
-          "chooseAll": "{{count, number}} grubun tümünü seç",
-          "unchooseAll": "{{count, number}} grubun seçimini kaldır",
-          "searchAll": "Kaynağın {{count, number}} kanalının tümünde ara",
-          "choose": "{{name}} grubunu seç: tüm kanallar, yeniler de",
-          "new": "yeni",
-          "newCount": "{{count, number}} yeni",
-          "channels_one": "{{count, number}} kanal",
-          "channels_other": "{{count, number}} kanal",
-          "draft": "Taslak: {{words}}",
-          "draftNothing": "Taslak: boş",
-          "empty": "Eşleşen grup yok.",
-          "chosenSaid_one": "“{{name}}” seçildi: {{count, number}} kanal, yeniler her eşitlemede eklenir. Henüz uygulanmadı.",
-          "chosenSaid_other": "“{{name}}” seçildi: {{count, number}} kanal, yeniler her eşitlemede eklenir. Henüz uygulanmadı.",
-          "noneSaid": "“{{name}}”: artık hiçbir şey işaretli değil. Henüz uygulanmadı.",
-          "allChosenSaid_one": "{{count, number}} grup seçildi. Henüz uygulanmadı.",
-          "allChosenSaid_other": "{{count, number}} grup seçildi. Henüz uygulanmadı.",
-          "allUnchosenSaid_one": "{{count, number}} grubun seçimi kaldırıldı. Henüz uygulanmadı.",
-          "allUnchosenSaid_other": "{{count, number}} grubun seçimi kaldırıldı. Henüz uygulanmadı."
-        },
-        "words": {
-          "all": "tümü, yeniler eklenir",
-          "allBut": "{{count, number}} hariç tümü, yeniler eklenir",
-          "marked": "{{total, number}} kanaldan {{marked, number}} tanesi işaretli, yeniler değil"
-        },
-        "channels": {
-          "back": "Tüm gruplar",
-          "allTitle": "Kaynağın tüm kanalları",
-          "groupTitle": "“{{name}}”",
-          "count_one": "{{count, number}} kanal",
-          "count_other": "{{count, number}} kanal",
-          "searchGroup": "Bu grupta ara",
-          "searchAll": "Tüm kanal listesinde ara",
-          "searchPlaceholder": "Ad",
-          "searchHelp": "Birden çok sözcük: hepsi eşleşmeli; “-backup” hariç tutar.",
-          "hits_one": "{{count, number}} kanal",
-          "hits_other": "{{count, number}} kanal",
-          "hitsInGroup": "bu grupta",
-          "hitsInList": "kanal listesinde",
-          "markAll": "{{count, number}} kanalın tümünü işaretle",
-          "demarkAll": "{{count, number}} kanalın işaretini kaldır",
-          "seen": "{{count, number}} kanalda “yeni” göstermeyi bırak",
-          "seenDone_one": "{{count, number}} kanal artık “yeni” göstermiyor. Kanal listesinde kalır.",
-          "seenDone_other": "{{count, number}} kanal artık “yeni” göstermiyor. Kanal listesinde kalırlar.",
-          "markedSaid_one": "{{count, number}} kanal işaretlendi. Henüz uygulanmadı.",
-          "markedSaid_other": "{{count, number}} kanal işaretlendi. Henüz uygulanmadı.",
-          "demarkedSaid_one": "{{count, number}} kanalın işareti kaldırıldı. Henüz uygulanmadı.",
-          "demarkedSaid_other": "{{count, number}} kanalın işareti kaldırıldı. Henüz uygulanmadı.",
-          "table": "Kaynağın kanalları",
-          "tableGroup": "{{name}} grubundaki kanallar",
-          "columns": {
-            "marked": "İşaretli",
-            "logo": "Logo",
-            "epgId": "Program kimliği"
-          },
-          "mark": "{{name}} kanalını işaretle",
-          "yes": "evet",
-          "no": "hayır",
-          "state": {
-            "joins": "eklenir",
-            "becomesException": "istisna olacak",
-            "leaves": "çıkar",
-            "offered": "katalogda",
-            "leftOut": "hariç"
-          },
-          "emptyFiltered": "Arama ve filtrelerle eşleşen kanal yok.",
-          "emptyGroup": "Bu grupta kanal yok.",
-          "pendingSaid": "Yalnızca değişikliği olan gruplar ve kanallar gösterilir. “Taslak” filtresi çipler arasında.",
-          "facts": "Logo: {{logo}} · Program kimliği: {{epg}}"
-        },
-        "mode": {
-          "legend": "Bu gruptan kataloğa ne eklenir",
-          "all": "İşareti kaldırılanlar hariç tüm kanallar",
-          "allHelp": "Yeniler her eşitlemede eklenir.",
-          "restored_one": "Önceki istisna hariç kalır.",
-          "restored_other": "Önceki {{count, number}} istisna hariç kalır.",
-          "marked": "Yalnızca işaretliler",
-          "markedHelp": "Yeniler eklenmez.",
-          "kept_one": "Geri dönerseniz diye istisna hatırlanır.",
-          "kept_other": "Geri dönerseniz diye {{count, number}} istisna hatırlanır.",
-          "none": "Hiçbiri",
-          "allSaid": "“{{name}}”: tüm kanallar, yeniler eklenir.",
-          "markedSaid": "“{{name}}”: yalnızca işaretliler; yeniler artık eklenmez.",
-          "noneSaid": "“{{name}}”: hiçbiri.",
-          "loading": "Grubun istisnaları okunuyor…"
-        },
-        "exceptions": {
-          "title": "Hariç tutulanlar ({{count, number}})",
-          "remark": "Yeniden işaretle",
-          "remarkLabel": "Yeniden işaretle: {{name}}",
-          "more": "ve {{count, number}} tane daha; “İşaret: Seçili gruptan hariç tutulan” filtresi.",
-          "said": "“{{name}}”, “{{group}}” grubunda bir istisna. Grubun yeni kanalları eklenmeye devam eder."
-        },
-        "bar": {
-          "label": "Kanal listesi taslağı",
-          "added_one": "{{count, number}} eklenir",
-          "added_other": "{{count, number}} eklenir",
-          "removed_one": "{{count, number}} çıkar",
-          "removed_other": "{{count, number}} çıkar",
-          "groupsOnly": "Seçili gruplar değişir",
-          "notApplied": "henüz uygulanmadı",
-          "group": "“{{name}}” {{words}}",
-          "moreChosen_one": "{{count, number}} grup daha seçili",
-          "moreChosen_other": "{{count, number}} grup daha seçili",
-          "stopsFollowing": "“{{name}}” artık yenileri almıyor",
-          "moreUnchosen_one": "{{count, number}} grubun daha seçimi kalktı",
-          "moreUnchosen_other": "{{count, number}} grubun daha seçimi kalktı",
-          "singles_one": "{{count, number}} kanal tek tek işaretli",
-          "singles_other": "{{count, number}} kanal tek tek işaretli",
-          "more": "Daha fazla",
-          "showChanges": "Yalnızca değişiklikleri göster",
-          "apply": "Uygula…",
-          "empty": "Taslak yok. İşaretleme ve seçme, kataloğu ancak “Uygula” ile değiştirir.",
-          "discarded": "Taslak atıldı.",
-          "shortAdded_one": "{{count, number}} giren",
-          "shortAdded_other": "{{count, number}} giren",
-          "shortRemoved_one": "{{count, number}} çıkan",
-          "shortRemoved_other": "{{count, number}} çıkan"
-        },
-        "apply": {
-          "title": "“{{name}}” kaynağının kanal listesini uygula",
-          "joins_one": "{{count, number}} kanal kataloğa eklenir",
-          "joins_other": "{{count, number}} kanal kataloğa eklenir",
-          "viaGroups_one": "{{count, number}} kanal seçili gruplar üzerinden gelir; bunların yeni kanalları her eşitlemede eklenir. Hangi gruba?",
-          "viaGroups_other": "{{count, number}} kanal seçili gruplar üzerinden gelir; bunların yeni kanalları her eşitlemede eklenir. Hangi gruba?",
-          "groupFor": "{{name}} için grup",
-          "restGroups_one": "Kalan gruba, önek olmadan kendi adıyla yeni bir grup açılır. Bunu sonra “Gruplar” bölümünden değiştirebilirsiniz.",
-          "restGroups_other": "Kalan {{count, number}} gruba, önek olmadan kendi adlarıyla birer yeni grup açılır. Bunu sonra “Gruplar” bölümünden değiştirebilirsiniz.",
-          "singlesGroup_one": "Tek tek işaretlenen {{count, number}} kanal için grup",
-          "singlesGroup_other": "Tek tek işaretlenen {{count, number}} kanal için grup",
-          "singlesHint": "Tek tek işaretlenen kanallar tek başına gelir; grubunun yeni kanalları onları izlemez.",
-          "numbersFrom": "Başlangıç numarası",
-          "numberOne": "Yeni kanal {{number}} numarasını alır; kullanımdaki numaralar atlanır.",
-          "numbers": "Yeni kanallar {{from}} ile {{to}} arası numaraları alır; kullanımdaki numaralar atlanır.",
-          "fetch_one": "Ardından sunucu logoları ve program verilerini yalnızca bu kanal için alır. Ne kadar ilerlediği yukarıda “Devam ediyor” altında görünür.",
-          "fetch_other": "Ardından sunucu logoları ve program verilerini yalnızca bu {{count, number}} kanal için alır. Ne kadar ilerlediği yukarıda “Devam ediyor” altında görünür.",
-          "followOffTitle": "Seçili gruplar",
-          "followOff": "“{{name}}” artık yeni kanalları almıyor; işaretliler katalogda kalır.",
-          "leaves_one": "{{count, number}} kanal katalogdan çıkar",
-          "leaves_other": "{{count, number}} kanal katalogdan çıkar",
-          "confirmBoth": "Uygula: {{added, number}} giren, {{removed, number}} çıkan",
-          "confirmAdd_one": "{{count, number}} kanalı kataloğa ekle",
-          "confirmAdd_other": "{{count, number}} kanalı kataloğa ekle",
-          "confirmRemove_one": "{{count, number}} kanalı katalogdan çıkar",
-          "confirmRemove_other": "{{count, number}} kanalı katalogdan çıkar",
-          "done": "Uygulandı: {{parts}}.",
-          "doneUnderway": "Uygulandı: {{parts}}. Logolar ve program verileri yolda.",
-          "doneAdded_one": "{{count, number}} kanal kataloğa yeni eklendi",
-          "doneAdded_other": "{{count, number}} kanal kataloğa yeni eklendi",
-          "doneRemoved_one": "{{count, number}} kanal katalogdan çıkarıldı",
-          "doneRemoved_other": "{{count, number}} kanal katalogdan çıkarıldı",
-          "doneGroups": "seçili gruplar değişti",
-          "doneSeparator": ", "
-        },
-        "crumbLabel": "TV içindeki yol"
       },
       "removal": {
         "watchingTitle": "İzleniyor",
-        "watching": "{{who}} şu anda “{{channel}}” kanalını (no. {{number}}) izliyor. Görüntü birkaç saniye içinde durur.",
-        "watchingOn": "{{who}} şu anda “{{channel}}” kanalını (no. {{number}}) izliyor. Görüntü “{{device}}” cihazında birkaç saniye içinde durur.",
         "watchingMore_one": "ve {{count, number}} oynatma daha",
         "watchingMore_other": "ve {{count, number}} oynatma daha",
         "losesTitle": "Kaybolur",
@@ -8169,10 +7837,6 @@
         "ownGroup": "“{{name}}” grubunda {{count, number}}",
         "keepWarm_one": "{{count, number}} kanal hazır tutuluyor.",
         "keepWarm_other": "{{count, number}} kanal hazır tutuluyor.",
-        "emptyGroups_one": "Kaynaktan oluşmuş ve boşalan {{count, number}} grup kalkar. Kendi gruplarınız boş olsa da kalır.",
-        "emptyGroups_other": "Kaynaktan oluşmuş ve boşalan {{count, number}} grup kalkar. Kendi gruplarınız boş olsa da kalır.",
-        "emptyGroupsNamed_one": "Kaynaktan oluşmuş ve boşalan {{count, number}} grup kalkar: {{names}}. Kendi gruplarınız boş olsa da kalır.",
-        "emptyGroupsNamed_other": "Kaynaktan oluşmuş ve boşalan {{count, number}} grup kalkar: {{names}}. Kendi gruplarınız boş olsa da kalır.",
         "noFetch": "Sunucu artık bunlar için logo ve program verisi almaz.",
         "keptTitle": "Saklanır",
         "kept": "{{items}}, yeniden işaretlerseniz diye.",
@@ -8183,9 +7847,6 @@
         "keptMappings_other": "{{count, number}} onaylı program verisi eşleştirmesi",
         "keptGeneric": "Özel adlar ve onaylı program verileri, yeniden işaretlerseniz diye.",
         "stillInList": "Kanalların kendisi kaynaklarının kanal listesinde kalır.",
-        "exceptionsOne": "“{{name}}” seçili kalır; bu kanallar orada istisna olur, yeni kanallar eklenmeye devam eder.",
-        "exceptionsMany": "{{names}} seçili kalır; bu kanallar orada istisna olur, yeni kanallar eklenmeye devam eder.",
-        "exceptionsMore": "{{names}} ve {{count, number}} tane daha seçili kalır; bu kanallar orada istisna olur, yeni kanallar eklenmeye devam eder.",
         "stays_one": "{{count, number}} kanal katalogda kalır",
         "stays_other": "{{count, number}} kanal katalogda kalır",
         "staysNone": "Bu kaynaktan katalogda hiçbir şey kalmaz",
@@ -8209,7 +7870,6 @@
         "summaryAll": "tümü",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "{{facet}} içinde ara",
-        "facetPlaceholder": "{{facet}} ara",
         "noValue": "Eşleşen değer yok.",
         "showAll": "{{count, number}} öğenin tümünü göster",
         "showLess": "Daha az göster",
@@ -8223,7 +7883,6 @@
           "none": "Etkin filtre yok."
         },
         "reset": "Tüm filtreleri sıfırla",
-        "onlyNewWithoutGuide": "Katalogda yeni, program verisi olmayanlar ({{count, number}})",
         "facets": {
           "source": {
             "title": "Kaynak"
@@ -8287,52 +7946,11 @@
             "no": "Yedek kanallar hariç",
             "hint": "“backup”, “+1” veya “ALT” içeren adlar."
           },
-          "mark": {
-            "title": "İşaret",
-            "marked": "İşaretli",
-            "excepted": "Seçili gruptan hariç tutulan",
-            "unmarked": "İşaretli değil"
-          },
-          "draft": {
-            "title": "Taslak",
-            "changed": "Değişti, uygulanmadı",
-            "unchanged": "Değişmedi"
-          },
-          "isNew": {
-            "title": "Yeni",
-            "yes": "Evet, bir eşitlemeden beri",
-            "no": "Hayır, zaten biliniyor",
-            "hint": "“Yeni”, siz kanalı işaretleyene ya da “yeni” göstermeyi bırakana kadar kalır."
-          },
-          "sourceLogo": {
-            "title": "Kaynaktaki logo",
-            "yes": "Logo veriyor",
-            "no": "Logo yok"
-          },
-          "epgId": {
-            "title": "Program kimliği",
-            "yes": "Var",
-            "no": "Yok",
-            "hint": "Kimlik varsa sunucu program verilerini güvenilir biçimde bulur."
-          },
           "addedSince": {
-            "title": "Katalogda yeni, şu tarihten beri",
-            "value": "{{when}}"
+            "title": "Katalogda yeni, şu tarihten beri"
           }
         },
         "tooManyWords": "En fazla 10 sözcük."
-      },
-      "window": {
-        "gapChannels_one": "Arada {{count, number}} kanal yüklenmedi",
-        "gapChannels_other": "Arada {{count, number}} kanal yüklenmedi",
-        "gapGroups_one": "Arada {{count, number}} grup yüklenmedi",
-        "gapGroups_other": "Arada {{count, number}} grup yüklenmedi",
-        "gapRows": "({{total, number}} satırın {{from, number}}–{{to, number}} arası).",
-        "loadMore": "{{count, number}} tane daha yükle",
-        "loadedSplit": "Yüklendi: {{total, number}} satırın 1–{{headEnd, number}} ve {{tailStart, number}}–{{total, number}} arası.",
-        "loadedAll": "{{count, number}} öğenin tümü yüklendi.",
-        "loadedSome": "{{total, number}} öğenin {{shown, number}} tanesi yüklendi · kaydırdıkça devamı yüklenir",
-        "loadedPart": "{{total, number}} öğenin {{shown, number}} tanesi yüklendi."
       },
       "groupPicker": {
         "placeholder": "Grup ara ya da yeni bir ad yaz",
@@ -8340,10 +7958,8 @@
         "newNamed": "Yeni grup “{{name}}”",
         "newAsk": "Yeni grup…",
         "newAskHint": "(bir ad yazın)",
-        "none": "Grup yok (yalnızca “Tümü” içinde)",
         "more_one": "{{count, number}} tane daha; yazmaya devam edin.",
-        "more_other": "{{count, number}} tane daha; yazmaya devam edin.",
-        "typeName": "Yeni grubun adını yazın."
+        "more_other": "{{count, number}} tane daha; yazmaya devam edin."
       },
       "channelList": {
         "count_one": "{{count, number}} kanal",
@@ -8362,15 +7978,11 @@
           "groupsEmpty": "–"
         },
         "table": "Katalogdaki kanallar",
-        "selectAllHits": "Tüm eşleşmeleri seç ({{count, number}})",
         "row": {
-          "inSource": "“{{name}}” kaynağında",
           "groups": "Gruplar: {{list}}",
           "groupsNone": "yok",
-          "watched": "izleniyor",
           "missingSince_one": "{{count, number}} gündür kaynakta yok",
           "missingSince_other": "{{count, number}} gündür kaynakta yok",
-          "suggestion": "Öneri",
           "editLabel": "Düzenle: {{name}}"
         },
         "empty": {
@@ -8440,10 +8052,6 @@
             "guideSearch_other": "{{count, number}} kanal program verilerini “{{name}}” kaynağında arıyor.",
             "takeOut_one": "{{count, number}} kanal katalogdan çıkarıldı.",
             "takeOut_other": "{{count, number}} kanal katalogdan çıkarıldı.",
-            "takeOutDropped_one": "{{count, number}} kanal katalogdan çıkarıldı, {{groups}} kalktı.",
-            "takeOutDropped_other": "{{count, number}} kanal katalogdan çıkarıldı, {{groups}} kalktı.",
-            "groups_one": "{{count, number}} grup",
-            "groups_other": "{{count, number}} grup",
             "skippedSingle_one": "Tek adresli {{count, number}} kanal atlandı; hiçbir kanal listesine ait değil.",
             "skippedSingle_other": "Tek adresli {{count, number}} kanal atlandı; hiçbir kanal listesine ait değiller."
           },
@@ -8509,7 +8117,6 @@
           "none": "Program verisi yok",
           "source": "Program kaynağı",
           "sourceNever": "{{name}} (hiç yüklenmedi)",
-          "searchHint": "Sunucu her kanalı bu kaynakta arar: önce kimliğe, sonra tam ada göre. Kesin uymayanlar öneri olur. Onaylı eşleştirmeler kalır.",
           "neverLoaded": "“{{name}}” hiç yüklenmedi. Şimdi yükleniyor; o zamana kadar kanallarda “Yükleniyor” görünür.",
           "noneHint": "Bundan sonra kanallar, bir sonraki yüklemeden sonra bile, şu an yayınlanan programı göstermez.",
           "actionConfirm_one": "{{count, number}} öneriyi onayla",
@@ -8546,80 +8153,6 @@
         },
         "selectLoaded": "Yüklenenleri seç"
       },
-      "groupList": {
-        "lead": "İzleyiciler kanalları grupla, bu sırayla seçer. Bir grup, siz oluşturunca ya da kanal listesinde kaynağın bir grubunu seçince ortaya çıkar.",
-        "origin": {
-          "label": "Köken",
-          "all": "Tümü",
-          "own": "Kendi",
-          "from": "“{{name}}” kaynağından",
-          "rowFrom": "“{{name}}” kaynağından",
-          "rowOwn": "kendi"
-        },
-        "show": {
-          "shown": "Gösterilen",
-          "hidden": "Gizli {{count, number}}",
-          "empty": "Boş {{count, number}}"
-        },
-        "count_one": "{{count, number}} grup",
-        "count_other": "{{count, number}} grup",
-        "ofTotal": "/ {{total, number}}",
-        "arrowsHint": "Oklar filtrelenmemiş listede çalışır; “Taşı…” her zaman çalışır.",
-        "selection": {
-          "selected_one": "{{count, number}} grup seçili",
-          "selected_other": "{{count, number}} grup seçili",
-          "dropped_one": "Seçili {{count, number}} grup yeni filtreyle eşleşmiyor ve seçimi kaldırıldı.",
-          "dropped_other": "Seçili {{count, number}} grup yeni filtreyle eşleşmiyor ve seçimi kaldırıldı."
-        },
-        "bulk": {
-          "label": "Seçili gruplar için işlemler",
-          "hide": "Gizle",
-          "show": "Göster",
-          "delete": "Sil…",
-          "hidden_one": "{{count, number}} grup gizlendi.",
-          "hidden_other": "{{count, number}} grup gizlendi.",
-          "shown_one": "{{count, number}} grup gösterildi.",
-          "shown_other": "{{count, number}} grup gösterildi.",
-          "deleted_one": "{{count, number}} grup silindi.",
-          "deleted_other": "{{count, number}} grup silindi."
-        },
-        "columns": {
-          "order": "Sıra"
-        },
-        "arrangeLabel": "Kanalları düzenle: {{name}}",
-        "renameLabel": "Yeniden adlandır: {{name}}",
-        "deleteLabel": "Sil: {{name}}",
-        "move": {
-          "action": "Taşı…",
-          "label": "Taşı: {{name}}, şu an {{position, number}}. sırada",
-          "title": "“{{name}}” grubunu taşı",
-          "now": "Şu an {{total, number}} içinde {{position, number}}. sırada.",
-          "field": "Yeni sıra",
-          "between": "Sonra {{before}} ile {{after}} arasında.",
-          "start": "başlangıç",
-          "end": "son",
-          "range": "1 ile {{max, number}} arasında bir tam sayı.",
-          "top": "En üste",
-          "bottom": "En alta",
-          "confirm": "{{position, number}}. sıraya taşı",
-          "confirmPlain": "Taşı"
-        },
-        "deleteDialog": {
-          "titleMany": "{{count, number}} grup silinsin mi?",
-          "staysOne_one": "{{count, number}} kanal katalogda kalır; yalnızca artık bu grupta olmaz.",
-          "staysOne_other": "{{count, number}} kanal katalogda kalır; yalnızca artık bu grupta olmaz.",
-          "staysMany_one": "{{count, number}} kanal katalogda kalır; yalnızca artık bu gruplarda olmaz.",
-          "staysMany_other": "{{count, number}} kanal katalogda kalır; yalnızca artık bu gruplarda olmaz.",
-          "emptyMany": "Gruplarda kanal yok.",
-          "orphans_one": "{{count, number}} kanal bundan sonra hiçbir grupta olmaz ve yalnızca “Tümü” altında bulunur.",
-          "orphans_other": "{{count, number}} kanal bundan sonra hiçbir grupta olmaz ve yalnızca “Tümü” altında bulunur.",
-          "recreateOne": "“{{name}}”, kaynağın seçili bir grubundan geliyor. Eşitleme oraya yeni bir kanal getirirse sunucu grubu sonda yeniden oluşturur. İstemiyorsanız kanal listesinde “Yalnızca işaretliler”i seçin.",
-          "becomeVisible_one": "{{count, number}} kanal yalnızca gizli gruplardaydı ve izleyiciler için görünür olur.",
-          "becomeVisible_other": "{{count, number}} kanal yalnızca gizli gruplardaydı ve izleyiciler için görünür olur.",
-          "recreateMany": "Bunlardan {{count, number}} tanesi kaynağın seçili gruplarından geliyor. Eşitleme oraya yeni bir kanal getirirse sunucu grubu sonda yeniden oluşturur. İstemiyorsanız kanal listesinde “Yalnızca işaretliler”i seçin.",
-          "confirmMany": "{{count, number}} grubu sil"
-        }
-      },
       "guidePage": {
         "tiles": {
           "mapped": "Eşleştirilmiş",
@@ -8640,9 +8173,7 @@
         "state": {
           "running": "Yükleniyor, %{{percent}}",
           "queued": "Boş yuva bekleniyor",
-          "never": "Hiç yüklenmedi",
-          "waiting_one": "{{count, number}} kanal bunu bekliyor",
-          "waiting_other": "{{count, number}} kanal bunu bekliyor"
+          "never": "Hiç yüklenmedi"
         },
         "actions": {
           "loading": "Yükleniyor…",
@@ -8656,9 +8187,7 @@
         "said": {
           "loading": "“{{name}}” yükleniyor.",
           "queued": "“{{name}}”, çalışan kaynak bitene kadar bekliyor.",
-          "all": "Tüm program kaynakları art arda yüklenir.",
-          "loaded_one": "“{{name}}” yüklendi: {{count, number}} kanaldan {{mapped, number}} tanesinin program verisi var.",
-          "loaded_other": "“{{name}}” yüklendi: {{count, number}} kanaldan {{mapped, number}} tanesinin program verisi var."
+          "all": "Tüm program kaynakları art arda yüklenir."
         },
         "suggestions": {
           "title": "Öneriler ve eski eşleştirmeler",
@@ -8678,42 +8207,24 @@
         "titleNew_other": "Devam ediyor: katalogda yeni {{count, number}} kanal",
         "titleDone_one": "Hazırlandı: katalogda yeni {{count, number}} kanal",
         "titleDone_other": "Hazırlandı: katalogda yeni {{count, number}} kanal",
-        "titleGuide": "Devam ediyor: program verileri",
-        "titleLogos": "Devam ediyor: logolar",
         "logos": "Logolar",
         "logosProgress": "{{total, number}} logodan {{done, number}} tanesi alındı",
-        "logosOffer": "{{total, number}} kanaldan {{done, number}} tanesi alındı",
         "noLogo_one": "{{count, number}} kanalın kaynakta logosu yok",
         "noLogo_other": "{{count, number}} kanalın kaynakta logosu yok",
         "logosFailed_one": "{{count, number}} başarısız",
         "logosFailed_other": "{{count, number}} başarısız",
-        "guide": "Program verileri",
         "guideQueued": "“{{name}}” boş yuva bekliyor",
         "guideRunning": "“{{name}}” yükleniyor, %{{percent}}",
         "guideRunningNoSize": "“{{name}}” yükleniyor",
         "guideFailed": "“{{name}}” başarısız",
-        "guideFor_one": "{{count, number}} kanal için",
-        "guideFor_other": "{{count, number}} kanal için",
-        "mapped": "{{count, number}} eşleştirildi",
-        "suggested": "{{count, number}} önerili",
-        "without": "{{count, number}} verisiz",
-        "from": "{{names}} kaynağından",
-        "searchedIn": "“{{name}}” içinde arandı",
-        "namesAnd": "{{first}} ve {{second}}",
         "partSeparator": ", ",
-        "noGuide_one": "{{count, number}} kanalın henüz program verisi yok. Belki başka bir program kaynağında vardır.",
-        "noGuide_other": "{{count, number}} kanalın henüz program verisi yok. Belki başka bir program kaynağında vardır.",
-        "searchOther": "Başka bir program kaynağında ara…",
         "show": "Bu kanalları göster",
         "details": "Ayrıntılar",
         "hide": "Gizle",
         "hideLabel": "Gizle: “Devam ediyor” notu",
-        "jobs": "Arka plan görevleri",
         "sum": {
           "logos": "Logolar {{done, number}} / {{total, number}}",
           "guideDone": "Program verileri eşleştirildi",
-          "guidePercent": "Program verileri %{{percent}}",
-          "guideWaiting": "Program verileri bekliyor",
           "source": "“{{name}}” %{{percent}}",
           "sourceWaiting": "“{{name}}” bekliyor"
         }
@@ -8800,7 +8311,6 @@
         "quotasHelp": "Boş, varsayılan demektir ({{gb}} GB). “Kaydet” yalnızca değişen satırları kaydeder; hatalar satırda gösterilir.",
         "columns": {
           "account": "Hesap",
-          "used": "Kullanılan",
           "quota": "Kota (GB)",
           "load": "Dolu­luk",
           "channel": "Kanal",

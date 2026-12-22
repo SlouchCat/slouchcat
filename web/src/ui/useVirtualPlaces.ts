@@ -95,7 +95,7 @@ export function rootPadding(side: 'start' | 'end'): number {
  * What covers the window in px, as the browser's own focus scroll takes it, so both stop a row at
  * the same place: at the top the app's fixed header (the token) or the page's scroll padding
  * there, the larger; at the bottom the page's scroll padding, which a bar stuck there sets while
- * it shows (DraftBar, BulkDock, SaveBar); 0 without.
+ * it shows (BulkDock, SaveBar); 0 without.
  */
 export function windowCovers(): Cover {
   const probe = document.createElement('div');

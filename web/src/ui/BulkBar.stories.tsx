@@ -7,13 +7,13 @@ const nf = new Intl.NumberFormat('de-CH');
 const actions: BulkAction[] = [
   { key: 'on', label: 'Einschalten' },
   { key: 'off', label: 'Ausschalten' },
-  { key: 'addGroup', label: 'Zu Gruppe …', shortLabel: 'Zu Gruppe' },
-  { key: 'removeGroup', label: 'Aus Gruppe …', shortLabel: 'Aus Gruppe' },
+  { key: 'addGroup', label: 'In Kanalliste …', shortLabel: 'In Kanalliste' },
+  { key: 'removeGroup', label: 'Aus Kanalliste …', shortLabel: 'Aus Kanalliste' },
   { key: 'warmOn', label: 'Bereithalten' },
   { key: 'warmOff', label: 'Nicht bereithalten' },
   { key: 'number', label: 'Nummerieren …', shortLabel: 'Nummerieren' },
   { key: 'guide', label: 'Programmdaten …', shortLabel: 'Programmdaten' },
-  { key: 'remove', label: 'Aus dem Angebot nehmen …', variant: 'dangerQuiet' },
+  { key: 'remove', label: 'Aus dem Fernsehen nehmen …', variant: 'dangerQuiet' },
 ];
 
 const meta = {
@@ -59,7 +59,7 @@ export const AfterFilterChange: Story = {
   args: {
     countLabel: `${nf.format(1969)} ausgewählt`,
     selectAll: undefined,
-    info: `${nf.format(1342)} ausgewählte Sender passen nicht zum neuen Filter und sind abgewählt; ${nf.format(1969)} bleiben ausgewählt.`,
+    info: `${nf.format(1342)} ausgewählte Kanäle passen nicht zum neuen Filter und sind abgewählt; ${nf.format(1969)} bleiben ausgewählt.`,
   },
 };
 
@@ -70,7 +70,7 @@ export const WithRefusal: Story = {
     selectAll: undefined,
     refusal: {
       title: 'Bereithalten abgelehnt.',
-      text: '«Kabel Haus» hat 4 Empfangsplätze, also höchstens 3 bereitgehaltene Sender; sie sind vergeben.',
+      text: '«Kabel Haus» hat 4 Empfangsplätze, also höchstens 3 bereitgehaltene Kanäle; sie sind vergeben.',
     },
   },
 };
@@ -131,7 +131,7 @@ export const SelectionLifted: Story = {
   render: () => (
     <ScrolledList>
       <BulkDock
-        note={`${nf.format(12)} ausgewählte Sender passen nicht zum neuen Filter; die Auswahl ist aufgehoben.`}
+        note={`${nf.format(12)} ausgewählte Kanäle passen nicht zum neuen Filter; die Auswahl ist aufgehoben.`}
         closeLabel="Schliessen"
         onCloseNote={() => undefined}
       />
@@ -151,7 +151,7 @@ export const ResultAboveBar: Story = {
   render: (args) => (
     <ScrolledList>
       <BulkDock
-        note="1 Sender in E2E Sport aufgenommen."
+        note="1 Kanal in E2E Sport aufgenommen."
         noteKey={1}
         closeLabel="Schliessen"
         onCloseNote={() => undefined}

@@ -7153,7 +7153,6 @@
         "state": "Tilstand",
         "actions": "Handlinger",
         "kind": "Type og adresse",
-        "channels": "Kanaler",
         "slots": "Modtagerpladser"
       },
       "states": {
@@ -7207,16 +7206,7 @@
         "create": "Tilføj",
         "save": "Gem",
         "saving": "Gemmer…",
-        "addressOrFile": "Adresse eller fil",
-        "fileOr": "eller",
-        "filePick": "Vælg fil…",
-        "filePickOther": "Vælg en anden fil…",
-        "fileRemove": "Fjern fil",
         "fileTooLarge": "Filen er større end 50 MB.",
-        "groups": "Grupper",
-        "groupsIn": "{{in}} af {{all}}",
-        "groupsLabel": "Grupper, der tages med",
-        "groupsHelp": "Kanaler fra fravalgte grupper tages ikke med, heller ikke ved senere synkroniseringer.",
         "slotsSection": "Modtagerpladser",
         "slots": "Pladser",
         "slotsHelp": "Så mange forbindelser tillader udbyderen på samme tid. Tomt: standarden for typen, som oftest 1.",
@@ -7249,7 +7239,6 @@
         "settings": "Indstillinger",
         "guide": "Programdata",
         "overview": "Overblik",
-        "groups": "Grupper",
         "recordings": "Optagelser"
       },
       "kinds": {
@@ -7262,8 +7251,6 @@
       "fromFile": "Fra en fil",
       "slotsValue": "{{inUse}} af {{slots}} i brug",
       "channels": {
-        "caption": "Kanaler",
-        "empty": "Ingen kanaler endnu.",
         "count_one": "{{count}} kanal",
         "count_other": "{{count}} kanaler",
         "columns": {
@@ -7276,7 +7263,6 @@
           "actions": "Handlinger"
         },
         "states": {
-          "missing": "Mangler i kilden",
           "unplayable": "Kan ikke afspilles",
           "groupHidden": "Gruppe skjult"
         },
@@ -7321,69 +7307,7 @@
         }
       },
       "groups": {
-        "caption": "Grupper",
-        "empty": "Ingen grupper endnu. Nye kanaler fra en kilde medbringer deres grupper.",
-        "add": "Tilføj gruppe",
-        "moveUp": "Flyt {{name}} op",
-        "moveDown": "Flyt {{name}} ned",
-        "rename": "Omdøb",
-        "remove": "Slet",
-        "dialog": {
-          "addTitle": "Tilføj gruppe",
-          "renameTitle": "Omdøb {{name}}",
-          "name": "Navn",
-          "nameHelp": "Hvert navn findes kun én gang."
-        },
-        "confirm": {
-          "title": "Slet {{name}}?",
-          "bodyEmpty": "Der er ingen kanaler i gruppen.",
-          "confirm": "Slet"
-        },
-        "created": "{{name}} er tilføjet.",
-        "renamed": "Omdøbt til {{name}}.",
-        "moved": "{{name}} står nu på position {{position}}.",
-        "errors": {
-          "taken": "Denne gruppe findes allerede.",
-          "too_many_groups": "Mere end 2000 grupper er ikke muligt."
-        },
-        "hiddenColumn": "Skjult",
-        "hiddenLabel": "{{name}} skjult",
-        "hiddenMark": "Skjult",
-        "hiddenOn": "{{name}} er skjult. Gruppens kanaler er slået fra, så længe de ikke står i en synlig gruppe.",
-        "hiddenOff": "{{name}} vises igen.",
-        "arrange": "Ordn kanaler",
-        "tool": {
-          "title": "Ordn kanaler",
-          "summary": "Til venstre en gruppe, til højre en anden gruppe eller alle kanaler",
-          "help": "Træk kanaler over i den anden kolonne for at flytte dem, eller inden for en gruppe for at ordne dem. Med tastaturet: Mellemrum markerer, højrepil går til rækkens håndtag, Enter på det starter trækket, Tab vælger stedet, Enter slipper, Escape annullerer. Hver handling findes også som knap, og alt gemmes med det samme.",
-          "left": "Venstre kolonne",
-          "right": "Højre kolonne",
-          "all": "Alle kanaler",
-          "search": "Søg efter kanaler",
-          "hiddenOption": "{{name}} (skjult)",
-          "listGroup": "Kanaler i {{name}}",
-          "empty": "Der er ingen kanaler i denne gruppe. Træk kanaler hertil, eller tilføj dem med en knap.",
-          "noMatch": "Ingen kanal passer til søgningen.",
-          "selected_one": "{{count}} valgt",
-          "selected_other": "{{count}} valgt",
-          "actions": "Handlinger for kolonnen {{name}}",
-          "moveRight": "Flyt til højre",
-          "moveLeft": "Flyt til venstre",
-          "copyRight": "Tilføj også til højre",
-          "copyLeft": "Tilføj også til venstre",
-          "take": "Tilføj til {{name}}",
-          "remove": "Fjern fra gruppe",
-          "up": "Flyt op",
-          "down": "Flyt ned",
-          "moved_one": "{{count}} kanal er flyttet til {{name}}.",
-          "moved_other": "{{count}} kanaler er flyttet til {{name}}.",
-          "copied_one": "{{count}} kanal er tilføjet til {{name}}.",
-          "copied_other": "{{count}} kanaler er tilføjet til {{name}}.",
-          "removed_one": "{{count}} kanal er fjernet fra {{name}}.",
-          "removed_other": "{{count}} kanaler er fjernet fra {{name}}.",
-          "ordered": "Rækkefølgen for {{name}} er gemt.",
-          "off": "Fra"
-        }
+        "hiddenMark": "Skjult"
       },
       "settings": {
         "slotsCard": "Modtagerpladser",
@@ -7468,8 +7392,6 @@
         "localStream": "På hjemmenetværket: Slouchcat henter først adressen efter din tilladelse og tager den som en enkelt stream. En kanalliste på hjemmenetværket uploader du som fil."
       },
       "sync": {
-        "refresh": "Opdater",
-        "refreshLabel": "Opdater {{name}}",
         "file": "Ny fil",
         "fileLabel": "Ny fil til {{name}}",
         "done": "{{name}} er synkroniseret: {{added}} nye, {{changed}} ændrede, {{missing}} mangler i kilden.",
@@ -7531,7 +7453,6 @@
         "revokeLater": "Du kan til enhver tid tilbagekalde en tilladelse under Indstillinger.",
         "dialogTitle": "Netværkstilladelse til {{name}}",
         "intro": "Kanaler, der kræver en af disse tilladelser, forbliver slået fra, indtil du beslutter dig.",
-        "introCreated": "{{name}} er tilføjet. Kanaler, der kræver en af disse tilladelser, forbliver slået fra, indtil du beslutter dig.",
         "waitingTitle": "{{name}} venter på en netværkstilladelse",
         "waiting": "Kanaler, der kræver multicast eller en adresse på hjemmenetværket, forbliver slået fra, indtil du beslutter dig.",
         "open": "Se tilladelse",
@@ -7695,7 +7616,6 @@
         "some_groups_silent": "Nogle grupper leverer ikke: Kanalen er slukket, eller dens adresse er ændret. Synkroniser kilden."
       },
       "xtream": {
-        "enter": "Indtast en Xtream-adgang",
         "leave": "Indtast en adresse eller en fil",
         "section": "Xtream-adgang",
         "server": "Server",
@@ -7705,9 +7625,6 @@
         "passwordHelp": "Gemmes krypteret og vises aldrig igen.",
         "passwordKeep": "Lad feltet stå tomt for at beholde den gemte adgangskode. Den vises aldrig.",
         "passwordOtherServer": "Til en anden server skal du indtaste adgangskoden igen: Den gemte gælder kun for den hidtidige server. Den vises aldrig.",
-        "foundTitle": "Xtream-adgang genkendt",
-        "found": "Server {{server}}, bruger {{username}}. Serveren overtager adgangskoden fra adressen, når kilden tilføjes. Den vises aldrig igen.",
-        "discard": "Kassér",
         "check": "Tjek login",
         "checkLabel": "Tjek login for {{name}}",
         "user": "Bruger {{username}}",
@@ -7856,26 +7773,15 @@
         "proxy_names_no_device": "Proxyen videregiver ikke enhedens adresse: Få den til at sætte headeren X-Forwarded-For. Indtil da regnes disse enheder for at være væk hjemmefra.",
         "guide_failed": "Tjek adressen på programdataene under fanen Programdata."
       },
-      "first": {
-        "title": "»{{name}}« er sat op",
-        "body": "Den første kanal er {{number}} {{name}}.",
-        "play": "Afspil den første kanal"
-      },
-      "quoted": "»{{name}}«",
       "sources": {
         "columns": {
           "offer": "I tilbuddet",
-          "sourceGroups": "Kildens grupper",
           "slots": "Pladser"
         },
         "share": "{{taken, number}} af {{total, number}} i tilbuddet",
         "shareMeter": "{{taken, number}} af {{total, number}}",
         "channels_one": "{{count, number}} kanal",
         "channels_other": "{{count, number}} kanaler",
-        "chosen_one": "{{count, number}} valgt",
-        "chosen_other": "{{count, number}} valgt",
-        "partly_one": "{{count, number}} delvist markeret",
-        "partly_other": "{{count, number}} delvist markeret",
         "newGroups_one": "{{count, number}} ny gruppe",
         "newGroups_other": "{{count, number}} nye grupper",
         "newChannels_one": "{{count, number}} ny kanal",
@@ -7897,9 +7803,6 @@
         "headingPlanned": "Planlagt synkronisering {{when}}",
         "line": "{{heading}}: {{parts}}.",
         "partSeparator": "; ",
-        "newInChosen_one": "{{count, number}} ny kanal i den valgte gruppe »{{group}}«, i tilbuddet og slået til",
-        "newInChosen_other": "{{count, number}} nye kanaler i den valgte gruppe »{{group}}«, i tilbuddet og slået til",
-        "newInChosenGroups": "{{count, number}} nye kanaler i {{groups, number}} valgte grupper, i tilbuddet og slået til",
         "newInPartly_one": "{{count, number}} ny kanal i den delvist markerede gruppe »{{group}}«, kun på kanallisten",
         "newInPartly_other": "{{count, number}} nye kanaler i den delvist markerede gruppe »{{group}}«, kun på kanallisten",
         "newElsewhere_one": "{{count, number}} ny kanal i andre grupper, kun på kanallisten",
@@ -7914,252 +7817,17 @@
         "showNew": "Vis nye",
         "showNewLabel": "Vis det nye i {{name}}",
         "dismissLabel": "Luk resultatet af synkroniseringen af {{name}}",
-        "doneSaid": "Synkroniseringen af »{{name}}« er færdig: {{parts}}.",
         "newInPartlyGroups_one": "nye kanaler i én delvist valgt gruppe",
         "newInPartlyGroups_other": "nye kanaler i {{count, number}} delvist valgte grupper"
       },
       "sourceForm": {
-        "checking": "Tjekker adressen…",
-        "checkingLogin": "Tjekker login…",
-        "checkBusy": "Tjekker…",
-        "autoCheck": "Tjekket starter af sig selv, så snart der står en adresse.",
-        "found": "{{kind}} genkendt: {{channels}} i {{groups}}.",
-        "foundChannels_one": "{{count, number}} kanal",
-        "foundChannels_other": "{{count, number}} kanaler",
-        "foundGroups_one": "{{count, number}} gruppe",
-        "foundGroups_other": "{{count, number}} grupper",
-        "foundSaid": "Kanalliste genkendt: {{channels}} i {{groups}}.",
-        "take": {
-          "legend": "Hvad kommer med i tilbuddet?",
-          "all": "Tag alt med",
-          "allHelpBig_one": "{{count, number}} kanal. Serveren henter logoer og programdata til alle.",
-          "allHelpBig_other": "{{count, number}} kanaler. Serveren henter logoer og programdata til alle.",
-          "allHelpSmall_one": "{{count, number}} kanal, alle grupper valgt. Nye kommer med ved synkronisering.",
-          "allHelpSmall_other": "{{count, number}} kanaler, alle grupper valgt. Nye kommer med ved synkronisering.",
-          "choose": "Vælg…",
-          "chooseHelp": "Derefter åbner kildens kanalliste. Intet kommer med i tilbuddet, før du anvender det.",
-          "presetBig": "Fra {{threshold, number}} kanaler er »Vælg…« forvalgt.",
-          "presetSmall": "Under {{threshold, number}} kanaler er »Tag alt med« forvalgt.",
-          "unknownCount": "Hvor mange kanaler der er, vises først bagefter, så »Vælg…« er forvalgt."
-        },
-        "addAndChoose": "Tilføj og vælg",
         "nameHelp": "Kildens navn i administrationen.",
         "listRow": {
-          "title": "Kanalliste",
-          "summary": "{{taken, number}} af {{total, number}} kanaler i tilbuddet, {{groups}} valgt.",
-          "groups_one": "{{count, number}} gruppe",
-          "groups_other": "{{count, number}} grupper",
           "open": "Åbn kanallisten"
-        },
-        "done": {
-          "title": "»{{name}}« er tilføjet",
-          "head": "{{channels}}, i {{groups}}.",
-          "channels_one": "{{count, number}} kanal er i tilbuddet",
-          "channels_other": "{{count, number}} kanaler er i tilbuddet",
-          "groups_one": "{{count, number}} gruppe",
-          "groups_other": "{{count, number}} grupper",
-          "numberOne": "Nummer {{number}}.",
-          "numbers": "Numrene {{from}} til {{to}}.",
-          "body": "Alle grupper er valgt. Nye kanaler kommer med ved synkronisering. Logoer og programdata er undervejs.",
-          "said": "»{{name}}« er tilføjet. Alle kanaler er i tilbuddet."
         }
-      },
-      "sourceList": {
-        "crumb": "Kanalliste",
-        "title": "Kanalliste for »{{name}}«",
-        "head": {
-          "size": "{{channels}} i {{groups}}",
-          "channels_one": "{{count, number}} kanal",
-          "channels_other": "{{count, number}} kanaler",
-          "groups_one": "{{count, number}} gruppe",
-          "groups_other": "{{count, number}} grupper",
-          "chosen_one": "{{count, number}} gruppe valgt",
-          "chosen_other": "{{count, number}} grupper valgt",
-          "singles_one": "{{count, number}} markeret enkeltvis",
-          "singles_other": "{{count, number}} markeret enkeltvis",
-          "share": "{{taken, number}} af {{total, number}} kanaler i tilbuddet",
-          "edit": "Rediger kilde",
-          "firstTitle": "Intet i tilbuddet endnu.",
-          "firstText": "Vælg grupper eller markér kanaler, og tryk så på »Anvend«."
-        },
-        "groups": {
-          "title": "Kildens grupper",
-          "count": "{{shown, number}} af {{total, number}}",
-          "search": "Søg efter grupper",
-          "searchPlaceholder": "Søg efter grupper, f.eks. »alpine«",
-          "show": {
-            "label": "Vis grupper",
-            "all": "Alle {{count, number}}",
-            "offered": "I tilbuddet {{count, number}}",
-            "new": "Med nyt {{count, number}}"
-          },
-          "prefix": {
-            "label": "Præfiks",
-            "all": "Alle ({{count, number}})",
-            "value_one": "»{{prefix}}« · {{count, number}} gruppe",
-            "value_other": "»{{prefix}}« · {{count, number}} grupper",
-            "none_one": "Uden præfiks · {{count, number}} gruppe",
-            "none_other": "Uden præfiks · {{count, number}} grupper"
-          },
-          "chooseAll": "Vælg alle {{count, number}}",
-          "unchooseAll": "Fravælg alle {{count, number}}",
-          "searchAll": "Søg i alle {{count, number}} kanaler fra kilden",
-          "choose": "Vælg {{name}}: alle kanaler, også nye",
-          "new": "ny",
-          "newCount": "{{count, number}} nye",
-          "channels_one": "{{count, number}} kanal",
-          "channels_other": "{{count, number}} kanaler",
-          "draft": "Kladde: {{words}}",
-          "draftNothing": "Kladde: intet",
-          "empty": "Ingen gruppe passer.",
-          "chosenSaid_one": "»{{name}}« valgt: {{count, number}} kanal. Nye kommer med ved synkronisering. Endnu ikke anvendt.",
-          "chosenSaid_other": "»{{name}}« valgt: {{count, number}} kanaler. Nye kommer med ved synkronisering. Endnu ikke anvendt.",
-          "noneSaid": "»{{name}}«: intet markeret længere. Endnu ikke anvendt.",
-          "allChosenSaid_one": "{{count, number}} gruppe valgt. Endnu ikke anvendt.",
-          "allChosenSaid_other": "{{count, number}} grupper valgt. Endnu ikke anvendt.",
-          "allUnchosenSaid_one": "{{count, number}} gruppe fravalgt. Endnu ikke anvendt.",
-          "allUnchosenSaid_other": "{{count, number}} grupper fravalgt. Endnu ikke anvendt."
-        },
-        "words": {
-          "all": "alle, nye kommer med",
-          "allBut": "alle undtagen {{count, number}}, nye kommer med",
-          "marked": "{{marked, number}} af {{total, number}} markeret, nye ikke"
-        },
-        "channels": {
-          "back": "Alle grupper",
-          "allTitle": "Alle kanaler fra kilden",
-          "groupTitle": "»{{name}}«",
-          "count_one": "{{count, number}} kanal",
-          "count_other": "{{count, number}} kanaler",
-          "searchGroup": "Søg i denne gruppe",
-          "searchAll": "Søg i hele kanallisten",
-          "searchPlaceholder": "Navn",
-          "searchHelp": "Flere ord: alle skal passe. »-backup« udelukker.",
-          "hits_one": "{{count, number}} kanal",
-          "hits_other": "{{count, number}} kanaler",
-          "hitsInGroup": "i denne gruppe",
-          "hitsInList": "i kanallisten",
-          "markAll": "Markér alle {{count, number}}",
-          "demarkAll": "Fjern markering på alle {{count, number}}",
-          "seen": "Fjern »ny« fra {{count, number}}",
-          "seenDone_one": "{{count, number}} kanal viser ikke »ny« længere. Den bliver på kanallisten.",
-          "seenDone_other": "{{count, number}} kanaler viser ikke »ny« længere. De bliver på kanallisten.",
-          "markedSaid_one": "{{count, number}} kanal markeret. Endnu ikke anvendt.",
-          "markedSaid_other": "{{count, number}} kanaler markeret. Endnu ikke anvendt.",
-          "demarkedSaid_one": "Markeringen er fjernet på {{count, number}} kanal. Endnu ikke anvendt.",
-          "demarkedSaid_other": "Markeringen er fjernet på {{count, number}} kanaler. Endnu ikke anvendt.",
-          "table": "Kanaler fra kilden",
-          "tableGroup": "Kanaler i {{name}}",
-          "columns": {
-            "marked": "Markeret",
-            "logo": "Logo",
-            "epgId": "Program-id"
-          },
-          "mark": "Markér {{name}}",
-          "yes": "ja",
-          "no": "nej",
-          "state": {
-            "joins": "kommer med",
-            "becomesException": "ny undtagelse",
-            "leaves": "udgår",
-            "offered": "i tilbuddet",
-            "leftOut": "undtaget"
-          },
-          "emptyFiltered": "Ingen kanal passer til søgningen og filtrene.",
-          "emptyGroup": "Denne gruppe har ingen kanaler.",
-          "pendingSaid": "Kun grupper og kanaler med ændringer vises. Filteret »Kladde« findes blandt chipsene.",
-          "facts": "Logo: {{logo}} · Program-id: {{epg}}"
-        },
-        "mode": {
-          "legend": "Hvad fra denne gruppe kommer med i tilbuddet",
-          "all": "Alle kanaler undtagen dem uden markering",
-          "allHelp": "Nye kommer med ved synkronisering.",
-          "restored_one": "Undtagelsen fra før forbliver undtaget.",
-          "restored_other": "De {{count, number}} undtagelser fra før forbliver undtaget.",
-          "marked": "Kun markerede",
-          "markedHelp": "Nye kommer ikke med.",
-          "kept_one": "Undtagelsen huskes, hvis du skifter tilbage.",
-          "kept_other": "De {{count, number}} undtagelser huskes, hvis du skifter tilbage.",
-          "none": "Intet",
-          "allSaid": "»{{name}}«: alle kanaler, nye kommer med.",
-          "markedSaid": "»{{name}}«: kun de markerede. Nye kommer ikke længere med.",
-          "noneSaid": "»{{name}}«: intet.",
-          "loading": "Læser gruppens undtagelser…"
-        },
-        "exceptions": {
-          "title": "Undtaget ({{count, number}})",
-          "remark": "Markér igen",
-          "remarkLabel": "Markér igen: {{name}}",
-          "more": "og {{count, number}} flere. Filter »Markering: Undtaget fra valgt gruppe«.",
-          "said": "»{{name}}« er en undtagelse i »{{group}}«. Nye kanaler i gruppen kommer fortsat med."
-        },
-        "bar": {
-          "label": "Kladde til kanallisten",
-          "added_one": "{{count, number}} kommer med",
-          "added_other": "{{count, number}} kommer med",
-          "removed_one": "{{count, number}} udgår",
-          "removed_other": "{{count, number}} udgår",
-          "groupsOnly": "Valgte grupper ændres",
-          "notApplied": "endnu ikke anvendt",
-          "group": "»{{name}}« {{words}}",
-          "moreChosen_one": "{{count, number}} gruppe mere valgt",
-          "moreChosen_other": "{{count, number}} grupper mere valgt",
-          "stopsFollowing": "»{{name}}« tager ikke længere nye med",
-          "moreUnchosen_one": "{{count, number}} gruppe mere er ikke længere valgt",
-          "moreUnchosen_other": "{{count, number}} grupper mere er ikke længere valgt",
-          "singles_one": "{{count, number}} kanal markeret enkeltvis",
-          "singles_other": "{{count, number}} kanaler markeret enkeltvis",
-          "more": "Mere",
-          "showChanges": "Vis kun ændringer",
-          "apply": "Anvend…",
-          "empty": "Ingen kladde. Markering og valg ændrer først tilbuddet med »Anvend«.",
-          "discarded": "Kladden er kasseret.",
-          "shortAdded_one": "{{count, number}} ind",
-          "shortAdded_other": "{{count, number}} ind",
-          "shortRemoved_one": "{{count, number}} ud",
-          "shortRemoved_other": "{{count, number}} ud"
-        },
-        "apply": {
-          "title": "Anvend kanallisten for »{{name}}«",
-          "joins_one": "{{count, number}} kanal kommer med i tilbuddet",
-          "joins_other": "{{count, number}} kanaler kommer med i tilbuddet",
-          "viaGroups_one": "{{count, number}} kanal kommer via valgte grupper. Gruppernes nye kanaler kommer med ved synkronisering. I hvilken gruppe?",
-          "viaGroups_other": "{{count, number}} kanaler kommer via valgte grupper. Gruppernes nye kanaler kommer med ved synkronisering. I hvilken gruppe?",
-          "groupFor": "Gruppe til {{name}}",
-          "restGroups_one": "Den resterende gruppe får en ny gruppe med sit navn uden præfiks. Du kan ændre det bagefter under »Grupper«.",
-          "restGroups_other": "De resterende {{count, number}} grupper får hver en ny gruppe med deres navn uden præfiks. Du kan ændre det bagefter under »Grupper«.",
-          "singlesGroup_one": "Gruppe til {{count, number}} kanal markeret enkeltvis",
-          "singlesGroup_other": "Gruppe til {{count, number}} kanaler markeret enkeltvis",
-          "singlesHint": "Kanaler markeret enkeltvis kommer alene med. Nye kanaler i deres gruppe følger ikke med.",
-          "numbersFrom": "Numre fra",
-          "numberOne": "Den nye kanal får nummer {{number}}. Numre, der er i brug, springes over.",
-          "numbers": "De nye kanaler får {{from}} til {{to}}. Numre, der er i brug, springes over.",
-          "fetch_one": "Derefter henter serveren kun logo og programdata til denne kanal. Hvor langt den er nået, vises ovenfor under »Undervejs«.",
-          "fetch_other": "Derefter henter serveren kun logoer og programdata til disse {{count, number}} kanaler. Hvor langt den er nået, vises ovenfor under »Undervejs«.",
-          "followOffTitle": "Valgte grupper",
-          "followOff": "»{{name}}« tager ikke længere nye kanaler med. De markerede bliver i tilbuddet.",
-          "leaves_one": "{{count, number}} kanal udgår af tilbuddet",
-          "leaves_other": "{{count, number}} kanaler udgår af tilbuddet",
-          "confirmBoth": "Anvend: {{added, number}} ind, {{removed, number}} ud",
-          "confirmAdd_one": "Føj {{count, number}} kanal til tilbuddet",
-          "confirmAdd_other": "Føj {{count, number}} kanaler til tilbuddet",
-          "confirmRemove_one": "Tag {{count, number}} kanal ud af tilbuddet",
-          "confirmRemove_other": "Tag {{count, number}} kanaler ud af tilbuddet",
-          "done": "Anvendt: {{parts}}.",
-          "doneUnderway": "Anvendt: {{parts}}. Logoer og programdata er undervejs.",
-          "doneAdded_one": "{{count, number}} kanal ny i tilbuddet",
-          "doneAdded_other": "{{count, number}} kanaler nye i tilbuddet",
-          "doneRemoved_one": "{{count, number}} kanal taget ud af tilbuddet",
-          "doneRemoved_other": "{{count, number}} kanaler taget ud af tilbuddet",
-          "doneGroups": "valgte grupper ændret",
-          "doneSeparator": ", "
-        },
-        "crumbLabel": "Sti i tv"
       },
       "removal": {
         "watchingTitle": "Ses lige nu",
-        "watching": "{{who}} ser lige nu »{{channel}}« (nr. {{number}}). Billedet stopper inden for få sekunder.",
-        "watchingOn": "{{who}} ser lige nu »{{channel}}« (nr. {{number}}). Billedet stopper inden for få sekunder på »{{device}}«.",
         "watchingMore_one": "og {{count, number}} afspilning mere",
         "watchingMore_other": "og {{count, number}} afspilninger mere",
         "losesTitle": "Går tabt",
@@ -8169,10 +7837,6 @@
         "ownGroup": "{{count, number}} i »{{name}}«",
         "keepWarm_one": "Hold klar for {{count, number}} kanal.",
         "keepWarm_other": "Hold klar for {{count, number}} kanaler.",
-        "emptyGroups_one": "{{count, number}} gruppe, der stammer fra kilden og bliver tom, udgår. Egne grupper bliver, også når de er tomme.",
-        "emptyGroups_other": "{{count, number}} grupper, der stammer fra kilden og bliver tomme, udgår. Egne grupper bliver, også når de er tomme.",
-        "emptyGroupsNamed_one": "{{count, number}} gruppe, der stammer fra kilden og bliver tom, udgår: {{names}}. Egne grupper bliver, også når de er tomme.",
-        "emptyGroupsNamed_other": "{{count, number}} grupper, der stammer fra kilden og bliver tomme, udgår: {{names}}. Egne grupper bliver, også når de er tomme.",
         "noFetch": "Serveren henter ikke længere logoer og programdata til dem.",
         "keptTitle": "Gemmes",
         "kept": "{{items}}, hvis du markerer dem igen.",
@@ -8183,9 +7847,6 @@
         "keptMappings_other": "{{count, number}} bekræftede koblinger af programdata",
         "keptGeneric": "Egne navne og bekræftede programdata, hvis du markerer dem igen.",
         "stillInList": "Selve kanalerne bliver på kanallisten for deres kilde.",
-        "exceptionsOne": "»{{name}}« forbliver valgt. Disse kanaler bliver undtagelser dér, nye kanaler kommer fortsat med.",
-        "exceptionsMany": "{{names}} forbliver valgt. Disse kanaler bliver undtagelser dér, nye kanaler kommer fortsat med.",
-        "exceptionsMore": "{{names}} og {{count, number}} flere forbliver valgt. Disse kanaler bliver undtagelser dér, nye kanaler kommer fortsat med.",
         "stays_one": "{{count, number}} kanal bliver i tilbuddet",
         "stays_other": "{{count, number}} kanaler bliver i tilbuddet",
         "staysNone": "Intet fra denne kilde bliver i tilbuddet",
@@ -8209,7 +7870,6 @@
         "summaryAll": "alle",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "Søg i {{facet}}",
-        "facetPlaceholder": "Søg i {{facet}}",
         "noValue": "Ingen værdi passer.",
         "showAll": "Vis alle {{count, number}}",
         "showLess": "Vis færre",
@@ -8223,7 +7883,6 @@
           "none": "Intet filter er aktivt."
         },
         "reset": "Nulstil alle filtre",
-        "onlyNewWithoutGuide": "Nye i tilbuddet uden programdata ({{count, number}})",
         "facets": {
           "source": {
             "title": "Kilde"
@@ -8287,52 +7946,11 @@
             "no": "Uden reservekanaler",
             "hint": "Navne med »backup«, »+1« eller »ALT«."
           },
-          "mark": {
-            "title": "Markering",
-            "marked": "Markeret",
-            "excepted": "Undtaget fra valgt gruppe",
-            "unmarked": "Ikke markeret"
-          },
-          "draft": {
-            "title": "Kladde",
-            "changed": "Ændret, ikke anvendt",
-            "unchanged": "Uændret"
-          },
-          "isNew": {
-            "title": "Ny",
-            "yes": "Ja, siden en synkronisering",
-            "no": "Nej, allerede kendt",
-            "hint": "»Ny« bliver stående, til du markerer kanalen eller vælger »Fjern ›ny‹«."
-          },
-          "sourceLogo": {
-            "title": "Logo i kilden",
-            "yes": "Leverer et logo",
-            "no": "Intet logo"
-          },
-          "epgId": {
-            "title": "Program-id",
-            "yes": "Findes",
-            "no": "Mangler",
-            "hint": "Med et id finder serveren programdataene sikkert."
-          },
           "addedSince": {
-            "title": "Nye i tilbuddet siden",
-            "value": "{{when}}"
+            "title": "Nye i tilbuddet siden"
           }
         },
         "tooManyWords": "Højst 10 ord."
-      },
-      "window": {
-        "gapChannels_one": "{{count, number}} kanal imellem er ikke indlæst",
-        "gapChannels_other": "{{count, number}} kanaler imellem er ikke indlæst",
-        "gapGroups_one": "{{count, number}} gruppe imellem er ikke indlæst",
-        "gapGroups_other": "{{count, number}} grupper imellem er ikke indlæst",
-        "gapRows": "(rækkerne {{from, number}} til {{to, number}} af {{total, number}}).",
-        "loadMore": "Indlæs {{count, number}} flere",
-        "loadedSplit": "Indlæst: rækkerne 1 til {{headEnd, number}} og {{tailStart, number}} til {{total, number}} af {{total, number}}.",
-        "loadedAll": "Alle {{count, number}} er indlæst.",
-        "loadedSome": "{{shown, number}} af {{total, number}} indlæst · flere indlæses under rulning",
-        "loadedPart": "{{shown, number}} af {{total, number}} indlæst."
       },
       "groupPicker": {
         "placeholder": "Søg efter en gruppe, eller skriv et nyt navn",
@@ -8340,10 +7958,8 @@
         "newNamed": "Ny gruppe »{{name}}«",
         "newAsk": "Ny gruppe…",
         "newAskHint": "(skriv et navn)",
-        "none": "Ingen gruppe (kun i »Alle«)",
         "more_one": "{{count, number}} mere. Skriv videre.",
-        "more_other": "{{count, number}} flere. Skriv videre.",
-        "typeName": "Skriv navnet på den nye gruppe."
+        "more_other": "{{count, number}} flere. Skriv videre."
       },
       "channelList": {
         "count_one": "{{count, number}} kanal",
@@ -8362,15 +7978,11 @@
           "groupsEmpty": "–"
         },
         "table": "Kanaler i tilbuddet",
-        "selectAllHits": "Vælg alle resultater ({{count, number}})",
         "row": {
-          "inSource": "i kilden »{{name}}«",
           "groups": "Grupper: {{list}}",
           "groupsNone": "ingen",
-          "watched": "ses nu",
           "missingSince_one": "Mangler i kilden i {{count, number}} dag",
           "missingSince_other": "Mangler i kilden i {{count, number}} dage",
-          "suggestion": "Forslag",
           "editLabel": "Rediger: {{name}}"
         },
         "empty": {
@@ -8440,10 +8052,6 @@
             "guideSearch_other": "{{count, number}} kanaler leder efter deres programdata i »{{name}}«.",
             "takeOut_one": "{{count, number}} kanal er taget ud af tilbuddet.",
             "takeOut_other": "{{count, number}} kanaler er taget ud af tilbuddet.",
-            "takeOutDropped_one": "{{count, number}} kanal er taget ud af tilbuddet, {{groups}} er udgået.",
-            "takeOutDropped_other": "{{count, number}} kanaler er taget ud af tilbuddet, {{groups}} er udgået.",
-            "groups_one": "{{count, number}} gruppe",
-            "groups_other": "{{count, number}} grupper",
             "skippedSingle_one": "{{count, number}} kanal fra en enkelt adresse er sprunget over, da den ikke hører til nogen kanalliste.",
             "skippedSingle_other": "{{count, number}} kanaler fra enkelte adresser er sprunget over, da de ikke hører til nogen kanalliste."
           },
@@ -8509,7 +8117,6 @@
           "none": "Ingen programdata",
           "source": "Programkilde",
           "sourceNever": "{{name}} (aldrig indlæst)",
-          "searchHint": "Serveren leder efter hver kanal i denne kilde: først efter id, så efter det fulde navn. Det, der ikke passer sikkert, bliver et forslag. Bekræftede koblinger bliver.",
           "neverLoaded": "»{{name}}« er aldrig blevet indlæst. Den indlæses nu. Indtil da viser kanalerne »Indlæser«.",
           "noneHint": "Kanalerne viser derefter intet aktuelt program, heller ikke efter næste indlæsning.",
           "actionConfirm_one": "Bekræft {{count, number}} forslag",
@@ -8546,80 +8153,6 @@
         },
         "selectLoaded": "Vælg indlæste"
       },
-      "groupList": {
-        "lead": "Seerne vælger kanaler efter gruppe, i denne rækkefølge. En gruppe opstår, når du opretter den, eller når du vælger en af kildens grupper i kanallisten.",
-        "origin": {
-          "label": "Oprindelse",
-          "all": "Alle",
-          "own": "Egne",
-          "from": "Fra »{{name}}«",
-          "rowFrom": "fra »{{name}}«",
-          "rowOwn": "egen"
-        },
-        "show": {
-          "shown": "Viste",
-          "hidden": "Skjulte {{count, number}}",
-          "empty": "Tomme {{count, number}}"
-        },
-        "count_one": "{{count, number}} gruppe",
-        "count_other": "{{count, number}} grupper",
-        "ofTotal": "af {{total, number}}",
-        "arrowsHint": "Pilene virker i den ufiltrerede liste. »Flyt…« virker altid.",
-        "selection": {
-          "selected_one": "{{count, number}} gruppe valgt",
-          "selected_other": "{{count, number}} grupper valgt",
-          "dropped_one": "{{count, number}} valgt gruppe passer ikke til det nye filter og er fravalgt.",
-          "dropped_other": "{{count, number}} valgte grupper passer ikke til det nye filter og er fravalgt."
-        },
-        "bulk": {
-          "label": "Handlinger for de valgte grupper",
-          "hide": "Skjul",
-          "show": "Vis",
-          "delete": "Slet…",
-          "hidden_one": "{{count, number}} gruppe er skjult.",
-          "hidden_other": "{{count, number}} grupper er skjult.",
-          "shown_one": "{{count, number}} gruppe vises.",
-          "shown_other": "{{count, number}} grupper vises.",
-          "deleted_one": "{{count, number}} gruppe er slettet.",
-          "deleted_other": "{{count, number}} grupper er slettet."
-        },
-        "columns": {
-          "order": "Rækkefølge"
-        },
-        "arrangeLabel": "Ordn kanaler: {{name}}",
-        "renameLabel": "Omdøb: {{name}}",
-        "deleteLabel": "Slet: {{name}}",
-        "move": {
-          "action": "Flyt…",
-          "label": "Flyt: {{name}}, står nu på position {{position, number}}",
-          "title": "Flyt »{{name}}«",
-          "now": "Står nu på position {{position, number}} af {{total, number}}.",
-          "field": "Til position",
-          "between": "Derefter mellem {{before}} og {{after}}.",
-          "start": "starten",
-          "end": "slutningen",
-          "range": "Et helt tal fra 1 til {{max, number}}.",
-          "top": "Helt op",
-          "bottom": "Helt ned",
-          "confirm": "Flyt til position {{position, number}}",
-          "confirmPlain": "Flyt"
-        },
-        "deleteDialog": {
-          "titleMany": "Slet {{count, number}} grupper?",
-          "staysOne_one": "{{count, number}} kanal bliver i tilbuddet. Den står bare ikke længere i denne gruppe.",
-          "staysOne_other": "{{count, number}} kanaler bliver i tilbuddet. De står bare ikke længere i denne gruppe.",
-          "staysMany_one": "{{count, number}} kanal bliver i tilbuddet. Den står bare ikke længere i disse grupper.",
-          "staysMany_other": "{{count, number}} kanaler bliver i tilbuddet. De står bare ikke længere i disse grupper.",
-          "emptyMany": "Grupperne har ingen kanaler.",
-          "orphans_one": "{{count, number}} kanal er derefter ikke i nogen gruppe og findes kun under »Alle«.",
-          "orphans_other": "{{count, number}} kanaler er derefter ikke i nogen gruppe og findes kun under »Alle«.",
-          "recreateOne": "»{{name}}« kommer fra en valgt gruppe fra kilden. Hvis en synkronisering bringer en ny kanal dertil, opretter serveren gruppen igen til sidst. Hvis du ikke vil det: Vælg »Kun markerede« i kanallisten.",
-          "becomeVisible_one": "{{count, number}} kanal var kun i skjulte grupper og bliver synlig for seerne.",
-          "becomeVisible_other": "{{count, number}} kanaler var kun i skjulte grupper og bliver synlige for seerne.",
-          "recreateMany": "{{count, number}} af dem kommer fra valgte grupper fra kilden. Hvis en synkronisering bringer en ny kanal dertil, opretter serveren gruppen igen til sidst. Hvis du ikke vil det: Vælg »Kun markerede« i kanallisten.",
-          "confirmMany": "Slet {{count, number}}"
-        }
-      },
       "guidePage": {
         "tiles": {
           "mapped": "Koblet",
@@ -8640,9 +8173,7 @@
         "state": {
           "running": "Indlæser, {{percent}} %",
           "queued": "Venter på en ledig plads",
-          "never": "Aldrig indlæst",
-          "waiting_one": "{{count, number}} kanal venter på den",
-          "waiting_other": "{{count, number}} kanaler venter på den"
+          "never": "Aldrig indlæst"
         },
         "actions": {
           "loading": "Indlæser…",
@@ -8656,9 +8187,7 @@
         "said": {
           "loading": "»{{name}}« indlæses.",
           "queued": "»{{name}}« venter, til den kørende kilde er færdig.",
-          "all": "Alle programkilder indlæses efter hinanden.",
-          "loaded_one": "»{{name}}« er indlæst: {{mapped, number}} af {{count, number}} kanal har programdata.",
-          "loaded_other": "»{{name}}« er indlæst: {{mapped, number}} af {{count, number}} kanaler har programdata."
+          "all": "Alle programkilder indlæses efter hinanden."
         },
         "suggestions": {
           "title": "Forslag og forældede koblinger",
@@ -8678,42 +8207,24 @@
         "titleNew_other": "Undervejs: {{count, number}} kanaler nye i tilbuddet",
         "titleDone_one": "Klar: {{count, number}} kanal ny i tilbuddet",
         "titleDone_other": "Klar: {{count, number}} kanaler nye i tilbuddet",
-        "titleGuide": "Undervejs: programdata",
-        "titleLogos": "Undervejs: logoer",
         "logos": "Logoer",
         "logosProgress": "{{done, number}} af {{total, number}} hentet",
-        "logosOffer": "{{done, number}} af {{total, number}} kanaler hentet",
         "noLogo_one": "{{count, number}} kanal har intet logo i kilden",
         "noLogo_other": "{{count, number}} kanaler har intet logo i kilden",
         "logosFailed_one": "{{count, number}} mislykkedes",
         "logosFailed_other": "{{count, number}} mislykkedes",
-        "guide": "Programdata",
         "guideQueued": "»{{name}}« venter på en ledig plads",
         "guideRunning": "»{{name}}« indlæses, {{percent}} %",
         "guideRunningNoSize": "»{{name}}« indlæses",
         "guideFailed": "»{{name}}« mislykkedes",
-        "guideFor_one": "til {{count, number}} kanal",
-        "guideFor_other": "til {{count, number}} kanaler",
-        "mapped": "{{count, number}} koblet",
-        "suggested": "{{count, number}} med forslag",
-        "without": "{{count, number}} uden",
-        "from": "fra {{names}}",
-        "searchedIn": "søgt i »{{name}}«",
-        "namesAnd": "{{first}} og {{second}}",
         "partSeparator": ", ",
-        "noGuide_one": "{{count, number}} kanal har endnu ingen programdata. Måske har en anden programkilde dem.",
-        "noGuide_other": "{{count, number}} kanaler har endnu ingen programdata. Måske har en anden programkilde dem.",
-        "searchOther": "Søg i en anden programkilde…",
         "show": "Vis disse kanaler",
         "details": "Detaljer",
         "hide": "Skjul",
         "hideLabel": "Skjul: beskeden »Undervejs«",
-        "jobs": "Baggrundsjob",
         "sum": {
           "logos": "Logoer {{done, number}} af {{total, number}}",
           "guideDone": "Programdata koblet",
-          "guidePercent": "Programdata {{percent}} %",
-          "guideWaiting": "Programdata venter",
           "source": "»{{name}}« {{percent}} %",
           "sourceWaiting": "»{{name}}« venter"
         }
@@ -8800,7 +8311,6 @@
         "quotasHelp": "Tomt betyder standardværdien ({{gb}} GB). »Gem« gemmer kun ændrede rækker; fejl vises ved rækken.",
         "columns": {
           "account": "Konto",
-          "used": "Brugt",
           "quota": "Kvote (GB)",
           "load": "Udnyt­telse",
           "channel": "Kanal",

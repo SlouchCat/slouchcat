@@ -12,7 +12,7 @@ import type {
   LiveSource,
 } from './queries';
 
-// «Sender» (concept 31 package 14, 20.3.5 to 20.3.8): the offer read in windows from
+// «Alle Kanäle» (concept 31 package 14, 20.3.5 to 20.3.8): the offer read in windows from
 // `searchLiveAdminChannels`, the facets and chips, the selection by ids or by filter, the bulk bar
 // with one request per action, the refusal of a row under it and of the bar in the bar.
 
@@ -136,7 +136,7 @@ const patches = (calls: Call[]) =>
 
 /** The row whose name is `name` (its header holds the line below the name too). */
 const rowOf = (name: string) =>
-  within(screen.getByRole('table', { name: 'Sender im Angebot' }))
+  within(screen.getByRole('table', { name: 'Kanäle im Fernsehen' }))
     .getAllByRole('rowheader')
     .find((header) => header.querySelector('span span span')?.textContent === name)!
     .closest('tr')!;
@@ -184,13 +184,13 @@ async function search(text: string, field?: HTMLElement) {
     .type(field ?? screen.getByRole('searchbox', { name: /^Suchen/ }), text);
 }
 
-describe('admin live TV «Sender» (concept 31 package 14)', () => {
+describe('admin live TV «Alle Kanäle» (concept 31 package 14)', () => {
   it('lists the offer with the hit count, marks, groups and switches', async () => {
     mockApi(routes());
     renderApp('/admin/tv?tab=sender');
-    await screen.findByRole('table', { name: 'Sender im Angebot' });
-    expect(screen.getByText('3 Sender')).toBeVisible();
-    expect(screen.getByText('von 3 im Angebot')).toBeVisible();
+    await screen.findByRole('table', { name: 'Kanäle im Fernsehen' });
+    expect(screen.getByText('3 Kanäle')).toBeVisible();
+    expect(screen.getByText('von 3 im Fernsehen')).toBeVisible();
     expect(screen.getByText('Kein Filter aktiv.')).toBeVisible();
     expect(within(rowOf('Zwei HD')).getByText('Nicht abspielbar')).toBeVisible();
     const eins = rowOf('Eins');
@@ -206,7 +206,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     const { calls } = mockApi(routes({ 'POST /admin/live/channels/search': searchPage(many) }));
     renderApp('/admin/tv?tab=sender');
-    expect(await screen.findByText('450 Sender')).toBeVisible();
+    expect(await screen.findByText('450 Kanäle')).toBeVisible();
     const reads = calls.filter((call) => call.path === '/admin/live/channels/search');
     for (const read of reads)
       expect((read.body as { limit: number }).limit).toBeLessThanOrEqual(100);
@@ -244,7 +244,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const alert = await within(rowOf('Zwei')).findByRole('alert');
     expect(alert).toHaveTextContent('Bereithalten abgelehnt.');
     expect(alert).toHaveTextContent(
-      '«Anbieter Süd» hat 2 Empfangsplätze, also höchstens 1 bereitgehaltenen Sender; er ist vergeben.',
+      '«Anbieter Süd» hat 2 Empfangsplätze, also höchstens 1 bereitgehaltenen Kanal; er ist vergeben.',
     );
     await user.click(within(alert).getByRole('button', { name: 'Schliessen' }));
     expect(within(rowOf('Zwei')).queryByRole('alert')).toBeNull();
@@ -262,7 +262,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
     expect(within(bar).getByText('2 ausgewählt')).toBeVisible();
     await user.click(within(bar).getByRole('button', { name: 'Einschalten' }));
-    expect(await screen.findByText('2 Sender eingeschaltet.')).toBeInTheDocument();
+    expect(await screen.findByText('2 Kanäle eingeschaltet.')).toBeInTheDocument();
     expect(patches(calls)).toEqual([{ ids: [12, 13], enabled: true }]);
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Aktionen für die Auswahl' })).toBeNull(),
@@ -288,10 +288,10 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('checkbox', { name: 'Eins auswählen' }));
     await user.click(screen.getByRole('button', { name: 'Ausschalten' }));
-    const dialog = await screen.findByRole('dialog', { name: '1 Sender ausschalten?' });
+    const dialog = await screen.findByRole('dialog', { name: '1 Kanäle ausschalten?' });
     expect(within(dialog).getByText('Eins: Mia')).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: '1 Sender ausschalten' }));
-    expect(await screen.findByText('1 Sender ausgeschaltet.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '1 Kanal ausschalten' }));
+    expect(await screen.findByText('1 Kanal ausgeschaltet.')).toBeInTheDocument();
     expect(patches(calls)).toEqual([
       { ids: [11], enabled: false, dryRun: true },
       { ids: [11], enabled: false },
@@ -314,7 +314,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
-    await screen.findByText('150 Sender');
+    await screen.findByText('150 Kanäle');
     // The head box takes what is loaded (page 0), not all 150.
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
     await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
@@ -327,7 +327,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(box);
     expect(within(bar).getByText('Alle Treffer dieses Filters, ohne 1 abgewählten.')).toBeVisible();
     await user.click(within(bar).getByRole('button', { name: 'Bereithalten' }));
-    await screen.findByText('149 Sender werden bereitgehalten.');
+    await screen.findByText('149 Kanäle werden bereitgehalten.');
     expect(patches(calls)).toEqual([
       { selection: { filter: {}, exceptIds: [out], expected: 149 }, keepWarm: true },
     ]);
@@ -360,7 +360,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
     await search('hd');
     const line =
-      '1 ausgewählter Sender passt nicht zum neuen Filter und ist abgewählt; 1 bleibt ausgewählt.';
+      '1 ausgewählter Kanal passt nicht zum neuen Filter und ist abgewählt; 1 bleibt ausgewählt.';
     expect(await screen.findByText(line)).toBeVisible();
     // Said politely, in the bar's status.
     const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
@@ -397,7 +397,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
-    await screen.findByText(`${MANY} Sender`);
+    await screen.findByText(`${MANY} Kanäle`);
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
     await user.click(await screen.findByRole('button', { name: `Alle ${MANY} Treffer auswählen` }));
     // Two taken out by hand: «Kanal 8 HD» (still a hit after the search) and «Kanal 9» (not).
@@ -409,13 +409,13 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     // 19 hits without the one exception that is still a hit: 18; 188 - 18 fell out.
     expect(
       await within(bar).findByText(
-        '170 ausgewählte Sender passen nicht zum neuen Filter und sind abgewählt; 18 bleiben ausgewählt.',
+        '170 ausgewählte Kanäle passen nicht zum neuen Filter und sind abgewählt; 18 bleiben ausgewählt.',
       ),
     ).toBeVisible();
     expect(within(bar).getByText('18 ausgewählt')).toBeVisible();
     expect(within(bar).getByText('Alle Treffer dieses Filters, ohne 1 abgewählten.')).toBeVisible();
     await user.click(within(bar).getByRole('button', { name: 'Bereithalten' }));
-    await screen.findByText('18 Sender werden bereitgehalten.');
+    await screen.findByText('18 Kanäle werden bereitgehalten.');
     expect(patches(calls)).toEqual([
       { selection: { filter: { q: 'hd' }, exceptIds: [108], expected: 18 }, keepWarm: true },
     ]);
@@ -430,7 +430,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender&q=kanal');
     const user = userEvent.setup();
-    await screen.findByText(`${MANY} Sender`);
+    await screen.findByText(`${MANY} Kanäle`);
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
     await user.click(await screen.findByRole('button', { name: `Alle ${MANY} Treffer auswählen` }));
     // Said to screen readers once, not as a notice on top of the page.
@@ -469,7 +469,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender&q=kanal');
     const user = userEvent.setup();
-    await screen.findByText(`${MANY} Sender`);
+    await screen.findByText(`${MANY} Kanäle`);
     // The line's status stands outside the bar before anything is lifted.
     const lineStatus = () =>
       [...document.querySelectorAll('p[role="status"]')].find(
@@ -483,7 +483,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const field = screen.getByRole('searchbox', { name: /^Suchen/ });
     await user.tripleClick(field);
     await userEvent.setup({ delay: null }).keyboard('zzz');
-    await screen.findByText('Kein Sender passt zu den Filtern.');
+    await screen.findByText('Kein Kanal passt zu den Filtern.');
     const line = 'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.';
     expect((await screen.findByText(line)).closest('p')).toBe(before);
     expect(before).toHaveAttribute('role', 'status');
@@ -496,13 +496,13 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
       mockApi(routes());
       renderApp('/admin/tv?tab=sender');
       const user = userEvent.setup();
-      await screen.findByRole('table', { name: 'Sender im Angebot' });
+      await screen.findByRole('table', { name: 'Kanäle im Fernsehen' });
       await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
       const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
       expect(within(bar).getByText('2 ausgewählt')).toBeVisible();
       expect(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' })).not.toBeChecked();
       expect(within(bar).getByRole('status')).toHaveTextContent(
-        'Einzeln lassen sich höchstens 2 Sender auswählen. Für mehr: «Alle 3 Treffer auswählen».',
+        'Einzeln lassen sich höchstens 2 Kanäle auswählen. Für mehr: «Alle 3 Treffer auswählen».',
       );
       // One more by hand is not taken either.
       await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
@@ -528,7 +528,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(screen.getByRole('button', { name: 'Einschalten' }));
     const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
     expect(await within(bar).findByRole('alert')).toHaveTextContent(
-      /Einzeln lassen sich höchstens 5.000 Sender auswählen\./,
+      /Einzeln lassen sich höchstens 5.000 Kanäle auswählen\./,
     );
   });
 
@@ -553,7 +553,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
-    await screen.findByRole('table', { name: 'Sender im Angebot' });
+    await screen.findByRole('table', { name: 'Kanäle im Fernsehen' });
     await search('zwei');
     const head = screen
       .getAllByRole('button', { name: /^Zustand/ })
@@ -586,7 +586,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const { calls } = mockApi(routes());
     const { router, history } = renderApp('/admin/tv?tab=sender&epg=stale');
     const user = userEvent.setup();
-    await screen.findByRole('table', { name: 'Sender im Angebot' });
+    await screen.findByRole('table', { name: 'Kanäle im Fernsehen' });
     expect(
       screen.getByRole('button', { name: 'Filter Programmdaten: Veraltet entfernen' }),
     ).toBeVisible();
@@ -616,7 +616,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
   it('follows the address when it changes from outside, as on Back', async () => {
     mockApi(routes());
     const { router } = renderApp('/admin/tv?tab=sender');
-    await screen.findByRole('table', { name: 'Sender im Angebot' });
+    await screen.findByRole('table', { name: 'Kanäle im Fernsehen' });
     expect(screen.getByText('Kein Filter aktiv.')).toBeVisible();
     await act(() => router.navigate({ href: '/admin/tv?tab=sender&q=eins&epg=none' }));
     expect(await screen.findByRole('button', { name: 'Suche «eins» entfernen' })).toBeVisible();
@@ -649,16 +649,16 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const { router } = renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
     await user.click(
-      await screen.findByRole('link', { name: 'Keine: 3 Sender. In «Sender» zeigen' }),
+      await screen.findByRole('link', { name: 'Keine: 3 Kanäle. In «Alle Kanäle» zeigen' }),
     );
-    expect(await screen.findByRole('table', { name: 'Sender im Angebot' })).toBeVisible();
+    expect(await screen.findByRole('table', { name: 'Kanäle im Fernsehen' })).toBeVisible();
     expect(router.state.location.search).toEqual({ tab: 'sender', epg: 'none' });
     expect(
       screen.getByRole('button', { name: 'Filter Programmdaten: Keine entfernen' }),
     ).toBeVisible();
   });
 
-  it('names the matches outside the offer and links into the source list', async () => {
+  it('names the matches outside the offer and links into «Kanallisten» with that search', async () => {
     mockApi(
       routes({
         'POST /admin/live/channels/search': searchPage(channels, {
@@ -670,15 +670,15 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await search('zwei', await screen.findByRole('searchbox', { name: /^Suchen/ }));
     const link = await screen.findByRole('link', {
-      name: '4 Sender mit «zwei» bei «Anbieter Süd»',
+      name: '4 Kanäle mit «zwei» bei «Anbieter Süd»',
     });
-    expect(link).toHaveAttribute('href', '/admin/tv/sources/2?q=zwei');
+    expect(link).toHaveAttribute('href', '/admin/tv?tab=kanallisten&quelle=2&suche=zwei');
     // The links stand where the sentence puts them (one text with a place for them).
     expect(link.closest('p')).toHaveTextContent(
-      'Nicht im Angebot, aber in der Senderliste: 4 Sender mit «zwei» bei «Anbieter Süd»',
+      'Nicht im Fernsehen, aber beim Anbieter: 4 Kanäle mit «zwei» bei «Anbieter Süd»',
     );
     // A new render keeps the link (its focus would go with it otherwise).
-    const kept = screen.getByRole('link', { name: '4 Sender mit «zwei» bei «Anbieter Süd»' });
+    const kept = screen.getByRole('link', { name: '4 Kanäle mit «zwei» bei «Anbieter Süd»' });
     await user.click(screen.getByRole('checkbox', { name: 'Zwei auswählen' }));
     expect(kept.isConnected).toBe(true);
   });
@@ -707,23 +707,23 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.type(number, '2');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     expect(
-      await within(dialog).findByText('Diese Nummer hat schon ein anderer Sender.'),
+      await within(dialog).findByText('Diese Nummer hat schon ein anderer Kanal.'),
     ).toBeVisible();
     await user.clear(number);
     await user.type(number, '7');
     // The own groups as boxes: unticking takes «Nord» out; «Sport» comes from the picker.
-    const choice = within(dialog).getByRole('group', { name: /^Gruppen/ });
+    const choice = within(dialog).getByRole('group', { name: /^Kanallisten/ });
     expect(
       within(choice)
         .getAllByRole('checkbox')
         .map((box) => box.getAttribute('name')),
     ).toEqual(['groupIds']);
     await user.click(within(choice).getByRole('checkbox', { name: 'Nord' }));
-    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Kanalliste hinzufügen' }));
     await user.keyboard('Spo{ArrowDown}{ArrowDown}{Enter}');
     expect(within(choice).getByRole('checkbox', { name: 'Sport' })).toBeChecked();
     // The picker is empty again and keeps the focus, for the next group.
-    const picker = within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' });
+    const picker = within(dialog).getByRole('combobox', { name: 'Kanalliste hinzufügen' });
     expect(picker).toHaveValue('');
     expect(picker).toHaveFocus();
     expect(within(choice).getByRole('checkbox', { name: 'Nord' })).not.toBeChecked();
@@ -754,10 +754,10 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
     const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
-    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Kanalliste hinzufügen' }));
     await user.keyboard('Kino{ArrowDown}{Enter}');
-    const choice = within(dialog).getByRole('group', { name: /^Gruppen/ });
-    expect(within(choice).getByRole('checkbox', { name: 'Neue Gruppe «Kino»' })).toBeChecked();
+    const choice = within(dialog).getByRole('group', { name: /^Kanallisten/ });
+    expect(within(choice).getByRole('checkbox', { name: 'Neue Kanalliste «Kino»' })).toBeChecked();
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     await user.click(await within(dialog).findByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/ist gespeichert\.$/)).toBeInTheDocument();
@@ -786,9 +786,9 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     expect(within(dialog).queryByText('4')).toBeNull();
     // Loaded without «Nord» (deleted meanwhile): a text, not the id.
     act(() => answer(json({ groups: [groups[1]] })));
-    const choice = await within(dialog).findByRole('group', { name: /^Gruppen/ });
+    const choice = await within(dialog).findByRole('group', { name: /^Kanallisten/ });
     expect(
-      within(choice).getByRole('checkbox', { name: 'Gruppe gibt es nicht mehr' }),
+      within(choice).getByRole('checkbox', { name: 'Kanalliste gibt es nicht mehr' }),
     ).toBeChecked();
     expect(within(dialog).queryByText('4')).toBeNull();
   });
@@ -803,10 +803,10 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     expect(
       await within(dialog).findByText('Etwas ist schiefgelaufen. Versuche es erneut.'),
     ).toBeVisible();
-    expect(within(dialog).queryByRole('group', { name: /^Gruppen/ })).toBeNull();
+    expect(within(dialog).queryByRole('group', { name: /^Kanallisten/ })).toBeNull();
     expect(within(dialog).queryByText('4')).toBeNull();
     // No picker either: it could not tell an existing name from a new one (review L1).
-    expect(within(dialog).queryByRole('combobox', { name: 'Gruppe hinzufügen' })).toBeNull();
+    expect(within(dialog).queryByRole('combobox', { name: 'Kanalliste hinzufügen' })).toBeNull();
     // The rest of the dialog works: name and number stay editable.
     expect(within(dialog).getByRole('textbox', { name: /^Nummer/ })).toBeEnabled();
   });
@@ -822,15 +822,15 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
     const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
-    expect(await within(dialog).findByRole('group', { name: /^Gruppen/ })).toBeVisible();
+    expect(await within(dialog).findByRole('group', { name: /^Kanallisten/ })).toBeVisible();
     // A reload in the background fails while the dialog is open (review 4, L-3).
     failing = true;
     await act(() => queryClient.refetchQueries());
     expect(
       await within(dialog).findByText('Etwas ist schiefgelaufen. Versuche es erneut.'),
     ).toBeVisible();
-    expect(within(dialog).getByRole('group', { name: /^Gruppen/ })).toBeVisible();
-    expect(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' })).toBeVisible();
+    expect(within(dialog).getByRole('group', { name: /^Kanallisten/ })).toBeVisible();
+    expect(within(dialog).getByRole('combobox', { name: 'Kanalliste hinzufügen' })).toBeVisible();
   });
 
   it('takes a typed name once, without regard to case', async () => {
@@ -839,10 +839,10 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
     const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
-    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Kanalliste hinzufügen' }));
     await user.keyboard('Kino{ArrowDown}{Enter}');
     await user.keyboard('kino{ArrowDown}{Enter}');
-    const choice = within(dialog).getByRole('group', { name: /^Gruppen/ });
+    const choice = within(dialog).getByRole('group', { name: /^Kanallisten/ });
     expect(
       within(choice)
         .getAllByRole('checkbox')
@@ -862,7 +862,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
     const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
-    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Kanalliste hinzufügen' }));
     await user.keyboard('Kino{ArrowDown}{Enter}');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     await within(dialog).findByRole('button', { name: 'Speichern' });
@@ -877,7 +877,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
   it('draws the channel dialog for hundreds of groups with its own groups only', async () => {
     const many: LiveAdminGroup[] = Array.from({ length: 400 }, (_, index) => ({
       id: 100 + index,
-      name: `Gruppe ${String(index + 1).padStart(3, '0')}`,
+      name: `Kanalliste ${String(index + 1).padStart(3, '0')}`,
       channelCount: 1,
       hidden: false,
       recreatedBy: 0,
@@ -892,8 +892,8 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
     const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
     expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1);
-    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
-    await user.keyboard('Gruppe');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Kanalliste hinzufügen' }));
+    await user.keyboard('Kanalliste');
     const list = await screen.findByRole('listbox');
     // A bounded list with the rest counted, not 400 options.
     expect(within(list).getAllByRole('option').length).toBeLessThanOrEqual(51);
@@ -908,23 +908,25 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
     await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
-    await user.click(screen.getByRole('button', { name: 'Zu Gruppe …' }));
-    let dialog = await screen.findByRole('dialog', { name: '2 Sender zu einer Gruppe hinzufügen' });
-    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe' }));
+    await user.click(screen.getByRole('button', { name: 'Zu Kanalliste …' }));
+    let dialog = await screen.findByRole('dialog', {
+      name: '2 Kanäle zu einer Kanalliste hinzufügen',
+    });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Kanalliste' }));
     await user.keyboard('Kino{ArrowDown}{Enter}');
     await user.click(
-      within(dialog).getByRole('button', { name: 'Gruppe anlegen und 2 hinzufügen' }),
+      within(dialog).getByRole('button', { name: 'Kanalliste anlegen und 2 hinzufügen' }),
     );
-    expect(await screen.findByText('2 Sender in «Kino».')).toBeInTheDocument();
+    expect(await screen.findByText('2 Kanäle in «Kino».')).toBeInTheDocument();
     expect(patches(calls).at(-1)).toEqual({ ids: [12, 13], addGroupName: 'Kino' });
 
     await user.click(screen.getByRole('checkbox', { name: 'Eins auswählen' }));
-    await user.click(screen.getByRole('button', { name: 'Aus Gruppe …' }));
-    dialog = await screen.findByRole('dialog', { name: '1 Sender aus einer Gruppe nehmen' });
-    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe' }));
+    await user.click(screen.getByRole('button', { name: 'Aus Kanalliste …' }));
+    dialog = await screen.findByRole('dialog', { name: '1 Kanal aus einer Kanalliste nehmen' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Kanalliste' }));
     await user.keyboard('{ArrowDown}{Enter}');
     expect(within(dialog).getByText(/In «Nord» steht 1 der Auswahl\./)).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: 'Aus der Gruppe nehmen' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Aus der Kanalliste nehmen' }));
     await waitFor(() => expect(patches(calls).at(-1)).toEqual({ ids: [11], removeGroupId: 4 }));
   });
 
@@ -964,19 +966,21 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
     await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
-    await user.click(screen.getByRole('button', { name: 'Aus dem Angebot nehmen …' }));
-    const dialog = await screen.findByRole('dialog', { name: '2 Sender aus dem Angebot nehmen?' });
+    await user.click(screen.getByRole('button', { name: 'Aus dem Fernsehen nehmen …' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: '2 Kanäle aus dem Fernsehen nehmen?',
+    });
     expect(
       await within(dialog).findByText('2 Nummern zwischen 2 und 3 werden frei.'),
     ).toBeVisible();
     expect(
-      within(dialog).getByText(/1 Sender einer einzelnen Adresse ist übersprungen/),
+      within(dialog).getByText(/1 Kanal einer einzelnen Adresse ist übersprungen/),
     ).toBeVisible();
     await user.click(
-      within(dialog).getByRole('button', { name: '2 Sender aus dem Angebot nehmen' }),
+      within(dialog).getByRole('button', { name: '2 Kanäle aus dem Fernsehen nehmen' }),
     );
     expect(
-      await screen.findByText(/^2 Sender aus dem Angebot genommen\. 1 Sender/),
+      await screen.findByText(/^2 Kanäle aus dem Fernsehen genommen\. 1 Kanal/),
     ).toBeInTheDocument();
     expect(patches(calls).at(-1)).toEqual({ ids: [12, 13], takeOut: true });
   });
@@ -1018,15 +1022,17 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
     await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
-    await user.click(screen.getByRole('button', { name: 'Aus dem Angebot nehmen …' }));
-    const dialog = await screen.findByRole('dialog', { name: '2 Sender aus dem Angebot nehmen?' });
+    await user.click(screen.getByRole('button', { name: 'Aus dem Fernsehen nehmen …' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: '2 Kanäle aus dem Fernsehen nehmen?',
+    });
     // Sources repeat names: the facts name the channel, never a number looked up by its name.
     expect(
       await within(dialog).findByText('Mia schaut gerade «Zwei». Das Bild stoppt innert Sekunden.'),
     ).toBeVisible();
-    expect(within(dialog).getByText('In den Favoriten: 2 Sender bei 1 Profil.')).toBeVisible();
+    expect(within(dialog).getByText('In den Favoriten: 2 Kanäle bei 1 Profil.')).toBeVisible();
     await user.click(
-      within(dialog).getByRole('button', { name: '2 Sender aus dem Angebot nehmen' }),
+      within(dialog).getByRole('button', { name: '2 Kanäle aus dem Fernsehen nehmen' }),
     );
     const refusal = await within(dialog).findByRole('alert');
     await user.click(within(refusal).getByRole('button', { name: 'Schliessen' }));
@@ -1061,17 +1067,17 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
     await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
     await user.click(screen.getByRole('button', { name: 'Nummerieren …' }));
-    const dialog = await screen.findByRole('dialog', { name: '2 Sender nummerieren' });
+    const dialog = await screen.findByRole('dialog', { name: '2 Kanäle nummerieren' });
     const first = within(dialog).getByRole('textbox', { name: /^Erste Nummer/ });
     await waitFor(() => expect(first).toHaveValue('4'));
     expect(
       await within(dialog).findByText(
-        '1 Nummer ist schon bei anderen Sendern und wird übersprungen.',
+        '1 Nummer ist schon bei anderen Kanälen und wird übersprungen.',
       ),
     ).toBeVisible();
     expect(within(dialog).getByText('bisher 3')).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: '2 Sender nummerieren' }));
-    expect(await screen.findByText('2 Sender nummeriert ab 4.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '2 Kanäle nummerieren' }));
+    expect(await screen.findByText('2 Kanäle nummeriert ab 4.')).toBeInTheDocument();
     expect(patches(calls).at(-1)).toEqual({ ids: [12, 13], numberFrom: 4 });
   });
 
@@ -1100,12 +1106,12 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     renderApp('/admin/tv?tab=sender');
     expect(
       await screen.findByText(
-        /^Von «Anbieter Nord» sind 24.903 Sender und 0 Gruppen im Angebot\.$/,
+        /^Von «Anbieter Nord» sind 24.903 Kanäle und 0 Kanallisten im Fernsehen\.$/,
       ),
     ).toBeVisible();
-    expect(screen.getByRole('link', { name: 'In der Senderliste aufräumen' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Kanallisten aufräumen' })).toHaveAttribute(
       'href',
-      '/admin/tv/sources/1',
+      '/admin/tv?tab=kanallisten&quelle=1',
     );
   });
 
@@ -1117,12 +1123,12 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(screen.getByRole('button', { name: 'Einschalten' }));
     // In the dock's status, there before the line (said once), and nowhere else: not in the
     // page's line above the tabs (Marco's decision of 17 December 2026).
-    await waitFor(() => expect(dockStatus()).toHaveTextContent('1 Sender eingeschaltet.'));
-    expect(screen.getAllByText('1 Sender eingeschaltet.')).toHaveLength(1);
+    await waitFor(() => expect(dockStatus()).toHaveTextContent('1 Kanal eingeschaltet.'));
+    expect(screen.getAllByText('1 Kanal eingeschaltet.')).toHaveLength(1);
     // The bar went with the selection; the next choice takes the line away.
     expect(screen.queryByRole('region', { name: 'Aktionen für die Auswahl' })).toBeNull();
     await user.click(screen.getByRole('checkbox', { name: 'Eins auswählen' }));
-    expect(screen.queryByText('1 Sender eingeschaltet.')).toBeNull();
+    expect(screen.queryByText('1 Kanal eingeschaltet.')).toBeNull();
   });
 
   it("takes the result of a row's switch to the bottom too, and «Schliessen» takes it away", async () => {
@@ -1208,7 +1214,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
     await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
     await user.click(screen.getByRole('button', { name: 'Programmdaten …' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Programmdaten für 2 Sender' });
+    const dialog = await screen.findByRole('dialog', { name: 'Programmdaten für 2 Kanäle' });
     expect(
       await within(dialog).findByRole('radio', {
         name: 'Vorschläge bestätigen (1 der Auswahl hat einen)',
@@ -1220,7 +1226,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     expect(
       within(dialog).getByText(
-        /^Der Server sucht in dieser Quelle die ausgewählten Sender ohne Programmdaten\./,
+        /^Der Server sucht in dieser Quelle die ausgewählten Kanäle ohne Programmdaten\./,
       ),
     ).toBeVisible();
     await user.click(
@@ -1233,7 +1239,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     expect(patches(calls).at(-1)).toEqual({ ids: [12, 13], epg: { mode: 'confirmSuggestions' } });
   });
 
-  it('adds channels through the channel list of their source', async () => {
+  it('adds channels through «Kanallisten», with the channels of their source', async () => {
     mockApi(
       routes({
         'POST /admin/live/channels/search': searchPage(channels, {
@@ -1243,21 +1249,21 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Sender hinzufügen …' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Sender ins Angebot nehmen' });
+    await user.click(await screen.findByRole('button', { name: 'Kanäle hinzufügen …' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kanäle hinzufügen' });
     expect(
-      within(dialog).getByRole('link', { name: 'Senderliste öffnen: Anbieter Nord' }),
-    ).toHaveAttribute('href', '/admin/tv/sources/1');
-    await search('kino', within(dialog).getByRole('searchbox', { name: 'Sender suchen' }));
-    expect(await within(dialog).findByText('7 Treffer ausserhalb des Angebots')).toBeVisible();
+      within(dialog).getByRole('link', { name: 'Kanäle wählen: Anbieter Nord' }),
+    ).toHaveAttribute('href', '/admin/tv?tab=kanallisten&quelle=1');
+    await search('kino', within(dialog).getByRole('searchbox', { name: 'Kanal suchen' }));
+    expect(await within(dialog).findByText('7 Treffer, die nicht im Fernsehen sind')).toBeVisible();
     expect(within(dialog).getByRole('link', { name: 'Dort suchen: Anbieter Süd' })).toHaveAttribute(
       'href',
-      '/admin/tv/sources/2?q=kino',
+      '/admin/tv?tab=kanallisten&quelle=2&suche=kino',
     );
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Sender hinzufügen …' })).toHaveFocus(),
+      expect(screen.getByRole('button', { name: 'Kanäle hinzufügen …' })).toHaveFocus(),
     );
   });
 });

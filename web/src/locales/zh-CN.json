@@ -6899,7 +6899,6 @@
         "state": "状态",
         "actions": "操作",
         "kind": "类型和地址",
-        "channels": "频道",
         "slots": "接收名额"
       },
       "states": {
@@ -6953,16 +6952,7 @@
         "create": "添加",
         "save": "保存",
         "saving": "正在保存…",
-        "addressOrFile": "地址或文件",
-        "fileOr": "或",
-        "filePick": "选择文件…",
-        "filePickOther": "选择其他文件…",
-        "fileRemove": "移除文件",
         "fileTooLarge": "文件大于 50 MB。",
-        "groups": "分组",
-        "groupsIn": "{{in}} / {{all}}",
-        "groupsLabel": "要导入的分组",
-        "groupsHelp": "未选中分组的频道不会导入，以后同步时也不会。",
         "slotsSection": "接收名额",
         "slots": "名额",
         "slotsHelp": "提供商允许的同时连接数。留空：使用该类型的默认值，通常为 1。",
@@ -6995,7 +6985,6 @@
         "settings": "设置",
         "guide": "节目单",
         "overview": "概览",
-        "groups": "分组",
         "recordings": "录制"
       },
       "kinds": {
@@ -7008,8 +6997,6 @@
       "fromFile": "来自文件",
       "slotsValue": "已占用 {{inUse}} / {{slots}}",
       "channels": {
-        "caption": "频道",
-        "empty": "还没有频道。",
         "count_other": "{{count}} 个频道",
         "columns": {
           "number": "编号",
@@ -7021,7 +7008,6 @@
           "actions": "操作"
         },
         "states": {
-          "missing": "来源中缺失",
           "unplayable": "无法播放",
           "groupHidden": "分组已隐藏"
         },
@@ -7064,65 +7050,7 @@
         }
       },
       "groups": {
-        "caption": "分组",
-        "empty": "还没有分组。来源的新频道会带来各自的分组。",
-        "add": "添加分组",
-        "moveUp": "上移 {{name}}",
-        "moveDown": "下移 {{name}}",
-        "rename": "重命名",
-        "remove": "删除",
-        "dialog": {
-          "addTitle": "添加分组",
-          "renameTitle": "重命名 {{name}}",
-          "name": "名称",
-          "nameHelp": "每个名称只能使用一次。"
-        },
-        "confirm": {
-          "title": "要删除 {{name}} 吗？",
-          "bodyEmpty": "此分组中没有频道。",
-          "confirm": "删除"
-        },
-        "created": "{{name}} 已添加。",
-        "renamed": "已重命名为 {{name}}。",
-        "moved": "{{name}} 现在位于第 {{position}} 位。",
-        "errors": {
-          "taken": "此分组已存在。",
-          "too_many_groups": "分组不能超过 2000 个。"
-        },
-        "hiddenColumn": "已隐藏",
-        "hiddenLabel": "{{name}} 已隐藏",
-        "hiddenMark": "已隐藏",
-        "hiddenOn": "{{name}} 已隐藏。只要其中的频道不在任何显示的分组中，就保持关闭。",
-        "hiddenOff": "{{name}} 已重新显示。",
-        "arrange": "整理频道",
-        "tool": {
-          "title": "整理频道",
-          "summary": "左侧为一个分组，右侧为另一个分组或全部频道",
-          "help": "将频道拖到另一栏即可移动，在分组内拖动即可排序。使用键盘：空格键选择，右方向键移到该行的拖动手柄，在手柄上按 Enter 开始拖动，Tab 选择位置，Enter 放下，Escape 取消。每个操作也有对应按钮；更改立即保存。",
-          "left": "左栏",
-          "right": "右栏",
-          "all": "全部频道",
-          "search": "搜索频道",
-          "hiddenOption": "{{name}}（已隐藏）",
-          "listGroup": "{{name}} 中的频道",
-          "empty": "此分组中没有频道。将频道拖到这里，或用按钮添加。",
-          "noMatch": "没有符合搜索的频道。",
-          "selected_other": "已选择 {{count}} 个",
-          "actions": "{{name}} 栏的操作",
-          "moveRight": "移到右侧",
-          "moveLeft": "移到左侧",
-          "copyRight": "同时添加到右侧",
-          "copyLeft": "同时添加到左侧",
-          "take": "添加到 {{name}}",
-          "remove": "从分组中移除",
-          "up": "上移",
-          "down": "下移",
-          "moved_other": "已将 {{count}} 个频道移到 {{name}}。",
-          "copied_other": "已将 {{count}} 个频道添加到 {{name}}。",
-          "removed_other": "已从 {{name}} 移除 {{count}} 个频道。",
-          "ordered": "{{name}} 的顺序已保存。",
-          "off": "已关闭"
-        }
+        "hiddenMark": "已隐藏"
       },
       "settings": {
         "slotsCard": "接收名额",
@@ -7204,8 +7132,6 @@
         "localStream": "位于家庭网络中：Slouchcat 只在你授权后才访问此地址，并将其作为单个串流；家庭网络中的频道列表请作为文件上传。"
       },
       "sync": {
-        "refresh": "刷新",
-        "refreshLabel": "刷新 {{name}}",
         "file": "新文件",
         "fileLabel": "{{name}} 的新文件",
         "done": "{{name}} 已同步：新增 {{added}} 个，更改 {{changed}} 个，来源中缺失 {{missing}} 个。",
@@ -7261,7 +7187,6 @@
         "revokeLater": "你可以随时在“设置”中撤销授权。",
         "dialogTitle": "{{name}} 的网络授权",
         "intro": "需要这些授权之一的频道将保持关闭，直到你做出决定。",
-        "introCreated": "{{name}} 已添加。需要这些授权之一的频道将保持关闭，直到你做出决定。",
         "waitingTitle": "{{name}} 正在等待网络授权",
         "waiting": "需要 Multicast 或家庭网络地址的频道将保持关闭，直到你做出决定。",
         "open": "查看授权",
@@ -7421,7 +7346,6 @@
         "some_groups_silent": "部分组没有数据：频道已停播或其地址已更改；请同步来源。"
       },
       "xtream": {
-        "enter": "输入 Xtream 账号",
         "leave": "输入地址或文件",
         "section": "Xtream 账号",
         "server": "服务器",
@@ -7431,9 +7355,6 @@
         "passwordHelp": "加密保存，之后不再显示。",
         "passwordKeep": "留空则保留已保存的密码。密码永远不会显示。",
         "passwordOtherServer": "如果换成其他服务器，请重新输入密码：已保存的密码只适用于原来的服务器。密码永远不会显示。",
-        "foundTitle": "已识别 Xtream 账号",
-        "found": "服务器 {{server}}，用户 {{username}}。添加来源时，服务器会采用地址中的密码；之后不再显示。",
-        "discard": "放弃",
         "check": "检查登录",
         "checkLabel": "检查 {{name}} 的登录",
         "user": "用户 {{username}}",
@@ -7577,23 +7498,14 @@
         "proxy_names_no_device": "代理没有转发设备的地址：请让它设置 X-Forwarded-For 标头。在此之前，这些设备会被视为不在家。",
         "guide_failed": "请在“节目单”标签页中检查节目单的地址。"
       },
-      "first": {
-        "title": "“{{name}}”已设置完成",
-        "body": "第一个频道是 {{number}} {{name}}。",
-        "play": "播放第一个频道"
-      },
-      "quoted": "“{{name}}”",
       "sources": {
         "columns": {
           "offer": "已上架",
-          "sourceGroups": "来源分组",
           "slots": "名额"
         },
         "share": "已上架 {{taken, number}} / {{total, number}}",
         "shareMeter": "{{taken, number}} / {{total, number}}",
         "channels_other": "{{count, number}} 个频道",
-        "chosen_other": "已选 {{count, number}} 个",
-        "partly_other": "{{count, number}} 个部分选中",
         "newGroups_other": "{{count, number}} 个新分组",
         "newChannels_other": "{{count, number}} 个新频道",
         "none": "–",
@@ -7613,8 +7525,6 @@
         "headingPlanned": "计划同步 {{when}}",
         "line": "{{heading}}：{{parts}}。",
         "partSeparator": "；",
-        "newInChosen_other": "已选分组“{{group}}”中有 {{count, number}} 个新频道，已上架并开启",
-        "newInChosenGroups": "{{groups, number}} 个已选分组中有 {{count, number}} 个新频道，已上架并开启",
         "newInPartly_other": "部分选中的分组“{{group}}”中有 {{count, number}} 个新频道，仅在频道列表中",
         "newElsewhere_other": "其他分组中有 {{count, number}} 个新频道，仅在频道列表中",
         "newGroups_other": "{{count, number}} 个新分组，含 {{channels}}，仅在频道列表中",
@@ -7624,210 +7534,16 @@
         "showNew": "显示新内容",
         "showNewLabel": "显示 {{name}} 中的新内容",
         "dismissLabel": "关闭 {{name}} 的同步结果",
-        "doneSaid": "“{{name}}”同步完成：{{parts}}。",
         "newInPartlyGroups_other": "{{count, number}} 个部分选中的分组中有新频道"
       },
       "sourceForm": {
-        "checking": "正在检查地址…",
-        "checkingLogin": "正在检查登录…",
-        "checkBusy": "正在检查…",
-        "autoCheck": "输入地址后会自动开始检查。",
-        "found": "已识别{{kind}}：{{channels}}，分为 {{groups}}。",
-        "foundChannels_other": "{{count, number}} 个频道",
-        "foundGroups_other": "{{count, number}} 个分组",
-        "foundSaid": "已识别频道列表：{{channels}}，分为 {{groups}}。",
-        "take": {
-          "legend": "哪些频道上架？",
-          "all": "全部采用",
-          "allHelpBig_other": "{{count, number}} 个频道；服务器会为所有频道获取台标和节目单。",
-          "allHelpSmall_other": "{{count, number}} 个频道，选中所有分组；同步时会加入新频道。",
-          "choose": "选择…",
-          "chooseHelp": "接下来会打开来源的频道列表。在你应用之前，不会有任何频道上架。",
-          "presetBig": "频道数达到 {{threshold, number}} 个时，默认选中“选择…”。",
-          "presetSmall": "频道数少于 {{threshold, number}} 个时，默认选中“全部采用”。",
-          "unknownCount": "频道数量要稍后才能知道，因此默认选中“选择…”。"
-        },
-        "addAndChoose": "添加并选择",
         "nameHelp": "来源在管理中显示的名称。",
         "listRow": {
-          "title": "频道列表",
-          "summary": "已上架 {{taken, number}} / {{total, number}} 个频道，已选 {{groups}}。",
-          "groups_other": "{{count, number}} 个分组",
           "open": "打开频道列表"
-        },
-        "done": {
-          "title": "“{{name}}”已添加",
-          "head": "{{channels}}，分为 {{groups}}。",
-          "channels_other": "{{count, number}} 个频道已上架",
-          "groups_other": "{{count, number}} 个分组",
-          "numberOne": "编号 {{number}}。",
-          "numbers": "编号 {{from}} 到 {{to}}。",
-          "body": "已选中所有分组；同步时会加入新频道。台标和节目单正在获取中。",
-          "said": "“{{name}}”已添加。所有频道均已上架。"
         }
-      },
-      "sourceList": {
-        "crumb": "频道列表",
-        "title": "“{{name}}”的频道列表",
-        "head": {
-          "size": "{{channels}}，分为 {{groups}}",
-          "channels_other": "{{count, number}} 个频道",
-          "groups_other": "{{count, number}} 个分组",
-          "chosen_other": "已选 {{count, number}} 个分组",
-          "singles_other": "单独标记 {{count, number}} 个",
-          "share": "已上架 {{taken, number}} / {{total, number}} 个频道",
-          "edit": "编辑来源",
-          "firstTitle": "尚未上架任何频道。",
-          "firstText": "选择分组或标记频道，然后点击“应用”。"
-        },
-        "groups": {
-          "title": "来源分组",
-          "count": "{{shown, number}} / {{total, number}}",
-          "search": "搜索分组",
-          "searchPlaceholder": "搜索分组，例如“体育”",
-          "show": {
-            "label": "显示分组",
-            "all": "全部 {{count, number}}",
-            "offered": "已上架 {{count, number}}",
-            "new": "有新内容 {{count, number}}"
-          },
-          "prefix": {
-            "label": "前缀",
-            "all": "全部（{{count, number}}）",
-            "value_other": "“{{prefix}}” · {{count, number}} 个分组",
-            "none_other": "无前缀 · {{count, number}} 个分组"
-          },
-          "chooseAll": "全选 {{count, number}} 个",
-          "unchooseAll": "取消全选 {{count, number}} 个",
-          "searchAll": "搜索来源的全部 {{count, number}} 个频道",
-          "choose": "选择 {{name}}：所有频道，包括新频道",
-          "new": "新",
-          "newCount": "新增 {{count, number}} 个",
-          "channels_other": "{{count, number}} 个频道",
-          "draft": "草稿：{{words}}",
-          "draftNothing": "草稿：无",
-          "empty": "没有符合的分组。",
-          "chosenSaid_other": "已选择“{{name}}”：{{count, number}} 个频道，同步时会加入新频道。尚未应用。",
-          "noneSaid": "“{{name}}”：已没有标记。尚未应用。",
-          "allChosenSaid_other": "已选择 {{count, number}} 个分组。尚未应用。",
-          "allUnchosenSaid_other": "已取消选择 {{count, number}} 个分组。尚未应用。"
-        },
-        "words": {
-          "all": "全部，新频道会加入",
-          "allBut": "除 {{count, number}} 个外全部，新频道会加入",
-          "marked": "已标记 {{marked, number}} / {{total, number}}，新频道不加入"
-        },
-        "channels": {
-          "back": "全部分组",
-          "allTitle": "来源的全部频道",
-          "groupTitle": "“{{name}}”",
-          "count_other": "{{count, number}} 个频道",
-          "searchGroup": "在此分组中搜索",
-          "searchAll": "在整个频道列表中搜索",
-          "searchPlaceholder": "名称",
-          "searchHelp": "多个词：须全部匹配；“-backup”表示排除。",
-          "hits_other": "{{count, number}} 个频道",
-          "hitsInGroup": "在此分组中",
-          "hitsInList": "在频道列表中",
-          "markAll": "标记全部 {{count, number}} 个",
-          "demarkAll": "取消标记全部 {{count, number}} 个",
-          "seen": "不再显示为新（{{count, number}} 个）",
-          "seenDone_other": "{{count, number}} 个频道不再显示“新”。它们仍保留在频道列表中。",
-          "markedSaid_other": "已标记 {{count, number}} 个频道。尚未应用。",
-          "demarkedSaid_other": "已取消标记 {{count, number}} 个频道。尚未应用。",
-          "table": "来源的频道",
-          "tableGroup": "{{name}} 中的频道",
-          "columns": {
-            "marked": "已标记",
-            "logo": "台标",
-            "epgId": "节目单 ID"
-          },
-          "mark": "标记 {{name}}",
-          "yes": "是",
-          "no": "否",
-          "state": {
-            "joins": "将加入",
-            "becomesException": "将成为例外",
-            "leaves": "将移出",
-            "offered": "已上架",
-            "leftOut": "已排除"
-          },
-          "emptyFiltered": "没有符合搜索和筛选条件的频道。",
-          "emptyGroup": "此分组中没有频道。",
-          "pendingSaid": "仅显示有更改的分组和频道。“草稿”筛选器位于筛选标签中。",
-          "facts": "台标：{{logo}} · 节目单 ID：{{epg}}"
-        },
-        "mode": {
-          "legend": "此分组中哪些频道上架",
-          "all": "所有频道，取消标记的除外",
-          "allHelp": "同步时会加入新频道。",
-          "restored_other": "之前的 {{count, number}} 个例外仍保持排除。",
-          "marked": "仅已标记的",
-          "markedHelp": "新频道不会加入。",
-          "kept_other": "这 {{count, number}} 个例外会被记住，以便你切换回来。",
-          "none": "无",
-          "allSaid": "“{{name}}”：所有频道，新频道会加入。",
-          "markedSaid": "“{{name}}”：仅已标记的；新频道不再加入。",
-          "noneSaid": "“{{name}}”：无。",
-          "loading": "正在读取分组的例外…"
-        },
-        "exceptions": {
-          "title": "已排除（{{count, number}}）",
-          "remark": "重新标记",
-          "remarkLabel": "重新标记：{{name}}",
-          "more": "另有 {{count, number}} 个；请使用筛选“标记：从已选分组中排除”。",
-          "said": "“{{name}}”是“{{group}}”中的例外。该分组的新频道仍会继续加入。"
-        },
-        "bar": {
-          "label": "频道列表草稿",
-          "added_other": "{{count, number}} 个将加入",
-          "removed_other": "{{count, number}} 个将移出",
-          "groupsOnly": "已选分组有变化",
-          "notApplied": "尚未应用",
-          "group": "“{{name}}”{{words}}",
-          "moreChosen_other": "另选了 {{count, number}} 个分组",
-          "stopsFollowing": "“{{name}}”不再加入新频道",
-          "moreUnchosen_other": "另有 {{count, number}} 个分组不再选中",
-          "singles_other": "单独标记了 {{count, number}} 个频道",
-          "more": "更多",
-          "showChanges": "仅显示更改",
-          "apply": "应用…",
-          "empty": "没有草稿。标记和选择只有在点击“应用”后才会改变上架内容。",
-          "discarded": "草稿已放弃。",
-          "shortAdded_other": "+{{count, number}}",
-          "shortRemoved_other": "−{{count, number}}"
-        },
-        "apply": {
-          "title": "应用“{{name}}”的频道列表",
-          "joins_other": "{{count, number}} 个频道将上架",
-          "viaGroups_other": "{{count, number}} 个频道通过已选分组加入；这些分组的新频道会在同步时加入。放入哪个分组？",
-          "groupFor": "{{name}} 的分组",
-          "restGroups_other": "其余 {{count, number}} 个分组将各自获得一个新分组，名称为去掉前缀的原名。之后可在“分组”中更改。",
-          "singlesGroup_other": "{{count, number}} 个单独标记频道的分组",
-          "singlesHint": "单独标记的频道只加入自身；其所在分组的新频道不会跟随加入。",
-          "numbersFrom": "起始编号",
-          "numberOne": "新频道的编号为 {{number}}；已使用的编号会被跳过。",
-          "numbers": "新频道的编号为 {{from}} 到 {{to}}；已使用的编号会被跳过。",
-          "fetch_other": "之后服务器只为这 {{count, number}} 个频道获取台标和节目单。进度显示在上方的“进行中”。",
-          "followOffTitle": "已选分组",
-          "followOff": "“{{name}}”不再加入新频道；已标记的频道仍保持上架。",
-          "leaves_other": "{{count, number}} 个频道将下架",
-          "confirmBoth": "应用：加入 {{added, number}} 个，移出 {{removed, number}} 个",
-          "confirmAdd_other": "上架 {{count, number}} 个频道",
-          "confirmRemove_other": "下架 {{count, number}} 个频道",
-          "done": "已应用：{{parts}}。",
-          "doneUnderway": "已应用：{{parts}}。台标和节目单正在获取中。",
-          "doneAdded_other": "新上架 {{count, number}} 个频道",
-          "doneRemoved_other": "下架 {{count, number}} 个频道",
-          "doneGroups": "已选分组已更改",
-          "doneSeparator": "，"
-        },
-        "crumbLabel": "电视中的路径"
       },
       "removal": {
         "watchingTitle": "正在观看",
-        "watching": "{{who}} 正在观看“{{channel}}”（{{number}} 号）。画面将在几秒内停止。",
-        "watchingOn": "{{who}} 正在观看“{{channel}}”（{{number}} 号）。“{{device}}”上的画面将在几秒内停止。",
         "watchingMore_other": "另有 {{count, number}} 个播放",
         "losesTitle": "将丢失",
         "numberFree": "编号 {{number}} 将空出。",
@@ -7835,8 +7551,6 @@
         "ownGroups": "在自建分组中的位置：{{list}}。",
         "ownGroup": "“{{name}}”中 {{count, number}} 个",
         "keepWarm_other": "{{count, number}} 个频道的保持就绪。",
-        "emptyGroups_other": "由来源产生且将变空的 {{count, number}} 个分组会被移除。自建分组即使为空也会保留。",
-        "emptyGroupsNamed_other": "由来源产生且将变空的 {{count, number}} 个分组会被移除：{{names}}。自建分组即使为空也会保留。",
         "noFetch": "服务器不再为它们获取台标和节目单。",
         "keptTitle": "保留",
         "kept": "{{items}}，以便你重新标记时使用。",
@@ -7845,9 +7559,6 @@
         "keptMappings_other": "{{count, number}} 个已确认的节目单匹配",
         "keptGeneric": "自定义名称和已确认的节目单，以便你重新标记时使用。",
         "stillInList": "频道本身仍保留在其来源的频道列表中。",
-        "exceptionsOne": "“{{name}}”仍保持选中；这些频道在其中成为例外，新频道仍会继续加入。",
-        "exceptionsMany": "{{names}} 仍保持选中；这些频道在其中成为例外，新频道仍会继续加入。",
-        "exceptionsMore": "{{names}} 和另外 {{count, number}} 个分组仍保持选中；这些频道在其中成为例外，新频道仍会继续加入。",
         "stays_other": "{{count, number}} 个频道保持上架",
         "staysNone": "此来源的频道将全部下架",
         "staysGroup": "{{name}}（{{count, number}}）",
@@ -7867,7 +7578,6 @@
         "summaryAll": "全部",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "搜索{{facet}}",
-        "facetPlaceholder": "搜索{{facet}}",
         "noValue": "没有符合的值。",
         "showAll": "显示全部 {{count, number}} 个",
         "showLess": "收起",
@@ -7881,7 +7591,6 @@
           "none": "没有生效的筛选。"
         },
         "reset": "重置所有筛选",
-        "onlyNewWithoutGuide": "新上架、无节目单（{{count, number}}）",
         "facets": {
           "source": {
             "title": "来源"
@@ -7945,50 +7654,11 @@
             "no": "不含备用频道",
             "hint": "名称中含“backup”“+1”或“ALT”。"
           },
-          "mark": {
-            "title": "标记",
-            "marked": "已标记",
-            "excepted": "从已选分组中排除",
-            "unmarked": "未标记"
-          },
-          "draft": {
-            "title": "草稿",
-            "changed": "已更改，未应用",
-            "unchanged": "未更改"
-          },
-          "isNew": {
-            "title": "新",
-            "yes": "是，同步后新增",
-            "no": "否，已知",
-            "hint": "“新”会一直显示，直到你标记该频道或选择“不再显示为新”。"
-          },
-          "sourceLogo": {
-            "title": "来源中的台标",
-            "yes": "提供台标",
-            "no": "无台标"
-          },
-          "epgId": {
-            "title": "节目单 ID",
-            "yes": "有",
-            "no": "缺失",
-            "hint": "有 ID 时，服务器能可靠地找到节目单。"
-          },
           "addedSince": {
-            "title": "上架时间晚于",
-            "value": "{{when}}"
+            "title": "上架时间晚于"
           }
         },
         "tooManyWords": "最多 10 个词。"
-      },
-      "window": {
-        "gapChannels_other": "中间有 {{count, number}} 个频道未加载",
-        "gapGroups_other": "中间有 {{count, number}} 个分组未加载",
-        "gapRows": "（第 {{from, number}} 到 {{to, number}} 行，共 {{total, number}} 行）。",
-        "loadMore": "再加载 {{count, number}} 个",
-        "loadedSplit": "已加载：第 1 到 {{headEnd, number}} 行和第 {{tailStart, number}} 到 {{total, number}} 行，共 {{total, number}} 行。",
-        "loadedAll": "已全部加载 {{count, number}} 个。",
-        "loadedSome": "已加载 {{shown, number}} / {{total, number}} · 滚动时继续加载",
-        "loadedPart": "已加载 {{shown, number}} / {{total, number}}。"
       },
       "groupPicker": {
         "placeholder": "搜索分组或输入新名称",
@@ -7996,9 +7666,7 @@
         "newNamed": "新分组“{{name}}”",
         "newAsk": "新分组…",
         "newAskHint": "（输入名称）",
-        "none": "无分组（仅在“全部”中）",
-        "more_other": "另有 {{count, number}} 个；请继续输入。",
-        "typeName": "输入新分组的名称。"
+        "more_other": "另有 {{count, number}} 个；请继续输入。"
       },
       "channelList": {
         "count_other": "{{count, number}} 个频道",
@@ -8016,14 +7684,10 @@
           "groupsEmpty": "–"
         },
         "table": "已上架的频道",
-        "selectAllHits": "选择全部结果（{{count, number}}）",
         "row": {
-          "inSource": "在来源“{{name}}”中",
           "groups": "分组：{{list}}",
           "groupsNone": "无",
-          "watched": "正在观看",
           "missingSince_other": "来源中已缺失 {{count, number}} 天",
-          "suggestion": "建议",
           "editLabel": "编辑：{{name}}"
         },
         "empty": {
@@ -8076,8 +7740,6 @@
             "guideNone_other": "{{count, number}} 个频道不再使用节目单。",
             "guideSearch_other": "{{count, number}} 个频道将在“{{name}}”中查找节目单。",
             "takeOut_other": "已下架 {{count, number}} 个频道。",
-            "takeOutDropped_other": "已下架 {{count, number}} 个频道，移除了 {{groups}}。",
-            "groups_other": "{{count, number}} 个分组",
             "skippedSingle_other": "已跳过 {{count, number}} 个单独地址的频道；它们不属于任何频道列表。"
           },
           "on": "开启",
@@ -8131,7 +7793,6 @@
           "none": "不使用节目单",
           "source": "节目单来源",
           "sourceNever": "{{name}}（从未加载）",
-          "searchHint": "服务器会在此来源中查找每个频道：先按 ID，再按完整名称。无法确定匹配的会成为建议。已确认的匹配保持不变。",
           "neverLoaded": "“{{name}}”从未加载过，现在开始加载；在此之前，频道显示“正在加载”。",
           "noneHint": "之后这些频道不再显示当前节目，下次加载后也不会显示。",
           "actionConfirm_other": "确认 {{count, number}} 条建议",
@@ -8163,70 +7824,6 @@
         },
         "selectLoaded": "选择已加载的"
       },
-      "groupList": {
-        "lead": "观众按分组、依此顺序选择频道。你创建分组，或在频道列表中选择来源分组时，就会产生分组。",
-        "origin": {
-          "label": "出处",
-          "all": "全部",
-          "own": "自建",
-          "from": "来自“{{name}}”",
-          "rowFrom": "来自“{{name}}”",
-          "rowOwn": "自建"
-        },
-        "show": {
-          "shown": "已显示",
-          "hidden": "已隐藏 {{count, number}}",
-          "empty": "空 {{count, number}}"
-        },
-        "count_other": "{{count, number}} 个分组",
-        "ofTotal": "（共 {{total, number}} 个）",
-        "arrowsHint": "箭头只在未筛选的列表中可用；“移动…”始终可用。",
-        "selection": {
-          "selected_other": "已选择 {{count, number}} 个分组",
-          "dropped_other": "{{count, number}} 个已选分组不符合新筛选，已取消选择。"
-        },
-        "bulk": {
-          "label": "对所选分组的操作",
-          "hide": "隐藏",
-          "show": "显示",
-          "delete": "删除…",
-          "hidden_other": "已隐藏 {{count, number}} 个分组。",
-          "shown_other": "已显示 {{count, number}} 个分组。",
-          "deleted_other": "已删除 {{count, number}} 个分组。"
-        },
-        "columns": {
-          "order": "顺序"
-        },
-        "arrangeLabel": "整理频道：{{name}}",
-        "renameLabel": "重命名：{{name}}",
-        "deleteLabel": "删除：{{name}}",
-        "move": {
-          "action": "移动…",
-          "label": "移动：{{name}}，当前位于第 {{position, number}} 位",
-          "title": "移动“{{name}}”",
-          "now": "当前位于第 {{position, number}} 位，共 {{total, number}} 位。",
-          "field": "移到第几位",
-          "between": "移动后位于 {{before}} 和 {{after}} 之间。",
-          "start": "开头",
-          "end": "末尾",
-          "range": "1 到 {{max, number}} 之间的整数。",
-          "top": "移到最上面",
-          "bottom": "移到最下面",
-          "confirm": "移到第 {{position, number}} 位",
-          "confirmPlain": "移动"
-        },
-        "deleteDialog": {
-          "titleMany": "要删除 {{count, number}} 个分组吗？",
-          "staysOne_other": "{{count, number}} 个频道仍保持上架，只是不再属于此分组。",
-          "staysMany_other": "{{count, number}} 个频道仍保持上架，只是不再属于这些分组。",
-          "emptyMany": "这些分组中没有频道。",
-          "orphans_other": "之后 {{count, number}} 个频道将不属于任何分组，只能在“全部”中找到。",
-          "recreateOne": "“{{name}}”来自一个已选的来源分组。如果同步时该分组带来新频道，服务器会在末尾重新创建此分组。如果不希望这样：请在频道列表中选择“仅已标记的”。",
-          "becomeVisible_other": "{{count, number}} 个频道原先只在已隐藏的分组中，现在将对观众可见。",
-          "recreateMany": "其中 {{count, number}} 个来自已选的来源分组。如果同步时这些分组带来新频道，服务器会在末尾重新创建分组。如果不希望这样：请在频道列表中选择“仅已标记的”。",
-          "confirmMany": "删除 {{count, number}} 个"
-        }
-      },
       "guidePage": {
         "tiles": {
           "mapped": "已匹配",
@@ -8245,8 +7842,7 @@
         "state": {
           "running": "正在加载，{{percent}}%",
           "queued": "正在排队",
-          "never": "从未加载",
-          "waiting_other": "{{count, number}} 个频道在等待"
+          "never": "从未加载"
         },
         "actions": {
           "loading": "正在加载…",
@@ -8260,8 +7856,7 @@
         "said": {
           "loading": "正在加载“{{name}}”。",
           "queued": "“{{name}}”正在等待当前来源加载完毕。",
-          "all": "所有节目单来源将依次加载。",
-          "loaded_other": "“{{name}}”已加载：{{count, number}} 个频道中有 {{mapped, number}} 个有节目单。"
+          "all": "所有节目单来源将依次加载。"
         },
         "suggestions": {
           "title": "建议和已过时的匹配",
@@ -8279,38 +7874,22 @@
       "underway": {
         "titleNew_other": "进行中：{{count, number}} 个新上架频道",
         "titleDone_other": "已准备就绪：{{count, number}} 个新上架频道",
-        "titleGuide": "进行中：节目单",
-        "titleLogos": "进行中：台标",
         "logos": "台标",
         "logosProgress": "已获取 {{done, number}} / {{total, number}}",
-        "logosOffer": "已获取 {{done, number}} / {{total, number}} 个频道",
         "noLogo_other": "{{count, number}} 个频道在来源中没有台标",
         "logosFailed_other": "{{count, number}} 个失败",
-        "guide": "节目单",
         "guideQueued": "“{{name}}”正在排队",
         "guideRunning": "正在加载“{{name}}”，{{percent}}%",
         "guideRunningNoSize": "正在加载“{{name}}”",
         "guideFailed": "“{{name}}”失败",
-        "guideFor_other": "用于 {{count, number}} 个频道",
-        "mapped": "{{count, number}} 个已匹配",
-        "suggested": "{{count, number}} 个有建议",
-        "without": "{{count, number}} 个无节目单",
-        "from": "来自 {{names}}",
-        "searchedIn": "已在“{{name}}”中查找",
-        "namesAnd": "{{first}} 和 {{second}}",
         "partSeparator": "，",
-        "noGuide_other": "{{count, number}} 个频道还没有节目单。也许其他节目单来源有。",
-        "searchOther": "在其他节目单来源中查找…",
         "show": "显示这些频道",
         "details": "详情",
         "hide": "隐藏",
         "hideLabel": "隐藏：“进行中”提示",
-        "jobs": "后台任务",
         "sum": {
           "logos": "台标 {{done, number}} / {{total, number}}",
           "guideDone": "节目单已匹配",
-          "guidePercent": "节目单 {{percent}}%",
-          "guideWaiting": "节目单等待中",
           "source": "“{{name}}” {{percent}}%",
           "sourceWaiting": "“{{name}}”等待中"
         }
@@ -8396,7 +7975,6 @@
         "quotasHelp": "留空表示使用默认值（{{gb}} GB）。“保存”只保存改动过的行；错误显示在相应行。",
         "columns": {
           "account": "账户",
-          "used": "已用",
           "quota": "配额（GB）",
           "load": "使用率",
           "channel": "频道",

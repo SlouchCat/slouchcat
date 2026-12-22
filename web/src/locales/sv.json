@@ -7153,7 +7153,6 @@
         "state": "Status",
         "actions": "Åtgärder",
         "kind": "Typ och adress",
-        "channels": "Kanaler",
         "slots": "Mottagningsplatser"
       },
       "states": {
@@ -7207,16 +7206,7 @@
         "create": "Lägg till",
         "save": "Spara",
         "saving": "Sparar…",
-        "addressOrFile": "Adress eller fil",
-        "fileOr": "eller",
-        "filePick": "Välj fil…",
-        "filePickOther": "Välj en annan fil…",
-        "fileRemove": "Ta bort fil",
         "fileTooLarge": "Filen är större än 50 MB.",
-        "groups": "Grupper",
-        "groupsIn": "{{in}} av {{all}}",
-        "groupsLabel": "Grupper som tas med",
-        "groupsHelp": "Kanaler i bortvalda grupper tas inte med, inte heller vid senare synkroniseringar.",
         "slotsSection": "Mottagningsplatser",
         "slots": "Platser",
         "slotsHelp": "Så många samtidiga anslutningar tillåter leverantören. Tomt: standardvärdet för typen, oftast 1.",
@@ -7249,7 +7239,6 @@
         "settings": "Inställningar",
         "guide": "Programdata",
         "overview": "Översikt",
-        "groups": "Grupper",
         "recordings": "Inspelningar"
       },
       "kinds": {
@@ -7262,8 +7251,6 @@
       "fromFile": "Från en fil",
       "slotsValue": "{{inUse}} av {{slots}} används",
       "channels": {
-        "caption": "Kanaler",
-        "empty": "Ingen kanal ännu.",
         "count_one": "{{count}} kanal",
         "count_other": "{{count}} kanaler",
         "columns": {
@@ -7276,7 +7263,6 @@
           "actions": "Åtgärder"
         },
         "states": {
-          "missing": "Saknas i källan",
           "unplayable": "Kan inte spelas upp",
           "groupHidden": "Grupp dold"
         },
@@ -7321,69 +7307,7 @@
         }
       },
       "groups": {
-        "caption": "Grupper",
-        "empty": "Ingen grupp ännu. Nya kanaler från en källa tar med sig sina grupper.",
-        "add": "Lägg till grupp",
-        "moveUp": "Flytta upp {{name}}",
-        "moveDown": "Flytta ned {{name}}",
-        "rename": "Byt namn",
-        "remove": "Ta bort",
-        "dialog": {
-          "addTitle": "Lägg till grupp",
-          "renameTitle": "Byt namn på {{name}}",
-          "name": "Namn",
-          "nameHelp": "Varje namn finns bara en gång."
-        },
-        "confirm": {
-          "title": "Ta bort {{name}}?",
-          "bodyEmpty": "Det finns ingen kanal i gruppen.",
-          "confirm": "Ta bort"
-        },
-        "created": "{{name}} har lagts till.",
-        "renamed": "Bytte namn till {{name}}.",
-        "moved": "{{name}} står nu på plats {{position}}.",
-        "errors": {
-          "taken": "Den här gruppen finns redan.",
-          "too_many_groups": "Fler än 2000 grupper går inte."
-        },
-        "hiddenColumn": "Dold",
-        "hiddenLabel": "{{name}} dold",
-        "hiddenMark": "Dold",
-        "hiddenOn": "{{name}} är dold. Gruppens kanaler är av så länge de inte ingår i någon synlig grupp.",
-        "hiddenOff": "{{name}} visas igen.",
-        "arrange": "Ordna kanaler",
-        "tool": {
-          "title": "Ordna kanaler",
-          "summary": "Till vänster en grupp, till höger en andra grupp eller alla kanaler",
-          "help": "Dra kanaler till den andra kolumnen för att flytta dem, eller inom en grupp för att ordna dem. Med tangentbordet: mellanslag markerar, högerpil går till radens handtag, Enter där börjar dragningen, Tab väljer plats, Enter släpper och Escape avbryter. Varje åtgärd finns också som knapp. Allt sparas direkt.",
-          "left": "Vänster kolumn",
-          "right": "Höger kolumn",
-          "all": "Alla kanaler",
-          "search": "Sök kanaler",
-          "hiddenOption": "{{name}} (dold)",
-          "listGroup": "Kanaler i {{name}}",
-          "empty": "Det finns ingen kanal i den här gruppen. Dra kanaler hit eller lägg till dem med en knapp.",
-          "noMatch": "Ingen kanal matchar sökningen.",
-          "selected_one": "{{count}} vald",
-          "selected_other": "{{count}} valda",
-          "actions": "Åtgärder för kolumnen {{name}}",
-          "moveRight": "Flytta åt höger",
-          "moveLeft": "Flytta åt vänster",
-          "copyRight": "Lägg även till till höger",
-          "copyLeft": "Lägg även till till vänster",
-          "take": "Lägg till i {{name}}",
-          "remove": "Ta bort från grupp",
-          "up": "Flytta upp",
-          "down": "Flytta ned",
-          "moved_one": "{{count}} kanal flyttad till {{name}}.",
-          "moved_other": "{{count}} kanaler flyttade till {{name}}.",
-          "copied_one": "{{count}} kanal tillagd i {{name}}.",
-          "copied_other": "{{count}} kanaler tillagda i {{name}}.",
-          "removed_one": "{{count}} kanal borttagen från {{name}}.",
-          "removed_other": "{{count}} kanaler borttagna från {{name}}.",
-          "ordered": "Ordningen i {{name}} har sparats.",
-          "off": "Av"
-        }
+        "hiddenMark": "Dold"
       },
       "settings": {
         "slotsCard": "Mottagningsplatser",
@@ -7468,8 +7392,6 @@
         "localStream": "I hemnätverket: Slouchcat hämtar adressen först efter ditt godkännande och tar den som en enskild ström. Ladda upp en kanallista i hemnätverket som fil."
       },
       "sync": {
-        "refresh": "Uppdatera",
-        "refreshLabel": "Uppdatera {{name}}",
         "file": "Ny fil",
         "fileLabel": "Ny fil för {{name}}",
         "done": "{{name}} har synkroniserats: {{added}} nya, {{changed}} ändrade, {{missing}} saknas i källan.",
@@ -7531,7 +7453,6 @@
         "revokeLater": "Du kan återkalla ett godkännande när som helst under Inställningar.",
         "dialogTitle": "Nätverksgodkännande för {{name}}",
         "intro": "Kanaler som kräver ett av de här godkännandena förblir av tills du bestämmer dig.",
-        "introCreated": "{{name}} har lagts till. Kanaler som kräver ett av de här godkännandena förblir av tills du bestämmer dig.",
         "waitingTitle": "{{name}} väntar på ett nätverksgodkännande",
         "waiting": "Kanaler som kräver multicast eller en adress i hemnätverket förblir av tills du bestämmer dig.",
         "open": "Visa godkännande",
@@ -7695,7 +7616,6 @@
         "some_groups_silent": "Enstaka grupper levererar inte: kanalen är avstängd eller så har dess adress ändrats. Synkronisera källan."
       },
       "xtream": {
-        "enter": "Ange en Xtream-inloggning",
         "leave": "Ange en adress eller en fil",
         "section": "Xtream-inloggning",
         "server": "Server",
@@ -7705,9 +7625,6 @@
         "passwordHelp": "Sparas krypterat och visas aldrig igen.",
         "passwordKeep": "Lämna tomt för att behålla det sparade lösenordet. Det visas aldrig.",
         "passwordOtherServer": "Ange lösenordet igen för en annan server: det sparade gäller bara för den tidigare servern. Det visas aldrig.",
-        "foundTitle": "Xtream-inloggning igenkänd",
-        "found": "Server {{server}}, användare {{username}}. Servern tar lösenordet från adressen när källan läggs till. Det visas aldrig igen.",
-        "discard": "Förkasta",
         "check": "Kontrollera inloggning",
         "checkLabel": "Kontrollera inloggningen för {{name}}",
         "user": "Användare {{username}}",
@@ -7856,26 +7773,15 @@
         "proxy_names_no_device": "Proxyn för inte vidare enhetens adress: låt den sätta huvudet X-Forwarded-For. Tills dess räknas de här enheterna som utanför hemmet.",
         "guide_failed": "Kontrollera adressen till programdata på fliken Programdata."
       },
-      "first": {
-        "title": "”{{name}}” är konfigurerad",
-        "body": "Den första kanalen är {{number}} {{name}}.",
-        "play": "Spela upp första kanalen"
-      },
-      "quoted": "”{{name}}”",
       "sources": {
         "columns": {
           "offer": "I utbudet",
-          "sourceGroups": "Källans grupper",
           "slots": "Platser"
         },
         "share": "{{taken, number}} av {{total, number}} i utbudet",
         "shareMeter": "{{taken, number}} av {{total, number}}",
         "channels_one": "{{count, number}} kanal",
         "channels_other": "{{count, number}} kanaler",
-        "chosen_one": "{{count, number}} vald",
-        "chosen_other": "{{count, number}} valda",
-        "partly_one": "{{count, number}} delvis markerad",
-        "partly_other": "{{count, number}} delvis markerade",
         "newGroups_one": "{{count, number}} ny grupp",
         "newGroups_other": "{{count, number}} nya grupper",
         "newChannels_one": "{{count, number}} ny kanal",
@@ -7897,9 +7803,6 @@
         "headingPlanned": "Planerad synkronisering {{when}}",
         "line": "{{heading}}: {{parts}}.",
         "partSeparator": "; ",
-        "newInChosen_one": "{{count, number}} ny kanal i den valda gruppen ”{{group}}”, i utbudet och påslagen",
-        "newInChosen_other": "{{count, number}} nya kanaler i den valda gruppen ”{{group}}”, i utbudet och påslagna",
-        "newInChosenGroups": "{{count, number}} nya kanaler i {{groups, number}} valda grupper, i utbudet och påslagna",
         "newInPartly_one": "{{count, number}} ny kanal i den delvis markerade gruppen ”{{group}}”, bara i kanallistan",
         "newInPartly_other": "{{count, number}} nya kanaler i den delvis markerade gruppen ”{{group}}”, bara i kanallistan",
         "newElsewhere_one": "{{count, number}} ny kanal i andra grupper, bara i kanallistan",
@@ -7914,252 +7817,17 @@
         "showNew": "Visa nya",
         "showNewLabel": "Visa vad som är nytt i {{name}}",
         "dismissLabel": "Stäng synkroniseringsresultatet för {{name}}",
-        "doneSaid": "Synkroniseringen av ”{{name}}” är klar: {{parts}}.",
         "newInPartlyGroups_one": "nya kanaler i en delvis vald grupp",
         "newInPartlyGroups_other": "nya kanaler i {{count, number}} delvis valda grupper"
       },
       "sourceForm": {
-        "checking": "Kontrollerar adressen…",
-        "checkingLogin": "Kontrollerar inloggningen…",
-        "checkBusy": "Kontrollerar…",
-        "autoCheck": "Kontrollen startar av sig själv så snart en adress finns.",
-        "found": "{{kind}} igenkänd: {{channels}} i {{groups}}.",
-        "foundChannels_one": "{{count, number}} kanal",
-        "foundChannels_other": "{{count, number}} kanaler",
-        "foundGroups_one": "{{count, number}} grupp",
-        "foundGroups_other": "{{count, number}} grupper",
-        "foundSaid": "Kanallista igenkänd: {{channels}} i {{groups}}.",
-        "take": {
-          "legend": "Vad kommer med i utbudet?",
-          "all": "Ta med allt",
-          "allHelpBig_one": "{{count, number}} kanal. Servern hämtar logotyper och programdata för alla.",
-          "allHelpBig_other": "{{count, number}} kanaler. Servern hämtar logotyper och programdata för alla.",
-          "allHelpSmall_one": "{{count, number}} kanal, alla grupper valda. Nya tillkommer vid synkronisering.",
-          "allHelpSmall_other": "{{count, number}} kanaler, alla grupper valda. Nya tillkommer vid synkronisering.",
-          "choose": "Välj…",
-          "chooseHelp": "Därefter öppnas källans kanallista. Inget kommer med i utbudet förrän du tillämpar.",
-          "presetBig": "Från {{threshold, number}} kanaler är ”Välj…” förvalt.",
-          "presetSmall": "Under {{threshold, number}} kanaler är ”Ta med allt” förvalt.",
-          "unknownCount": "Hur många kanaler det är syns först efteråt, därför är ”Välj…” förvalt."
-        },
-        "addAndChoose": "Lägg till och välj",
         "nameHelp": "Så heter källan i administrationen.",
         "listRow": {
-          "title": "Kanallista",
-          "summary": "{{taken, number}} av {{total, number}} kanaler i utbudet, {{groups}} valda.",
-          "groups_one": "{{count, number}} grupp",
-          "groups_other": "{{count, number}} grupper",
           "open": "Öppna kanallistan"
-        },
-        "done": {
-          "title": "”{{name}}” har lagts till",
-          "head": "{{channels}}, i {{groups}}.",
-          "channels_one": "{{count, number}} kanal finns i utbudet",
-          "channels_other": "{{count, number}} kanaler finns i utbudet",
-          "groups_one": "{{count, number}} grupp",
-          "groups_other": "{{count, number}} grupper",
-          "numberOne": "Nummer {{number}}.",
-          "numbers": "Nummer {{from}} till {{to}}.",
-          "body": "Alla grupper är valda. Nya kanaler tillkommer vid synkronisering. Logotyper och programdata är på väg.",
-          "said": "”{{name}}” har lagts till. Alla kanaler finns i utbudet."
         }
-      },
-      "sourceList": {
-        "crumb": "Kanallista",
-        "title": "Kanallista för ”{{name}}”",
-        "head": {
-          "size": "{{channels}} i {{groups}}",
-          "channels_one": "{{count, number}} kanal",
-          "channels_other": "{{count, number}} kanaler",
-          "groups_one": "{{count, number}} grupp",
-          "groups_other": "{{count, number}} grupper",
-          "chosen_one": "{{count, number}} grupp vald",
-          "chosen_other": "{{count, number}} grupper valda",
-          "singles_one": "{{count, number}} markerad en och en",
-          "singles_other": "{{count, number}} markerade en och en",
-          "share": "{{taken, number}} av {{total, number}} kanaler i utbudet",
-          "edit": "Redigera källa",
-          "firstTitle": "Inget i utbudet ännu.",
-          "firstText": "Välj grupper eller markera kanaler och tryck sedan på ”Tillämpa”."
-        },
-        "groups": {
-          "title": "Källans grupper",
-          "count": "{{shown, number}} av {{total, number}}",
-          "search": "Sök grupper",
-          "searchPlaceholder": "Sök grupper, till exempel ”alpin”",
-          "show": {
-            "label": "Visa grupper",
-            "all": "Alla {{count, number}}",
-            "offered": "I utbudet {{count, number}}",
-            "new": "Med nytt {{count, number}}"
-          },
-          "prefix": {
-            "label": "Prefix",
-            "all": "Alla ({{count, number}})",
-            "value_one": "”{{prefix}}” · {{count, number}} grupp",
-            "value_other": "”{{prefix}}” · {{count, number}} grupper",
-            "none_one": "Utan prefix · {{count, number}} grupp",
-            "none_other": "Utan prefix · {{count, number}} grupper"
-          },
-          "chooseAll": "Välj alla {{count, number}}",
-          "unchooseAll": "Avmarkera alla {{count, number}}",
-          "searchAll": "Sök bland alla {{count, number}} kanaler i källan",
-          "choose": "Välj {{name}}: alla kanaler, även nya",
-          "new": "ny",
-          "newCount": "{{count, number}} nya",
-          "channels_one": "{{count, number}} kanal",
-          "channels_other": "{{count, number}} kanaler",
-          "draft": "Utkast: {{words}}",
-          "draftNothing": "Utkast: ingenting",
-          "empty": "Ingen grupp matchar.",
-          "chosenSaid_one": "”{{name}}” vald: {{count, number}} kanal. Nya tillkommer vid synkronisering. Inte tillämpat ännu.",
-          "chosenSaid_other": "”{{name}}” vald: {{count, number}} kanaler. Nya tillkommer vid synkronisering. Inte tillämpat ännu.",
-          "noneSaid": "”{{name}}”: ingenting markerat längre. Inte tillämpat ännu.",
-          "allChosenSaid_one": "{{count, number}} grupp vald. Inte tillämpat ännu.",
-          "allChosenSaid_other": "{{count, number}} grupper valda. Inte tillämpat ännu.",
-          "allUnchosenSaid_one": "{{count, number}} grupp avmarkerad. Inte tillämpat ännu.",
-          "allUnchosenSaid_other": "{{count, number}} grupper avmarkerade. Inte tillämpat ännu."
-        },
-        "words": {
-          "all": "alla, nya tillkommer",
-          "allBut": "alla utom {{count, number}}, nya tillkommer",
-          "marked": "{{marked, number}} av {{total, number}} markerade, nya inte"
-        },
-        "channels": {
-          "back": "Alla grupper",
-          "allTitle": "Alla kanaler i källan",
-          "groupTitle": "”{{name}}”",
-          "count_one": "{{count, number}} kanal",
-          "count_other": "{{count, number}} kanaler",
-          "searchGroup": "Sök i den här gruppen",
-          "searchAll": "Sök i hela kanallistan",
-          "searchPlaceholder": "Namn",
-          "searchHelp": "Flera ord: alla måste matcha. ”-backup” utesluter.",
-          "hits_one": "{{count, number}} kanal",
-          "hits_other": "{{count, number}} kanaler",
-          "hitsInGroup": "i den här gruppen",
-          "hitsInList": "i kanallistan",
-          "markAll": "Markera alla {{count, number}}",
-          "demarkAll": "Avmarkera alla {{count, number}}",
-          "seen": "Sluta visa ”ny” på {{count, number}}",
-          "seenDone_one": "{{count, number}} kanal visar inte längre ”ny”. Den finns kvar i kanallistan.",
-          "seenDone_other": "{{count, number}} kanaler visar inte längre ”ny”. De finns kvar i kanallistan.",
-          "markedSaid_one": "{{count, number}} kanal markerad. Inte tillämpat ännu.",
-          "markedSaid_other": "{{count, number}} kanaler markerade. Inte tillämpat ännu.",
-          "demarkedSaid_one": "{{count, number}} kanal avmarkerad. Inte tillämpat ännu.",
-          "demarkedSaid_other": "{{count, number}} kanaler avmarkerade. Inte tillämpat ännu.",
-          "table": "Källans kanaler",
-          "tableGroup": "Kanaler i {{name}}",
-          "columns": {
-            "marked": "Markerad",
-            "logo": "Logotyp",
-            "epgId": "Program-ID"
-          },
-          "mark": "Markera {{name}}",
-          "yes": "ja",
-          "no": "nej",
-          "state": {
-            "joins": "tillkommer",
-            "becomesException": "nytt undantag",
-            "leaves": "faller bort",
-            "offered": "i utbudet",
-            "leftOut": "undantagen"
-          },
-          "emptyFiltered": "Ingen kanal matchar sökningen och filtren.",
-          "emptyGroup": "Den här gruppen har inga kanaler.",
-          "pendingSaid": "Bara grupper och kanaler med ändringar visas. Filtret ”Utkast” finns bland filtren.",
-          "facts": "Logotyp: {{logo}} · Program-ID: {{epg}}"
-        },
-        "mode": {
-          "legend": "Vad från den här gruppen kommer med i utbudet",
-          "all": "Alla kanaler utom avmarkerade",
-          "allHelp": "Nya tillkommer vid synkronisering.",
-          "restored_one": "Det tidigare undantaget förblir undantaget.",
-          "restored_other": "De {{count, number}} tidigare undantagen förblir undantagna.",
-          "marked": "Bara markerade",
-          "markedHelp": "Nya tillkommer inte.",
-          "kept_one": "Undantaget sparas ifall du byter tillbaka.",
-          "kept_other": "De {{count, number}} undantagen sparas ifall du byter tillbaka.",
-          "none": "Ingenting",
-          "allSaid": "”{{name}}”: alla kanaler, nya tillkommer.",
-          "markedSaid": "”{{name}}”: bara de markerade. Nya tillkommer inte längre.",
-          "noneSaid": "”{{name}}”: ingenting.",
-          "loading": "Läser in gruppens undantag…"
-        },
-        "exceptions": {
-          "title": "Undantagna ({{count, number}})",
-          "remark": "Markera igen",
-          "remarkLabel": "Markera igen: {{name}}",
-          "more": "och {{count, number}} till. Använd filtret ”Markering: Undantagna från vald grupp”.",
-          "said": "”{{name}}” är ett undantag i ”{{group}}”. Nya kanaler i gruppen tillkommer fortfarande."
-        },
-        "bar": {
-          "label": "Utkast till kanallistan",
-          "added_one": "{{count, number}} tillkommer",
-          "added_other": "{{count, number}} tillkommer",
-          "removed_one": "{{count, number}} faller bort",
-          "removed_other": "{{count, number}} faller bort",
-          "groupsOnly": "Valda grupper ändras",
-          "notApplied": "inte tillämpat ännu",
-          "group": "”{{name}}” {{words}}",
-          "moreChosen_one": "{{count, number}} grupp till vald",
-          "moreChosen_other": "{{count, number}} grupper till valda",
-          "stopsFollowing": "”{{name}}” tar inte längre med nya",
-          "moreUnchosen_one": "{{count, number}} grupp till inte längre vald",
-          "moreUnchosen_other": "{{count, number}} grupper till inte längre valda",
-          "singles_one": "{{count, number}} kanal markerad en och en",
-          "singles_other": "{{count, number}} kanaler markerade en och en",
-          "more": "Mer",
-          "showChanges": "Visa bara ändringar",
-          "apply": "Tillämpa…",
-          "empty": "Inget utkast. Att markera och välja ändrar utbudet först när du tillämpar.",
-          "discarded": "Utkastet har förkastats.",
-          "shortAdded_one": "{{count, number}} in",
-          "shortAdded_other": "{{count, number}} in",
-          "shortRemoved_one": "{{count, number}} ut",
-          "shortRemoved_other": "{{count, number}} ut"
-        },
-        "apply": {
-          "title": "Tillämpa kanallistan för ”{{name}}”",
-          "joins_one": "{{count, number}} kanal kommer med i utbudet",
-          "joins_other": "{{count, number}} kanaler kommer med i utbudet",
-          "viaGroups_one": "{{count, number}} kanal kommer via valda grupper. Deras nya kanaler tillkommer vid synkronisering. I vilken grupp?",
-          "viaGroups_other": "{{count, number}} kanaler kommer via valda grupper. Deras nya kanaler tillkommer vid synkronisering. I vilken grupp?",
-          "groupFor": "Grupp för {{name}}",
-          "restGroups_one": "Den återstående gruppen får en ny grupp med sitt namn utan prefix. Du kan ändra det efteråt under ”Grupper”.",
-          "restGroups_other": "De återstående {{count, number}} grupperna får var sin ny grupp med sitt namn utan prefix. Du kan ändra det efteråt under ”Grupper”.",
-          "singlesGroup_one": "Grupp för {{count, number}} kanal som markerats en och en",
-          "singlesGroup_other": "Grupp för {{count, number}} kanaler som markerats en och en",
-          "singlesHint": "Kanaler som markerats en och en kommer ensamma. Nya kanaler i deras grupp följer inte med.",
-          "numbersFrom": "Nummer från",
-          "numberOne": "Den nya kanalen får nummer {{number}}. Nummer som redan används hoppas över.",
-          "numbers": "De nya kanalerna får {{from}} till {{to}}. Nummer som redan används hoppas över.",
-          "fetch_one": "Därefter hämtar servern logotyper och programdata bara för den här kanalen. Hur långt den kommit visas ovan under ”Pågår”.",
-          "fetch_other": "Därefter hämtar servern logotyper och programdata bara för de här {{count, number}} kanalerna. Hur långt den kommit visas ovan under ”Pågår”.",
-          "followOffTitle": "Valda grupper",
-          "followOff": "”{{name}}” tar inte längre med nya kanaler. De markerade finns kvar i utbudet.",
-          "leaves_one": "{{count, number}} kanal lämnar utbudet",
-          "leaves_other": "{{count, number}} kanaler lämnar utbudet",
-          "confirmBoth": "Tillämpa: {{added, number}} in, {{removed, number}} ut",
-          "confirmAdd_one": "Lägg till {{count, number}} kanal i utbudet",
-          "confirmAdd_other": "Lägg till {{count, number}} kanaler i utbudet",
-          "confirmRemove_one": "Ta bort {{count, number}} kanal från utbudet",
-          "confirmRemove_other": "Ta bort {{count, number}} kanaler från utbudet",
-          "done": "Tillämpat: {{parts}}.",
-          "doneUnderway": "Tillämpat: {{parts}}. Logotyper och programdata är på väg.",
-          "doneAdded_one": "{{count, number}} kanal ny i utbudet",
-          "doneAdded_other": "{{count, number}} kanaler nya i utbudet",
-          "doneRemoved_one": "{{count, number}} kanal borttagen från utbudet",
-          "doneRemoved_other": "{{count, number}} kanaler borttagna från utbudet",
-          "doneGroups": "valda grupper ändrade",
-          "doneSeparator": ", "
-        },
-        "crumbLabel": "Sökväg i tv"
       },
       "removal": {
         "watchingTitle": "Visas just nu",
-        "watching": "{{who}} tittar just nu på ”{{channel}}” (nr {{number}}). Bilden stoppas inom några sekunder.",
-        "watchingOn": "{{who}} tittar just nu på ”{{channel}}” (nr {{number}}). Bilden stoppas inom några sekunder på ”{{device}}”.",
         "watchingMore_one": "och {{count, number}} uppspelning till",
         "watchingMore_other": "och {{count, number}} uppspelningar till",
         "losesTitle": "Går förlorat",
@@ -8169,10 +7837,6 @@
         "ownGroup": "{{count, number}} i ”{{name}}”",
         "keepWarm_one": "Håller {{count, number}} kanal redo.",
         "keepWarm_other": "Håller {{count, number}} kanaler redo.",
-        "emptyGroups_one": "{{count, number}} grupp som kom från källan och blir tom tas bort. Egna grupper finns kvar, även när de är tomma.",
-        "emptyGroups_other": "{{count, number}} grupper som kom från källan och blir tomma tas bort. Egna grupper finns kvar, även när de är tomma.",
-        "emptyGroupsNamed_one": "{{count, number}} grupp som kom från källan och blir tom tas bort: {{names}}. Egna grupper finns kvar, även när de är tomma.",
-        "emptyGroupsNamed_other": "{{count, number}} grupper som kom från källan och blir tomma tas bort: {{names}}. Egna grupper finns kvar, även när de är tomma.",
         "noFetch": "Servern hämtar inte längre logotyper och programdata för dem.",
         "keptTitle": "Sparas",
         "kept": "{{items}}, ifall du markerar dem igen.",
@@ -8183,9 +7847,6 @@
         "keptMappings_other": "{{count, number}} bekräftade matchningar av programdata",
         "keptGeneric": "Egna namn och bekräftade programdata, ifall du markerar dem igen.",
         "stillInList": "Själva kanalerna finns kvar i kanallistan för sin källa.",
-        "exceptionsOne": "”{{name}}” förblir vald. De här kanalerna blir undantag där och nya kanaler tillkommer fortfarande.",
-        "exceptionsMany": "{{names}} förblir valda. De här kanalerna blir undantag där och nya kanaler tillkommer fortfarande.",
-        "exceptionsMore": "{{names}} och {{count, number}} till förblir valda. De här kanalerna blir undantag där och nya kanaler tillkommer fortfarande.",
         "stays_one": "{{count, number}} kanal finns kvar i utbudet",
         "stays_other": "{{count, number}} kanaler finns kvar i utbudet",
         "staysNone": "Inget från den här källan finns kvar i utbudet",
@@ -8209,7 +7870,6 @@
         "summaryAll": "alla",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "Sök i {{facet}}",
-        "facetPlaceholder": "Sök i {{facet}}",
         "noValue": "Inget värde matchar.",
         "showAll": "Visa alla {{count, number}}",
         "showLess": "Visa färre",
@@ -8223,7 +7883,6 @@
           "none": "Inget filter är aktivt."
         },
         "reset": "Återställ alla filter",
-        "onlyNewWithoutGuide": "Nya i utbudet, utan programdata ({{count, number}})",
         "facets": {
           "source": {
             "title": "Källa"
@@ -8287,52 +7946,11 @@
             "no": "Utan reservkanaler",
             "hint": "Namn med ”backup”, ”+1” eller ”ALT”."
           },
-          "mark": {
-            "title": "Markering",
-            "marked": "Markerade",
-            "excepted": "Undantagna från vald grupp",
-            "unmarked": "Inte markerade"
-          },
-          "draft": {
-            "title": "Utkast",
-            "changed": "Ändrade, inte tillämpade",
-            "unchanged": "Oförändrade"
-          },
-          "isNew": {
-            "title": "Ny",
-            "yes": "Ja, sedan en synkronisering",
-            "no": "Nej, redan känd",
-            "hint": "”Ny” finns kvar tills du markerar kanalen eller väljer ”Sluta visa ’ny’”."
-          },
-          "sourceLogo": {
-            "title": "Logotyp i källan",
-            "yes": "Levererar en logotyp",
-            "no": "Ingen logotyp"
-          },
-          "epgId": {
-            "title": "Program-ID",
-            "yes": "Finns",
-            "no": "Saknas",
-            "hint": "Med ett ID hittar servern programdata på ett säkert sätt."
-          },
           "addedSince": {
-            "title": "Nya i utbudet sedan",
-            "value": "{{when}}"
+            "title": "Nya i utbudet sedan"
           }
         },
         "tooManyWords": "Högst 10 ord."
-      },
-      "window": {
-        "gapChannels_one": "{{count, number}} kanal däremellan är inte inläst",
-        "gapChannels_other": "{{count, number}} kanaler däremellan är inte inlästa",
-        "gapGroups_one": "{{count, number}} grupp däremellan är inte inläst",
-        "gapGroups_other": "{{count, number}} grupper däremellan är inte inlästa",
-        "gapRows": "(rad {{from, number}} till {{to, number}} av {{total, number}}).",
-        "loadMore": "Läs in {{count, number}} till",
-        "loadedSplit": "Inläst: rad 1 till {{headEnd, number}} och {{tailStart, number}} till {{total, number}} av {{total, number}}.",
-        "loadedAll": "Alla {{count, number}} är inlästa.",
-        "loadedSome": "{{shown, number}} av {{total, number}} inlästa · fler läses in vid scrollning",
-        "loadedPart": "{{shown, number}} av {{total, number}} inlästa."
       },
       "groupPicker": {
         "placeholder": "Sök en grupp eller skriv ett nytt namn",
@@ -8340,10 +7958,8 @@
         "newNamed": "Ny grupp ”{{name}}”",
         "newAsk": "Ny grupp…",
         "newAskHint": "(skriv ett namn)",
-        "none": "Ingen grupp (bara i ”Alla”)",
         "more_one": "{{count, number}} till. Fortsätt skriva.",
-        "more_other": "{{count, number}} till. Fortsätt skriva.",
-        "typeName": "Skriv namnet på den nya gruppen."
+        "more_other": "{{count, number}} till. Fortsätt skriva."
       },
       "channelList": {
         "count_one": "{{count, number}} kanal",
@@ -8362,15 +7978,11 @@
           "groupsEmpty": "–"
         },
         "table": "Kanaler i utbudet",
-        "selectAllHits": "Markera alla träffar ({{count, number}})",
         "row": {
-          "inSource": "i källan ”{{name}}”",
           "groups": "Grupper: {{list}}",
           "groupsNone": "inga",
-          "watched": "visas just nu",
           "missingSince_one": "Saknas i källan sedan {{count, number}} dag",
           "missingSince_other": "Saknas i källan sedan {{count, number}} dagar",
-          "suggestion": "Förslag",
           "editLabel": "Redigera: {{name}}"
         },
         "empty": {
@@ -8440,10 +8052,6 @@
             "guideSearch_other": "{{count, number}} kanaler söker sina programdata i ”{{name}}”.",
             "takeOut_one": "{{count, number}} kanal borttagen från utbudet.",
             "takeOut_other": "{{count, number}} kanaler borttagna från utbudet.",
-            "takeOutDropped_one": "{{count, number}} kanal borttagen från utbudet, {{groups}} försvann.",
-            "takeOutDropped_other": "{{count, number}} kanaler borttagna från utbudet, {{groups}} försvann.",
-            "groups_one": "{{count, number}} grupp",
-            "groups_other": "{{count, number}} grupper",
             "skippedSingle_one": "{{count, number}} kanal från en enskild adress hoppades över. Den hör inte till någon kanallista.",
             "skippedSingle_other": "{{count, number}} kanaler från enskilda adresser hoppades över. De hör inte till någon kanallista."
           },
@@ -8509,7 +8117,6 @@
           "none": "Inga programdata",
           "source": "Programkälla",
           "sourceNever": "{{name}} (aldrig inläst)",
-          "searchHint": "Servern letar efter varje kanal i den här källan: först via ID, sedan via hela namnet. Det som inte passar säkert blir ett förslag. Bekräftade matchningar finns kvar.",
           "neverLoaded": "”{{name}}” har aldrig lästs in. Den läses in nu, och till dess visar kanalerna ”Läser in”.",
           "noneHint": "Kanalerna visar sedan inget pågående program, inte ens efter nästa inläsning.",
           "actionConfirm_one": "Bekräfta {{count, number}} förslag",
@@ -8546,80 +8153,6 @@
         },
         "selectLoaded": "Markera inlästa"
       },
-      "groupList": {
-        "lead": "Tittare väljer kanaler efter grupp, i den här ordningen. En grupp uppstår när du skapar den eller väljer en av källans grupper i kanallistan.",
-        "origin": {
-          "label": "Ursprung",
-          "all": "Alla",
-          "own": "Egna",
-          "from": "Från ”{{name}}”",
-          "rowFrom": "från ”{{name}}”",
-          "rowOwn": "egen"
-        },
-        "show": {
-          "shown": "Synliga",
-          "hidden": "Dolda {{count, number}}",
-          "empty": "Tomma {{count, number}}"
-        },
-        "count_one": "{{count, number}} grupp",
-        "count_other": "{{count, number}} grupper",
-        "ofTotal": "av {{total, number}}",
-        "arrowsHint": "Pilarna fungerar i den ofiltrerade listan. ”Flytta…” fungerar alltid.",
-        "selection": {
-          "selected_one": "{{count, number}} grupp markerad",
-          "selected_other": "{{count, number}} grupper markerade",
-          "dropped_one": "{{count, number}} markerad grupp matchar inte det nya filtret och har avmarkerats.",
-          "dropped_other": "{{count, number}} markerade grupper matchar inte det nya filtret och har avmarkerats."
-        },
-        "bulk": {
-          "label": "Åtgärder för de markerade grupperna",
-          "hide": "Dölj",
-          "show": "Visa",
-          "delete": "Ta bort…",
-          "hidden_one": "{{count, number}} grupp dold.",
-          "hidden_other": "{{count, number}} grupper dolda.",
-          "shown_one": "{{count, number}} grupp visas.",
-          "shown_other": "{{count, number}} grupper visas.",
-          "deleted_one": "{{count, number}} grupp borttagen.",
-          "deleted_other": "{{count, number}} grupper borttagna."
-        },
-        "columns": {
-          "order": "Ordning"
-        },
-        "arrangeLabel": "Ordna kanaler: {{name}}",
-        "renameLabel": "Byt namn: {{name}}",
-        "deleteLabel": "Ta bort: {{name}}",
-        "move": {
-          "action": "Flytta…",
-          "label": "Flytta: {{name}}, nu på plats {{position, number}}",
-          "title": "Flytta ”{{name}}”",
-          "now": "Nu på plats {{position, number}} av {{total, number}}.",
-          "field": "Till plats",
-          "between": "Därefter mellan {{before}} och {{after}}.",
-          "start": "början",
-          "end": "slutet",
-          "range": "Ett heltal från 1 till {{max, number}}.",
-          "top": "Längst upp",
-          "bottom": "Längst ned",
-          "confirm": "Flytta till plats {{position, number}}",
-          "confirmPlain": "Flytta"
-        },
-        "deleteDialog": {
-          "titleMany": "Ta bort {{count, number}} grupper?",
-          "staysOne_one": "{{count, number}} kanal finns kvar i utbudet. Den ingår bara inte längre i den här gruppen.",
-          "staysOne_other": "{{count, number}} kanaler finns kvar i utbudet. De ingår bara inte längre i den här gruppen.",
-          "staysMany_one": "{{count, number}} kanal finns kvar i utbudet. Den ingår bara inte längre i de här grupperna.",
-          "staysMany_other": "{{count, number}} kanaler finns kvar i utbudet. De ingår bara inte längre i de här grupperna.",
-          "emptyMany": "Grupperna har inga kanaler.",
-          "orphans_one": "{{count, number}} kanal ingår då i ingen grupp och finns bara under ”Alla”.",
-          "orphans_other": "{{count, number}} kanaler ingår då i ingen grupp och finns bara under ”Alla”.",
-          "recreateOne": "”{{name}}” kommer från en vald grupp i källan. När en synkronisering ger en ny kanal dit skapar servern gruppen igen, sist i listan. Om du inte vill det: välj ”Bara markerade” i kanallistan.",
-          "becomeVisible_one": "{{count, number}} kanal fanns bara i dolda grupper och blir synlig för tittarna.",
-          "becomeVisible_other": "{{count, number}} kanaler fanns bara i dolda grupper och blir synliga för tittarna.",
-          "recreateMany": "{{count, number}} av dem kommer från valda grupper i källan. När en synkronisering ger en ny kanal dit skapar servern gruppen igen, sist i listan. Om du inte vill det: välj ”Bara markerade” i kanallistan.",
-          "confirmMany": "Ta bort {{count, number}}"
-        }
-      },
       "guidePage": {
         "tiles": {
           "mapped": "Matchade",
@@ -8640,9 +8173,7 @@
         "state": {
           "running": "Läser in, {{percent}} %",
           "queued": "Väntar på en ledig plats",
-          "never": "Aldrig inläst",
-          "waiting_one": "{{count, number}} kanal väntar på den",
-          "waiting_other": "{{count, number}} kanaler väntar på den"
+          "never": "Aldrig inläst"
         },
         "actions": {
           "loading": "Läser in…",
@@ -8656,9 +8187,7 @@
         "said": {
           "loading": "”{{name}}” läses in.",
           "queued": "”{{name}}” väntar tills den pågående källan är klar.",
-          "all": "Alla programkällor läses in efter varandra.",
-          "loaded_one": "”{{name}}” är inläst: {{mapped, number}} av {{count, number}} kanal har programdata.",
-          "loaded_other": "”{{name}}” är inläst: {{mapped, number}} av {{count, number}} kanaler har programdata."
+          "all": "Alla programkällor läses in efter varandra."
         },
         "suggestions": {
           "title": "Förslag och föråldrade matchningar",
@@ -8678,42 +8207,24 @@
         "titleNew_other": "Pågår: {{count, number}} kanaler nya i utbudet",
         "titleDone_one": "Klart: {{count, number}} kanal ny i utbudet",
         "titleDone_other": "Klart: {{count, number}} kanaler nya i utbudet",
-        "titleGuide": "Pågår: programdata",
-        "titleLogos": "Pågår: logotyper",
         "logos": "Logotyper",
         "logosProgress": "{{done, number}} av {{total, number}} hämtade",
-        "logosOffer": "{{done, number}} av {{total, number}} kanaler hämtade",
         "noLogo_one": "{{count, number}} kanal har ingen i källan",
         "noLogo_other": "{{count, number}} kanaler har ingen i källan",
         "logosFailed_one": "{{count, number}} misslyckades",
         "logosFailed_other": "{{count, number}} misslyckades",
-        "guide": "Programdata",
         "guideQueued": "”{{name}}” väntar på en ledig plats",
         "guideRunning": "”{{name}}” läses in, {{percent}} %",
         "guideRunningNoSize": "”{{name}}” läses in",
         "guideFailed": "”{{name}}” misslyckades",
-        "guideFor_one": "för {{count, number}} kanal",
-        "guideFor_other": "för {{count, number}} kanaler",
-        "mapped": "{{count, number}} matchade",
-        "suggested": "{{count, number}} med förslag",
-        "without": "{{count, number}} utan",
-        "from": "från {{names}}",
-        "searchedIn": "sökt i ”{{name}}”",
-        "namesAnd": "{{first}} och {{second}}",
         "partSeparator": ", ",
-        "noGuide_one": "{{count, number}} kanal har inga programdata ännu. Kanske har en annan programkälla dem.",
-        "noGuide_other": "{{count, number}} kanaler har inga programdata ännu. Kanske har en annan programkälla dem.",
-        "searchOther": "Sök i en annan programkälla…",
         "show": "Visa de här kanalerna",
         "details": "Detaljer",
         "hide": "Dölj",
         "hideLabel": "Dölj: notisen ”Pågår”",
-        "jobs": "Bakgrundsjobb",
         "sum": {
           "logos": "Logotyper {{done, number}} av {{total, number}}",
           "guideDone": "Programdata matchade",
-          "guidePercent": "Programdata {{percent}} %",
-          "guideWaiting": "Programdata väntar",
           "source": "”{{name}}” {{percent}} %",
           "sourceWaiting": "”{{name}}” väntar"
         }
@@ -8800,7 +8311,6 @@
         "quotasHelp": "Tomt betyder standardvärdet ({{gb}} GB). ”Spara” sparar bara ändrade rader; fel visas vid raden.",
         "columns": {
           "account": "Konto",
-          "used": "Använt",
           "quota": "Kvot (GB)",
           "load": "Nytt­jande",
           "channel": "Kanal",

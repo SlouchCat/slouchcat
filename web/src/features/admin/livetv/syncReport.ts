@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { LiveSyncPart, LiveSyncReport } from '../queries';
+import type { LiveSyncPart, LiveSyncReport } from './queries';
 
 // The result of a sync in words (concept 31 package 14, 20.3.4): the server delivers the numbers
 // and up to three titles per part; the sentence is the mockup's. A part with nothing is left out;
@@ -26,20 +26,7 @@ const groupCount = (part: LiveSyncPart) => part.groups.length + (part.moreGroups
 /** The parts of a report, each a clause of the sentence. */
 export function reportParts(t: TFunction, report: LiveSyncReport): string[] {
   const parts: string[] = [];
-  const { newChosen, newMarked, newOther, newGroups, missing } = report;
-  if (newChosen && newChosen.channels > 0) {
-    parts.push(
-      groupCount(newChosen) === 1
-        ? t('admin.tv.syncReport.newInChosen', {
-            count: newChosen.channels,
-            group: newChosen.groups[0] ?? '',
-          })
-        : t('admin.tv.syncReport.newInChosenGroups', {
-            count: newChosen.channels,
-            groups: groupCount(newChosen),
-          }),
-    );
-  }
+  const { newMarked, newOther, newGroups, missing } = report;
   if (newMarked && newMarked.channels > 0) {
     parts.push(
       groupCount(newMarked) === 1 && newMarked.groups[0] !== undefined

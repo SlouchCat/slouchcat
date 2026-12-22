@@ -39,8 +39,8 @@ export const searchLiveEntries = (
     }),
   );
 
-/** What the tile wall shows: a search, a group of the source or a suggestion's theme. */
-export type TileFilter = Pick<LiveEntrySearch, 'q' | 'sourceGroupIds' | 'theme'>;
+/** What the tile wall shows: a search, a group of the source, a suggestion's theme or what is new. */
+export type TileFilter = Pick<LiveEntrySearch, 'q' | 'sourceGroupIds' | 'theme' | 'onlyNew'>;
 
 export const tilesSource = (
   sourceId: number,

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
@@ -11,6 +11,7 @@ import {
   useUnsavedChanges,
   type StatusMessage,
 } from '@/ui/aria';
+import type { ListsSearch } from '../../address';
 import { liveSourcesQuery } from '../../queries';
 import setupStyles from '../Setup.module.css';
 import { isDirty, NO_EDITS, toChanges, type Edits } from '../setupState';
@@ -39,9 +40,13 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
   const { save, dialog } = useSaveLists();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const [sourceId, setSourceId] = useState<string | null>(null);
+  // A link brings a source with a search or its new channels; it stays in the address until the
+  // reader searches or filters, so every list can be filled from it.
+  const { quelle, suche, neue }: ListsSearch = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const [sourceId, setSourceId] = useState(quelle === undefined ? null : String(quelle));
   const dirty = isDirty(edits);
-  const unsaved = useUnsavedChanges(dirty);
+  const unsaved = useUnsavedChanges(dirty, { keep: ['quelle', 'suche', 'neue'] });
   const root = useRef<HTMLDivElement>(null);
   const unmounted = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -53,6 +58,18 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
   // A source with a draft brings its channels in only through its own steps.
   const offered = (sources.data ?? []).filter((source) => source.kind !== 'guide' && !source.setup);
   const source = offered.find((one) => String(one.id) === sourceId) ?? offered[0];
+  const isLinked = (suche !== undefined || neue === true) && source?.id === quelle;
+  const leaveLink = () =>
+    void navigate({
+      to: '.',
+      replace: true,
+      search: ((previous: Record<string, unknown>) => ({
+        ...previous,
+        quelle: undefined,
+        suche: undefined,
+        neue: undefined,
+      })) as never,
+    });
   const focusLists = async () => {
     const signal = unmounted.current?.signal;
     await afterRender(signal);
@@ -106,6 +123,8 @@ export function ListsTab({ edits, onEdits, info, onMessage }: ListsTabProps) {
         info={info}
         source={source}
         sources={sources.data ?? []}
+        start={isLinked ? { q: suche, isNew: neue } : undefined}
+        onStartLeft={isLinked ? leaveLink : undefined}
         saved
         sourcePicker={
           offered.length > 1 && source ? (

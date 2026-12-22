@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '@/i18n';
-import type { LiveRemovalFacts } from '../queries';
-import { exceptions, kept, losses, remaining } from '../RemovalFacts';
+import type { LiveRemovalFacts } from './queries';
+import { kept, losses, remaining } from './RemovalFacts';
 import { reportLine, reportParts, whenText } from './syncReport';
 
 // The result of a sync and the removal facts in the mockup's words (concept 31 package 14, 20.3.4
@@ -26,38 +26,40 @@ describe('the result of a sync', () => {
       reportParts(t, {
         at,
         scheduled: false,
-        newChosen: { channels: 1, groups: ['CH: Sport'] },
         newOther: { channels: 4, groups: [] },
         newGroups: { channels: 9, groups: ['Neu A', 'Neu B'] },
         missing: { channels: 26, groups: [] },
       }),
     ).toEqual([
-      '1 neuer Sender in der gewählten Gruppe «CH: Sport», im Angebot und eingeschaltet',
-      '4 neue Sender in anderen Gruppen, nur in der Senderliste',
-      '2 neue Gruppen mit 9 Sendern, nur in der Senderliste',
-      '26 Sender fehlen in der Quelle und werden nach 14 Tagen entfernt',
+      '4 neue Kanäle in anderen Gruppen des Anbieters',
+      '2 neue Gruppen des Anbieters mit 9 Kanälen',
+      '26 Kanäle fehlen in der Quelle und werden nach 14 Tagen entfernt',
     ]);
   });
 
-  it('names one partly marked group by its title and several by their number', () => {
+  it('names one group with channels in television by its title and several by their number', () => {
     const at = new Date().toISOString();
     expect(
       reportParts(t, { at, scheduled: false, newMarked: { channels: 2, groups: ['DE: Kino'] } }),
-    ).toEqual(['2 neue Sender in der teils markierten Gruppe «DE: Kino», nur in der Senderliste']);
+    ).toEqual([
+      '2 neue Kanäle beim Anbieter in der Gruppe «DE: Kino», aus der schon Kanäle im Fernsehen sind',
+    ]);
     expect(
       reportParts(t, {
         at,
         scheduled: false,
         newMarked: { channels: 5, groups: ['DE: Kino', 'CH: Sport', 'AT: News'], moreGroups: 2 },
       }),
-    ).toEqual(['neue Sender in 5 teilweise gewählten Gruppen']);
+    ).toEqual(['neue Kanäle in 5 Gruppen des Anbieters, aus denen schon Kanäle im Fernsehen sind']);
     expect(
       reportParts(t, {
         at,
         scheduled: false,
         newMarked: { channels: 1, groups: [], moreGroups: 1 },
       }),
-    ).toEqual(['neue Sender in einer teilweise gewählten Gruppe']);
+    ).toEqual([
+      'neue Kanäle in einer Gruppe des Anbieters, aus der schon Kanäle im Fernsehen sind',
+    ]);
   });
 
   it('says «nichts Neues» for a sync without news, planned in the heading', () => {
@@ -101,33 +103,24 @@ describe('the removal facts', () => {
           favoriteProfiles: 1,
           ownGroups: [{ id: 3, name: 'Abend', channels: 2 }],
           ownGroupsCount: 2,
-          droppedGroups: ['Sport'],
-          droppedGroupsCount: 1,
         }),
       ),
     ).toEqual([
       '3 Nummern zwischen 104 und 109 werden frei.',
-      'Der Platz in eigenen Gruppen: 2 in «Abend» und 1 weitere Gruppe.',
-      'Bereithalten für 1 Sender.',
-      'In den Favoriten: 2 Sender bei 1 Profil.',
-      '1 Gruppe, die aus der Quelle entstanden ist und leer wird, fällt weg: «Sport». Eigene Gruppen bleiben, auch leer.',
+      'Der Platz in Kanallisten: 2 in «Abend» und 1 weitere Kanalliste.',
+      'Bereithalten für 1 Kanal.',
+      'In den Favoriten: 2 Kanäle bei 1 Profil.',
       'Logos und Programmdaten holt der Server für sie nicht mehr.',
     ]);
   });
 
-  it('says what stays stored, where they become exceptions and what stays in the offer', () => {
+  it('says what stays stored and what stays in television', () => {
     expect(kept(t, facts({ keptNames: 2, keptMappings: 1 }))).toBe(
       '2 eigene Namen und 1 bestätigte Zuordnung der Programmdaten, falls du sie wieder markierst.',
     );
     expect(kept(t, facts())).toBe(
       'Eigene Namen und bestätigte Programmdaten, falls du sie wieder markierst.',
     );
-    expect(
-      exceptions(t, facts({ exceptions: [{ id: 4, title: 'CH: Sport' }], exceptionsCount: 1 })),
-    ).toBe(
-      '«CH: Sport» bleibt gewählt; diese Sender werden dort Ausnahmen, neue Sender kommen weiter dazu.',
-    );
-    expect(exceptions(t, facts())).toBeNull();
     expect(
       remaining(
         t,
@@ -139,10 +132,10 @@ describe('the removal facts', () => {
         }),
       ),
     ).toEqual([
-      { sourceId: 1, title: 'Von dieser Quelle bleibt nichts im Angebot · Kabel' },
-      { sourceId: 2, title: '12 Sender bleiben im Angebot · Liste' },
+      { sourceId: 1, title: 'Von dieser Quelle bleibt nichts im Fernsehen · Kabel' },
+      { sourceId: 2, title: '12 Kanäle bleiben im Fernsehen · Liste' },
     ]);
-    // One source (its own channel list): the box needs no name; the first groups follow.
+    // One source alone: the box needs no name; the first groups follow.
     expect(
       remaining(
         t,
@@ -157,6 +150,6 @@ describe('the removal facts', () => {
           ],
         }),
       ),
-    ).toEqual([{ sourceId: 2, title: '12 Sender bleiben im Angebot', groups: 'Sport (9)' }]);
+    ).toEqual([{ sourceId: 2, title: '12 Kanäle bleiben im Fernsehen', groups: 'Sport (9)' }]);
   });
 });

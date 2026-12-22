@@ -172,7 +172,7 @@ describe('the start of «Fernsehen» (concept 34, section 6)', () => {
     expect(await screen.findByText('12 neue Kanäle bei TV7')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ansehen' })).toHaveAttribute(
       'href',
-      '/admin/tv?tab=kanallisten',
+      '/admin/tv?tab=kanallisten&quelle=7&neue=true',
     );
     await user.click(screen.getByRole('button', { name: 'Nicht mehr zeigen' }));
     await waitFor(() => expect(screen.queryByText('12 neue Kanäle bei TV7')).toBeNull());

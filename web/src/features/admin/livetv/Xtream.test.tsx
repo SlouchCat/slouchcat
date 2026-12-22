@@ -1,20 +1,16 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
+import { json, mockApi, renderApp, signedIn, type Routes } from '@/test/api';
 import { noGuideData } from '@/test/liveTv';
 import type { LiveSource } from './queries';
 import { sameOrigin } from './SourceDialog';
 
 // Xtream logins in the TV administration (concept 31, section 10, 11.6, K31-F-05, plan B.18 and
-// B.20): «Xtream-Zugang eingeben» with server, user and a write-only password; a check that finds a
-// login in an address proposes server and user, clears the field and sends the address with
-// `asXtream`; the password never stands anywhere but in its own password field. In «Quellen» a
-// login shows its user, state, end and the provider's connections, warns before its end and for
-// plain HTTP, and «Anmeldung prüfen» logs in by hand.
-
-const AFTER_PAUSE = { timeout: 3000 };
-const SECRET = 's3cret-test';
+// B.20): the password never stands anywhere but in its own password field. In «Quellen» a login
+// shows its user, state, end and the provider's connections, warns before its end and for plain
+// HTTP, and «Anmeldung prüfen» logs in by hand. Adding a login is step 1 of the guided steps
+// (setup/Setup.test.tsx).
 
 const login: LiveSource = {
   id: 5,
@@ -47,132 +43,8 @@ const routes = (sources: LiveSource[], extra: Routes = {}): Routes => ({
   ...extra,
 });
 
-async function openAdd() {
-  renderApp('/admin/tv?tab=programmdaten');
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
-  return { user, dialog };
-}
-
-/** The document without the password fields: the only place a password may stand. */
-const outsidePasswordFields = () => {
-  const copy = document.body.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll('input[type="password"]').forEach((input) => input.remove());
-  return copy.outerHTML;
-};
-
 describe('Xtream logins in the TV administration', () => {
   afterEach(() => vi.unstubAllGlobals());
-
-  it('proposes a login found in an address without its password and adds it with asXtream', async () => {
-    const { calls } = mockApi(
-      routes([], {
-        'POST /admin/live/sources/probe': () =>
-          json({ kind: 'xtream', xtream: { server: 'http://panel.example', username: 'user' } }),
-        'POST /admin/live/sources': () => json(login, 201),
-      }),
-    );
-    const { user, dialog } = await openAdd();
-    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Anbieter');
-    const address = within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ });
-    await user.type(address, `http://panel.example/get.php?username=user&password=${SECRET}`);
-    // An address with a password is checked once the focus leaves the field.
-    await user.tab();
-    expect(await within(dialog).findByText('Xtream-Zugang erkannt', {}, AFTER_PAUSE)).toBeVisible();
-    expect(
-      within(dialog).getByText(/^Server http:\/\/panel\.example, Benutzer user\. /),
-    ).toBeVisible();
-    // The field is cleared of the address with the password; it is nowhere in the document.
-    expect(address).toHaveValue('');
-    expect(document.body.outerHTML).not.toContain(SECRET);
-    expect(window.location.href).not.toContain(SECRET);
-
-    // A login has no count before «Hinzufügen»: «Auswählen …» is preselected, and says why.
-    expect(
-      within(dialog).getByText(
-        'Wie viele Sender es sind, zeigt sich erst danach; darum ist «Auswählen …» vorgewählt.',
-      ),
-    ).toBeVisible();
-    expect(within(dialog).getByRole('radio', { name: /^Auswählen …/ })).toBeChecked();
-    await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    const done = await screen.findByRole('dialog', { name: '«Anbieter» ist hinzugefügt' });
-    await user.click(within(done).getByRole('button', { name: 'Schliessen' }));
-    expect(await screen.findByText('Anbieter ist hinzugefügt.')).toBeInTheDocument();
-    const created = calls.filter(
-      (call) => call.method === 'POST' && call.path === '/admin/live/sources',
-    );
-    expect(created.map((call) => call.body)).toEqual([
-      {
-        name: 'Anbieter',
-        address: `http://panel.example/get.php?username=user&password=${SECRET}`,
-        asXtream: true,
-        take: 'all',
-      },
-    ]);
-    expect(document.body.outerHTML).not.toContain(SECRET);
-  });
-
-  it('discards a found login and takes a new address', async () => {
-    mockApi(
-      routes([], {
-        'POST /admin/live/sources/probe': () =>
-          json({ kind: 'xtream', xtream: { server: 'http://panel.example', username: 'user' } }),
-      }),
-    );
-    const { user, dialog } = await openAdd();
-    const address = within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ });
-    await user.type(address, `http://panel.example/get.php?username=user&password=${SECRET}`);
-    // An address with a password is checked once the focus leaves the field.
-    await user.tab();
-    await within(dialog).findByText('Xtream-Zugang erkannt', {}, AFTER_PAUSE);
-    await user.click(within(dialog).getByRole('button', { name: 'Verwerfen' }));
-    expect(within(dialog).queryByText('Xtream-Zugang erkannt')).toBeNull();
-    expect(address).toHaveFocus();
-  });
-
-  it('adds a login from its three fields; a refused login names the class above the form', async () => {
-    const { calls } = mockApi(
-      routes([], {
-        'POST /admin/live/sources': () => problem(422, 'login_failed'),
-      }),
-    );
-    const { user, dialog } = await openAdd();
-    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Anbieter');
-    await user.click(within(dialog).getByRole('button', { name: 'Xtream-Zugang eingeben' }));
-    const server = within(dialog).getByRole('textbox', { name: /^Server/ });
-    await waitFor(() => expect(server).toHaveFocus());
-    expect(within(dialog).queryByRole('textbox', { name: /^Adresse/ })).toBeNull();
-    await user.type(server, 'http://panel.example:8080');
-    await user.type(within(dialog).getByRole('textbox', { name: /^Benutzer/ }), 'user');
-    const password = within(dialog).getByLabelText(/^Passwort/);
-    expect(password).toHaveAttribute('type', 'password');
-    await user.type(password, SECRET);
-    await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    expect(
-      await within(dialog).findByText(
-        'Anmeldung fehlgeschlagen: Der Anbieter lehnt Benutzer oder Passwort ab.',
-      ),
-    ).toBeVisible();
-    expect(calls.filter((call) => call.path === '/admin/live/sources/probe')).toHaveLength(0);
-    expect(
-      calls.find((call) => call.method === 'POST' && call.path === '/admin/live/sources')?.body,
-    ).toEqual({
-      name: 'Anbieter',
-      xtream: { server: 'http://panel.example:8080', username: 'user', password: SECRET },
-      take: 'all',
-    });
-    expect(outsidePasswordFields()).not.toContain(SECRET);
-
-    // Back to the address: the password goes with the fields.
-    await user.click(within(dialog).getByRole('button', { name: 'Adresse oder Datei eingeben' }));
-    await waitFor(() =>
-      expect(within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ })).toHaveFocus(),
-    );
-    expect(document.body.outerHTML).not.toContain(SECRET);
-  });
 
   it('shows the state of a login in «Quellen» and checks it by hand', async () => {
     const { calls } = mockApi(
@@ -183,7 +55,7 @@ describe('Xtream logins in the TV administration', () => {
     renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     const table = await screen.findByRole('table', { name: 'Quellen' });
-    const row = within(table).getByRole('row', { name: /Anbieter/ });
+    const row = within(table).getByRole('row', { name: /^Anbieter/ });
     expect(row).toHaveTextContent('Xtream-Zugang');
     expect(row).toHaveTextContent(/Benutzer user · Angemeldet · bis .+ · 1 von 2 Verbindungen/);
     expect(screen.getByText('Xtream-Zugang Anbieter')).toBeVisible();

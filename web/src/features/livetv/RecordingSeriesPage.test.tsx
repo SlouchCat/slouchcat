@@ -98,7 +98,7 @@ describe('the episodes of a series', () => {
     );
     expect(within(lines[0]!).getByText(/ · Erstellt von Luca$/)).toBeVisible();
     expect(within(lines[1]!).getByText('Unvollständig')).toBeVisible();
-    expect(within(lines[1]!).getByText('Der Sender lieferte kein Bild.')).toBeVisible();
+    expect(within(lines[1]!).getByText('Der Kanal lieferte kein Bild.')).toBeVisible();
     expect(
       within(lines[0]!).getByRole('button', { name: 'Optionen: E01 · Folge 1' }),
     ).toBeVisible();

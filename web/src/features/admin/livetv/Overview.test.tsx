@@ -11,7 +11,7 @@ const searchPage = (list: readonly unknown[]) =>
 // «Übersicht» and the last settings of live TV (concept 31, 11.6, 8.6, 5.6): the problems with
 // label and hint by kind (a kind the page does not know gets a neutral label), viewers with
 // «Beenden» after a confirmation, the device's fallback, open grants with the way to them;
-// «Prüfen» in «Sender»; «Nur im Heimnetz» and the identifier in the source dialog; the home
+// «Prüfen» in «Alle Kanäle»; «Nur im Heimnetz» and the identifier in the source dialog; the home
 // networks in «Einstellungen».
 
 const status: LiveStatus = {
@@ -107,14 +107,14 @@ describe('the overview and the last settings of live TV', () => {
     expect(
       within(table).getByText('Anfragen von einem eingetragenen Proxy ohne Angabe des Geräts'),
     ).toBeVisible();
-    expect(within(table).getByText('3 Sender nur im Heimnetz')).toBeVisible();
+    expect(within(table).getByText('3 Kanäle nur im Heimnetz')).toBeVisible();
     expect(
       within(table).getByText('Programmdaten nicht geladen: Zeitüberschreitung beim Laden'),
     ).toBeVisible();
     expect(within(table).getByText('Anderes Problem')).toBeVisible();
     expect(within(table).getByText(/X-Forwarded-For/)).toBeVisible();
     expect(screen.getByText('1 von 2 belegt')).toBeVisible();
-    expect(screen.getByText('Nachbar des geschauten Senders')).toBeVisible();
+    expect(screen.getByText('Nachbar des geschauten Kanals')).toBeVisible();
     expect(screen.getByText('Gerät unbekannt')).toBeVisible();
   });
 
@@ -140,7 +140,7 @@ describe('the overview and the last settings of live TV', () => {
     ).toBe(true);
   });
 
-  it('leads into the channel list of a source with 2000 or more channels in the offer', async () => {
+  it('leads into «Kanallisten» for a source with 2000 or more channels in the offer', async () => {
     const offer = (offered: number) => ({
       total: offered,
       offered,
@@ -162,12 +162,12 @@ describe('the overview and the last settings of live TV', () => {
       }),
     );
     renderApp('/admin/tv');
-    const title = await screen.findByText(/^Von «Anbieter Nord» sind 2.000 Sender im Angebot\.$/);
+    const title = await screen.findByText(/^Von «Anbieter Nord» sind 2.000 Kanäle im Fernsehen\.$/);
     expect(title).toBeVisible();
     expect(screen.queryByText(/Anbieter Süd» sind/)).toBeNull();
-    expect(screen.getByRole('link', { name: 'In der Senderliste aufräumen' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Kanallisten aufräumen' })).toHaveAttribute(
       'href',
-      '/admin/tv/sources/3',
+      '/admin/tv?tab=kanallisten&quelle=3',
     );
     // From the sources' own counts: no list of channels or groups is read for it.
     expect(calls.some((call) => call.path === '/admin/live/channels/search')).toBe(false);
@@ -183,16 +183,16 @@ describe('the overview and the last settings of live TV', () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'quellen' }));
   });
 
-  it('checks a channel in «Sender» and says when it runs', async () => {
+  it('checks a channel in «Alle Kanäle» and says when it runs', async () => {
     const { calls } = mockApi(
       routes({ 'POST /admin/live/channels/11/check': () => json({ state: 'queued' }, 202) }),
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
-    // «Sender prüfen» stands in the channel's dialog since package 14.
+    // «Kanal prüfen» stands in the channel's dialog since package 14.
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
     const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
-    await user.click(within(dialog).getByRole('button', { name: 'Sender prüfen' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Kanal prüfen' }));
     expect(
       await screen.findByText('«Eins» wird geprüft, sobald ein Empfangsplatz frei ist.'),
     ).toBeInTheDocument();

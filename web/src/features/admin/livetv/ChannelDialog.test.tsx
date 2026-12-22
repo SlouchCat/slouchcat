@@ -6,7 +6,7 @@ import { renderPart } from '@/test/steps';
 import { ChannelDialog } from './ChannelDialog';
 import type { LiveAdminChannel, LiveChannelCheck } from './queries';
 
-// The quality of a channel (concept 34, 4.3) and the outcome of «Sender prüfen» (4.5).
+// The quality of a channel (concept 34, 4.3) and the outcome of «Kanal prüfen» (4.5).
 
 const channel: LiveAdminChannel = {
   id: 11,
@@ -102,7 +102,7 @@ describe('the quality of a channel', () => {
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Qualität' }), 'SD');
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(
-      await screen.findByText('Diese Qualität ist bereits ein eigener Sender im Fernsehen.'),
+      await screen.findByText('Diese Qualität ist bereits ein eigener Kanal im Fernsehen.'),
     ).toBeVisible();
     await waitFor(() =>
       expect(calls.filter((call) => call.path.endsWith('/entries/search'))).toHaveLength(2),
@@ -119,7 +119,7 @@ describe('the quality of a channel', () => {
   });
 });
 
-describe('«Sender prüfen»', () => {
+describe('«Kanal prüfen»', () => {
   const run = async (end: LiveChannelCheck) => {
     const api = open({
       'POST /admin/live/channels/11/check': () => json(check('queued'), 202),

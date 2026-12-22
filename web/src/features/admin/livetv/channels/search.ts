@@ -1,9 +1,9 @@
 import { channelSearch, guideStates, type ChannelSearch, type RawChannelSearch } from '../address';
 import { emptyFilter, type ChannelFilter } from './filter';
 
-// The filter of «Sender» in the address (/admin/tv?tab=sender&q=…&epg=…&addedSince=…): the route
+// The filter of «Alle Kanäle» in the address (/admin/tv?tab=sender&q=…&epg=…&addedSince=…): the route
 // validates it (address.ts, router.tsx), the page starts from it and writes its changes back. The
-// tiles of «Programmdaten» link with `?epg=`, «Diese Sender zeigen» of «Unterwegs» sets
+// tiles of «Programmdaten» link with `?epg=`, «Diese Kanäle zeigen» of «Unterwegs» sets
 // `addedSince`. These two pure functions are the whole mapping.
 
 export type { ChannelSearch };

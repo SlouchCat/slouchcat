@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { checkLiveChannel, liveStatusQuery, type LiveChannelCheck } from '../queries';
 
-// «Sender prüfen» with its outcome (concept 34, 4.5 point 4): `checkLiveChannel` asks for the check
+// «Kanal prüfen» with its outcome (concept 34, 4.5 point 4): `checkLiveChannel` asks for the check
 // and names it, `getLiveStatus` has the last check of every channel.
 
 const POLL_MS = 2_000;

@@ -94,7 +94,7 @@ describe('LivePlayback', () => {
     expect(fake.loads).toEqual(['/hls/5']);
   });
 
-  it('says «Sender wird geladen» after a second without a picture, and plays with one', () => {
+  it('says «Kanal wird geladen» after a second without a picture, and plays with one', () => {
     const fake = fakeEngine();
     const live = new LivePlayback(url);
     live.attach(fake.engine);

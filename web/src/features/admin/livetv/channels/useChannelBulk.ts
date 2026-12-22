@@ -24,7 +24,7 @@ import {
   type Refusal,
 } from './bulk';
 
-// The changes of «Sender» (concept 31 package 14): the bulk actions of the bar, each one request
+// The changes of «Alle Kanäle» (concept 31 package 14): the bulk actions of the bar, each one request
 // with the selection now; the switches of a row, one request with its id; «Ausschalten» asks the
 // server first who watches. A refusal of the bar stands in the bar, one of a row under the row,
 // both until closed.
@@ -137,12 +137,7 @@ export function useChannelBulk({
     const main = (() => {
       switch (key) {
         case 'takeOut':
-          return result.groupsDropped?.length
-            ? t(`${base}.takeOutDropped`, {
-                count,
-                groups: t(`${base}.groups`, { count: result.groupsDropped.length }),
-              })
-            : t(`${base}.takeOut`, { count });
+          return t(`${base}.takeOut`, { count });
         case 'addGroup':
         case 'removeGroup':
           return t(`${base}.${key}`, { count, name: extra.name });

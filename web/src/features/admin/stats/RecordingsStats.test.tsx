@@ -227,8 +227,8 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
         expect.stringMatching(/^6\sGB \/ 5\sGB · 120\s?% · über\u00adschritten$/),
       ],
     ]);
-    expect(rowsOf(screen.getByRole('table', { name: 'Beliebteste Sender' }))).toEqual([
-      ['Sender', 'Aufnahmen'],
+    expect(rowsOf(screen.getByRole('table', { name: 'Beliebteste Kanäle' }))).toEqual([
+      ['Kanal', 'Aufnahmen'],
       ['SRF 1', '3'],
       ['ZDF', '1'],
     ]);
@@ -362,7 +362,7 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
         bar.getAttribute('title'),
       );
       expect(titles.at(-1)).toMatch(/^21\. Dezember 2026: 1[’'.\u202f ]234 abgeschlossen, /);
-      expect(rowsOf(screen.getByRole('table', { name: 'Beliebteste Sender' })).slice(1)).toEqual([
+      expect(rowsOf(screen.getByRole('table', { name: 'Beliebteste Kanäle' })).slice(1)).toEqual([
         ['SRF 1', '3'],
         ['SRF 1', '2'],
       ]);

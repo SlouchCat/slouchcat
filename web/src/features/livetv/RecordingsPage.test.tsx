@@ -136,7 +136,7 @@ describe('the recordings page', () => {
     expect(await screen.findByText('Noch keine Aufnahmen')).toBeVisible();
     expect(
       screen.getByText(
-        'Aufnahmen programmierst du im Programmführer oder mit dem Knopf «Aufnehmen» in der Senderliste.',
+        'Aufnahmen programmierst du im Programmführer oder mit dem Knopf «Aufnehmen» in der Liste der Kanäle.',
       ),
     ).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Läuft gerade 0' }));

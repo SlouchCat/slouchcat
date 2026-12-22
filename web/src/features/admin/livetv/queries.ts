@@ -53,12 +53,6 @@ export const searchLiveAdminChannels = (
 /** The longest page `searchLiveAdminChannels` answers (`LiveAdminChannelSearch.limit.maximum`). */
 export const LIVE_CHANNELS_PAGE = 100;
 
-/**
- * Rows of «Gruppen» drawn at first and added each time the end of the list comes near (mockup:
- * 100). Beside the page of the channels, so a unit test can make both small through this module.
- */
-export const GROUPS_WINDOW = 100;
-
 export const liveSettingsQuery = queryOptions({
   queryKey: [...liveTvKeys.all, 'settings'],
   queryFn: ({ signal }): Promise<LiveSettings> =>
@@ -86,26 +80,7 @@ export const probeLiveSource = (address: string, signal?: AbortSignal): Promise<
 
 // openapi-fetch sends a FormData as it is (with the CSRF header of every call); its type knows the
 // parts only as strings.
-type FileUpload = components['schemas']['LiveSourceFileUpload'];
 type FileUpdate = components['schemas']['LiveSourceFileUpdate'];
-
-export type LiveSourceTake = components['schemas']['LiveSourceTake'];
-
-/**
- * A list from an uploaded M3U file (B.19): no address, no sync. `take` is «Alles übernehmen» or
- * «Auswählen …» (package 14.4); the part goes before the file, as the server reads the parts in order.
- */
-export const createLiveSourceFile = (
-  name: string,
-  file: File,
-  take: LiveSourceTake,
-): Promise<LiveSource> => {
-  const form = new FormData();
-  form.append('name', name);
-  form.append('take', take);
-  form.append('file', file);
-  return request(api.POST('/admin/live/sources/file', { body: form as unknown as FileUpload }));
-};
 
 /** A new version of a list from a file; `force` takes it although the protection rule refuses it. */
 export const updateLiveSourceFile = (
@@ -155,66 +130,12 @@ export type LiveRemovalFacts = components['schemas']['LiveRemovalFacts'];
 export const updateLiveChannelsOnce = (body: LiveChannelsUpdate): Promise<LiveChannelsUpdated> =>
   request(api.PATCH('/admin/live/channels', { body }));
 
-// The channel list of a source (concept 31 package 14, 20.3.6): the groups of the source and the
-// entries as a draft of steps has them, «Übernehmen» with the list version, entries seen, the
-// report of the last sync. The server computes every value; the browser only sends the steps.
+// What the last sync of a source brought: its new entries and its report (concept 31 package 14).
 
-export type LiveListStep = components['schemas']['LiveListStep'];
-export type LiveListFilter = components['schemas']['LiveListFilter'];
-export type LiveListGroupQuery = components['schemas']['LiveListGroupQuery'];
-export type LiveListGroupPage = components['schemas']['LiveListGroupPage'];
-export type LiveListGroup = components['schemas']['LiveListGroup'];
-export type LiveListQuery = components['schemas']['LiveListQuery'];
-export type LiveListPage = components['schemas']['LiveListPage'];
-export type LiveListEntry = components['schemas']['LiveListEntry'];
 export type LiveEntryRef = components['schemas']['LiveEntryRef'];
-export type LiveListApply = components['schemas']['LiveListApply'];
-export type LiveListApplied = components['schemas']['LiveListApplied'];
 export type LiveListSeen = components['schemas']['LiveListSeen'];
 export type LiveSyncReport = components['schemas']['LiveSyncReport'];
-export type LiveGroupTarget = components['schemas']['LiveGroupTarget'];
-
-/** A page of the groups of the source as the steps have them (`listLiveSourceGroups`). */
-export const liveSourceGroupsQuery = (sourceId: number, body: LiveListGroupQuery) =>
-  queryOptions({
-    queryKey: [...liveTvKeys.all, 'sources', sourceId, 'list', 'groups', body],
-    queryFn: ({ signal }): Promise<LiveListGroupPage> =>
-      request(
-        api.POST('/admin/live/sources/{sourceId}/list/groups', {
-          params: { path: { sourceId } },
-          body,
-          signal,
-        }),
-      ),
-    placeholderData: keepPreviousData,
-  });
-
-/** A page of the entries as the steps have them, with facets and the summary (`previewLiveSourceList`). */
-export const previewLiveSourceListQuery = (sourceId: number, body: LiveListQuery) =>
-  queryOptions({
-    queryKey: [...liveTvKeys.all, 'sources', sourceId, 'list', 'preview', body],
-    queryFn: ({ signal }): Promise<LiveListPage> =>
-      request(
-        api.POST('/admin/live/sources/{sourceId}/list/preview', {
-          params: { path: { sourceId } },
-          body,
-          signal,
-        }),
-      ),
-    placeholderData: keepPreviousData,
-  });
-
-/**
- * «Übernehmen»: the draft against the list version it was made on; a sync in between is 409
- * `live_list_changed`, and the page fetches the preview again with the same steps.
- */
-export const applyLiveSourceList = (
-  sourceId: number,
-  body: LiveListApply,
-): Promise<LiveListApplied> =>
-  request(
-    api.POST('/admin/live/sources/{sourceId}/list/apply', { params: { path: { sourceId } }, body }),
-  );
+export type LiveSyncPart = components['schemas']['LiveSyncPart'];
 
 /** «Nicht mehr «neu» zeigen»: every entry of the source, or those of refs, are no longer new. */
 export const markLiveSourceEntriesSeen = (
@@ -403,117 +324,25 @@ export const endLiveViewer = (viewerId: number) =>
 
 export type LiveChannelCheck = components['schemas']['LiveChannelCheck'];
 
-/** «Sender prüfen» (5.6, B.28): runs at once or waits in the server for a free slot. */
+/** «Kanal prüfen» (5.6, B.28): runs at once or waits in the server for a free slot. */
 export const checkLiveChannel = (channelId: number): Promise<LiveChannelCheck> =>
   request(api.POST('/admin/live/channels/{channelId}/check', { params: { path: { channelId } } }));
 
-// The channel groups (concept 31 package 10, 11.6): a list of the administration in its order;
-// a channel may be in several groups. The viewers see a group while it holds a channel for them.
+// The channel lists by name (concept 34; groups in the contract): the choices of the dialogs of
+// «Alle Kanäle». Their channels and their order are changed in «Kanallisten» (setup/queries.ts).
 
-/** Every group with its number of channels, in the order of the administration. */
+/** Every channel list with its number of channels, in the order of the administration. */
 export const liveGroupsQuery = queryOptions({
   queryKey: [...liveTvKeys.all, 'groups'],
   queryFn: ({ signal }): Promise<LiveAdminGroup[]> =>
     request(api.GET('/admin/live/groups', { signal })).then((list) => list.groups),
 });
 
-/** A new group at the end of the list. */
+/** A new channel list after the others. */
 export const createLiveGroup = (name: string): Promise<LiveAdminGroup> =>
   request(api.POST('/admin/live/groups', { body: { name } }));
 
-export const renameLiveGroup = (groupId: number, name: string): Promise<LiveAdminGroup> =>
-  updateLiveGroup(groupId, { name });
-
-export type LiveGroupUpdate = components['schemas']['LiveGroupUpdate'];
-
-/** Renames a group or hides it from the viewers (package 12: its channels are off meanwhile). */
-export const updateLiveGroup = (groupId: number, body: LiveGroupUpdate): Promise<LiveAdminGroup> =>
-  request(api.PATCH('/admin/live/groups/{groupId}', { params: { path: { groupId } }, body }));
-
-export type LiveGroupsDeleted = components['schemas']['LiveGroupsDeleted'];
-
-/** Hides or shows several groups at once (`updateLiveGroups`); unknown ids are left out. */
-export const updateLiveGroups = (ids: number[], hidden: boolean): Promise<LiveChannelsUpdated> =>
-  request(api.PATCH('/admin/live/groups', { body: { ids, hidden } }));
-
-/**
- * Deletes several groups (`deleteLiveGroups`); with `dryRun` only the facts: channels, those left
- * without a group, the groups a source makes again with its next sync.
- */
-export const deleteLiveGroups = (ids: number[], dryRun = false): Promise<LiveGroupsDeleted> =>
-  request(api.POST('/admin/live/groups/delete', { body: { ids, ...(dryRun ? { dryRun } : {}) } }));
-
-/** «Verschieben …»: the group to place `position` (from 1), the others keep their order. */
-export const moveLiveGroup = (groupId: number, position: number) =>
-  request(
-    api.PUT('/admin/live/groups/{groupId}/position', {
-      params: { path: { groupId } },
-      body: { position },
-    }),
-  );
-
-// Arranging the channels of a group (concept 31 package 12, D8): the channels of a group in the
-// order of the administration, and one call that puts channels in front of another one of the
-// group, or at its end; with `fromGroupId` they leave that group in the same step.
-
-export type LiveGroupPlace = components['schemas']['LiveGroupPlace'];
-
-/** Every channel of the group, also the disabled and missing ones, in the group's order. */
-export const liveGroupChannelsQuery = (groupId: number) =>
-  queryOptions({
-    queryKey: [...liveTvKeys.all, 'groups', groupId, 'channels'],
-    queryFn: ({ signal }): Promise<LiveAdminChannel[]> =>
-      request(
-        api.GET('/admin/live/groups/{groupId}/channels', {
-          params: { path: { groupId } },
-          signal,
-        }),
-      ).then((list) => list.channels),
-  });
-
-/** Places channels in a group: order (`fromGroupId` = the group), move, or also add (without). */
-export const placeLiveGroupChannels = (groupId: number, body: LiveGroupPlace) =>
-  request(
-    api.POST('/admin/live/groups/{groupId}/channels', { params: { path: { groupId } }, body }),
-  );
-
-// Package 14.5 (web: sources and channel list): the schema types the pages of the channel list name.
-export type LiveSyncPart = components['schemas']['LiveSyncPart'];
-export type LiveListSummary = components['schemas']['LiveListSummary'];
-export type LiveListGroupMode = components['schemas']['LiveListGroupMode'];
-export type LiveListGroupFilter = components['schemas']['LiveListGroupFilter'];
-export type LiveListFacets = components['schemas']['LiveListFacets'];
-
-/** One page of the groups of a channel list as the steps have them, for a paged list. */
-export const fetchLiveSourceGroups = (
-  sourceId: number,
-  body: LiveListGroupQuery,
-  signal?: AbortSignal,
-): Promise<LiveListGroupPage> =>
-  request(
-    api.POST('/admin/live/sources/{sourceId}/list/groups', {
-      params: { path: { sourceId } },
-      body,
-      signal,
-    }),
-  );
-
-/** One page of the entries of a channel list as the steps have them, for a paged list. */
-export const fetchLiveSourceList = (
-  sourceId: number,
-  body: LiveListQuery,
-  signal?: AbortSignal,
-): Promise<LiveListPage> =>
-  request(
-    api.POST('/admin/live/sources/{sourceId}/list/preview', {
-      params: { path: { sourceId } },
-      body,
-      signal,
-    }),
-  );
-// End of package 14.5.
-
-// --- Package 14.6 «Sender» (appended; the page lists the offer in windows, never whole) ---
+// «Alle Kanäle»: the page lists the offer in windows, never whole.
 
 /** Ids page 0 of the list checks against its filter (`withinIds`), under a key of their own. */
 export interface WithinIds {
@@ -571,30 +400,21 @@ export const adminChannelsSource = (
 
 export type LiveAdminChannelSort = NonNullable<LiveAdminChannelSearch['sort']>;
 
-/**
- * The titles of the groups of a source's channel list that have channels in the offer, by id (the
- * facet «Gruppe der Quelle» counts ids). Read page by page from `listLiveSourceGroups` with
- * «Im Angebot»: at most one entry per group of the source, never the channels.
- */
-export const liveOfferedSourceGroupsQuery = (sourceId: number) =>
+/** The titles of the groups of a source by id (the facet «Gruppe der Quelle» counts ids). */
+export const liveSourceGroupTitlesQuery = (sourceId: number) =>
   queryOptions({
-    queryKey: [...liveTvKeys.all, 'sources', sourceId, 'list', 'offeredGroups'],
+    queryKey: [...liveTvKeys.all, 'entries', sourceId, 'groupTitles'],
     queryFn: async ({ signal }): Promise<Record<string, string>> => {
-      const out: Record<string, string> = {};
-      let read = 0;
-      for (;;) {
-        // One page after the other: the next offset depends on the answer before.
-        const page = await request(
-          api.POST('/admin/live/sources/{sourceId}/list/groups', {
-            params: { path: { sourceId } },
-            body: { filter: { show: 'offered' }, offset: read, limit: LIVE_CHANNELS_PAGE },
-            signal,
-          }),
-        );
-        for (const group of page.groups) out[String(group.id)] = group.title;
-        read += page.groups.length;
-        if (page.groups.length === 0 || read >= page.matching) return out;
-      }
+      const page = await request(
+        api.POST('/admin/live/sources/{sourceId}/entries/search', {
+          params: { path: { sourceId } },
+          body: { limit: 1 },
+          signal,
+        }),
+      );
+      return Object.fromEntries(
+        (page.groups ?? []).map((group) => [String(group.id), group.title]),
+      );
     },
   });
 
@@ -640,8 +460,6 @@ export const liveOutsideQuery = (q: string) =>
     enabled: q.trim() !== '',
     placeholderData: keepPreviousData,
   });
-
-// --- end of package 14.6 ---
 
 // Recordings in the administration (concept 32, 13.2 and 14.7; package 6 step B8; contract
 // 1.60.0): the recording folder with its checks, the default quota, the quota of every account

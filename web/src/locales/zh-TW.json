@@ -6899,7 +6899,6 @@
         "state": "狀態",
         "actions": "動作",
         "kind": "類型與位址",
-        "channels": "頻道",
         "slots": "接收名額"
       },
       "states": {
@@ -6953,16 +6952,7 @@
         "create": "新增",
         "save": "儲存",
         "saving": "儲存中…",
-        "addressOrFile": "位址或檔案",
-        "fileOr": "或",
-        "filePick": "選擇檔案…",
-        "filePickOther": "選擇其他檔案…",
-        "fileRemove": "移除檔案",
         "fileTooLarge": "檔案大於 50 MB。",
-        "groups": "群組",
-        "groupsIn": "{{in}} / {{all}}",
-        "groupsLabel": "要納入的群組",
-        "groupsHelp": "未選取群組的頻道不會納入，之後每次同步時也一樣。",
         "slotsSection": "接收名額",
         "slots": "名額",
         "slotsHelp": "提供者允許的同時連線數。留空：使用該類型的預設值，通常為 1。",
@@ -6995,7 +6985,6 @@
         "settings": "設定",
         "guide": "節目表",
         "overview": "總覽",
-        "groups": "群組",
         "recordings": "錄影"
       },
       "kinds": {
@@ -7008,8 +6997,6 @@
       "fromFile": "來自檔案",
       "slotsValue": "已使用 {{inUse}} / {{slots}}",
       "channels": {
-        "caption": "頻道",
-        "empty": "尚無頻道。",
         "count_other": "{{count}} 個頻道",
         "columns": {
           "number": "編號",
@@ -7021,7 +7008,6 @@
           "actions": "動作"
         },
         "states": {
-          "missing": "來源中已無此頻道",
           "unplayable": "無法播放",
           "groupHidden": "群組已隱藏"
         },
@@ -7064,65 +7050,7 @@
         }
       },
       "groups": {
-        "caption": "群組",
-        "empty": "尚無群組。來源的新頻道會帶入自己的群組。",
-        "add": "新增群組",
-        "moveUp": "將 {{name}} 上移",
-        "moveDown": "將 {{name}} 下移",
-        "rename": "重新命名",
-        "remove": "刪除",
-        "dialog": {
-          "addTitle": "新增群組",
-          "renameTitle": "重新命名 {{name}}",
-          "name": "名稱",
-          "nameHelp": "每個名稱只能使用一次。"
-        },
-        "confirm": {
-          "title": "要刪除 {{name}} 嗎？",
-          "bodyEmpty": "群組中沒有頻道。",
-          "confirm": "刪除"
-        },
-        "created": "已新增 {{name}}。",
-        "renamed": "已重新命名為 {{name}}。",
-        "moved": "{{name}} 現在位於第 {{position}} 位。",
-        "errors": {
-          "taken": "這個群組已存在。",
-          "too_many_groups": "群組不能超過 2000 個。"
-        },
-        "hiddenColumn": "已隱藏",
-        "hiddenLabel": "{{name}} 已隱藏",
-        "hiddenMark": "已隱藏",
-        "hiddenOn": "{{name}} 已隱藏。其中的頻道只要不在任何顯示中的群組裡，就會保持關閉。",
-        "hiddenOff": "{{name}} 已重新顯示。",
-        "arrange": "整理頻道",
-        "tool": {
-          "title": "整理頻道",
-          "summary": "左側為一個群組，右側為另一個群組或所有頻道",
-          "help": "將頻道拖到另一欄即可移動，在群組內拖曳即可排序。使用鍵盤：空白鍵選取，向右鍵移到該列的拖曳把手，在把手上按 Enter 開始拖曳，Tab 選擇位置，Enter 放下，Escape 取消。每個動作也都有按鈕；變更會立即儲存。",
-          "left": "左欄",
-          "right": "右欄",
-          "all": "所有頻道",
-          "search": "搜尋頻道",
-          "hiddenOption": "{{name}}（已隱藏）",
-          "listGroup": "{{name}} 中的頻道",
-          "empty": "這個群組中沒有頻道。請將頻道拖到這裡，或用按鈕加入。",
-          "noMatch": "沒有符合搜尋的頻道。",
-          "selected_other": "已選取 {{count}} 個",
-          "actions": "{{name}} 欄的動作",
-          "moveRight": "移到右側",
-          "moveLeft": "移到左側",
-          "copyRight": "也加入右側",
-          "copyLeft": "也加入左側",
-          "take": "加入 {{name}}",
-          "remove": "從群組移除",
-          "up": "上移",
-          "down": "下移",
-          "moved_other": "已將 {{count}} 個頻道移至 {{name}}。",
-          "copied_other": "已將 {{count}} 個頻道加入 {{name}}。",
-          "removed_other": "已從 {{name}} 移除 {{count}} 個頻道。",
-          "ordered": "已儲存 {{name}} 的順序。",
-          "off": "關閉"
-        }
+        "hiddenMark": "已隱藏"
       },
       "settings": {
         "slotsCard": "接收名額",
@@ -7204,8 +7132,6 @@
         "localStream": "位於家用網路：Slouchcat 在你授權後才會存取這個位址，並將其視為單一串流；家用網路中的頻道目錄請以檔案上傳。"
       },
       "sync": {
-        "refresh": "重新整理",
-        "refreshLabel": "重新整理 {{name}}",
         "file": "新檔案",
         "fileLabel": "{{name}} 的新檔案",
         "done": "{{name}} 已同步：新增 {{added}} 個，變更 {{changed}} 個，來源中缺少 {{missing}} 個。",
@@ -7261,7 +7187,6 @@
         "revokeLater": "你隨時可以在「設定」中撤銷授權。",
         "dialogTitle": "{{name}} 的網路授權",
         "intro": "需要這些授權的頻道，在你做出決定前會保持關閉。",
-        "introCreated": "已新增 {{name}}。需要這些授權的頻道，在你做出決定前會保持關閉。",
         "waitingTitle": "{{name}} 正在等待網路授權",
         "waiting": "需要 Multicast 或家用網路位址的頻道，在你做出決定前會保持關閉。",
         "open": "檢視授權",
@@ -7421,7 +7346,6 @@
         "some_groups_silent": "部分群組沒有傳送資料：頻道已停播或位址已變更；請同步來源。"
       },
       "xtream": {
-        "enter": "輸入 Xtream 帳號",
         "leave": "輸入位址或檔案",
         "section": "Xtream 帳號",
         "server": "伺服器",
@@ -7431,9 +7355,6 @@
         "passwordHelp": "會加密儲存，之後不再顯示。",
         "passwordKeep": "留空即保留已儲存的密碼。密碼不會顯示。",
         "passwordOtherServer": "若使用其他伺服器，請重新輸入密碼：已儲存的密碼僅適用於原本的伺服器。密碼不會顯示。",
-        "foundTitle": "已辨識 Xtream 帳號",
-        "found": "伺服器 {{server}}，使用者 {{username}}。新增來源時，伺服器會從位址中取得密碼；之後不再顯示。",
-        "discard": "捨棄",
         "check": "檢查登入",
         "checkLabel": "檢查 {{name}} 的登入",
         "user": "使用者 {{username}}",
@@ -7577,23 +7498,14 @@
         "proxy_names_no_device": "Proxy 沒有轉送裝置的位址：請讓它設定 X-Forwarded-For 標頭。在此之前，這些裝置會被視為外出。",
         "guide_failed": "請在「節目表」分頁中檢查節目表的位址。"
       },
-      "first": {
-        "title": "「{{name}}」已設定完成",
-        "body": "第一個頻道是 {{number}} {{name}}。",
-        "play": "播放第一個頻道"
-      },
-      "quoted": "「{{name}}」",
       "sources": {
         "columns": {
           "offer": "在頻道清單中",
-          "sourceGroups": "來源群組",
           "slots": "名額"
         },
         "share": "{{total, number}} 個中有 {{taken, number}} 個在頻道清單中",
         "shareMeter": "{{taken, number}} / {{total, number}}",
         "channels_other": "{{count, number}} 個頻道",
-        "chosen_other": "已選 {{count, number}} 個",
-        "partly_other": "{{count, number}} 個部分標記",
         "newGroups_other": "{{count, number}} 個新群組",
         "newChannels_other": "{{count, number}} 個新頻道",
         "none": "–",
@@ -7613,8 +7525,6 @@
         "headingPlanned": "排定同步於 {{when}}",
         "line": "{{heading}}：{{parts}}。",
         "partSeparator": "；",
-        "newInChosen_other": "已選群組「{{group}}」中有 {{count, number}} 個新頻道，已加入頻道清單並開啟",
-        "newInChosenGroups": "{{groups, number}} 個已選群組中有 {{count, number}} 個新頻道，已加入頻道清單並開啟",
         "newInPartly_other": "部分標記的群組「{{group}}」中有 {{count, number}} 個新頻道，僅在頻道目錄中",
         "newElsewhere_other": "其他群組中有 {{count, number}} 個新頻道，僅在頻道目錄中",
         "newGroups_other": "{{count, number}} 個新群組，含 {{channels}}，僅在頻道目錄中",
@@ -7624,210 +7534,16 @@
         "showNew": "顯示新項目",
         "showNewLabel": "顯示 {{name}} 的新項目",
         "dismissLabel": "關閉 {{name}} 的同步結果",
-        "doneSaid": "「{{name}}」同步完成：{{parts}}。",
         "newInPartlyGroups_other": "{{count, number}} 個部分選取的群組中有新頻道"
       },
       "sourceForm": {
-        "checking": "正在檢查位址…",
-        "checkingLogin": "正在檢查登入…",
-        "checkBusy": "檢查中…",
-        "autoCheck": "輸入位址後會自動開始檢查。",
-        "found": "已辨識 {{kind}}：{{channels}}，分為 {{groups}}。",
-        "foundChannels_other": "{{count, number}} 個頻道",
-        "foundGroups_other": "{{count, number}} 個群組",
-        "foundSaid": "已辨識頻道目錄：{{channels}}，分為 {{groups}}。",
-        "take": {
-          "legend": "哪些要加入頻道清單？",
-          "all": "全部加入",
-          "allHelpBig_other": "{{count, number}} 個頻道；伺服器會為所有頻道取得標誌和節目表。",
-          "allHelpSmall_other": "{{count, number}} 個頻道，已選取所有群組；每次同步時都會加入新頻道。",
-          "choose": "選擇…",
-          "chooseHelp": "接著會開啟來源的頻道目錄。在你套用之前，不會有任何頻道加入頻道清單。",
-          "presetBig": "頻道數達 {{threshold, number}} 個以上時，預設選取「選擇…」。",
-          "presetSmall": "頻道數少於 {{threshold, number}} 個時，預設選取「全部加入」。",
-          "unknownCount": "頻道數量要之後才會知道，因此預設選取「選擇…」。"
-        },
-        "addAndChoose": "新增並選擇",
         "nameHelp": "來源在管理介面中的名稱。",
         "listRow": {
-          "title": "頻道目錄",
-          "summary": "{{total, number}} 個頻道中有 {{taken, number}} 個在頻道清單中，已選 {{groups}}。",
-          "groups_other": "{{count, number}} 個群組",
           "open": "開啟頻道目錄"
-        },
-        "done": {
-          "title": "已新增「{{name}}」",
-          "head": "{{channels}}，分為 {{groups}}。",
-          "channels_other": "{{count, number}} 個頻道已在頻道清單中",
-          "groups_other": "{{count, number}} 個群組",
-          "numberOne": "編號 {{number}}。",
-          "numbers": "編號 {{from}} 到 {{to}}。",
-          "body": "已選取所有群組；每次同步時都會加入新頻道。標誌和節目表正在取得中。",
-          "said": "已新增「{{name}}」。所有頻道都已在頻道清單中。"
         }
-      },
-      "sourceList": {
-        "crumb": "頻道目錄",
-        "title": "「{{name}}」的頻道目錄",
-        "head": {
-          "size": "{{channels}}，分為 {{groups}}",
-          "channels_other": "{{count, number}} 個頻道",
-          "groups_other": "{{count, number}} 個群組",
-          "chosen_other": "已選 {{count, number}} 個群組",
-          "singles_other": "{{count, number}} 個個別標記",
-          "share": "{{total, number}} 個頻道中有 {{taken, number}} 個在頻道清單中",
-          "edit": "編輯來源",
-          "firstTitle": "頻道清單中還沒有任何頻道。",
-          "firstText": "選擇群組或標記頻道，然後按「套用」。"
-        },
-        "groups": {
-          "title": "來源群組",
-          "count": "{{shown, number}} / {{total, number}}",
-          "search": "搜尋群組",
-          "searchPlaceholder": "搜尋群組，例如「體育」",
-          "show": {
-            "label": "顯示群組",
-            "all": "全部 {{count, number}}",
-            "offered": "在頻道清單中 {{count, number}}",
-            "new": "有新項目 {{count, number}}"
-          },
-          "prefix": {
-            "label": "前綴",
-            "all": "全部（{{count, number}}）",
-            "value_other": "「{{prefix}}」· {{count, number}} 個群組",
-            "none_other": "無前綴 · {{count, number}} 個群組"
-          },
-          "chooseAll": "全選 {{count, number}} 個",
-          "unchooseAll": "取消全選 {{count, number}} 個",
-          "searchAll": "搜尋來源的全部 {{count, number}} 個頻道",
-          "choose": "選擇 {{name}}：所有頻道，包括新頻道",
-          "new": "新",
-          "newCount": "{{count, number}} 個新",
-          "channels_other": "{{count, number}} 個頻道",
-          "draft": "草稿：{{words}}",
-          "draftNothing": "草稿：無",
-          "empty": "沒有符合的群組。",
-          "chosenSaid_other": "已選擇「{{name}}」：{{count, number}} 個頻道，每次同步時都會加入新頻道。尚未套用。",
-          "noneSaid": "「{{name}}」：已無任何標記。尚未套用。",
-          "allChosenSaid_other": "已選擇 {{count, number}} 個群組。尚未套用。",
-          "allUnchosenSaid_other": "已取消選擇 {{count, number}} 個群組。尚未套用。"
-        },
-        "words": {
-          "all": "全部，新頻道會加入",
-          "allBut": "除 {{count, number}} 個外全部，新頻道會加入",
-          "marked": "已標記 {{marked, number}} / {{total, number}} 個，新頻道不加入"
-        },
-        "channels": {
-          "back": "所有群組",
-          "allTitle": "來源的所有頻道",
-          "groupTitle": "「{{name}}」",
-          "count_other": "{{count, number}} 個頻道",
-          "searchGroup": "在此群組中搜尋",
-          "searchAll": "在整個頻道目錄中搜尋",
-          "searchPlaceholder": "名稱",
-          "searchHelp": "多個字詞：必須全部符合；「-backup」表示排除。",
-          "hits_other": "{{count, number}} 個頻道",
-          "hitsInGroup": "在此群組中",
-          "hitsInList": "在頻道目錄中",
-          "markAll": "全部標記 {{count, number}} 個",
-          "demarkAll": "全部取消標記 {{count, number}} 個",
-          "seen": "讓 {{count, number}} 個不再顯示「新」",
-          "seenDone_other": "{{count, number}} 個頻道不再顯示「新」，仍保留在頻道目錄中。",
-          "markedSaid_other": "已標記 {{count, number}} 個頻道。尚未套用。",
-          "demarkedSaid_other": "已取消標記 {{count, number}} 個頻道。尚未套用。",
-          "table": "來源的頻道",
-          "tableGroup": "{{name}} 中的頻道",
-          "columns": {
-            "marked": "已標記",
-            "logo": "標誌",
-            "epgId": "節目表 ID"
-          },
-          "mark": "標記 {{name}}",
-          "yes": "是",
-          "no": "否",
-          "state": {
-            "joins": "將加入",
-            "becomesException": "將成為例外",
-            "leaves": "將移除",
-            "offered": "在頻道清單中",
-            "leftOut": "已排除"
-          },
-          "emptyFiltered": "沒有符合搜尋和篩選條件的頻道。",
-          "emptyGroup": "這個群組中沒有頻道。",
-          "pendingSaid": "僅顯示有變更的群組和頻道。「草稿」篩選條件位於標籤列中。",
-          "facts": "標誌：{{logo}} · 節目表 ID：{{epg}}"
-        },
-        "mode": {
-          "legend": "此群組中要加入頻道清單的頻道",
-          "all": "所有頻道，取消標記的除外",
-          "allHelp": "每次同步時都會加入新頻道。",
-          "restored_other": "先前的 {{count, number}} 個例外仍會排除。",
-          "marked": "僅限已標記",
-          "markedHelp": "新頻道不會加入。",
-          "kept_other": "會記住這 {{count, number}} 個例外，以便你切換回來。",
-          "none": "無",
-          "allSaid": "「{{name}}」：所有頻道，新頻道會加入。",
-          "markedSaid": "「{{name}}」：僅限已標記的頻道；新頻道不再加入。",
-          "noneSaid": "「{{name}}」：無。",
-          "loading": "正在讀取群組的例外…"
-        },
-        "exceptions": {
-          "title": "已排除（{{count, number}}）",
-          "remark": "重新標記",
-          "remarkLabel": "重新標記：{{name}}",
-          "more": "另有 {{count, number}} 個；請使用篩選條件「標記：已從已選群組排除」。",
-          "said": "「{{name}}」是「{{group}}」中的例外。群組的新頻道仍會繼續加入。"
-        },
-        "bar": {
-          "label": "頻道目錄的草稿",
-          "added_other": "{{count, number}} 個將加入",
-          "removed_other": "{{count, number}} 個將移除",
-          "groupsOnly": "已選群組有變更",
-          "notApplied": "尚未套用",
-          "group": "「{{name}}」{{words}}",
-          "moreChosen_other": "另選了 {{count, number}} 個群組",
-          "stopsFollowing": "「{{name}}」不再納入新頻道",
-          "moreUnchosen_other": "另有 {{count, number}} 個群組已取消選擇",
-          "singles_other": "{{count, number}} 個頻道個別標記",
-          "more": "更多",
-          "showChanges": "僅顯示變更",
-          "apply": "套用…",
-          "empty": "沒有草稿。標記和選擇要按「套用」後才會變更頻道清單。",
-          "discarded": "已捨棄草稿。",
-          "shortAdded_other": "+{{count, number}}",
-          "shortRemoved_other": "-{{count, number}}"
-        },
-        "apply": {
-          "title": "套用「{{name}}」的頻道目錄",
-          "joins_other": "{{count, number}} 個頻道將加入頻道清單",
-          "viaGroups_other": "{{count, number}} 個頻道來自已選群組；每次同步時，這些群組的新頻道都會加入。要放入哪個群組？",
-          "groupFor": "{{name}} 的群組",
-          "restGroups_other": "其餘 {{count, number}} 個群組會各自建立一個新群組，名稱為去掉前綴的原名稱。之後可在「群組」中變更。",
-          "singlesGroup_other": "{{count, number}} 個個別標記頻道的群組",
-          "singlesHint": "個別標記的頻道只會單獨加入；其群組的新頻道不會跟著加入。",
-          "numbersFrom": "編號起始",
-          "numberOne": "新頻道的編號為 {{number}}；已使用的編號會略過。",
-          "numbers": "新頻道的編號為 {{from}} 到 {{to}}；已使用的編號會略過。",
-          "fetch_other": "接著伺服器只會為這 {{count, number}} 個頻道取得標誌和節目表。進度顯示於上方的「進行中」。",
-          "followOffTitle": "已選群組",
-          "followOff": "「{{name}}」不再納入新頻道；已標記的頻道會留在頻道清單中。",
-          "leaves_other": "{{count, number}} 個頻道將從頻道清單移除",
-          "confirmBoth": "套用：加入 {{added, number}} 個，移除 {{removed, number}} 個",
-          "confirmAdd_other": "將 {{count, number}} 個頻道加入頻道清單",
-          "confirmRemove_other": "將 {{count, number}} 個頻道從頻道清單移除",
-          "done": "已套用：{{parts}}。",
-          "doneUnderway": "已套用：{{parts}}。標誌和節目表正在取得中。",
-          "doneAdded_other": "{{count, number}} 個頻道新加入頻道清單",
-          "doneRemoved_other": "{{count, number}} 個頻道已從頻道清單移除",
-          "doneGroups": "已選群組已變更",
-          "doneSeparator": "，"
-        },
-        "crumbLabel": "電視中的路徑"
       },
       "removal": {
         "watchingTitle": "正在觀看",
-        "watching": "{{who}} 正在觀看「{{channel}}」（{{number}} 台）。畫面將在幾秒內停止。",
-        "watchingOn": "{{who}} 正在觀看「{{channel}}」（{{number}} 台）。「{{device}}」上的畫面將在幾秒內停止。",
         "watchingMore_other": "以及另外 {{count, number}} 個播放",
         "losesTitle": "將遺失",
         "numberFree": "編號 {{number}} 將釋出。",
@@ -7835,8 +7551,6 @@
         "ownGroups": "在自訂群組中的位置：{{list}}。",
         "ownGroup": "「{{name}}」中 {{count, number}} 個",
         "keepWarm_other": "{{count, number}} 個頻道的保持待命。",
-        "emptyGroups_other": "{{count, number}} 個由來源建立且將變空的群組會被移除。自訂群組即使是空的也會保留。",
-        "emptyGroupsNamed_other": "{{count, number}} 個由來源建立且將變空的群組會被移除：{{names}}。自訂群組即使是空的也會保留。",
         "noFetch": "伺服器將不再為它們取得標誌和節目表。",
         "keptTitle": "會保留",
         "kept": "{{items}}，以便你重新標記時使用。",
@@ -7845,9 +7559,6 @@
         "keptMappings_other": "{{count, number}} 個已確認的節目表對應",
         "keptGeneric": "自訂名稱和已確認的節目表，以便你重新標記時使用。",
         "stillInList": "頻道本身仍會保留在其來源的頻道目錄中。",
-        "exceptionsOne": "「{{name}}」仍為已選；這些頻道會成為其中的例外，新頻道仍會繼續加入。",
-        "exceptionsMany": "{{names}} 仍為已選；這些頻道會成為其中的例外，新頻道仍會繼續加入。",
-        "exceptionsMore": "{{names}} 以及另外 {{count, number}} 個仍為已選；這些頻道會成為其中的例外，新頻道仍會繼續加入。",
         "stays_other": "{{count, number}} 個頻道會留在頻道清單中",
         "staysNone": "這個來源的頻道都不會留在頻道清單中",
         "staysGroup": "{{name}}（{{count, number}}）",
@@ -7867,7 +7578,6 @@
         "summaryAll": "全部",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "搜尋 {{facet}}",
-        "facetPlaceholder": "搜尋 {{facet}}",
         "noValue": "沒有符合的值。",
         "showAll": "顯示全部 {{count, number}} 個",
         "showLess": "顯示較少",
@@ -7881,7 +7591,6 @@
           "none": "沒有啟用的篩選條件。"
         },
         "reset": "重設所有篩選條件",
-        "onlyNewWithoutGuide": "新加入頻道清單、沒有節目表（{{count, number}}）",
         "facets": {
           "source": {
             "title": "來源"
@@ -7945,50 +7654,11 @@
             "no": "不含備用頻道",
             "hint": "名稱含「backup」、「+1」或「ALT」。"
           },
-          "mark": {
-            "title": "標記",
-            "marked": "已標記",
-            "excepted": "已從已選群組排除",
-            "unmarked": "未標記"
-          },
-          "draft": {
-            "title": "草稿",
-            "changed": "已變更，未套用",
-            "unchanged": "未變更"
-          },
-          "isNew": {
-            "title": "新",
-            "yes": "是，自某次同步起",
-            "no": "否，已知頻道",
-            "hint": "「新」會一直顯示，直到你標記該頻道，或選擇不再顯示「新」。"
-          },
-          "sourceLogo": {
-            "title": "來源中的標誌",
-            "yes": "提供標誌",
-            "no": "沒有標誌"
-          },
-          "epgId": {
-            "title": "節目表 ID",
-            "yes": "有",
-            "no": "缺少",
-            "hint": "有 ID 時，伺服器能準確找到節目表。"
-          },
           "addedSince": {
-            "title": "加入頻道清單的時間",
-            "value": "{{when}}"
+            "title": "加入頻道清單的時間"
           }
         },
         "tooManyWords": "最多 10 個字詞。"
-      },
-      "window": {
-        "gapChannels_other": "中間有 {{count, number}} 個頻道尚未載入",
-        "gapGroups_other": "中間有 {{count, number}} 個群組尚未載入",
-        "gapRows": "（第 {{from, number}} 到 {{to, number}} 列，共 {{total, number}} 列）。",
-        "loadMore": "再載入 {{count, number}} 個",
-        "loadedSplit": "已載入：第 1 到 {{headEnd, number}} 列和第 {{tailStart, number}} 到 {{total, number}} 列，共 {{total, number}} 列。",
-        "loadedAll": "已全部載入 {{count, number}} 個。",
-        "loadedSome": "已載入 {{shown, number}} / {{total, number}} 個 · 捲動時會載入更多",
-        "loadedPart": "已載入 {{shown, number}} / {{total, number}} 個。"
       },
       "groupPicker": {
         "placeholder": "搜尋群組或輸入新名稱",
@@ -7996,9 +7666,7 @@
         "newNamed": "新群組「{{name}}」",
         "newAsk": "新群組…",
         "newAskHint": "（輸入名稱）",
-        "none": "無群組（僅在「全部」中）",
-        "more_other": "另有 {{count, number}} 個；請繼續輸入。",
-        "typeName": "輸入新群組的名稱。"
+        "more_other": "另有 {{count, number}} 個；請繼續輸入。"
       },
       "channelList": {
         "count_other": "{{count, number}} 個頻道",
@@ -8016,14 +7684,10 @@
           "groupsEmpty": "–"
         },
         "table": "頻道清單中的頻道",
-        "selectAllHits": "選取所有結果（{{count, number}}）",
         "row": {
-          "inSource": "在來源「{{name}}」中",
           "groups": "群組：{{list}}",
           "groupsNone": "無",
-          "watched": "觀看中",
           "missingSince_other": "來源中已缺少 {{count, number}} 天",
-          "suggestion": "建議",
           "editLabel": "編輯：{{name}}"
         },
         "empty": {
@@ -8076,8 +7740,6 @@
             "guideNone_other": "{{count, number}} 個頻道已不再使用節目表。",
             "guideSearch_other": "{{count, number}} 個頻道會在「{{name}}」中尋找節目表。",
             "takeOut_other": "已從頻道清單移除 {{count, number}} 個頻道。",
-            "takeOutDropped_other": "已從頻道清單移除 {{count, number}} 個頻道，並移除 {{groups}}。",
-            "groups_other": "{{count, number}} 個群組",
             "skippedSingle_other": "已略過 {{count, number}} 個單一位址的頻道；它們不屬於任何頻道目錄。"
           },
           "on": "開啟",
@@ -8131,7 +7793,6 @@
           "none": "不使用節目表",
           "source": "節目表來源",
           "sourceNever": "{{name}}（從未載入）",
-          "searchHint": "伺服器會在這個來源中尋找每個頻道：先依 ID，再依完整名稱。無法確定符合的會成為建議。已確認的對應會保留。",
           "neverLoaded": "「{{name}}」從未載入過，現在會開始載入；在此之前，頻道會顯示「載入中」。",
           "noneHint": "之後頻道不會顯示目前播出的節目，下次載入後也一樣。",
           "actionConfirm_other": "確認 {{count, number}} 個建議",
@@ -8163,70 +7824,6 @@
         },
         "selectLoaded": "選取已載入項目"
       },
-      "groupList": {
-        "lead": "觀眾會依這個順序，依群組選擇頻道。當你建立群組，或在頻道目錄中選擇來源群組時，就會產生群組。",
-        "origin": {
-          "label": "出處",
-          "all": "全部",
-          "own": "自訂",
-          "from": "來自「{{name}}」",
-          "rowFrom": "來自「{{name}}」",
-          "rowOwn": "自訂"
-        },
-        "show": {
-          "shown": "顯示中",
-          "hidden": "已隱藏 {{count, number}}",
-          "empty": "空的 {{count, number}}"
-        },
-        "count_other": "{{count, number}} 個群組",
-        "ofTotal": "（共 {{total, number}} 個）",
-        "arrowsHint": "箭頭僅在未篩選的清單中可用；「移動…」隨時可用。",
-        "selection": {
-          "selected_other": "已選取 {{count, number}} 個群組",
-          "dropped_other": "{{count, number}} 個已選取的群組不符合新的篩選條件，已取消選取。"
-        },
-        "bulk": {
-          "label": "已選取群組的動作",
-          "hide": "隱藏",
-          "show": "顯示",
-          "delete": "刪除…",
-          "hidden_other": "已隱藏 {{count, number}} 個群組。",
-          "shown_other": "已顯示 {{count, number}} 個群組。",
-          "deleted_other": "已刪除 {{count, number}} 個群組。"
-        },
-        "columns": {
-          "order": "順序"
-        },
-        "arrangeLabel": "整理頻道：{{name}}",
-        "renameLabel": "重新命名：{{name}}",
-        "deleteLabel": "刪除：{{name}}",
-        "move": {
-          "action": "移動…",
-          "label": "移動：{{name}}，目前位於第 {{position, number}} 位",
-          "title": "移動「{{name}}」",
-          "now": "目前位於第 {{position, number}} 位，共 {{total, number}} 位。",
-          "field": "移到第幾位",
-          "between": "之後會位於 {{before}} 和 {{after}} 之間。",
-          "start": "開頭",
-          "end": "結尾",
-          "range": "1 到 {{max, number}} 的整數。",
-          "top": "移到最上方",
-          "bottom": "移到最下方",
-          "confirm": "移到第 {{position, number}} 位",
-          "confirmPlain": "移動"
-        },
-        "deleteDialog": {
-          "titleMany": "要刪除 {{count, number}} 個群組嗎？",
-          "staysOne_other": "{{count, number}} 個頻道會留在頻道清單中，只是不再屬於這個群組。",
-          "staysMany_other": "{{count, number}} 個頻道會留在頻道清單中，只是不再屬於這些群組。",
-          "emptyMany": "這些群組中沒有頻道。",
-          "orphans_other": "之後有 {{count, number}} 個頻道不屬於任何群組，只能在「全部」中找到。",
-          "recreateOne": "「{{name}}」來自已選的來源群組。若同步時該群組出現新頻道，伺服器會在最後重新建立這個群組。若不希望如此：請在頻道目錄中選擇「僅限已標記」。",
-          "becomeVisible_other": "{{count, number}} 個頻道原本只在已隱藏的群組中，現在將對觀眾顯示。",
-          "recreateMany": "其中 {{count, number}} 個來自已選的來源群組。若同步時那些群組出現新頻道，伺服器會在最後重新建立該群組。若不希望如此：請在頻道目錄中選擇「僅限已標記」。",
-          "confirmMany": "刪除 {{count, number}} 個"
-        }
-      },
       "guidePage": {
         "tiles": {
           "mapped": "已對應",
@@ -8245,8 +7842,7 @@
         "state": {
           "running": "載入中，{{percent}}%",
           "queued": "等待空出名額",
-          "never": "從未載入",
-          "waiting_other": "{{count, number}} 個頻道正在等待"
+          "never": "從未載入"
         },
         "actions": {
           "loading": "載入中…",
@@ -8260,8 +7856,7 @@
         "said": {
           "loading": "正在載入「{{name}}」。",
           "queued": "「{{name}}」會等到目前的來源完成後再載入。",
-          "all": "所有節目表來源將依序載入。",
-          "loaded_other": "「{{name}}」已載入：{{count, number}} 個頻道中有 {{mapped, number}} 個有節目表。"
+          "all": "所有節目表來源將依序載入。"
         },
         "suggestions": {
           "title": "建議和已過時的對應",
@@ -8279,38 +7874,22 @@
       "underway": {
         "titleNew_other": "進行中：{{count, number}} 個頻道新加入頻道清單",
         "titleDone_other": "準備完成：{{count, number}} 個頻道新加入頻道清單",
-        "titleGuide": "進行中：節目表",
-        "titleLogos": "進行中：標誌",
         "logos": "標誌",
         "logosProgress": "已取得 {{done, number}} / {{total, number}}",
-        "logosOffer": "已取得 {{done, number}} / {{total, number}} 個頻道",
         "noLogo_other": "{{count, number}} 個頻道在來源中沒有標誌",
         "logosFailed_other": "{{count, number}} 個失敗",
-        "guide": "節目表",
         "guideQueued": "「{{name}}」正在等待空出名額",
         "guideRunning": "「{{name}}」載入中，{{percent}}%",
         "guideRunningNoSize": "「{{name}}」載入中",
         "guideFailed": "「{{name}}」失敗",
-        "guideFor_other": "{{count, number}} 個頻道",
-        "mapped": "{{count, number}} 個已對應",
-        "suggested": "{{count, number}} 個有建議",
-        "without": "{{count, number}} 個無節目表",
-        "from": "來自 {{names}}",
-        "searchedIn": "已在「{{name}}」中搜尋",
-        "namesAnd": "{{first}} 和 {{second}}",
         "partSeparator": "，",
-        "noGuide_other": "{{count, number}} 個頻道還沒有節目表。也許其他節目表來源有。",
-        "searchOther": "在其他節目表來源中搜尋…",
         "show": "顯示這些頻道",
         "details": "詳細資料",
         "hide": "隱藏",
         "hideLabel": "隱藏：「進行中」提示",
-        "jobs": "背景工作",
         "sum": {
           "logos": "標誌 {{done, number}} / {{total, number}}",
           "guideDone": "節目表已對應",
-          "guidePercent": "節目表 {{percent}}%",
-          "guideWaiting": "節目表等待中",
           "source": "「{{name}}」{{percent}}%",
           "sourceWaiting": "「{{name}}」等待中"
         }
@@ -8396,7 +7975,6 @@
         "quotasHelp": "留空代表使用預設值（{{gb}} GB）。「儲存」只會儲存有變更的列；錯誤會顯示在該列。",
         "columns": {
           "account": "帳戶",
-          "used": "已用",
           "quota": "配額（GB）",
           "load": "使用率",
           "channel": "頻道",

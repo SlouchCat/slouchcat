@@ -6899,7 +6899,6 @@
         "state": "상태",
         "actions": "작업",
         "kind": "유형 및 주소",
-        "channels": "채널",
         "slots": "수신 슬롯"
       },
       "states": {
@@ -6953,16 +6952,7 @@
         "create": "추가",
         "save": "저장",
         "saving": "저장하는 중…",
-        "addressOrFile": "주소 또는 파일",
-        "fileOr": "또는",
-        "filePick": "파일 선택…",
-        "filePickOther": "다른 파일 선택…",
-        "fileRemove": "파일 제거",
         "fileTooLarge": "파일이 50MB보다 커요.",
-        "groups": "그룹",
-        "groupsIn": "{{all}}개 중 {{in}}개",
-        "groupsLabel": "가져올 그룹",
-        "groupsHelp": "선택 해제한 그룹의 채널은 나중에 동기화할 때도 가져오지 않아요.",
         "slotsSection": "수신 슬롯",
         "slots": "슬롯",
         "slotsHelp": "제공자가 동시에 허용하는 연결 수예요. 비워 두면 유형의 기본값(대부분 1)이 적용돼요.",
@@ -6995,7 +6985,6 @@
         "settings": "설정",
         "guide": "편성표",
         "overview": "개요",
-        "groups": "그룹",
         "recordings": "녹화"
       },
       "kinds": {
@@ -7008,8 +6997,6 @@
       "fromFile": "파일에서",
       "slotsValue": "{{slots}}개 중 {{inUse}}개 사용 중",
       "channels": {
-        "caption": "채널",
-        "empty": "아직 채널이 없어요.",
         "count_other": "채널 {{count}}개",
         "columns": {
           "number": "번호",
@@ -7021,7 +7008,6 @@
           "actions": "작업"
         },
         "states": {
-          "missing": "소스에 없음",
           "unplayable": "재생 불가",
           "groupHidden": "그룹 숨김"
         },
@@ -7064,65 +7050,7 @@
         }
       },
       "groups": {
-        "caption": "그룹",
-        "empty": "아직 그룹이 없어요. 소스의 새 채널은 자기 그룹을 함께 가져와요.",
-        "add": "그룹 추가",
-        "moveUp": "{{name}} 위로 이동",
-        "moveDown": "{{name}} 아래로 이동",
-        "rename": "이름 변경",
-        "remove": "삭제",
-        "dialog": {
-          "addTitle": "그룹 추가",
-          "renameTitle": "{{name}} 이름 변경",
-          "name": "이름",
-          "nameHelp": "이름은 하나씩만 쓸 수 있어요."
-        },
-        "confirm": {
-          "title": "{{name}} 그룹을 삭제할까요?",
-          "bodyEmpty": "그룹에 채널이 없어요.",
-          "confirm": "삭제"
-        },
-        "created": "{{name}} 그룹을 추가했어요.",
-        "renamed": "이름을 {{name}}(으)로 바꿨어요.",
-        "moved": "이제 {{name}} 그룹은 {{position}}번째에 있어요.",
-        "errors": {
-          "taken": "이미 있는 그룹이에요.",
-          "too_many_groups": "그룹은 2000개를 넘을 수 없어요."
-        },
-        "hiddenColumn": "숨김",
-        "hiddenLabel": "{{name}} 숨김",
-        "hiddenMark": "숨김",
-        "hiddenOn": "{{name}} 그룹을 숨겼어요. 표시된 그룹에 속하지 않는 동안 이 그룹의 채널은 꺼져 있어요.",
-        "hiddenOff": "{{name}} 그룹을 다시 표시해요.",
-        "arrange": "채널 정리",
-        "tool": {
-          "title": "채널 정리",
-          "summary": "왼쪽에 그룹 하나, 오른쪽에 두 번째 그룹 또는 모든 채널",
-          "help": "채널을 다른 열로 끌어 옮기거나 그룹 안에서 끌어 순서를 바꾸세요. 키보드: Space로 선택하고, 오른쪽 화살표로 행의 손잡이로 이동한 뒤 Enter로 끌기를 시작해요. Tab으로 위치를 고르고 Enter로 놓으며, Escape로 취소해요. 모든 작업은 버튼으로도 할 수 있고, 바로 저장돼요.",
-          "left": "왼쪽 열",
-          "right": "오른쪽 열",
-          "all": "모든 채널",
-          "search": "채널 검색",
-          "hiddenOption": "{{name}}(숨김)",
-          "listGroup": "{{name}}의 채널",
-          "empty": "이 그룹에 채널이 없어요. 채널을 여기로 끌어오거나 버튼으로 추가하세요.",
-          "noMatch": "검색과 일치하는 채널이 없어요.",
-          "selected_other": "{{count}}개 선택됨",
-          "actions": "{{name}} 열의 작업",
-          "moveRight": "오른쪽으로 이동",
-          "moveLeft": "왼쪽으로 이동",
-          "copyRight": "오른쪽에도 추가",
-          "copyLeft": "왼쪽에도 추가",
-          "take": "{{name}}에 추가",
-          "remove": "그룹에서 제거",
-          "up": "위로 이동",
-          "down": "아래로 이동",
-          "moved_other": "채널 {{count}}개를 {{name}}(으)로 옮겼어요.",
-          "copied_other": "채널 {{count}}개를 {{name}}에 추가했어요.",
-          "removed_other": "채널 {{count}}개를 {{name}}에서 제거했어요.",
-          "ordered": "{{name}}의 순서를 저장했어요.",
-          "off": "꺼짐"
-        }
+        "hiddenMark": "숨김"
       },
       "settings": {
         "slotsCard": "수신 슬롯",
@@ -7204,8 +7132,6 @@
         "localStream": "홈 네트워크 안: Slouchcat은 허용을 받은 뒤에만 이 주소를 가져오며 단일 스트림으로 처리해요. 홈 네트워크의 채널 목록은 파일로 업로드하세요."
       },
       "sync": {
-        "refresh": "새로고침",
-        "refreshLabel": "{{name}} 새로고침",
         "file": "새 파일",
         "fileLabel": "{{name}}의 새 파일",
         "done": "{{name}} 동기화 완료: 신규 {{added}}개, 변경 {{changed}}개, 소스에 없음 {{missing}}개.",
@@ -7261,7 +7187,6 @@
         "revokeLater": "허용은 언제든 설정에서 취소할 수 있어요.",
         "dialogTitle": "{{name}} 네트워크 허용",
         "intro": "이 허용 중 하나가 필요한 채널은 결정할 때까지 꺼져 있어요.",
-        "introCreated": "{{name}} 소스를 추가했어요. 이 허용 중 하나가 필요한 채널은 결정할 때까지 꺼져 있어요.",
         "waitingTitle": "{{name}} 소스가 네트워크 허용을 기다리고 있어요",
         "waiting": "Multicast나 홈 네트워크 주소가 필요한 채널은 결정할 때까지 꺼져 있어요.",
         "open": "허용 보기",
@@ -7421,7 +7346,6 @@
         "some_groups_silent": "일부 그룹이 데이터를 보내지 않아요. 채널이 종료되었거나 주소가 바뀌었어요. 소스를 동기화하세요."
       },
       "xtream": {
-        "enter": "Xtream 로그인 정보 입력",
         "leave": "주소 또는 파일 입력",
         "section": "Xtream 로그인 정보",
         "server": "서버",
@@ -7431,9 +7355,6 @@
         "passwordHelp": "암호화되어 저장되며 다시 표시되지 않아요.",
         "passwordKeep": "저장된 비밀번호를 유지하려면 비워 두세요. 비밀번호는 표시되지 않아요.",
         "passwordOtherServer": "다른 서버를 쓰려면 비밀번호를 다시 입력하세요. 저장된 비밀번호는 기존 서버에만 유효해요. 비밀번호는 표시되지 않아요.",
-        "foundTitle": "Xtream 로그인 정보 인식됨",
-        "found": "서버 {{server}}, 사용자 {{username}}. 추가할 때 서버가 주소에서 비밀번호를 가져오며, 비밀번호는 다시 표시되지 않아요.",
-        "discard": "버리기",
         "check": "로그인 확인",
         "checkLabel": "{{name}}의 로그인 확인",
         "user": "사용자 {{username}}",
@@ -7577,23 +7498,14 @@
         "proxy_names_no_device": "프록시가 기기 주소를 전달하지 않아요. 프록시에서 X-Forwarded-For 헤더를 설정하세요. 그때까지 이 기기들은 외부에 있는 것으로 간주돼요.",
         "guide_failed": "편성표 탭에서 편성표 주소를 확인하세요."
       },
-      "first": {
-        "title": "“{{name}}” 설정 완료",
-        "body": "첫 번째 채널: {{number}} {{name}}",
-        "play": "첫 번째 채널 재생"
-      },
-      "quoted": "“{{name}}”",
       "sources": {
         "columns": {
           "offer": "제공 목록",
-          "sourceGroups": "소스 그룹",
           "slots": "슬롯"
         },
         "share": "{{total, number}}개 중 {{taken, number}}개 제공 중",
         "shareMeter": "{{total, number}}개 중 {{taken, number}}개",
         "channels_other": "채널 {{count, number}}개",
-        "chosen_other": "{{count, number}}개 선택됨",
-        "partly_other": "{{count, number}}개 일부 체크됨",
         "newGroups_other": "새 그룹 {{count, number}}개",
         "newChannels_other": "새 채널 {{count, number}}개",
         "none": "–",
@@ -7613,8 +7525,6 @@
         "headingPlanned": "예약 동기화 {{when}}",
         "line": "{{heading}}: {{parts}}.",
         "partSeparator": "; ",
-        "newInChosen_other": "선택한 그룹 “{{group}}”에 새 채널 {{count, number}}개, 제공 목록에 추가되어 켜짐",
-        "newInChosenGroups": "선택한 그룹 {{groups, number}}개에 새 채널 {{count, number}}개, 제공 목록에 추가되어 켜짐",
         "newInPartly_other": "일부 체크한 그룹 “{{group}}”에 새 채널 {{count, number}}개, 채널 목록에만 있음",
         "newElsewhere_other": "다른 그룹에 새 채널 {{count, number}}개, 채널 목록에만 있음",
         "newGroups_other": "새 그룹 {{count, number}}개({{channels}}), 채널 목록에만 있음",
@@ -7624,210 +7534,16 @@
         "showNew": "새 항목 보기",
         "showNewLabel": "{{name}}의 새 항목 보기",
         "dismissLabel": "{{name}} 동기화 결과 닫기",
-        "doneSaid": "“{{name}}” 동기화 완료: {{parts}}.",
         "newInPartlyGroups_other": "일부 선택한 그룹 {{count, number}}개에 새 채널 있음"
       },
       "sourceForm": {
-        "checking": "주소를 확인하는 중…",
-        "checkingLogin": "로그인을 확인하는 중…",
-        "checkBusy": "확인하는 중…",
-        "autoCheck": "주소를 입력하면 확인이 자동으로 시작돼요.",
-        "found": "{{kind}} 인식됨: {{groups}}에 {{channels}}.",
-        "foundChannels_other": "채널 {{count, number}}개",
-        "foundGroups_other": "그룹 {{count, number}}개",
-        "foundSaid": "채널 목록 인식됨: {{groups}}에 {{channels}}.",
-        "take": {
-          "legend": "제공 목록에 무엇을 넣을까요?",
-          "all": "모두 가져오기",
-          "allHelpBig_other": "채널 {{count, number}}개. 서버가 모든 채널의 로고와 편성표를 가져와요.",
-          "allHelpSmall_other": "채널 {{count, number}}개, 모든 그룹 선택됨. 새 채널은 동기화할 때마다 추가돼요.",
-          "choose": "선택…",
-          "chooseHelp": "다음에 소스의 채널 목록이 열려요. 적용하기 전까지는 제공 목록에 아무것도 들어가지 않아요.",
-          "presetBig": "채널이 {{threshold, number}}개 이상이면 “선택…”이 미리 선택돼요.",
-          "presetSmall": "채널이 {{threshold, number}}개 미만이면 “모두 가져오기”가 미리 선택돼요.",
-          "unknownCount": "채널 수는 추가한 뒤에야 알 수 있어서 “선택…”이 미리 선택돼 있어요."
-        },
-        "addAndChoose": "추가 후 선택",
         "nameHelp": "관리 화면에서 표시되는 소스 이름이에요.",
         "listRow": {
-          "title": "채널 목록",
-          "summary": "채널 {{total, number}}개 중 {{taken, number}}개 제공 중, {{groups}} 선택됨.",
-          "groups_other": "그룹 {{count, number}}개",
           "open": "채널 목록 열기"
-        },
-        "done": {
-          "title": "“{{name}}” 추가 완료",
-          "head": "{{groups}}에 {{channels}}.",
-          "channels_other": "채널 {{count, number}}개 제공 중",
-          "groups_other": "그룹 {{count, number}}개",
-          "numberOne": "번호 {{number}}.",
-          "numbers": "번호 {{from}}~{{to}}.",
-          "body": "모든 그룹이 선택되었어요. 새 채널은 동기화할 때마다 추가돼요. 로고와 편성표를 가져오고 있어요.",
-          "said": "“{{name}}” 소스를 추가했어요. 모든 채널이 제공 목록에 있어요."
         }
-      },
-      "sourceList": {
-        "crumb": "채널 목록",
-        "title": "“{{name}}”의 채널 목록",
-        "head": {
-          "size": "{{groups}}에 {{channels}}",
-          "channels_other": "채널 {{count, number}}개",
-          "groups_other": "그룹 {{count, number}}개",
-          "chosen_other": "그룹 {{count, number}}개 선택됨",
-          "singles_other": "{{count, number}}개 개별 체크됨",
-          "share": "채널 {{total, number}}개 중 {{taken, number}}개 제공 중",
-          "edit": "소스 편집",
-          "firstTitle": "아직 제공 목록이 비어 있어요.",
-          "firstText": "그룹을 선택하거나 채널을 체크한 뒤 “적용”을 누르세요."
-        },
-        "groups": {
-          "title": "소스 그룹",
-          "count": "{{total, number}}개 중 {{shown, number}}개",
-          "search": "그룹 검색",
-          "searchPlaceholder": "그룹 검색(예: “스포츠”)",
-          "show": {
-            "label": "그룹 표시",
-            "all": "전체 {{count, number}}",
-            "offered": "제공 중 {{count, number}}",
-            "new": "새 항목 있음 {{count, number}}"
-          },
-          "prefix": {
-            "label": "접두사",
-            "all": "전체({{count, number}})",
-            "value_other": "“{{prefix}}” · 그룹 {{count, number}}개",
-            "none_other": "접두사 없음 · 그룹 {{count, number}}개"
-          },
-          "chooseAll": "{{count, number}}개 모두 선택",
-          "unchooseAll": "{{count, number}}개 모두 선택 해제",
-          "searchAll": "소스의 채널 {{count, number}}개 전체 검색",
-          "choose": "{{name}} 선택: 새 채널을 포함한 모든 채널",
-          "new": "신규",
-          "newCount": "신규 {{count, number}}",
-          "channels_other": "채널 {{count, number}}개",
-          "draft": "초안: {{words}}",
-          "draftNothing": "초안: 없음",
-          "empty": "일치하는 그룹이 없어요.",
-          "chosenSaid_other": "“{{name}}” 선택됨: 채널 {{count, number}}개, 새 채널은 동기화할 때마다 추가돼요. 아직 적용되지 않았어요.",
-          "noneSaid": "“{{name}}”: 체크된 항목이 없어요. 아직 적용되지 않았어요.",
-          "allChosenSaid_other": "그룹 {{count, number}}개를 선택했어요. 아직 적용되지 않았어요.",
-          "allUnchosenSaid_other": "그룹 {{count, number}}개를 선택 해제했어요. 아직 적용되지 않았어요."
-        },
-        "words": {
-          "all": "전체, 새 채널 자동 추가",
-          "allBut": "{{count, number}}개 제외 전체, 새 채널 자동 추가",
-          "marked": "{{total, number}}개 중 {{marked, number}}개 체크됨, 새 채널 제외"
-        },
-        "channels": {
-          "back": "모든 그룹",
-          "allTitle": "소스의 모든 채널",
-          "groupTitle": "“{{name}}”",
-          "count_other": "채널 {{count, number}}개",
-          "searchGroup": "이 그룹에서 검색",
-          "searchAll": "전체 채널 목록에서 검색",
-          "searchPlaceholder": "이름",
-          "searchHelp": "여러 단어: 모두 일치해야 해요. “-backup”은 제외해요.",
-          "hits_other": "채널 {{count, number}}개",
-          "hitsInGroup": "이 그룹에서",
-          "hitsInList": "채널 목록에서",
-          "markAll": "{{count, number}}개 모두 체크",
-          "demarkAll": "{{count, number}}개 모두 체크 해제",
-          "seen": "{{count, number}}개의 신규 표시 숨기기",
-          "seenDone_other": "채널 {{count, number}}개에 더 이상 “신규”가 표시되지 않아요. 채널은 채널 목록에 남아 있어요.",
-          "markedSaid_other": "채널 {{count, number}}개를 체크했어요. 아직 적용되지 않았어요.",
-          "demarkedSaid_other": "채널 {{count, number}}개를 체크 해제했어요. 아직 적용되지 않았어요.",
-          "table": "소스의 채널",
-          "tableGroup": "{{name}}의 채널",
-          "columns": {
-            "marked": "체크",
-            "logo": "로고",
-            "epgId": "편성표 ID"
-          },
-          "mark": "{{name}} 체크",
-          "yes": "예",
-          "no": "아니요",
-          "state": {
-            "joins": "추가 예정",
-            "becomesException": "예외 예정",
-            "leaves": "제외 예정",
-            "offered": "제공 중",
-            "leftOut": "제외됨"
-          },
-          "emptyFiltered": "검색 및 필터와 일치하는 채널이 없어요.",
-          "emptyGroup": "이 그룹에 채널이 없어요.",
-          "pendingSaid": "변경 사항이 있는 그룹과 채널만 표시돼요. “초안” 필터는 칩 중에 있어요.",
-          "facts": "로고: {{logo}} · 편성표 ID: {{epg}}"
-        },
-        "mode": {
-          "legend": "이 그룹에서 제공 목록에 넣을 항목",
-          "all": "체크 해제한 채널을 제외한 모든 채널",
-          "allHelp": "새 채널은 동기화할 때마다 추가돼요.",
-          "restored_other": "이전 예외 {{count, number}}개는 계속 제외돼요.",
-          "marked": "체크한 채널만",
-          "markedHelp": "새 채널은 추가되지 않아요.",
-          "kept_other": "다시 전환할 경우에 대비해 예외 {{count, number}}개를 기억해 둬요.",
-          "none": "없음",
-          "allSaid": "“{{name}}”: 모든 채널, 새 채널 자동 추가.",
-          "markedSaid": "“{{name}}”: 체크한 채널만, 새 채널은 더 이상 추가되지 않음.",
-          "noneSaid": "“{{name}}”: 없음.",
-          "loading": "그룹의 예외를 읽는 중…"
-        },
-        "exceptions": {
-          "title": "제외됨({{count, number}})",
-          "remark": "다시 체크",
-          "remarkLabel": "다시 체크: {{name}}",
-          "more": "외 {{count, number}}개. “체크: 선택한 그룹에서 제외됨” 필터를 쓰세요.",
-          "said": "“{{name}}”은(는) “{{group}}”의 예외예요. 그룹의 새 채널은 계속 추가돼요."
-        },
-        "bar": {
-          "label": "채널 목록 초안",
-          "added_other": "{{count, number}}개 추가",
-          "removed_other": "{{count, number}}개 제외",
-          "groupsOnly": "선택한 그룹 변경",
-          "notApplied": "아직 적용 안 됨",
-          "group": "“{{name}}” {{words}}",
-          "moreChosen_other": "그룹 {{count, number}}개 추가 선택",
-          "stopsFollowing": "“{{name}}”에서 새 채널을 더 이상 가져오지 않음",
-          "moreUnchosen_other": "그룹 {{count, number}}개 추가 선택 해제",
-          "singles_other": "채널 {{count, number}}개 개별 체크됨",
-          "more": "더 보기",
-          "showChanges": "변경 사항만 보기",
-          "apply": "적용…",
-          "empty": "초안이 없어요. 체크하거나 선택한 내용은 “적용”을 눌러야 제공 목록에 반영돼요.",
-          "discarded": "초안을 버렸어요.",
-          "shortAdded_other": "+{{count, number}}",
-          "shortRemoved_other": "−{{count, number}}"
-        },
-        "apply": {
-          "title": "“{{name}}”의 채널 목록 적용",
-          "joins_other": "채널 {{count, number}}개가 제공 목록에 추가돼요",
-          "viaGroups_other": "채널 {{count, number}}개가 선택한 그룹을 통해 추가되며, 이 그룹의 새 채널은 동기화할 때마다 추가돼요. 어느 그룹에 넣을까요?",
-          "groupFor": "{{name}}의 그룹",
-          "restGroups_other": "나머지 그룹 {{count, number}}개는 각각 접두사를 뺀 이름으로 새 그룹이 만들어져요. 나중에 “그룹”에서 바꿀 수 있어요.",
-          "singlesGroup_other": "개별 체크한 채널 {{count, number}}개의 그룹",
-          "singlesHint": "개별 체크한 채널은 단독으로 추가돼요. 해당 그룹의 새 채널은 따라오지 않아요.",
-          "numbersFrom": "시작 번호",
-          "numberOne": "새 채널은 {{number}}번을 받아요. 이미 쓰는 번호는 건너뛰어요.",
-          "numbers": "새 채널은 {{from}}~{{to}}번을 받아요. 이미 쓰는 번호는 건너뛰어요.",
-          "fetch_other": "이후 서버가 이 채널 {{count, number}}개의 로고와 편성표만 가져와요. 진행 상황은 위의 “진행 중”에서 볼 수 있어요.",
-          "followOffTitle": "선택한 그룹",
-          "followOff": "“{{name}}”에서 새 채널을 더 이상 가져오지 않아요. 체크한 채널은 제공 목록에 남아요.",
-          "leaves_other": "채널 {{count, number}}개가 제공 목록에서 빠져요",
-          "confirmBoth": "적용: {{added, number}}개 추가, {{removed, number}}개 제외",
-          "confirmAdd_other": "채널 {{count, number}}개를 제공 목록에 추가",
-          "confirmRemove_other": "채널 {{count, number}}개를 제공 목록에서 제외",
-          "done": "적용 완료: {{parts}}.",
-          "doneUnderway": "적용 완료: {{parts}}. 로고와 편성표를 가져오고 있어요.",
-          "doneAdded_other": "채널 {{count, number}}개 제공 목록에 추가",
-          "doneRemoved_other": "채널 {{count, number}}개 제공 목록에서 제외",
-          "doneGroups": "선택한 그룹 변경",
-          "doneSeparator": ", "
-        },
-        "crumbLabel": "TV 내 경로"
       },
       "removal": {
         "watchingTitle": "시청 중",
-        "watching": "{{who}} 님이 “{{channel}}”(번호 {{number}}) 채널을 시청 중이에요. 몇 초 안에 화면이 멈춰요.",
-        "watchingOn": "{{who}} 님이 “{{channel}}”(번호 {{number}}) 채널을 시청 중이에요. 몇 초 안에 “{{device}}”에서 화면이 멈춰요.",
         "watchingMore_other": "외 재생 {{count, number}}건",
         "losesTitle": "사라짐",
         "numberFree": "{{number}}번이 비게 돼요.",
@@ -7835,8 +7551,6 @@
         "ownGroups": "직접 만든 그룹 내 위치: {{list}}.",
         "ownGroup": "“{{name}}”에 {{count, number}}개",
         "keepWarm_other": "채널 {{count, number}}개의 상시 수신.",
-        "emptyGroups_other": "소스에서 생겨나 비게 되는 그룹 {{count, number}}개가 사라져요. 직접 만든 그룹은 비어도 남아요.",
-        "emptyGroupsNamed_other": "소스에서 생겨나 비게 되는 그룹 {{count, number}}개가 사라져요: {{names}}. 직접 만든 그룹은 비어도 남아요.",
         "noFetch": "서버가 이 채널들의 로고와 편성표를 더 이상 가져오지 않아요.",
         "keptTitle": "보관됨",
         "kept": "{{items}}: 다시 체크할 경우에 대비해 보관해요.",
@@ -7845,9 +7559,6 @@
         "keptMappings_other": "확인된 편성표 매핑 {{count, number}}개",
         "keptGeneric": "사용자 지정 이름과 확인된 편성표: 다시 체크할 경우에 대비해 보관해요.",
         "stillInList": "채널 자체는 소스의 채널 목록에 계속 남아 있어요.",
-        "exceptionsOne": "“{{name}}”은(는) 계속 선택된 상태예요. 이 채널들은 그 그룹의 예외가 되고, 새 채널은 계속 추가돼요.",
-        "exceptionsMany": "{{names}}은(는) 계속 선택된 상태예요. 이 채널들은 그 그룹의 예외가 되고, 새 채널은 계속 추가돼요.",
-        "exceptionsMore": "{{names}} 외 {{count, number}}개는 계속 선택된 상태예요. 이 채널들은 그 그룹의 예외가 되고, 새 채널은 계속 추가돼요.",
         "stays_other": "채널 {{count, number}}개가 제공 목록에 남아요",
         "staysNone": "이 소스에서 제공 목록에 남는 채널이 없어요",
         "staysGroup": "{{name}}({{count, number}})",
@@ -7867,7 +7578,6 @@
         "summaryAll": "전체",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "{{facet}} 검색",
-        "facetPlaceholder": "{{facet}} 검색",
         "noValue": "일치하는 값이 없어요.",
         "showAll": "{{count, number}}개 모두 보기",
         "showLess": "간단히 보기",
@@ -7881,7 +7591,6 @@
           "none": "사용 중인 필터가 없어요."
         },
         "reset": "모든 필터 초기화",
-        "onlyNewWithoutGuide": "새로 제공, 편성표 없음({{count, number}})",
         "facets": {
           "source": {
             "title": "소스"
@@ -7945,50 +7654,11 @@
             "no": "예비 채널 제외",
             "hint": "“backup”, “+1”, “ALT”가 들어간 이름."
           },
-          "mark": {
-            "title": "체크",
-            "marked": "체크됨",
-            "excepted": "선택한 그룹에서 제외됨",
-            "unmarked": "체크 안 됨"
-          },
-          "draft": {
-            "title": "초안",
-            "changed": "변경됨, 적용 안 됨",
-            "unchanged": "변경 없음"
-          },
-          "isNew": {
-            "title": "신규",
-            "yes": "예, 동기화 이후 새로 생김",
-            "no": "아니요, 기존 채널",
-            "hint": "채널을 체크하거나 “신규 표시 숨기기”를 선택할 때까지 “신규”가 유지돼요."
-          },
-          "sourceLogo": {
-            "title": "소스의 로고",
-            "yes": "로고 제공",
-            "no": "로고 없음"
-          },
-          "epgId": {
-            "title": "편성표 ID",
-            "yes": "있음",
-            "no": "없음",
-            "hint": "ID가 있으면 서버가 편성표를 확실하게 찾아요."
-          },
           "addedSince": {
-            "title": "제공 시작일",
-            "value": "{{when}}"
+            "title": "제공 시작일"
           }
         },
         "tooManyWords": "최대 10단어까지 입력할 수 있어요."
-      },
-      "window": {
-        "gapChannels_other": "사이에 있는 채널 {{count, number}}개를 불러오지 않았어요",
-        "gapGroups_other": "사이에 있는 그룹 {{count, number}}개를 불러오지 않았어요",
-        "gapRows": "({{total, number}}행 중 {{from, number}}~{{to, number}}행).",
-        "loadMore": "{{count, number}}개 더 불러오기",
-        "loadedSplit": "불러온 행: {{total, number}}행 중 1~{{headEnd, number}}행, {{tailStart, number}}~{{total, number}}행.",
-        "loadedAll": "{{count, number}}개 모두 불러왔어요.",
-        "loadedSome": "{{total, number}}개 중 {{shown, number}}개 불러옴 · 스크롤하면 더 불러와요",
-        "loadedPart": "{{total, number}}개 중 {{shown, number}}개를 불러왔어요."
       },
       "groupPicker": {
         "placeholder": "그룹 검색 또는 새 이름 입력",
@@ -7996,9 +7666,7 @@
         "newNamed": "새 그룹 “{{name}}”",
         "newAsk": "새 그룹…",
         "newAskHint": "(이름 입력)",
-        "none": "그룹 없음(“전체”에만 표시)",
-        "more_other": "{{count, number}}개 더 있어요. 계속 입력하세요.",
-        "typeName": "새 그룹의 이름을 입력하세요."
+        "more_other": "{{count, number}}개 더 있어요. 계속 입력하세요."
       },
       "channelList": {
         "count_other": "채널 {{count, number}}개",
@@ -8016,14 +7684,10 @@
           "groupsEmpty": "–"
         },
         "table": "제공 중인 채널",
-        "selectAllHits": "모든 결과 선택({{count, number}})",
         "row": {
-          "inSource": "소스 “{{name}}”에 있음",
           "groups": "그룹: {{list}}",
           "groupsNone": "없음",
-          "watched": "시청 중",
           "missingSince_other": "{{count, number}}일째 소스에 없음",
-          "suggestion": "제안",
           "editLabel": "편집: {{name}}"
         },
         "empty": {
@@ -8076,8 +7740,6 @@
             "guideNone_other": "이제 채널 {{count, number}}개에 편성표가 없어요.",
             "guideSearch_other": "채널 {{count, number}}개의 편성표를 “{{name}}”에서 찾아요.",
             "takeOut_other": "채널 {{count, number}}개를 제공 목록에서 제외했어요.",
-            "takeOutDropped_other": "채널 {{count, number}}개를 제공 목록에서 제외했어요. 사라진 그룹: {{groups}}.",
-            "groups_other": "그룹 {{count, number}}개",
             "skippedSingle_other": "단일 주소의 채널 {{count, number}}개를 건너뛰었어요. 어떤 채널 목록에도 속하지 않아요."
           },
           "on": "켜기",
@@ -8131,7 +7793,6 @@
           "none": "편성표 없음",
           "source": "편성표 소스",
           "sourceNever": "{{name}}(불러온 적 없음)",
-          "searchHint": "서버가 이 소스에서 각 채널을 먼저 ID로, 그다음 전체 이름으로 찾아요. 확실하게 일치하지 않는 항목은 제안이 돼요. 확인된 매핑은 유지돼요.",
           "neverLoaded": "“{{name}}”은(는) 한 번도 불러온 적이 없어요. 지금 불러오며, 그때까지 채널에 “불러오는 중”이 표시돼요.",
           "noneHint": "이후 채널에 현재 프로그램이 표시되지 않으며, 다음에 불러온 뒤에도 마찬가지예요.",
           "actionConfirm_other": "제안 {{count, number}}개 확인",
@@ -8163,70 +7824,6 @@
         },
         "selectLoaded": "불러온 항목 선택"
       },
-      "groupList": {
-        "lead": "시청자는 이 순서대로 그룹별로 채널을 골라요. 그룹은 직접 만들거나 채널 목록에서 소스 그룹을 선택하면 생겨요.",
-        "origin": {
-          "label": "출처",
-          "all": "전체",
-          "own": "직접 만듦",
-          "from": "“{{name}}”에서",
-          "rowFrom": "“{{name}}”에서",
-          "rowOwn": "직접 만듦"
-        },
-        "show": {
-          "shown": "표시됨",
-          "hidden": "숨김 {{count, number}}",
-          "empty": "비어 있음 {{count, number}}"
-        },
-        "count_other": "그룹 {{count, number}}개",
-        "ofTotal": "/ {{total, number}}",
-        "arrowsHint": "화살표는 필터가 없는 목록에서만 작동해요. “이동…”은 항상 작동해요.",
-        "selection": {
-          "selected_other": "그룹 {{count, number}}개 선택됨",
-          "dropped_other": "선택한 그룹 {{count, number}}개가 새 필터와 일치하지 않아 선택 해제되었어요."
-        },
-        "bulk": {
-          "label": "선택한 그룹 작업",
-          "hide": "숨기기",
-          "show": "표시",
-          "delete": "삭제…",
-          "hidden_other": "그룹 {{count, number}}개를 숨겼어요.",
-          "shown_other": "그룹 {{count, number}}개를 표시했어요.",
-          "deleted_other": "그룹 {{count, number}}개를 삭제했어요."
-        },
-        "columns": {
-          "order": "순서"
-        },
-        "arrangeLabel": "채널 정리: {{name}}",
-        "renameLabel": "이름 변경: {{name}}",
-        "deleteLabel": "삭제: {{name}}",
-        "move": {
-          "action": "이동…",
-          "label": "이동: {{name}}, 현재 {{position, number}}번째",
-          "title": "“{{name}}” 이동",
-          "now": "현재 {{total, number}}개 중 {{position, number}}번째예요.",
-          "field": "위치",
-          "between": "이동 후 위치: {{before}}, {{after}} 사이.",
-          "start": "맨 앞",
-          "end": "맨 끝",
-          "range": "1에서 {{max, number}} 사이의 정수예요.",
-          "top": "맨 위로",
-          "bottom": "맨 아래로",
-          "confirm": "{{position, number}}번째로 이동",
-          "confirmPlain": "이동"
-        },
-        "deleteDialog": {
-          "titleMany": "그룹 {{count, number}}개를 삭제할까요?",
-          "staysOne_other": "채널 {{count, number}}개는 제공 목록에 남아요. 이 그룹에서만 빠져요.",
-          "staysMany_other": "채널 {{count, number}}개는 제공 목록에 남아요. 이 그룹들에서만 빠져요.",
-          "emptyMany": "그룹에 채널이 없어요.",
-          "orphans_other": "채널 {{count, number}}개는 어떤 그룹에도 속하지 않게 되어 “전체”에서만 찾을 수 있어요.",
-          "recreateOne": "“{{name}}”은(는) 선택한 소스 그룹에서 왔어요. 동기화로 그 그룹에 새 채널이 생기면 서버가 그룹을 맨 끝에 다시 만들어요. 원하지 않으면 채널 목록에서 “체크한 채널만”을 선택하세요.",
-          "becomeVisible_other": "숨긴 그룹에만 있던 채널 {{count, number}}개가 시청자에게 표시돼요.",
-          "recreateMany": "그중 {{count, number}}개는 선택한 소스 그룹에서 왔어요. 동기화로 그 그룹에 새 채널이 생기면 서버가 그룹을 맨 끝에 다시 만들어요. 원하지 않으면 채널 목록에서 “체크한 채널만”을 선택하세요.",
-          "confirmMany": "{{count, number}}개 삭제"
-        }
-      },
       "guidePage": {
         "tiles": {
           "mapped": "매핑됨",
@@ -8245,8 +7842,7 @@
         "state": {
           "running": "불러오는 중, {{percent}}%",
           "queued": "차례를 기다리는 중",
-          "never": "불러온 적 없음",
-          "waiting_other": "채널 {{count, number}}개가 기다리는 중"
+          "never": "불러온 적 없음"
         },
         "actions": {
           "loading": "불러오는 중…",
@@ -8260,8 +7856,7 @@
         "said": {
           "loading": "“{{name}}”을(를) 불러오는 중이에요.",
           "queued": "“{{name}}”은(는) 진행 중인 소스가 끝날 때까지 기다려요.",
-          "all": "모든 편성표 소스를 차례로 불러와요.",
-          "loaded_other": "“{{name}}” 불러오기 완료: 채널 {{count, number}}개 중 {{mapped, number}}개에 편성표가 있어요."
+          "all": "모든 편성표 소스를 차례로 불러와요."
         },
         "suggestions": {
           "title": "제안 및 오래된 매핑",
@@ -8279,38 +7874,22 @@
       "underway": {
         "titleNew_other": "진행 중: 새로 제공되는 채널 {{count, number}}개",
         "titleDone_other": "준비 완료: 새로 제공되는 채널 {{count, number}}개",
-        "titleGuide": "진행 중: 편성표",
-        "titleLogos": "진행 중: 로고",
         "logos": "로고",
         "logosProgress": "{{total, number}}개 중 {{done, number}}개 가져옴",
-        "logosOffer": "채널 {{total, number}}개 중 {{done, number}}개 가져옴",
         "noLogo_other": "채널 {{count, number}}개는 소스에 로고가 없음",
         "logosFailed_other": "{{count, number}}개 실패",
-        "guide": "편성표",
         "guideQueued": "“{{name}}” 차례 대기 중",
         "guideRunning": "“{{name}}” 불러오는 중, {{percent}}%",
         "guideRunningNoSize": "“{{name}}” 불러오는 중",
         "guideFailed": "“{{name}}” 실패",
-        "guideFor_other": "채널 {{count, number}}개 대상",
-        "mapped": "{{count, number}}개 매핑됨",
-        "suggested": "{{count, number}}개 제안 있음",
-        "without": "{{count, number}}개 없음",
-        "from": "출처: {{names}}",
-        "searchedIn": "“{{name}}”에서 검색함",
-        "namesAnd": "{{first}} 및 {{second}}",
         "partSeparator": ", ",
-        "noGuide_other": "채널 {{count, number}}개에 아직 편성표가 없어요. 다른 편성표 소스에 있을 수도 있어요.",
-        "searchOther": "다른 편성표 소스에서 찾기…",
         "show": "이 채널 보기",
         "details": "세부 정보",
         "hide": "숨기기",
         "hideLabel": "숨기기: “진행 중” 안내",
-        "jobs": "백그라운드 작업",
         "sum": {
           "logos": "로고 {{done, number}}/{{total, number}}",
           "guideDone": "편성표 매핑 완료",
-          "guidePercent": "편성표 {{percent}}%",
-          "guideWaiting": "편성표 대기 중",
           "source": "“{{name}}” {{percent}}%",
           "sourceWaiting": "“{{name}}” 대기 중"
         }
@@ -8396,7 +7975,6 @@
         "quotasHelp": "비워 두면 기본값({{gb}} GB)이에요. “저장”은 변경한 행만 저장하고 오류는 해당 행에 표시돼요.",
         "columns": {
           "account": "계정",
-          "used": "사용",
           "quota": "한도(GB)",
           "load": "사용률",
           "channel": "채널",

@@ -7146,7 +7146,7 @@
     },
     "tv": {
       "title": "TV",
-      "intro": "Sources and channels of TV. A source is a single stream or a channel list. The server receives a channel only while someone watches.",
+      "intro": "Sources and channels for television. What is in a channel list is in television. The server receives a channel only while someone watches.",
       "add": "Add source",
       "list": "Sources",
       "empty": "No source yet.",
@@ -7155,7 +7155,6 @@
         "state": "State",
         "actions": "Actions",
         "kind": "Kind and address",
-        "channels": "Channels",
         "slots": "Reception slots"
       },
       "states": {
@@ -7177,7 +7176,7 @@
         "companion_missing": "Multicast companion missing",
         "no_multicast_data": "No multicast data",
         "multicast_stopped": "Multicast stopped",
-        "some_groups_silent": "Some groups silent",
+        "some_groups_silent": "Some multicast groups silent",
         "sync_refused": "Sync refused",
         "unsupported": "Not supported",
         "login_failed": "Login failed",
@@ -7200,25 +7199,16 @@
         "done": "{{name}} is removed."
       },
       "dialog": {
-        "createTitle": "Add source",
+        "createTitle": "Add programme source",
         "editTitle": "Edit source",
         "name": "Name",
         "address": "Address",
-        "addressHelp": "A stream or a channel list (M3U) with http or https, also with user and password, or multicast with udp or rtp. The address is stored encrypted and never shown again. Multicast and addresses in the home network need your grant.",
+        "addressHelp": "A stream or an M3U list with http or https, also with user and password, or multicast with udp or rtp. The address is stored encrypted and never shown again. Multicast and addresses in the home network need your grant.",
         "addressEditHelp": "Leave empty to keep the stored address.",
         "create": "Add",
         "save": "Save",
         "saving": "Saving …",
-        "addressOrFile": "Address or file",
-        "fileOr": "or",
-        "filePick": "Choose file …",
-        "filePickOther": "Choose another file …",
-        "fileRemove": "Remove file",
         "fileTooLarge": "The file is larger than 50 MB.",
-        "groups": "Groups",
-        "groupsIn": "{{in}} of {{all}}",
-        "groupsLabel": "Groups that come in",
-        "groupsHelp": "Channels of groups left out do not come in, also not with later syncs.",
         "slotsSection": "Reception slots",
         "slots": "Slots",
         "slotsHelp": "As many connections as the provider allows at the same time. Empty: the default of the kind, mostly 1.",
@@ -7235,7 +7225,11 @@
         "onlyAtHome": "At home only",
         "onlyAtHomeHelp": "Whether the provider's terms allow watching in the household and on the go is yours to check as the operator. With the switch on, devices away from home do not see these channels.",
         "userAgent": "Identifier (User-Agent)",
-        "userAgentHelp": "How Slouchcat names itself to the provider. Empty: the default Slouchcat/version."
+        "userAgentHelp": "How Slouchcat names itself to the provider. Empty: the default Slouchcat/version.",
+        "guideHelp": "An address with programme data (XMLTV), http or https. It is stored encrypted and never shown again.",
+        "channelsTitle": "These are channels, not programme data",
+        "channelsBody": "Channels come into television in guided steps.",
+        "channelsLink": "Add channels"
       },
       "created": "{{name}} is added.",
       "saved": "{{name}} is saved.",
@@ -7247,41 +7241,37 @@
       "tabs": {
         "label": "Parts of TV",
         "sources": "Sources",
-        "channels": "Channels",
+        "channels": "All channels",
         "settings": "Settings",
         "guide": "Programme data",
         "overview": "Overview",
-        "groups": "Groups",
         "recordings": "Recordings",
         "lists": "Channel lists"
       },
       "kinds": {
         "stream": "Stream",
         "multicast": "Multicast",
-        "list": "Channel list",
+        "list": "M3U list",
         "xtream": "Xtream login",
         "guide": "Programme data"
       },
       "fromFile": "From a file",
       "slotsValue": "{{inUse}} of {{slots}} in use",
       "channels": {
-        "caption": "Channels",
-        "empty": "No channel yet.",
         "count_one": "{{count}} channel",
         "count_other": "{{count}} channels",
         "columns": {
           "number": "Number",
           "name": "Name",
-          "groups": "Groups",
+          "groups": "Channel lists",
           "select": "Selection",
           "enabled": "On",
           "keepWarm": "Keep warm",
           "actions": "Actions"
         },
         "states": {
-          "missing": "Missing in the source",
           "unplayable": "Cannot play",
-          "groupHidden": "Group hidden"
+          "groupHidden": "Channel list hidden"
         },
         "selectLabel": "Select {{name}}",
         "enabledLabel": "{{name}} switched on",
@@ -7289,9 +7279,9 @@
         "source": "Source",
         "selectNone": "Clear selection",
         "groupDialog": {
-          "addTitle_one": "Add {{count}} channel to a group",
-          "addTitle_other": "Add {{count}} channels to a group",
-          "group": "Group",
+          "addTitle_one": "Add {{count}} channel to a channel list",
+          "addTitle_other": "Add {{count}} channels to a channel list",
+          "group": "Channel list",
           "add": "Add"
         },
         "bulkDone_one": "{{count}} channel changed.",
@@ -7305,12 +7295,12 @@
           "name": "Own name",
           "nameHelp": "Empty: the name from the source, “{{name}}”.",
           "number": "Number",
-          "numberHelp": "Every number exists only once; the viewers' channel list follows it.",
+          "numberHelp": "Every number exists only once; the viewers' order follows it.",
           "numberRange": "A whole number from 1 to 99999.",
-          "groups": "Groups",
-          "addGroup": "Add group",
-          "groupHidden": "Every group of this channel is hidden. It is off until one of them is shown again or it goes into a shown group.",
-          "groupGone": "Group no longer exists"
+          "groups": "Channel lists",
+          "addGroup": "Add channel list",
+          "groupHidden": "Every channel list of this channel is hidden. It is off until one of them is shown again or it goes into a shown channel list.",
+          "groupGone": "Channel list no longer exists"
         },
         "errors": {
           "number_taken": "Another channel has this number already.",
@@ -7324,69 +7314,7 @@
         }
       },
       "groups": {
-        "caption": "Groups",
-        "empty": "No group yet. New channels of a source bring their groups along.",
-        "add": "Add group",
-        "moveUp": "Move {{name}} up",
-        "moveDown": "Move {{name}} down",
-        "rename": "Rename",
-        "remove": "Delete",
-        "dialog": {
-          "addTitle": "Add group",
-          "renameTitle": "Rename {{name}}",
-          "name": "Name",
-          "nameHelp": "Every name exists only once."
-        },
-        "confirm": {
-          "title": "Delete {{name}}?",
-          "bodyEmpty": "There is no channel in the group.",
-          "confirm": "Delete"
-        },
-        "created": "{{name}} is added.",
-        "renamed": "Renamed to {{name}}.",
-        "moved": "{{name}} is now in place {{position}}.",
-        "errors": {
-          "taken": "This group exists already.",
-          "too_many_groups": "More than 2000 groups are not possible."
-        },
-        "hiddenColumn": "Hidden",
-        "hiddenLabel": "{{name}} hidden",
-        "hiddenMark": "Hidden",
-        "hiddenOn": "{{name}} is hidden. Its channels are off as long as they are in no shown group.",
-        "hiddenOff": "{{name}} is shown again.",
-        "arrange": "Arrange channels",
-        "tool": {
-          "title": "Arrange channels",
-          "summary": "A group on the left, a second group or every channel on the right",
-          "help": "Drag channels into the other column to move them, or within a group to order them. By keyboard: Space selects, the right arrow goes to the row's grip, Enter on it starts dragging, Tab picks the place, Enter drops, Escape cancels. Every action is also a button; it is saved at once.",
-          "left": "Left column",
-          "right": "Right column",
-          "all": "All channels",
-          "search": "Search channels",
-          "hiddenOption": "{{name}} (hidden)",
-          "listGroup": "Channels in {{name}}",
-          "empty": "There is no channel in this group. Drag channels here or add them with a button.",
-          "noMatch": "No channel matches the search.",
-          "selected_one": "{{count}} selected",
-          "selected_other": "{{count}} selected",
-          "actions": "Actions of the column {{name}}",
-          "moveRight": "Move to the right",
-          "moveLeft": "Move to the left",
-          "copyRight": "Also add on the right",
-          "copyLeft": "Also add on the left",
-          "take": "Add to {{name}}",
-          "remove": "Remove from group",
-          "up": "Move up",
-          "down": "Move down",
-          "moved_one": "{{count}} channel moved to {{name}}.",
-          "moved_other": "{{count}} channels moved to {{name}}.",
-          "copied_one": "{{count}} channel added to {{name}}.",
-          "copied_other": "{{count}} channels added to {{name}}.",
-          "removed_one": "{{count}} channel removed from {{name}}.",
-          "removed_other": "{{count}} channels removed from {{name}}.",
-          "ordered": "The order of {{name}} is saved.",
-          "off": "Off"
-        }
+        "hiddenMark": "Hidden"
       },
       "settings": {
         "slotsCard": "Reception slots",
@@ -7444,10 +7372,10 @@
         "stream": "Recognised: a single stream (MPEG-TS) with one channel.",
         "hls": "Recognised: an HLS stream with one channel.",
         "multicast": "Recognised: a multicast stream with one channel.",
-        "list_one": "Recognised: a channel list with {{count}} channel.",
-        "list_other": "Recognised: a channel list with {{count}} channels.",
-        "listWithGroups_one": "Recognised: a channel list with {{count}} channel in {{groups}}.",
-        "listWithGroups_other": "Recognised: a channel list with {{count}} channels in {{groups}}.",
+        "list_one": "Recognised: an M3U list with {{count}} channel.",
+        "list_other": "Recognised: an M3U list with {{count}} channels.",
+        "listWithGroups_one": "Recognised: an M3U list with {{count}} channel in {{groups}}.",
+        "listWithGroups_other": "Recognised: an M3U list with {{count}} channels in {{groups}}.",
         "groups_one": "{{count}} group",
         "groups_other": "{{count}} groups",
         "xtream": "Recognised: an Xtream login for {{username}}.",
@@ -7456,7 +7384,7 @@
         "failed": "Check failed: the server could not check the address.",
         "unreachable": "Unreachable: the server gets no connection to this address.",
         "timeout": "Timeout: the address does not answer in time.",
-        "not_tv_data": "No TV data: there is neither a stream nor a channel list here.",
+        "not_tv_data": "No TV data: there is neither a stream nor an M3U list here.",
         "html_page": "A web page: the address delivers a web or error page instead of TV data.",
         "rtsp_not_supported": "Not supported: Slouchcat cannot receive RTSP, RTMP and MMS.",
         "encrypted_hls": "Encrypted: Slouchcat does not decrypt streams.",
@@ -7468,18 +7396,16 @@
         "live_too_many_requests": "Too many checks: it works again within a minute.",
         "needs": "After adding, Slouchcat asks for the grant for {{what}}.",
         "needsBoth": "After adding, Slouchcat asks for the grant for {{groups}} and {{addresses}}.",
-        "localStream": "In the home network: Slouchcat fetches the address only after your grant and takes it as a single stream; upload a channel list in the home network as a file."
+        "localStream": "In the home network: Slouchcat fetches the address only after your grant and takes it as a single stream; upload an M3U list in the home network as a file."
       },
       "sync": {
-        "refresh": "Refresh",
-        "refreshLabel": "Refresh {{name}}",
         "file": "New file",
         "fileLabel": "New file for {{name}}",
         "done": "{{name}} is synced: {{added}} new, {{changed}} changed, {{missing}} missing in the source.",
         "refusedTitle": "Sync of {{name}} refused",
         "refused": {
           "empty": "The answer was empty.",
-          "not_a_list": "The answer was no channel list.",
+          "not_a_list": "The answer was no M3U list.",
           "truncated": "The list ends in the middle of an entry.",
           "shrunk": "The new list has less than half of the channels so far."
         },
@@ -7509,8 +7435,8 @@
           "local": "Reason: receiving the channels of this source. Without a grant Slouchcat blocks addresses in the home network."
         },
         "why": {
-          "multicast": "Slouchcat blocks multicast and addresses in the home network because a channel list comes from the provider and can name hundreds of addresses.",
-          "local": "Slouchcat blocks addresses in the home network because a channel list comes from the provider: without the block it could make the server fetch devices in your network."
+          "multicast": "Slouchcat blocks multicast and addresses in the home network because an M3U list comes from the provider and can name hundreds of addresses.",
+          "local": "Slouchcat blocks addresses in the home network because an M3U list comes from the provider: without the block it could make the server fetch devices in your network."
         },
         "allows": {
           "multicast": "The grant only allows joining exactly these groups with this port on this interface. Receiving a group acts on no device in the home network.",
@@ -7534,7 +7460,6 @@
         "revokeLater": "You can revoke a grant at any time under Settings.",
         "dialogTitle": "Network grant for {{name}}",
         "intro": "Channels that need one of these grants stay off until you decide.",
-        "introCreated": "{{name}} is added. Channels that need one of these grants stay off until you decide.",
         "waitingTitle": "{{name}} is waiting for a network grant",
         "waiting": "Channels that need multicast or an address in the home network stay off until you decide.",
         "open": "View grant",
@@ -7693,12 +7618,11 @@
       "networkProblems": {
         "grant_missing": "The network grant is missing: the affected channels stay off until you grant it or lift a refusal under Settings.",
         "address_changed": "A granted name now points to another address: the affected channels stay off until you grant the new address.",
-        "no_multicast_data": "Not a single group delivers data: check the interface, the IGMP proxy of the router and the firewall.",
+        "no_multicast_data": "Not a single multicast group delivers data: check the interface, the IGMP proxy of the router and the firewall.",
         "multicast_stopped": "Reception ends after a few minutes: switch on an IGMP querier at the switch or at the host's bridge, or switch IGMP snooping off there.",
-        "some_groups_silent": "Some groups do not deliver: the channel is switched off or its address changed; sync the source."
+        "some_groups_silent": "Some multicast groups do not deliver: the channel is switched off or its address changed; sync the source."
       },
       "xtream": {
-        "enter": "Enter an Xtream login",
         "leave": "Enter an address or a file",
         "section": "Xtream login",
         "server": "Server",
@@ -7708,9 +7632,6 @@
         "passwordHelp": "Stored encrypted and never shown again.",
         "passwordKeep": "Leave empty to keep the stored password. It is never shown.",
         "passwordOtherServer": "For another server, enter the password again: the stored one is valid only for the previous server. It is never shown.",
-        "foundTitle": "Xtream login recognised",
-        "found": "Server {{server}}, user {{username}}. The server takes the password from the address when you add the source; it is never shown again.",
-        "discard": "Discard",
         "check": "Check login",
         "checkLabel": "Check the login of {{name}}",
         "user": "User {{username}}",
@@ -7736,7 +7657,7 @@
         "sources": "Programme sources",
         "refreshOneGone": "“{{name}}” no longer exists as a programme source. The list shows the current state.",
         "add": "Add a programme source",
-        "noSources": "No programme source yet. Add an address with programme data (XMLTV); a channel list that refers to programme data and an Xtream login bring their own.",
+        "noSources": "No programme source yet. Add an address with programme data (XMLTV); an M3U list that refers to programme data and an Xtream login bring their own.",
         "load": {
           "running": "Loading"
         },
@@ -7915,26 +7836,16 @@
         "proxy_names_no_device": "The proxy does not pass on the device's address: have it set the X-Forwarded-For header. Until then these devices count as away from home.",
         "guide_failed": "Check the address of the programme data in the tab Programme data."
       },
-      "first": {
-        "title": "\"{{name}}\" is set up",
-        "body": "The first channel is {{number}} {{name}}.",
-        "play": "Play the first channel"
-      },
-      "quoted": "\"{{name}}\"",
       "sources": {
         "columns": {
-          "offer": "In the offer",
-          "sourceGroups": "Source groups",
-          "slots": "Slots"
+          "offer": "In television",
+          "slots": "Slots",
+          "fresh": "New at the provider"
         },
-        "share": "{{taken, number}} of {{total, number}} in the offer",
+        "share": "{{taken, number}} of {{total, number}} in television",
         "shareMeter": "{{taken, number}} of {{total, number}}",
         "channels_one": "{{count, number}} channel",
         "channels_other": "{{count, number}} channels",
-        "chosen_one": "{{count, number}} chosen",
-        "chosen_other": "{{count, number}} chosen",
-        "partly_one": "{{count, number}} partly marked",
-        "partly_other": "{{count, number}} partly marked",
         "newGroups_one": "{{count, number}} new group",
         "newGroups_other": "{{count, number}} new groups",
         "newChannels_one": "{{count, number}} new channel",
@@ -7946,8 +7857,8 @@
           "yesterday": "yesterday, {{time}}",
           "date": "{{date}}, {{time}}"
         },
-        "list": "Channel list",
-        "listLabel": "Channel list of {{name}}",
+        "list": "Choose channels",
+        "listLabel": "Choose channels of {{name}}",
         "sync": "Sync",
         "syncLabel": "Sync {{name}}"
       },
@@ -7956,15 +7867,12 @@
         "headingPlanned": "Scheduled sync {{when}}",
         "line": "{{heading}}: {{parts}}.",
         "partSeparator": "; ",
-        "newInChosen_one": "{{count, number}} new channel in the chosen group \"{{group}}\", in the offer and switched on",
-        "newInChosen_other": "{{count, number}} new channels in the chosen group \"{{group}}\", in the offer and switched on",
-        "newInChosenGroups": "{{count, number}} new channels in {{groups, number}} chosen groups, in the offer and switched on",
-        "newInPartly_one": "{{count, number}} new channel in the partly marked group \"{{group}}\", only in the channel list",
-        "newInPartly_other": "{{count, number}} new channels in the partly marked group \"{{group}}\", only in the channel list",
-        "newElsewhere_one": "{{count, number}} new channel in other groups, only in the channel list",
-        "newElsewhere_other": "{{count, number}} new channels in other groups, only in the channel list",
-        "newGroups_one": "{{count, number}} new group with {{channels}}, only in the channel list",
-        "newGroups_other": "{{count, number}} new groups with {{channels}}, only in the channel list",
+        "newInPartly_one": "{{count, number}} new channel at the provider in the group \"{{group}}\", which already has channels in television",
+        "newInPartly_other": "{{count, number}} new channels at the provider in the group \"{{group}}\", which already has channels in television",
+        "newElsewhere_one": "{{count, number}} new channel in other groups of the provider",
+        "newElsewhere_other": "{{count, number}} new channels in other groups of the provider",
+        "newGroups_one": "{{count, number}} new group of the provider with {{channels}}",
+        "newGroups_other": "{{count, number}} new groups of the provider with {{channels}}",
         "withChannels_one": "{{count, number}} channel",
         "withChannels_other": "{{count, number}} channels",
         "missing_one": "{{count, number}} channel is missing in the source and goes after {{days, number}} days",
@@ -7973,265 +7881,26 @@
         "showNew": "Show new",
         "showNewLabel": "Show what is new in {{name}}",
         "dismissLabel": "Close the sync result of {{name}}",
-        "doneSaid": "Sync of \"{{name}}\" done: {{parts}}.",
-        "newInPartlyGroups_one": "new channels in one partly chosen group",
-        "newInPartlyGroups_other": "new channels in {{count, number}} partly chosen groups"
+        "newInPartlyGroups_one": "new channels in one group of the provider that already has channels in television",
+        "newInPartlyGroups_other": "new channels in {{count, number}} groups of the provider that already have channels in television"
       },
       "sourceForm": {
-        "checking": "Checking the address …",
-        "checkingLogin": "Checking the login …",
-        "checkBusy": "Checking …",
-        "autoCheck": "The check starts by itself as soon as an address is in.",
-        "found": "{{kind}} found: {{channels}} in {{groups}}.",
-        "foundChannels_one": "{{count, number}} channel",
-        "foundChannels_other": "{{count, number}} channels",
-        "foundGroups_one": "{{count, number}} group",
-        "foundGroups_other": "{{count, number}} groups",
-        "foundSaid": "Channel list found: {{channels}} in {{groups}}.",
-        "take": {
-          "legend": "What joins the offer?",
-          "all": "Take everything",
-          "allHelpBig_one": "{{count, number}} channel; the server fetches logos and programme data for all.",
-          "allHelpBig_other": "{{count, number}} channels; the server fetches logos and programme data for all.",
-          "allHelpSmall_one": "{{count, number}} channel, every group chosen; new ones join on a sync.",
-          "allHelpSmall_other": "{{count, number}} channels, every group chosen; new ones join on a sync.",
-          "choose": "Choose …",
-          "chooseHelp": "The source's channel list opens next. Nothing joins the offer until you apply.",
-          "presetBig": "From {{threshold, number}} channels on, \"Choose …\" is preselected.",
-          "presetSmall": "Below {{threshold, number}} channels, \"Take everything\" is preselected.",
-          "unknownCount": "How many channels there are shows only afterwards, so \"Choose …\" is preselected."
-        },
-        "addAndChoose": "Add and choose",
         "nameHelp": "The source's name in the administration.",
         "listRow": {
-          "title": "Channel list",
-          "summary": "{{taken, number}} of {{total, number}} channels in the offer, {{groups}} chosen.",
-          "groups_one": "{{count, number}} group",
-          "groups_other": "{{count, number}} groups",
-          "open": "Open the channel list"
-        },
-        "done": {
-          "title": "\"{{name}}\" is added",
-          "head": "{{channels}}, in {{groups}}.",
-          "channels_one": "{{count, number}} channel is in the offer",
-          "channels_other": "{{count, number}} channels are in the offer",
-          "groups_one": "{{count, number}} group",
-          "groups_other": "{{count, number}} groups",
-          "numberOne": "Number {{number}}.",
-          "numbers": "Numbers {{from}} to {{to}}.",
-          "body": "Every group is chosen; new channels join on a sync. Logos and programme data are on their way.",
-          "said": "\"{{name}}\" is added. Every channel is in the offer."
+          "open": "Choose channels"
         }
-      },
-      "sourceList": {
-        "crumb": "Channel list",
-        "title": "Channel list of \"{{name}}\"",
-        "head": {
-          "size": "{{channels}} in {{groups}}",
-          "channels_one": "{{count, number}} channel",
-          "channels_other": "{{count, number}} channels",
-          "groups_one": "{{count, number}} group",
-          "groups_other": "{{count, number}} groups",
-          "chosen_one": "{{count, number}} group chosen",
-          "chosen_other": "{{count, number}} groups chosen",
-          "singles_one": "{{count, number}} marked one by one",
-          "singles_other": "{{count, number}} marked one by one",
-          "share": "{{taken, number}} of {{total, number}} channels in the offer",
-          "edit": "Edit source",
-          "firstTitle": "Nothing in the offer yet.",
-          "firstText": "Choose groups or mark channels, then \"Apply\"."
-        },
-        "groups": {
-          "title": "Source groups",
-          "count": "{{shown, number}} of {{total, number}}",
-          "search": "Search groups",
-          "searchPlaceholder": "Search groups, such as \"alpine\"",
-          "show": {
-            "label": "Show groups",
-            "all": "All {{count, number}}",
-            "offered": "In the offer {{count, number}}",
-            "new": "With new {{count, number}}"
-          },
-          "prefix": {
-            "label": "Prefix",
-            "all": "All ({{count, number}})",
-            "value_one": "\"{{prefix}}\" · {{count, number}} group",
-            "value_other": "\"{{prefix}}\" · {{count, number}} groups",
-            "none_one": "No prefix · {{count, number}} group",
-            "none_other": "No prefix · {{count, number}} groups"
-          },
-          "chooseAll": "Choose all {{count, number}}",
-          "unchooseAll": "Deselect all {{count, number}}",
-          "searchAll": "Search all {{count, number}} channels of the source",
-          "choose": "Choose {{name}}: every channel, new ones too",
-          "new": "new",
-          "newCount": "{{count, number}} new",
-          "channels_one": "{{count, number}} channel",
-          "channels_other": "{{count, number}} channels",
-          "draft": "Draft: {{words}}",
-          "draftNothing": "Draft: nothing",
-          "empty": "No group matches.",
-          "chosenSaid_one": "\"{{name}}\" chosen: {{count, number}} channel, new ones join on a sync. Not applied yet.",
-          "chosenSaid_other": "\"{{name}}\" chosen: {{count, number}} channels, new ones join on a sync. Not applied yet.",
-          "noneSaid": "\"{{name}}\": nothing marked any more. Not applied yet.",
-          "allChosenSaid_one": "{{count, number}} group chosen. Not applied yet.",
-          "allChosenSaid_other": "{{count, number}} groups chosen. Not applied yet.",
-          "allUnchosenSaid_one": "{{count, number}} group deselected. Not applied yet.",
-          "allUnchosenSaid_other": "{{count, number}} groups deselected. Not applied yet."
-        },
-        "words": {
-          "all": "all, new ones join",
-          "allBut": "all but {{count, number}}, new ones join",
-          "marked": "{{marked, number}} of {{total, number}} marked, new ones not"
-        },
-        "channels": {
-          "back": "All groups",
-          "allTitle": "All channels of the source",
-          "groupTitle": "\"{{name}}\"",
-          "count_one": "{{count, number}} channel",
-          "count_other": "{{count, number}} channels",
-          "searchGroup": "Search this group",
-          "searchAll": "Search the whole channel list",
-          "searchPlaceholder": "Name",
-          "searchHelp": "Several words: all must match; \"-backup\" leaves out.",
-          "hits_one": "{{count, number}} channel",
-          "hits_other": "{{count, number}} channels",
-          "hitsInGroup": "in this group",
-          "hitsInList": "in the channel list",
-          "markAll": "Mark all {{count, number}}",
-          "demarkAll": "Unmark all {{count, number}}",
-          "seen": "Stop showing \"new\" on {{count, number}}",
-          "seenDone_one": "{{count, number}} channel no longer shows \"new\". It stays in the channel list.",
-          "seenDone_other": "{{count, number}} channels no longer show \"new\". They stay in the channel list.",
-          "markedSaid_one": "{{count, number}} channel marked. Not applied yet.",
-          "markedSaid_other": "{{count, number}} channels marked. Not applied yet.",
-          "demarkedSaid_one": "{{count, number}} channel unmarked. Not applied yet.",
-          "demarkedSaid_other": "{{count, number}} channels unmarked. Not applied yet.",
-          "table": "Channels of the source",
-          "tableGroup": "Channels in {{name}}",
-          "columns": {
-            "marked": "Marked",
-            "logo": "Logo",
-            "epgId": "Programme ID"
-          },
-          "mark": "Mark {{name}}",
-          "yes": "yes",
-          "no": "no",
-          "state": {
-            "joins": "joins",
-            "becomesException": "new exception",
-            "leaves": "leaves",
-            "offered": "in the offer",
-            "leftOut": "left out"
-          },
-          "emptyFiltered": "No channel matches the search and filters.",
-          "emptyGroup": "This group has no channels.",
-          "pendingSaid": "Only groups and channels with changes are shown. The filter \"Draft\" is among the chips.",
-          "facts": "Logo: {{logo}} · Programme ID: {{epg}}"
-        },
-        "mode": {
-          "legend": "What joins the offer from this group",
-          "all": "Every channel except unmarked ones",
-          "allHelp": "New ones join on a sync.",
-          "restored_one": "The exception from before stays left out.",
-          "restored_other": "The {{count, number}} exceptions from before stay left out.",
-          "marked": "Only marked ones",
-          "markedHelp": "New ones do not join.",
-          "kept_one": "The exception is remembered in case you switch back.",
-          "kept_other": "The {{count, number}} exceptions are remembered in case you switch back.",
-          "none": "Nothing",
-          "allSaid": "\"{{name}}\": every channel, new ones join.",
-          "markedSaid": "\"{{name}}\": only the marked ones; new ones no longer join.",
-          "noneSaid": "\"{{name}}\": nothing.",
-          "loading": "Reading the group's exceptions …"
-        },
-        "exceptions": {
-          "title": "Left out ({{count, number}})",
-          "remark": "Mark again",
-          "remarkLabel": "Mark again: {{name}}",
-          "more": "and {{count, number}} more; filter \"Mark: Left out of a chosen group\".",
-          "said": "\"{{name}}\" is an exception in \"{{group}}\". New channels of the group keep joining."
-        },
-        "bar": {
-          "label": "Draft of the channel list",
-          "added_one": "{{count, number}} joins",
-          "added_other": "{{count, number}} join",
-          "removed_one": "{{count, number}} leaves",
-          "removed_other": "{{count, number}} leave",
-          "groupsOnly": "Chosen groups change",
-          "notApplied": "not applied yet",
-          "group": "\"{{name}}\" {{words}}",
-          "moreChosen_one": "{{count, number}} more group chosen",
-          "moreChosen_other": "{{count, number}} more groups chosen",
-          "stopsFollowing": "\"{{name}}\" no longer takes new ones",
-          "moreUnchosen_one": "{{count, number}} more group no longer chosen",
-          "moreUnchosen_other": "{{count, number}} more groups no longer chosen",
-          "singles_one": "{{count, number}} channel marked one by one",
-          "singles_other": "{{count, number}} channels marked one by one",
-          "more": "More",
-          "showChanges": "Show changes only",
-          "apply": "Apply …",
-          "empty": "No draft. Marking and choosing change the offer only with \"Apply\".",
-          "discarded": "Draft discarded.",
-          "shortAdded_one": "{{count, number}} in",
-          "shortAdded_other": "{{count, number}} in",
-          "shortRemoved_one": "{{count, number}} out",
-          "shortRemoved_other": "{{count, number}} out"
-        },
-        "apply": {
-          "title": "Apply the channel list of \"{{name}}\"",
-          "joins_one": "{{count, number}} channel joins the offer",
-          "joins_other": "{{count, number}} channels join the offer",
-          "viaGroups_one": "{{count, number}} channel comes through chosen groups; their new channels join on a sync. Into which group?",
-          "viaGroups_other": "{{count, number}} channels come through chosen groups; their new channels join on a sync. Into which group?",
-          "groupFor": "Group for {{name}}",
-          "restGroups_one": "The remaining group gets a new group with its name without prefix. You can change that later under \"Groups\".",
-          "restGroups_other": "The remaining {{count, number}} groups each get a new group with their name without prefix. You can change that later under \"Groups\".",
-          "singlesGroup_one": "Group for {{count, number}} channel marked one by one",
-          "singlesGroup_other": "Group for {{count, number}} channels marked one by one",
-          "singlesHint": "Channels marked one by one come alone; new channels of their group do not follow.",
-          "numbersFrom": "Numbers from",
-          "numberOne": "The new channel gets number {{number}}; numbers in use are skipped.",
-          "numbers": "The new channels get {{from}} to {{to}}; numbers in use are skipped.",
-          "fetch_one": "Then the server fetches logos and programme data for this channel only. How far it is shows above under \"Underway\".",
-          "fetch_other": "Then the server fetches logos and programme data for these {{count, number}} channels only. How far it is shows above under \"Underway\".",
-          "followOffTitle": "Chosen groups",
-          "followOff": "\"{{name}}\" no longer takes new channels; the marked ones stay in the offer.",
-          "leaves_one": "{{count, number}} channel leaves the offer",
-          "leaves_other": "{{count, number}} channels leave the offer",
-          "confirmBoth": "Apply: {{added, number}} in, {{removed, number}} out",
-          "confirmAdd_one": "Add {{count, number}} channel to the offer",
-          "confirmAdd_other": "Add {{count, number}} channels to the offer",
-          "confirmRemove_one": "Take {{count, number}} channel out of the offer",
-          "confirmRemove_other": "Take {{count, number}} channels out of the offer",
-          "done": "Applied: {{parts}}.",
-          "doneUnderway": "Applied: {{parts}}. Logos and programme data are on their way.",
-          "doneAdded_one": "{{count, number}} channel new in the offer",
-          "doneAdded_other": "{{count, number}} channels new in the offer",
-          "doneRemoved_one": "{{count, number}} channel taken out of the offer",
-          "doneRemoved_other": "{{count, number}} channels taken out of the offer",
-          "doneGroups": "chosen groups changed",
-          "doneSeparator": ", "
-        },
-        "crumbLabel": "Path in TV"
       },
       "removal": {
         "watchingTitle": "Being watched",
-        "watching": "{{who}} is watching \"{{channel}}\" (no. {{number}}). The picture stops within seconds.",
-        "watchingOn": "{{who}} is watching \"{{channel}}\" (no. {{number}}). The picture stops within seconds on \"{{device}}\".",
         "watchingMore_one": "and {{count, number}} more playback",
         "watchingMore_other": "and {{count, number}} more playbacks",
         "losesTitle": "Lost",
         "numberFree": "Number {{number}} becomes free.",
         "numbersFree": "{{count, number}} numbers between {{from}} and {{to}} become free.",
-        "ownGroups": "The place in own groups: {{list}}.",
+        "ownGroups": "The place in channel lists: {{list}}.",
         "ownGroup": "{{count, number}} in \"{{name}}\"",
         "keepWarm_one": "Keeping {{count, number}} channel warm.",
         "keepWarm_other": "Keeping {{count, number}} channels warm.",
-        "emptyGroups_one": "{{count, number}} group that came from the source and becomes empty goes. Own groups stay, even when empty.",
-        "emptyGroups_other": "{{count, number}} groups that came from the source and become empty go. Own groups stay, even when empty.",
-        "emptyGroupsNamed_one": "{{count, number}} group that came from the source and becomes empty goes: {{names}}. Own groups stay, even when empty.",
-        "emptyGroupsNamed_other": "{{count, number}} groups that came from the source and become empty go: {{names}}. Own groups stay, even when empty.",
         "noFetch": "The server no longer fetches logos and programme data for them.",
         "keptTitle": "Kept",
         "kept": "{{items}}, in case you mark them again.",
@@ -8241,16 +7910,13 @@
         "keptMappings_one": "{{count, number}} confirmed programme data mapping",
         "keptMappings_other": "{{count, number}} confirmed programme data mappings",
         "keptGeneric": "Own names and confirmed programme data, in case you mark them again.",
-        "stillInList": "The channels themselves stay in the channel list of their source.",
-        "exceptionsOne": "\"{{name}}\" stays chosen; these channels become exceptions there, new channels keep joining.",
-        "exceptionsMany": "{{names}} stay chosen; these channels become exceptions there, new channels keep joining.",
-        "exceptionsMore": "{{names}} and {{count, number}} more stay chosen; these channels become exceptions there, new channels keep joining.",
-        "stays_one": "{{count, number}} channel stays in the offer",
-        "stays_other": "{{count, number}} channels stay in the offer",
-        "staysNone": "Nothing of this source stays in the offer",
+        "stillInList": "The channels themselves stay with their source; add them again under \"Channel lists\".",
+        "stays_one": "{{count, number}} channel stays in television",
+        "stays_other": "{{count, number}} channels stay in television",
+        "staysNone": "Nothing of this source stays in television",
         "staysGroup": "{{name}} ({{count, number}})",
-        "staysMore_one": "{{list}} and {{count, number}} more group",
-        "staysMore_other": "{{list}} and {{count, number}} more groups",
+        "staysMore_one": "{{list}} and {{count, number}} more channel list",
+        "staysMore_other": "{{list}} and {{count, number}} more channel lists",
         "listSeparator": ", ",
         "watchingNoNumber": "{{who}} is watching \"{{channel}}\". The picture stops within seconds.",
         "favorites": "In favourites: {{channels}}.",
@@ -8260,7 +7926,7 @@
       },
       "filter": {
         "search": "Search",
-        "searchHelp": "Name, own name and groups. Several words: all must match; \"-backup\" leaves out.",
+        "searchHelp": "Name, own name, channel list and the provider's group. Several words: all must match; \"-backup\" leaves out.",
         "toggle": "Filters",
         "toggleActive_one": "Filters · {{count, number}} active",
         "toggleActive_other": "Filters · {{count, number}} active",
@@ -8268,7 +7934,6 @@
         "summaryAll": "all",
         "summaryMore": "{{names}} +{{count, number}}",
         "facetSearch": "Search {{facet}}",
-        "facetPlaceholder": "Search {{facet}}",
         "noValue": "No value matches.",
         "showAll": "Show all {{count, number}}",
         "showLess": "Show fewer",
@@ -8282,23 +7947,22 @@
           "none": "No filter active."
         },
         "reset": "Reset all filters",
-        "onlyNewWithoutGuide": "New in the offer, without programme data ({{count, number}})",
         "facets": {
           "source": {
             "title": "Source"
           },
           "sourceGroup": {
-            "title": "Source group"
+            "title": "Provider's group"
           },
           "group": {
-            "title": "Group",
-            "none": "In no group"
+            "title": "Channel list",
+            "none": "In no channel list"
           },
           "state": {
             "title": "State",
             "on": "Effectively on",
             "off": "Switched off",
-            "hidden": "Group hidden",
+            "hidden": "Channel list hidden",
             "missing": "Missing in the source",
             "unplayable": "Not playable"
           },
@@ -8346,73 +8010,30 @@
             "no": "Without backup channels",
             "hint": "Names with \"backup\", \"+1\" or \"ALT\"."
           },
-          "mark": {
-            "title": "Mark",
-            "marked": "Marked",
-            "excepted": "Left out of a chosen group",
-            "unmarked": "Not marked"
-          },
-          "draft": {
-            "title": "Draft",
-            "changed": "Changed, not applied",
-            "unchanged": "Unchanged"
-          },
-          "isNew": {
-            "title": "New",
-            "yes": "Yes, since a sync",
-            "no": "No, known already",
-            "hint": "\"New\" stays until you mark the channel or choose \"Stop showing 'new' …\"."
-          },
-          "sourceLogo": {
-            "title": "Logo in the source",
-            "yes": "Provides a logo",
-            "no": "No logo"
-          },
-          "epgId": {
-            "title": "Programme ID",
-            "yes": "Present",
-            "no": "Missing",
-            "hint": "With an ID the server finds the programme data reliably."
-          },
           "addedSince": {
-            "title": "New in the offer since",
-            "value": "{{when}}"
+            "title": "New in television since"
           }
         },
         "tooManyWords": "At most 10 words."
       },
-      "window": {
-        "gapChannels_one": "{{count, number}} channel in between is not loaded",
-        "gapChannels_other": "{{count, number}} channels in between are not loaded",
-        "gapGroups_one": "{{count, number}} group in between is not loaded",
-        "gapGroups_other": "{{count, number}} groups in between are not loaded",
-        "gapRows": "(rows {{from, number}} to {{to, number}} of {{total, number}}).",
-        "loadMore": "Load {{count, number}} more",
-        "loadedSplit": "Loaded: rows 1 to {{headEnd, number}} and {{tailStart, number}} to {{total, number}} of {{total, number}}.",
-        "loadedAll": "All {{count, number}} loaded.",
-        "loadedSome": "{{shown, number}} of {{total, number}} loaded · more load while scrolling",
-        "loadedPart": "{{shown, number}} of {{total, number}} loaded."
-      },
       "groupPicker": {
-        "placeholder": "Search a group or type a new name",
-        "toggle": "Show all groups",
-        "newNamed": "New group \"{{name}}\"",
-        "newAsk": "New group …",
+        "placeholder": "Search a channel list or type a new name",
+        "toggle": "Show all channel lists",
+        "newNamed": "New channel list \"{{name}}\"",
+        "newAsk": "New channel list …",
         "newAskHint": "(type a name)",
-        "none": "No group (only in \"All\")",
         "more_one": "{{count, number}} more; keep typing.",
-        "more_other": "{{count, number}} more; keep typing.",
-        "typeName": "Type the name of the new group."
+        "more_other": "{{count, number}} more; keep typing."
       },
       "channelList": {
         "count_one": "{{count, number}} channel",
         "count_other": "{{count, number}} channels",
-        "ofTotal": "of {{total, number}} in the offer",
+        "ofTotal": "of {{total, number}} in television",
         "sort": {
           "label": "Sort",
           "number": "Number",
           "name": "Name",
-          "source": "Source and group"
+          "source": "Source and provider's group"
         },
         "add": "Add channels …",
         "columns": {
@@ -8420,31 +8041,27 @@
           "guide": "Programme data",
           "groupsEmpty": "–"
         },
-        "table": "Channels in the offer",
-        "selectAllHits": "Select all matches ({{count, number}})",
+        "table": "Channels in television",
         "row": {
-          "inSource": "in the source \"{{name}}\"",
-          "groups": "Groups: {{list}}",
+          "groups": "Channel lists: {{list}}",
           "groupsNone": "none",
-          "watched": "being watched",
           "missingSince_one": "Missing in the source for {{count, number}} day",
           "missingSince_other": "Missing in the source for {{count, number}} days",
-          "suggestion": "Suggestion",
           "editLabel": "Edit: {{name}}"
         },
         "empty": {
-          "none": "No channel in the offer yet. Open a source's channel list and choose what you need.",
+          "none": "No channel in television yet. Put channels into a list under \"Channel lists\".",
           "toSources": "To the sources",
           "filtered": "No channel matches the filters."
         },
-        "listHint": "Not in the offer, but in the channel list: <links/>",
+        "listHint": "Not in television, but at the provider: <links/>",
         "listHintItem_one": "{{count, number}} channel with \"{{query}}\" at \"{{source}}\"",
         "listHintItem_other": "{{count, number}} channels with \"{{query}}\" at \"{{source}}\"",
         "cleanup": {
-          "title": "{{channels, number}} channels and {{groups, number}} groups of \"{{name}}\" are in the offer.",
-          "titleChannels": "{{channels, number}} channels of \"{{name}}\" are in the offer.",
-          "body": "That is how it came before the channel list: everything in. In the channel list deselect all groups, choose the ones you want, apply. The rest stays in the channel list and costs nothing.",
-          "action": "Tidy up in the channel list"
+          "title": "{{channels, number}} channels and {{groups, number}} channel lists of \"{{name}}\" are in television.",
+          "titleChannels": "{{channels, number}} channels of \"{{name}}\" are in television.",
+          "body": "With this many channels, zapping and the programme guide are hard to follow. Delete what you do not need under \"Channel lists\"; the channels stay at the provider and cost nothing.",
+          "action": "Tidy up the channel lists"
         },
         "selection": {
           "allHits": "Select all {{count, number}} matches",
@@ -8468,11 +8085,11 @@
         },
         "bulk": {
           "label": "Actions for the selection",
-          "addGroup": "Add to group …",
-          "removeGroup": "Remove from group …",
+          "addGroup": "Add to channel list …",
+          "removeGroup": "Remove from channel list …",
           "number": "Renumber …",
           "guide": "Programme data …",
-          "takeOut": "Take out of the offer …",
+          "takeOut": "Take out of television …",
           "pick": "Action",
           "run": "Run",
           "refused": "The action was refused.",
@@ -8497,14 +8114,10 @@
             "guideNone_other": "{{count, number}} channels no longer have programme data.",
             "guideSearch_one": "{{count, number}} channel looks for its programme data in \"{{name}}\".",
             "guideSearch_other": "{{count, number}} channels look for their programme data in \"{{name}}\".",
-            "takeOut_one": "{{count, number}} channel taken out of the offer.",
-            "takeOut_other": "{{count, number}} channels taken out of the offer.",
-            "takeOutDropped_one": "{{count, number}} channel taken out of the offer, {{groups}} gone.",
-            "takeOutDropped_other": "{{count, number}} channels taken out of the offer, {{groups}} gone.",
-            "groups_one": "{{count, number}} group",
-            "groups_other": "{{count, number}} groups",
-            "skippedSingle_one": "{{count, number}} channel of a single address is skipped; it belongs to no channel list.",
-            "skippedSingle_other": "{{count, number}} channels of single addresses are skipped; they belong to no channel list."
+            "takeOut_one": "{{count, number}} channel taken out of television.",
+            "takeOut_other": "{{count, number}} channels taken out of television.",
+            "skippedSingle_one": "{{count, number}} channel of a single address is skipped; it belongs to no M3U list.",
+            "skippedSingle_other": "{{count, number}} channels of single addresses are skipped; they belong to no M3U list."
           },
           "on": "Switch on",
           "off": "Switch off",
@@ -8529,22 +8142,22 @@
           "confirm_other": "Switch off {{count, number}} channels"
         },
         "groupDialog": {
-          "removeTitle_one": "Take {{count, number}} channel out of a group",
-          "removeTitle_other": "Take {{count, number}} channels out of a group",
-          "addHint": "A channel can be in several groups. New ones go to the end of the group. Typing a new name creates the group.",
-          "removeHint": "Only groups that hold selected channels. The channels stay in the offer.",
+          "removeTitle_one": "Take {{count, number}} channel out of a channel list",
+          "removeTitle_other": "Take {{count, number}} channels out of a channel list",
+          "addHint": "A channel can be in several channel lists. New ones go to the end of the list. Typing a new name creates the channel list.",
+          "removeHint": "Only channel lists that hold selected channels. The channels stay in television until you take them out; without a channel list they are only in \"All\".",
           "removeCount_one": "{{count, number}} of the selection is in \"{{name}}\".",
           "removeCount_other": "{{count, number}} of the selection are in \"{{name}}\".",
-          "noGroups": "None of the selected channels is in a group.",
-          "addNew_one": "Create the group and add {{count, number}}",
-          "addNew_other": "Create the group and add {{count, number}}",
-          "removeConfirm": "Take out of the group"
+          "noGroups": "None of the selected channels is in a channel list.",
+          "addNew_one": "Create the channel list and add {{count, number}}",
+          "addNew_other": "Create the channel list and add {{count, number}}",
+          "removeConfirm": "Take out of the channel list"
         },
         "numberDialog": {
           "title_one": "Renumber {{count, number}} channel",
           "title_other": "Renumber {{count, number}} channels",
           "first": "First number",
-          "hint": "The viewers' channel list follows the number.",
+          "hint": "The viewers' order follows the number.",
           "order": "Order",
           "orderNumber": "As numbered so far",
           "orderName": "By name",
@@ -8568,7 +8181,6 @@
           "none": "No programme data",
           "source": "Programme source",
           "sourceNever": "{{name}} (never loaded)",
-          "searchHint": "The server looks for every channel in this source: first by ID, then by the full name. What does not fit for sure becomes a suggestion. Confirmed mappings stay.",
           "neverLoaded": "\"{{name}}\" has never been loaded. It loads now; until then the channels show \"Loading\".",
           "noneHint": "The channels then show no current programme, not even after the next load.",
           "actionConfirm_one": "Confirm {{count, number}} suggestion",
@@ -8578,106 +8190,32 @@
           "searchHintNone": "The server searches this source for the chosen channels without programme data. Channels with a mapping, also a stale one, stay as they are."
         },
         "takeOutDialog": {
-          "title_one": "Take {{count, number}} channel out of the offer?",
-          "title_other": "Take {{count, number}} channels out of the offer?",
-          "confirm_one": "Take {{count, number}} channel out of the offer",
-          "confirm_other": "Take {{count, number}} channels out of the offer"
+          "title_one": "Take {{count, number}} channel out of television?",
+          "title_other": "Take {{count, number}} channels out of television?",
+          "confirm_one": "Take {{count, number}} channel out of television",
+          "confirm_other": "Take {{count, number}} channels out of television"
         },
         "addDialog": {
-          "title": "Add channels to the offer",
-          "intro": "Channels come from the channel list of their source. Search there, mark and apply.",
+          "title": "Add channels",
+          "intro": "What is in a channel list is in television. Search here; channels are added under \"Channel lists\".",
           "search": "Search channels",
           "placeholder": "Name",
-          "hits_one": "{{count, number}} match outside the offer",
-          "hits_other": "{{count, number}} matches outside the offer",
-          "notOffered_one": "{{count, number}} channel not in the offer",
-          "notOffered_other": "{{count, number}} channels not in the offer",
+          "hits_one": "{{count, number}} match that is not in television",
+          "hits_other": "{{count, number}} matches that are not in television",
+          "notOffered_one": "{{count, number}} channel not in television",
+          "notOffered_other": "{{count, number}} channels not in television",
           "searchThere": "Search there",
           "searchThereLabel": "Search there: {{name}}",
-          "openListLabel": "Open the channel list: {{name}}"
+          "openListLabel": "Choose channels: {{name}}"
         },
         "channelDialog": {
           "chosen": "(chosen)",
           "sourceName": "Name in the source",
-          "noGroup": "In no group: only in \"All\".",
-          "groupsHint": "Viewers pick channels by group; a channel can be in several. Typing a new name creates the group.",
+          "noGroup": "In no channel list: only in \"All\".",
+          "groupsHint": "Viewers pick channels by channel list; a channel can be in several. Typing a new name creates the channel list.",
           "check": "Check channel"
         },
         "selectLoaded": "Select loaded"
-      },
-      "groupList": {
-        "lead": "Viewers pick channels by group, in this order. A group comes about when you create it or choose a source group in the channel list.",
-        "origin": {
-          "label": "Origin",
-          "all": "All",
-          "own": "Own",
-          "from": "From \"{{name}}\"",
-          "rowFrom": "from \"{{name}}\"",
-          "rowOwn": "own"
-        },
-        "show": {
-          "shown": "Shown",
-          "hidden": "Hidden {{count, number}}",
-          "empty": "Empty {{count, number}}"
-        },
-        "count_one": "{{count, number}} group",
-        "count_other": "{{count, number}} groups",
-        "ofTotal": "of {{total, number}}",
-        "arrowsHint": "Arrows work in the unfiltered list; \"Move …\" always works.",
-        "selection": {
-          "selected_one": "{{count, number}} group selected",
-          "selected_other": "{{count, number}} groups selected",
-          "dropped_one": "{{count, number}} selected group does not match the new filter and is deselected.",
-          "dropped_other": "{{count, number}} selected groups do not match the new filter and are deselected."
-        },
-        "bulk": {
-          "label": "Actions for the selected groups",
-          "hide": "Hide",
-          "show": "Show",
-          "delete": "Delete …",
-          "hidden_one": "{{count, number}} group hidden.",
-          "hidden_other": "{{count, number}} groups hidden.",
-          "shown_one": "{{count, number}} group shown.",
-          "shown_other": "{{count, number}} groups shown.",
-          "deleted_one": "{{count, number}} group deleted.",
-          "deleted_other": "{{count, number}} groups deleted."
-        },
-        "columns": {
-          "order": "Order"
-        },
-        "arrangeLabel": "Arrange channels: {{name}}",
-        "renameLabel": "Rename: {{name}}",
-        "deleteLabel": "Delete: {{name}}",
-        "move": {
-          "action": "Move …",
-          "label": "Move: {{name}}, now at place {{position, number}}",
-          "title": "Move \"{{name}}\"",
-          "now": "Now at place {{position, number}} of {{total, number}}.",
-          "field": "To place",
-          "between": "Then between {{before}} and {{after}}.",
-          "start": "the start",
-          "end": "the end",
-          "range": "A whole number from 1 to {{max, number}}.",
-          "top": "To the top",
-          "bottom": "To the bottom",
-          "confirm": "Move to place {{position, number}}",
-          "confirmPlain": "Move"
-        },
-        "deleteDialog": {
-          "titleMany": "Delete {{count, number}} groups?",
-          "staysOne_one": "{{count, number}} channel stays in the offer; it is just no longer in this group.",
-          "staysOne_other": "{{count, number}} channels stay in the offer; they are just no longer in this group.",
-          "staysMany_one": "{{count, number}} channel stays in the offer; it is just no longer in these groups.",
-          "staysMany_other": "{{count, number}} channels stay in the offer; they are just no longer in these groups.",
-          "emptyMany": "The groups have no channels.",
-          "orphans_one": "{{count, number}} channel is then in no group and only under \"All\".",
-          "orphans_other": "{{count, number}} channels are then in no group and only under \"All\".",
-          "recreateOne": "\"{{name}}\" comes from a chosen source group. When a sync brings a new channel there, the server creates the group again at the end. If you do not want that: choose \"Only marked ones\" in the channel list.",
-          "becomeVisible_one": "{{count, number}} channel was only in hidden groups and becomes visible to viewers.",
-          "becomeVisible_other": "{{count, number}} channels were only in hidden groups and become visible to viewers.",
-          "recreateMany": "{{count, number}} of them come from chosen source groups. When a sync brings a new channel there, the server creates the group again at the end. If you do not want that: choose \"Only marked ones\" in the channel list.",
-          "confirmMany": "Delete {{count, number}}"
-        }
       },
       "guidePage": {
         "tiles": {
@@ -8688,20 +8226,18 @@
           "suggested": "With suggestion",
           "none": "None",
           "loading": "Loading",
-          "label_one": "{{title}}: {{count, number}} channel. Show in \"Channels\"",
-          "label_other": "{{title}}: {{count, number}} channels. Show in \"Channels\"",
-          "labelDetail_one": "{{title}}: {{count, number}} channel ({{detail}}). Show in \"Channels\"",
-          "labelDetail_other": "{{title}}: {{count, number}} channels ({{detail}}). Show in \"Channels\""
+          "label_one": "{{title}}: {{count, number}} channel. Show in \"All channels\"",
+          "label_other": "{{title}}: {{count, number}} channels. Show in \"All channels\"",
+          "labelDetail_one": "{{title}}: {{count, number}} channel ({{detail}}). Show in \"All channels\"",
+          "labelDetail_other": "{{title}}: {{count, number}} channels ({{detail}}). Show in \"All channels\""
         },
-        "countedNote": "Only channels in the offer count. A click shows them in \"Channels\", where you can map them together.",
+        "countedNote": "Only channels in television count. A click shows them in \"All channels\", where you can map them together.",
         "loadAll": "Load all",
-        "sourcesNote": "Each source loads on its own; several load one after the other. Only programmes of channels in the offer are stored.",
+        "sourcesNote": "Each source loads on its own; several load one after the other. Only programmes of channels in television are stored.",
         "state": {
           "running": "Loading, {{percent}}%",
           "queued": "Waiting for a free slot",
-          "never": "Never loaded",
-          "waiting_one": "{{count, number}} channel waits for it",
-          "waiting_other": "{{count, number}} channels wait for it"
+          "never": "Never loaded"
         },
         "actions": {
           "loading": "Loading …",
@@ -8715,72 +8251,52 @@
         "said": {
           "loading": "\"{{name}}\" is loading.",
           "queued": "\"{{name}}\" waits until the running source is done.",
-          "all": "Every programme source loads one after the other.",
-          "loaded_one": "\"{{name}}\" is loaded: {{mapped, number}} of {{count, number}} channel has programme data.",
-          "loaded_other": "\"{{name}}\" is loaded: {{mapped, number}} of {{count, number}} channels have programme data."
+          "all": "Every programme source loads one after the other."
         },
         "suggestions": {
           "title": "Suggestions and outdated mappings",
           "open": "{{count, number}} open",
-          "help": "The server could not map these channels for sure, or their mapping no longer fits. Confirm the suggestion, choose another or \"None\". Many at once: filter in \"Channels\" and use \"Programme data …\".",
+          "help": "The server could not map these channels for sure, or their mapping no longer fits. Confirm the suggestion, choose another or \"None\". Many at once: filter in \"All channels\" and use \"Programme data …\".",
           "suggestion": "Suggestion: {{name}}",
-          "showAll": "Show all {{count, number}} with a suggestion in \"Channels\"",
+          "showAll": "Show all {{count, number}} with a suggestion in \"All channels\"",
           "confirmLabel": "Confirm: suggestion for {{channel}}",
           "otherLabel": "Another suggestion for {{channel}}"
         },
         "unmapped": {
-          "showAll": "Show all {{count, number}} without programme data in \"Channels\""
+          "showAll": "Show all {{count, number}} without programme data in \"All channels\""
         }
       },
       "underway": {
-        "titleNew_one": "Underway: {{count, number}} channel new in the offer",
-        "titleNew_other": "Underway: {{count, number}} channels new in the offer",
-        "titleDone_one": "Ready: {{count, number}} channel new in the offer",
-        "titleDone_other": "Ready: {{count, number}} channels new in the offer",
-        "titleGuide": "Underway: programme data",
-        "titleLogos": "Underway: logos",
+        "titleNew_one": "Underway: {{count, number}} channel new in television",
+        "titleNew_other": "Underway: {{count, number}} channels new in television",
+        "titleDone_one": "Ready: {{count, number}} channel new in television",
+        "titleDone_other": "Ready: {{count, number}} channels new in television",
         "logos": "Logos",
         "logosProgress": "{{done, number}} of {{total, number}} fetched",
-        "logosOffer": "{{done, number}} of {{total, number}} channels fetched",
         "noLogo_one": "{{count, number}} channel has none in the source",
         "noLogo_other": "{{count, number}} channels have none in the source",
         "logosFailed_one": "{{count, number}} failed",
         "logosFailed_other": "{{count, number}} failed",
-        "guide": "Programme data",
         "guideQueued": "\"{{name}}\" waits for a free slot",
         "guideRunning": "\"{{name}}\" is loading, {{percent}}%",
         "guideRunningNoSize": "\"{{name}}\" is loading",
         "guideFailed": "\"{{name}}\" failed",
-        "guideFor_one": "for {{count, number}} channel",
-        "guideFor_other": "for {{count, number}} channels",
-        "mapped": "{{count, number}} mapped",
-        "suggested": "{{count, number}} with a suggestion",
-        "without": "{{count, number}} without",
-        "from": "from {{names}}",
-        "searchedIn": "searched in \"{{name}}\"",
-        "namesAnd": "{{first}} and {{second}}",
         "partSeparator": ", ",
-        "noGuide_one": "{{count, number}} channel has no programme data yet. Maybe another programme source has it.",
-        "noGuide_other": "{{count, number}} channels have no programme data yet. Maybe another programme source has them.",
-        "searchOther": "Search another programme source …",
         "show": "Show these channels",
         "details": "Details",
         "hide": "Hide",
         "hideLabel": "Hide: the note \"Underway\"",
-        "jobs": "Background jobs",
         "sum": {
           "logos": "Logos {{done, number}} of {{total, number}}",
           "guideDone": "Programme data mapped",
-          "guidePercent": "Programme data {{percent}}%",
-          "guideWaiting": "Programme data waiting",
           "source": "\"{{name}}\" {{percent}}%",
           "sourceWaiting": "\"{{name}}\" waiting"
         }
       },
       "listErrors": {
         "not_found": "This source no longer exists. The list shows the current state.",
-        "no_source_list": "This source has no channel list: a single address and a programme source bring none.",
-        "live_list_changed": "The channel list changed meanwhile, for example through a sync. The preview is computed again; check it and apply once more.",
+        "no_source_list": "This source has no M3U list: a single address and a programme source bring none.",
+        "live_list_changed": "The channels of this source changed meanwhile, for example through a sync. Check the current state and try again.",
         "live_selection_changed": "The hits have changed meanwhile. The selection stays; check the count and try again.",
         "steps": "The draft could not be used: a step is invalid, or there are too many. Discard it and try again.",
         "filter": "This filter does not work. Reset the filters and try again.",
@@ -8788,7 +8304,7 @@
         "numbers_exceed_max": "The last number would be greater than 99999. Choose a smaller first number.",
         "targets": "A chosen group no longer exists. Choose the group again.",
         "change": "Choose exactly one action for the selection.",
-        "groupGone": "This group no longer exists. The list shows the current state.",
+        "groupGone": "This channel list no longer exists. The page shows the current state.",
         "position": "This place does not exist. Choose a place from 1 to {{max, number}}.",
         "q": "This search does not work: at most 200 characters and 10 words.",
         "selection": "This selection does not work. Choose again and try once more."
@@ -8859,7 +8375,6 @@
         "quotasHelp": "Empty means the default ({{gb}} GB). “Save” saves only changed rows; errors stand at the row.",
         "columns": {
           "account": "Account",
-          "used": "Used",
           "quota": "Quota (GB)",
           "load": "Utili­sation",
           "channel": "Channel",
@@ -9124,8 +8639,8 @@
           "unicast": "Unicast",
           "multicastCount": "{{count, number}} multicast",
           "unicastCount": "{{count, number}} unicast",
-          "listTitle_one": "Playlist with {{count, number}} channel",
-          "listTitle_other": "Playlist with {{count, number}} channels",
+          "listTitle_one": "M3U list with {{count, number}} channel",
+          "listTitle_other": "M3U list with {{count, number}} channels",
           "singleTitle": "A single channel",
           "multicastBody": "The channels come straight over your internet provider’s network. Slouchcat sets up what that needs with you in step 4.",
           "unicastBody": "The channels come from ordinary internet addresses. There is nothing to set up in your network.",
@@ -9292,7 +8807,8 @@
           "spanish": "Spanish",
           "portuguese": "Portuguese",
           "turkish": "Turkish"
-        }
+        },
+        "noNew": "Nothing new here any more."
       }
     },
     "recordingLoad": {
@@ -10658,9 +10174,9 @@
   "tv": {
     "liveTv": {
       "menuHint": "Menu key or hold OK: more actions",
-      "guideDays": "Choose day and group",
-      "guideHint": "OK: watch · Hold OK: day and group",
-      "guideHintRecord": "OK: watch or record · Hold OK: day and group",
+      "guideDays": "Choose day and channel list",
+      "guideHint": "OK: watch · Hold OK: day and channel list",
+      "guideHintRecord": "OK: watch or record · Hold OK: day and channel list",
       "menu": "Menu: {{name}}",
       "recentEmptyBody": "You schedule recordings in the programme guide or in the menu of a channel line.",
       "recordingsOff": "No TV recordings are set up for this profile.",
@@ -10772,8 +10288,6 @@
     "pin": {
       "prompt": "Enter the PIN, 4 to 8 digits."
     },
-    "home": {},
-    "browse": {},
     "player": {
       "previous": "Previous",
       "next": "Next",
@@ -10842,7 +10356,6 @@
       "favorite": "Favourite",
       "addFavorite": "Add to favourites"
     },
-    "wishes": {},
     "notifications": {
       "allRead": "All read"
     },
@@ -10922,12 +10435,12 @@
     "pause": "Pause",
     "resume": "Resume",
     "toLive": "Go live",
-    "channelList": "Channel list",
-    "groups": "Groups",
+    "channelList": "Channels",
+    "groups": "Channel lists",
     "favorites": "Favourites",
     "all": "All",
     "noFavorites": "No favourites yet. Mark a channel with the star.",
-    "emptyGroup": "This group has no channel.",
+    "emptyGroup": "This channel list has no channel.",
     "addFavorite": "Add to favourites",
     "removeFavorite": "Remove from favourites",
     "number": "Channel {{number}}",
@@ -10983,7 +10496,7 @@
       "empty": {
         "library": {
           "title": "No recordings yet",
-          "body": "Schedule recordings in the programme guide or with the “Record” button in the channel list."
+          "body": "Schedule recordings in the programme guide or with the “Record” button in the list of channels."
         },
         "running": {
           "title": "Nothing is recording"

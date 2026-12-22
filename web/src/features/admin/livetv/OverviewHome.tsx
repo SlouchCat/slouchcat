@@ -155,7 +155,7 @@ export function OverviewHome({ titleRef, onMessage }: OverviewHomeProps) {
                 })}
                 actions={
                   <>
-                    <ButtonLink size="sm" href={paths.adminTvLists}>
+                    <ButtonLink size="sm" href={paths.adminTvListsFrom(source.id, { isNew: true })}>
                       {t('admin.tv.overview.home.showNew')}
                     </ButtonLink>
                     <AriaButton

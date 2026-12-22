@@ -28,7 +28,7 @@ import {
   type ListView,
   type RefKey,
 } from '../setupState';
-import { AddView } from './AddView';
+import { AddView, type WallStart } from './AddView';
 import { infoOfMember, infoOfTile, useChannelInfo, type ChannelInfoStore } from './channelInfo';
 import { ListColumn } from './ListColumn';
 import styles from './Lists.module.css';
@@ -51,6 +51,9 @@ interface ListsEditorProps {
   sources: readonly LiveSource[];
   /** Chooses another source for the wall (more than one source). */
   sourcePicker?: ReactNode;
+  /** What a link asked the wall to start with, until the reader chooses something else. */
+  start?: WallStart;
+  onStartLeft?: () => void;
   /** The administration of saved lists: hiding a list and the row «Ohne Liste». */
   saved?: boolean;
   /** «n Kanäle aus dem Fernsehen genommen», for the page's status line. */
@@ -78,6 +81,8 @@ export function ListsEditor({
   source,
   sources,
   sourcePicker,
+  start,
+  onStartLeft,
   saved = false,
   onTakenOut,
 }: ListsEditorProps) {
@@ -423,6 +428,8 @@ export function ListsEditor({
                   <AddView
                     key={`${active.id}-${source.id}`}
                     sourceId={source.id}
+                    start={start}
+                    onStartLeft={onStartLeft}
                     listName={active.name}
                     info={info}
                     isIn={(tile) => tileIn(active, tile)}

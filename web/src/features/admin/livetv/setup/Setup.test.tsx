@@ -152,11 +152,7 @@ describe('step 1 of «Kanäle hinzufügen»', () => {
     expect(next()).toBeDisabled();
     await user.type(link, 'https://tv.anbieter.example/liste.m3u');
     expect(
-      await screen.findByRole(
-        'heading',
-        { name: 'Senderliste mit 300 Kanälen' },
-        { timeout: 3000 },
-      ),
+      await screen.findByRole('heading', { name: 'M3U-Liste mit 300 Kanälen' }, { timeout: 3000 }),
     ).toBeVisible();
     expect(screen.getByText('200 Multicast')).toBeVisible();
     expect(screen.getByText('100 Unicast')).toBeVisible();
@@ -586,7 +582,7 @@ describe('the tab «Kanallisten»', () => {
     first: members,
   };
 
-  async function open(extra: Routes = {}) {
+  async function open(extra: Routes = {}, path = '/admin/tv?tab=kanallisten') {
     const api = mockApi(
       routes({
         'GET /admin/live/sources': () => json({ sources: [source({ setup: false })] }),
@@ -600,7 +596,7 @@ describe('the tab «Kanallisten»', () => {
         ...extra,
       }),
     );
-    const view = renderApp('/admin/tv?tab=kanallisten');
+    const view = renderApp(path);
     const user = userEvent.setup();
     await screen.findByRole('button', { name: /^Sport 2 Kanäle/ });
     return { ...api, ...view, user };
@@ -693,4 +689,54 @@ describe('the tab «Kanallisten»', () => {
     expect(screen.getByText(/^Ein Name geht nicht oder ist inzwischen vergeben\./)).toBeVisible();
     expect(save).toBeEnabled();
   });
+
+  it('answers the old page of a source with its search, until the reader searches', async () => {
+    const { calls, user, history } = await open({}, '/admin/tv/sources/7?q=arena');
+    expect(history.location.href).toBe('/admin/tv?tab=kanallisten&quelle=7&suche=arena');
+    const search = await screen.findByRole('searchbox', { name: 'Kanal suchen' });
+    expect(search).toHaveValue('arena');
+    expect(await screen.findByRole('button', { name: /^Arena 1/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Kinderkanal/ })).toBeNull();
+    expect(
+      of(calls, 'POST', '/admin/live/sources/7/entries/search').map((call) => call.body),
+    ).toContainEqual(expect.objectContaining({ q: 'arena' }));
+    // With changes too: the link goes without the question about unsaved changes.
+    await user.click(screen.getByRole('button', { name: /^Arena 1/ }));
+    await user.clear(search);
+    await user.type(search, 'kinder');
+    expect(await screen.findByRole('button', { name: /^Kinderkanal/ })).toBeVisible();
+    expect(history.location.href).toBe('/admin/tv?tab=kanallisten');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Änderungen speichern' })).toBeVisible();
+  });
+
+  it('shows the channels new since a sync from the link of the report', async () => {
+    const { user, history } = await open(
+      {
+        'POST /admin/live/sources/7/entries/search': (call) =>
+          search(
+            (call.body as { onlyNew?: boolean }).onlyNew
+              ? [tile(3, 'Kinderkanal', { new: true })]
+              : tiles,
+          )(call),
+      },
+      '/admin/tv/sources/7?new=true',
+    );
+    expect(history.location.href).toBe('/admin/tv?tab=kanallisten&quelle=7&neue=true');
+    expect(await screen.findByRole('button', { name: /^Kinderkanal/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Arena 1/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Neue 1/ })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: /^Alle 3/ }));
+    expect(await screen.findByRole('button', { name: /^Arena 1/ })).toBeVisible();
+    expect(history.location.href).toBe('/admin/tv?tab=kanallisten');
+  });
+
+  it.each(['/admin/tv?tab=gruppen', '/admin/tv/sources/gone'])(
+    'answers the old address %s',
+    async (path) => {
+      const { history } = await open({}, path);
+      expect(history.location.href).toBe('/admin/tv?tab=kanallisten');
+      expect(screen.getByRole('tab', { name: 'Kanallisten', selected: true })).toBeVisible();
+    },
+  );
 });

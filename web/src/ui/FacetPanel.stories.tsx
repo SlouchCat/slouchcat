@@ -35,8 +35,8 @@ const facets: Facet[] = [
     key: 'mark',
     title: 'Markierung',
     values: [
-      { value: 'on', label: 'Im Angebot', count: 1969 },
-      { value: 'off', label: 'Nicht im Angebot', count: 22843 },
+      { value: 'on', label: 'Im Fernsehen', count: 1969 },
+      { value: 'off', label: 'Nicht im Fernsehen', count: 22843 },
       { value: 'except', label: 'Ausgenommen', count: 12 },
     ],
     selected: [],
@@ -106,8 +106,8 @@ function Demo({
         }
       />
       <FacetSummary
-        hitCount={`${nf.format(1969)} Sender`}
-        hitContext="in der Senderliste"
+        hitCount={`${nf.format(1969)} Kanäle`}
+        hitContext="in «Alle Kanäle»"
         facets={state}
         onChange={change}
         onReset={() => setState((all) => all.map((f) => ({ ...f, selected: [] })))}

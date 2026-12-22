@@ -256,7 +256,7 @@ describe('admin live TV programme data', () => {
     expect(calls.find((call) => call.method === 'PUT')?.path).toBe('/admin/live/channels/22/epg');
   });
 
-  it('shows the first six channels without programme data, the others in «Sender»', async () => {
+  it('shows the first six channels without programme data, the others in «Alle Kanäle»', async () => {
     const { calls } = mockApi(
       routes({
         'POST /admin/live/channels/search': () =>
@@ -277,14 +277,14 @@ describe('admin live TV programme data', () => {
     expect(reads).toHaveLength(1);
     expect(reads[0]?.body).toMatchObject({ filter: { guide: ['none'] }, offset: 0, limit: 6 });
     expect(
-      screen.getByRole('link', { name: 'Alle 300 ohne Programmdaten in «Sender» zeigen' }),
+      screen.getByRole('link', { name: 'Alle 300 ohne Programmdaten in «Alle Kanäle» zeigen' }),
     ).toHaveAttribute('href', '/admin/tv?tab=sender&epg=none');
     // One Tab stop for the list: only the first row's button is in the Tab order.
     const buttons = within(table).getAllByRole('button', { name: /^Programmdaten für Ohne/ });
     expect(buttons.filter((button) => button.tabIndex === 0)).toHaveLength(1);
   });
 
-  it('counts from the server in tiles that lead into «Sender» with their filter', async () => {
+  it('counts from the server in tiles that lead into «Alle Kanäle» with their filter', async () => {
     const { calls } = mockApi(
       routes({
         'GET /admin/live/epg': () =>
@@ -296,16 +296,16 @@ describe('admin live TV programme data', () => {
     );
     renderApp('/admin/tv?tab=programmdaten');
     const mapped = await screen.findByRole('link', {
-      name: 'Zugeordnet: 6 Sender (3 aus Kennung · 2 aus Namen · 1 von Hand). In «Sender» zeigen',
+      name: 'Zugeordnet: 6 Kanäle (3 aus Kennung · 2 aus Namen · 1 von Hand). In «Alle Kanäle» zeigen',
     });
     expect(mapped).toHaveAttribute('href', '/admin/tv?tab=sender&epg=byId,byName,manual');
     expect(
       screen.getByRole('link', {
-        name: 'Veraltet: 4 Sender (Zuordnung passt nicht mehr). In «Sender» zeigen',
+        name: 'Veraltet: 4 Kanäle (Zuordnung passt nicht mehr). In «Alle Kanäle» zeigen',
       }),
     ).toHaveAttribute('href', '/admin/tv?tab=sender&epg=stale');
     expect(
-      screen.getByRole('link', { name: 'Keine: 2 Sender. In «Sender» zeigen' }),
+      screen.getByRole('link', { name: 'Keine: 2 Kanäle. In «Alle Kanäle» zeigen' }),
     ).toHaveAttribute('href', '/admin/tv?tab=sender&epg=none');
     expect(screen.getByText('5 offen')).toBeVisible();
     // The page reads no channel list while its bands are closed.
@@ -349,7 +349,7 @@ describe('admin live TV programme data', () => {
     expect(calls.filter((call) => call.path === '/admin/live/epg/refresh')).toHaveLength(2);
   });
 
-  it('leaves its line above the tabs behind on the way to «Sender», not to «Quellen»', async () => {
+  it('leaves its line above the tabs behind on the way to «Alle Kanäle», not to «Quellen»', async () => {
     mockApi(routes({ 'POST /admin/live/epg/refresh': () => new Response(null, { status: 202 }) }));
     renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
@@ -358,28 +358,28 @@ describe('admin live TV programme data', () => {
     expect(await screen.findByText(said)).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Quellen' }));
     expect(screen.getByText(said)).toBeInTheDocument();
-    // «Sender» says what was done at the bottom: a stale line of another tab goes (review 5, L-1).
-    await user.click(screen.getByRole('tab', { name: 'Sender' }));
+    // «Alle Kanäle» says what was done at the bottom: a stale line of another tab goes (review 5, L-1).
+    await user.click(screen.getByRole('tab', { name: 'Alle Kanäle' }));
     expect(screen.queryByText(said)).toBeNull();
   });
 
-  it('leaves its line behind also when «Sender» comes by an address or by Back/Forward', async () => {
+  it('leaves its line behind also when «Alle Kanäle» comes by an address or by Back/Forward', async () => {
     mockApi(routes({ 'POST /admin/live/epg/refresh': () => new Response(null, { status: 202 }) }));
     const { history } = renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
     const said = 'Alle Programmquellen werden nacheinander geladen.';
     await user.click(await screen.findByRole('button', { name: 'Alle laden' }));
     expect(await screen.findByText(said)).toBeInTheDocument();
-    // A link (or selectTab from code) to «Sender»: the line goes.
+    // A link (or selectTab from code) to «Alle Kanäle»: the line goes.
     act(() => history.push('/admin/tv?tab=sender'));
-    await screen.findByRole('table', { name: 'Sender im Angebot' });
+    await screen.findByRole('table', { name: 'Kanäle im Fernsehen' });
     expect(screen.queryByText(said)).toBeNull();
-    // Back to «Programmdaten», the line said again; Forward to «Sender»: it goes again.
+    // Back to «Programmdaten», the line said again; Forward to «Alle Kanäle»: it goes again.
     act(() => history.back());
     await user.click(await screen.findByRole('button', { name: 'Alle laden' }));
     expect(await screen.findByText(said)).toBeInTheDocument();
     act(() => history.forward());
-    await screen.findByRole('table', { name: 'Sender im Angebot' });
+    await screen.findByRole('table', { name: 'Kanäle im Fernsehen' });
     expect(screen.queryByText(said)).toBeNull();
   });
 

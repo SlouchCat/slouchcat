@@ -3,14 +3,12 @@ import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import { ButtonLink, Notice } from '@/ui';
 import { AriaButton } from '@/ui/aria';
-import type { LiveSource, LiveSyncReport } from '../queries';
+import type { LiveSource, LiveSyncReport } from './queries';
 import { reportLine } from './syncReport';
 
-/** Whether a sync report names something new to look at in the channel list. */
-export const hasNew = (report: LiveSyncReport) =>
-  [report.newChosen, report.newMarked, report.newOther, report.newGroups].some(
-    (part) => (part?.channels ?? 0) > 0,
-  );
+/** Whether a sync report names something new to look at. */
+const hasNew = (report: LiveSyncReport) =>
+  [report.newMarked, report.newOther, report.newGroups].some((part) => (part?.channels ?? 0) > 0);
 
 interface SyncReportNoticeProps {
   source: LiveSource;
@@ -18,22 +16,13 @@ interface SyncReportNoticeProps {
   /** «Schliessen» runs for this report. */
   dismissing: boolean;
   onDismiss: () => void;
-  /** «Neue zeigen» into the channel list; left out on the channel list itself. */
-  showNew?: boolean;
 }
 
 /**
- * The result of the last sync of a source (concept 31 package 14, 20.3.4; mockup «Quellen» and the
- * head of «Senderliste»): one sentence from the server's numbers, «Neue zeigen» when something new
- * waits in the channel list, and «Schliessen». It stays until closed or replaced by the next sync.
+ * The result of the last sync of a source (concept 31 package 14, 20.3.4): one sentence from the server's numbers, «Neue zeigen» when something new
+ * waits for a channel list, and «Schliessen». It stays until closed or replaced by the next sync.
  */
-export function SyncReportNotice({
-  source,
-  report,
-  dismissing,
-  onDismiss,
-  showNew = true,
-}: SyncReportNoticeProps) {
+export function SyncReportNotice({ source, report, dismissing, onDismiss }: SyncReportNoticeProps) {
   const { t, i18n } = useTranslation();
   return (
     <Notice
@@ -42,10 +31,10 @@ export function SyncReportNotice({
       title={source.name}
       actions={
         <>
-          {showNew && hasNew(report) && (
+          {hasNew(report) && (
             <ButtonLink
               size="sm"
-              href={paths.adminTvSource(source.id, { isNew: true })}
+              href={paths.adminTvListsFrom(source.id, { isNew: true })}
               aria-label={t('admin.tv.syncReport.showNewLabel', { name: source.name })}
             >
               {t('admin.tv.syncReport.showNew')}

@@ -10,7 +10,7 @@ import type { LiveChannel, LiveChannelList } from './queries';
 // address, shows the group from its first channel and leaves the focus on the chip. ← and → walk
 // the chips (the guide is no spatial page) and never reach the grid. Escape, Backspace and `g` go
 // back to where the guide was opened: the list then shows the group chosen here, once in the
-// history (M-3); «Senderliste» leads there too.
+// history (M-3); «Kanäle» leads there too.
 
 const channel = (id: number, name: string, groupIds: number[], favorite = false): LiveChannel => ({
   id,
@@ -44,7 +44,7 @@ const rowNames = () =>
     .map((cell) => cell.getAttribute('aria-label') ?? cell.textContent ?? '')
     .map((label) => label.replace(/: .*$/, ''));
 
-const chipsOf = async () => within(await screen.findByRole('group', { name: 'Gruppen' }));
+const chipsOf = async () => within(await screen.findByRole('group', { name: 'Kanallisten' }));
 
 describe('the group choice of the programme guide', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -61,7 +61,7 @@ describe('the group choice of the programme guide', () => {
     expect(chips.getByRole('button', { name: 'Alle' })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(rowNames()).toEqual(['Eins', 'Zwei', 'Drei']));
     const grid = screen.getByRole('grid', { name: 'Programmführer' });
-    const group = screen.getByRole('group', { name: 'Gruppen' });
+    const group = screen.getByRole('group', { name: 'Kanallisten' });
     expect(group.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -80,10 +80,7 @@ describe('the group choice of the programme guide', () => {
     // The focus stays on the chip: not into the grid, not lost to the page.
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(chips.getByRole('button', { name: 'Sport' })).toHaveFocus();
-    expect(screen.getByRole('link', { name: 'Senderliste' })).toHaveAttribute(
-      'href',
-      '/tv?group=9',
-    );
+    expect(screen.getByRole('link', { name: 'Kanäle' })).toHaveAttribute('href', '/tv?group=9');
   });
 
   it('walks the chips with ← and →; the arrows never reach the grid', async () => {
@@ -132,7 +129,7 @@ describe('the group choice of the programme guide', () => {
     await userEvent.keyboard('{End}');
     expect(chips.getByRole('button', { name: 'Nachrichten' })).toHaveFocus();
     await userEvent.tab({ shift: true });
-    expect(screen.getByRole('link', { name: 'Senderliste' })).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Kanäle' })).toHaveFocus();
   });
 
   describe('opened from the channel list (M-3)', () => {
@@ -219,18 +216,15 @@ describe('the group choice of the programme guide', () => {
     expect(router.history.canGoBack()).toBe(false);
   });
 
-  it('leads to the list of the group chosen by «Senderliste»', async () => {
+  it('leads to the list of the group chosen by «Kanäle»', async () => {
     setup();
     const { router } = renderApp('/tv?view=guide');
     const chips = await chipsOf();
     await userEvent.click(chips.getByRole('button', { name: 'Sport' }));
     await waitFor(() =>
-      expect(screen.getByRole('link', { name: 'Senderliste' })).toHaveAttribute(
-        'href',
-        '/tv?group=9',
-      ),
+      expect(screen.getByRole('link', { name: 'Kanäle' })).toHaveAttribute('href', '/tv?group=9'),
     );
-    await userEvent.click(screen.getByRole('link', { name: 'Senderliste' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Kanäle' }));
     await waitFor(() => expect(router.state.location.search).toEqual({ group: 9 }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
   });
@@ -277,7 +271,7 @@ describe('the group choice of the programme guide', () => {
       'Nachrichten',
     ]);
     expect(
-      await screen.findByText('Noch keine Favoriten. Markiere einen Sender mit dem Stern.'),
+      await screen.findByText('Noch keine Favoriten. Markiere einen Kanal mit dem Stern.'),
     ).toBeVisible();
     expect(screen.queryByRole('grid')).toBeNull();
   });

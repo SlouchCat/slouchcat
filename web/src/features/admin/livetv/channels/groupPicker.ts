@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { ComboFieldItem } from '@/ui/aria';
 import type { LiveAdminGroup } from '../queries';
 
-// The group picker of the dialogs of «Sender» (the mockup's «Gruppenwahl in Dialogen»): the
+// The group picker of the dialogs of «Alle Kanäle» (the mockup's «Gruppenwahl in Dialogen»): the
 // groups to search, «Neue Gruppe «getippter Name»» on top, «Neue Gruppe …» without input.
 
 /** The id of «Neue Gruppe …»: picking it only asks for a name. */

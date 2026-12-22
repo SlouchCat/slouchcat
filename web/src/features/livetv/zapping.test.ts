@@ -56,7 +56,7 @@ describe('LiveZapping', () => {
   it('walks a group in the order of the server; a channel in two groups is in each ring', () => {
     const listed = (id: number, number: number, groupIds: number[]): LiveChannel => ({
       id,
-      name: `Sender ${number}`,
+      name: `Kanal ${number}`,
       number,
       groupIds,
       scarce: false,

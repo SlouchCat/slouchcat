@@ -8,10 +8,8 @@ import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { Notice } from '@/ui';
 import {
   AdminPage,
-  afterDialogsClosed,
   afterRender,
   AriaButton,
-  focusTitleIfLost,
   StatusRegion,
   Tabs,
   useSearchSelection,
@@ -21,7 +19,6 @@ import { ChannelsTab } from './livetv/ChannelsTab';
 import type { CompanionPlace } from './livetv/companionContext';
 import { CompanionProgress } from './livetv/CompanionProgress';
 import { CompanionProvider } from './livetv/CompanionProvider';
-import { GroupsTab } from './livetv/GroupsTab';
 import { GuideTab } from './livetv/GuideTab';
 import { OverviewTab } from './livetv/OverviewTab';
 import { RecordingsTab } from './livetv/RecordingsTab';
@@ -39,7 +36,6 @@ const TABS = [
   'kanallisten',
   'quellen',
   'sender',
-  'gruppen',
   'programmdaten',
   'einstellungen',
   'aufnahmen',
@@ -49,10 +45,9 @@ const TABS = [
  * «Fernsehen» in the administration (concept 31, 11.6; tabs as on the radio page): «Übersicht»
  * (state, slots, viewers with «Beenden», channels kept warm, open grants, problems),
  * «Kanallisten» (concept 34: the lists with their channels, changed and saved in one go), «Quellen»
- * (the sources with their reception slots and state, «Bearbeiten», «Entfernen»), «Sender» (every
- * channel of every source), «Gruppen» (the channel groups, their order and names, package 10),
- * «Programmdaten» (the mappings, their suggestions and the programme
- * sources, package 6), «Einstellungen» and «Aufnahmen» (concept 32, 14.7: the recording folder,
+ * (the sources with their reception slots and state, «Bearbeiten», «Entfernen»), «Alle Kanäle»
+ * (every channel in television as a table), «Programmdaten» (the mappings, their suggestions and
+ * the programme sources, package 6), «Einstellungen» and «Aufnahmen» (concept 32, 14.7: the recording folder,
  * the quotas and what the recordings do now). The tab is `?tab=` (S-14). «Quelle hinzufügen» is
  * the page's main action from every tab and leads into the guided steps (concept 34, /admin/tv/neu);
  * «Programmdaten» adds its programme sources in a dialog. An order that switches the multicast
@@ -82,10 +77,10 @@ function LiveTvContent() {
   const router = useRouter();
   const [message, setMessage] = useStatusMessage();
   const [tab, selectTab] = useSearchSelection('tab', TABS, 'uebersicht', { normalise: true });
-  // «Sender» and «Gruppen» say what was done at the bottom, in the bar's place: a line of another
-  // tab would stand stale above their tabs, since nothing there replaces it any more. Whenever the
-  // shown tab becomes one of them (a click, Back/Forward, a link, selectTab), the line goes; derived
-  // from the tab in render, so it holds for every way the tab changes.
+  // «Alle Kanäle» says what was done at the bottom, in the bar's place: a line of another tab would
+  // stand stale above it, since nothing there replaces it any more. Whenever the shown tab becomes
+  // this one (a click, Back/Forward, a link, selectTab), the line goes; derived from the tab in
+  // render, so it holds for every way the tab changes.
   const [shownTab, setShownTab] = useState(tab);
   // The changes of «Kanallisten» live here: leaving the tab discards them, «Rückgängig» brings them
   // (and the names of their channels) back.
@@ -93,7 +88,7 @@ function LiveTvContent() {
   const [listInfo] = useState(() => new ChannelInfoStore());
   if (shownTab !== tab) {
     setShownTab(tab);
-    if (tab === 'sender' || tab === 'gruppen') setMessage(null);
+    if (tab === 'sender') setMessage(null);
     if (shownTab === 'kanallisten' && isDirty(listEdits)) {
       const discarded = listEdits;
       setListEdits(NO_EDITS);
@@ -197,11 +192,6 @@ function LiveTvContent() {
             content: <ChannelsTab titleRef={titleRef} />,
           },
           {
-            id: 'gruppen',
-            label: t('admin.tv.tabs.groups'),
-            content: <GroupsTab titleRef={titleRef} />,
-          },
-          {
             id: 'programmdaten',
             label: t('admin.tv.tabs.guide'),
             content: (
@@ -230,18 +220,11 @@ function LiveTvContent() {
         <SourceDialog
           source={dialog === 'new' ? undefined : dialog}
           onClose={() => setDialog(null)}
-          onSaved={(saved, note) => {
-            const done = t(dialog === 'new' ? 'admin.tv.created' : 'admin.tv.saved', {
-              name: saved.name,
-            });
-            setMessage(note ? `${done} ${note}` : done);
+          onSaved={(saved) => {
+            setMessage(
+              t(dialog === 'new' ? 'admin.tv.created' : 'admin.tv.saved', { name: saved.name }),
+            );
             setDialog(null);
-            // A programme source shows in «Programmdaten», where it was added; any other in «Quellen»,
-            // and the button the dialog gives the focus back to goes with the tab.
-            if (dialog === 'new' && saved.kind !== 'guide') {
-              selectTab('quellen');
-              void afterDialogsClosed().then(() => focusTitleIfLost(titleRef));
-            }
             void invalidateLiveTv(queryClient);
           }}
         />
