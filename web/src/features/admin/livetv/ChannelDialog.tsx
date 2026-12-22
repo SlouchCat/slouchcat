@@ -13,10 +13,12 @@ import {
   pickerTexts,
 } from './channels/groupPicker';
 import styles from './channels/Channels.module.css';
+import { QualityField } from './QualityField';
 import {
   checkLiveChannel,
   createLiveGroup,
   invalidateLiveTv,
+  liveTvKeys,
   updateLiveChannel,
   type LiveAdminChannel,
   type LiveAdminGroup,
@@ -46,7 +48,8 @@ interface ChannelDialogProps {
 /**
  * «Sender bearbeiten» (concept 31, 9.3 and 11.6): the own name (empty goes back to the name from
  * the source), the number (unique over every source; the server refuses a taken one at the field)
- * and the groups (none, one or several; package 10). The own settings hang on the channel's stable key and survive every
+ * and the groups (none, one or several; package 10), and the quality of a channel its source carries in
+ * several (concept 34, 4.3). The own settings hang on the channel's stable key and survive every
  * sync. A channel whose groups are all hidden says so (package 12): it is off until one is shown.
  * At the top the facts from the source (package 14, the mockup's dialog «channel»): its source,
  * its name there and «Gruppe der Quelle … (gewählt)»; «Sender prüfen» receives it once (5.6).
@@ -65,6 +68,7 @@ export function ChannelDialog({
   const groups = loaded ?? NO_GROUPS;
   const [name, setName] = useState(channel.ownName ?? '');
   const [number, setNumber] = useState(String(channel.number));
+  const [entryId, setEntryId] = useState(channel.entryId);
   // The rows of the short list: the channel's groups and every one added here (ids, or `new:` and
   // a typed name); a row stays when its box is unticked, so the focus keeps its place.
   const [listed, setListed] = useState(() => channel.groupIds.map(String));
@@ -87,6 +91,7 @@ export function ChannelDialog({
       const body: LiveChannelUpdate = {};
       if (name.trim() !== (channel.ownName ?? '')) body.name = name.trim();
       if (Number(number) !== channel.number) body.number = Number(number);
+      if (entryId !== channel.entryId) body.entryId = entryId;
       const ids: number[] = [];
       for (const id of groupIds) {
         const typed = newGroupName(id);
@@ -107,6 +112,12 @@ export function ChannelDialog({
       return updateLiveChannel(channel.id, body);
     },
     onSuccess: onSaved,
+    onError: (error) => {
+      // Another channel took the quality meanwhile: the choice shows it as taken.
+      if (isApiError(error) && error.code === 'live_quality_in_use') {
+        void queryClient.invalidateQueries({ queryKey: [...liveTvKeys.all, 'entries'] });
+      }
+    },
   });
   const check = useMutation({
     mutationFn: () => checkLiveChannel(channel.id),
@@ -121,6 +132,8 @@ export function ChannelDialog({
     (save.error.problem?.errors ?? []).some(
       (entry) => entry.field === 'number' && ['taken', 'number_taken'].includes(entry.code),
     );
+  const isQualityTaken = isApiError(save.error) && save.error.code === 'live_quality_in_use';
+  const qualityError = isQualityTaken ? errors?.form : errors?.fields.entryId;
   const fields = {
     ...errors?.fields,
     ...(taken ? { number: t('admin.tv.channels.errors.number_taken') } : {}),
@@ -171,7 +184,7 @@ export function ChannelDialog({
       title={t('admin.tv.channels.dialog.title', { name: channel.name })}
     >
       <Form className={styles.form} onSubmit={onSubmit} validationErrors={fields}>
-        {errors?.form && <Notice tone="danger">{errors.form}</Notice>}
+        {errors?.form && !qualityError && <Notice tone="danger">{errors.form}</Notice>}
         <dl className={styles.dialogFacts}>
           <dt>{t('admin.tv.channels.source')}</dt>
           <dd>{sourceName}</dd>
@@ -210,6 +223,14 @@ export function ChannelDialog({
             return valid ? null : t('admin.tv.channels.dialog.numberRange');
           }}
         />
+        {channel.entryId !== undefined && entryId !== undefined && (
+          <QualityField
+            channel={{ ...channel, entryId: channel.entryId }}
+            value={entryId}
+            onChange={change(setEntryId)}
+            error={qualityError ?? undefined}
+          />
+        )}
         {channel.groupHidden && (
           <Notice tone="warning" live={false}>
             {t('admin.tv.channels.dialog.groupHidden')}
