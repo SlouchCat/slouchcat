@@ -114,7 +114,7 @@ test('switch the companion on and off from its card, through the restart @keyboa
   await expect(page.getByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
   await expect(progress(page)).toHaveCount(0);
   await expectFocusOn(page, toggleOf(page));
-  await expect(card(page)).toContainText('Der Updater ist gerade noch beschäftigt.');
+  await expect(card(page)).toContainText('Der Updater ist noch beschäftigt.');
   await expect(card(page).getByRole('button', { name: /von Hand/ })).toHaveCount(0);
   mock.answer = { ...ON, order: { direction: 'on', phase: 'done' } };
   const disable = card(page).getByRole('button', { name: 'Ausschalten' });
@@ -213,9 +213,16 @@ test('without an updater the card has the steps by hand, also on a phone @keyboa
   await openCard(page);
   await expect(card(page)).toContainText('Antwortet nicht');
   await expect(card(page).getByRole('button', { name: /^(Ein|Aus)schalten$/ })).toHaveCount(0);
-  await expect(
-    card(page).getByText('COMPOSE_FILE=compose.yaml:compose.multicast.yaml'),
-  ).toBeVisible();
+  await expect(card(page)).toContainText('Es läuft kein Multicast-Begleiter.');
+  const line = card(page).getByText('COMPOSE_FILE=compose.yaml:compose.multicast.yaml');
+  await expect(line).toBeHidden();
+  const steps = card(page).getByRole('button', { name: 'Schritte von Hand' });
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, steps);
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Enter');
+  await expect(line).toBeVisible();
+  await expect(card(page).getByRole('listitem')).toHaveCount(3);
   const copies = card(page).getByRole('button', { name: 'Kopieren' });
   await expect(copies).toHaveCount(3);
   for (let index = 0; index < 3; index += 1) {
