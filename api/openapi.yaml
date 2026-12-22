@@ -15760,7 +15760,9 @@ paths:
         away leaves television (a single address is switched off instead and comes back when it is put into
         a list again); a channel that was in no list before stays. A channel of a list the request does not
         name stays in it, behind the ones in `order`. References of unknown entries, and of missing ones that
-        are not in television, are left out.
+        are not in television, are left out. An entry in `remove` that is no channel itself stands for the one
+        channel its tile has in another quality, in the whole request (a browser that loaded the lists before
+        the quality was switched).
 
         The channels of a source with a draft come into a list only with that source as `sourceId`; else the
         request answers 422 (`changes`, `invalid_value`).

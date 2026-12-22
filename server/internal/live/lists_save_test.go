@@ -713,3 +713,49 @@ func TestSaveListsFollowUpFails(t *testing.T) {
 		t.Errorf("log %q", log.String())
 	}
 }
+
+// TestSaveListsAfterQualitySwitch: a browser that still names the quality a channel had before means that
+// channel: taking it out or moving it makes no second one. A second quality put in on purpose is one.
+func TestSaveListsAfterQualitySwitch(t *testing.T) {
+	e := savingFixture(t)
+	ctx := t.Context()
+	// Channel 1004 is «DE: Kino Eins HD» (entry 201); the source has it in FHD and SD too.
+	dbExec(t, e, `INSERT INTO live_source_entries (id, source_id, source_key, source_group_id, name, stream_url_enc, created_at)
+		SELECT 211, 1, 'k211', 2, 'DE: Kino Eins FHD', stream_url_enc, 1 FROM live_source_entries WHERE id = 201`)
+	dbExec(t, e, `INSERT INTO live_source_entries (id, source_id, source_key, source_group_id, name, stream_url_enc, created_at)
+		SELECT 212, 1, 'k212', 2, 'DE: Kino Eins SD', stream_url_enc, 1 FROM live_source_entries WHERE id = 201`)
+	if _, err := e.s.UpdateChannel(ctx, 1004, model.LiveChannelInput{EntryID: ptr(int64(211))}); err != nil {
+		t.Fatal(err)
+	}
+	channels := func() string {
+		t.Helper()
+		return sqlText(t, e, `SELECT coalesce(group_concat(id || ':' || entry_id || '@' || coalesce((SELECT group_concat(group_id, '+') FROM
+			(SELECT group_id FROM live_channel_groups WHERE channel_id = c.id ORDER BY group_id)), ''), ' '), '')
+			FROM (SELECT * FROM live_channels WHERE entry_id IN (201, 211, 212) ORDER BY id) AS c`)
+	}
+	// From list 20 to list 10; also when the source no longer lists the old quality.
+	dbExec(t, e, `UPDATE live_source_entries SET missing_since = 1 WHERE id = 201`)
+	res := saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Add: entryRefs(201)}, model.LiveListChange{LiveListKey: inList(20), Remove: entryRefs(201)})
+	if got := channels(); got != "1004:211@10+21" || res.Added != 0 || res.Removed != 0 {
+		t.Fatalf("moved: %s, %+v", got, res)
+	}
+	// Without the old reference the add is a second quality.
+	if res = saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Add: entryRefs(212)}); res.Added != 1 {
+		t.Fatalf("second quality: %+v", res)
+	}
+	second := sqlText(t, e, `SELECT id FROM live_channels WHERE entry_id = 212`)
+	both := "1004:211@10+21 " + second + ":212@20"
+	if got := channels(); got != both {
+		t.Fatalf("second quality: %s, want %s", got, both)
+	}
+	// With two channels of the tile the old reference may mean either and changes nothing.
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Remove: entryRefs(201)})
+	if got := channels(); got != both {
+		t.Fatalf("old reference with two channels: %s, want %s", got, both)
+	}
+	saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Remove: entryRefs(212)})
+	res = saveLists(t, e, model.LiveListChange{LiveListKey: inList(10), Remove: entryRefs(201)}, model.LiveListChange{LiveListKey: inList(21), Remove: entryRefs(201)})
+	if got := channels(); got != "" || res.Removed != 1 {
+		t.Fatalf("taken out: %s, %+v", got, res)
+	}
+}
