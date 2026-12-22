@@ -18,8 +18,8 @@ den Inhalt einer `.env` aus.
 | Zweck | Betrieb, der Server der Familie | Kandidat und Update-Schritt prüfen; Messungen für `docs/perf` (Entscheid F-8) | Unfertiges ansehen und abnehmen, bevor es gemergt ist |
 | Image | nur Releases von ghcr.io | nur Releases von ghcr.io | Zweig-Image, auf dem Container gebaut |
 | Wechsel der Version | Update-Funktion | Update-Funktion, sonst nur das Auffrischen | `scripts/env/dev-deploy.sh` |
-| Update-Kanal, Updater-Begleiter | `stable`, ja | `candidate`, ja | keiner, nein |
-| Multicast-Begleiter (Konzept 33) | wie eingeschaltet | wie produktiv beim Auffrischen, in der Verwaltung schaltbar | wie produktiv beim Auffrischen, ohne Knopf |
+| Update-Kanal, Updater-Begleiter | `stable`, ja | `candidate`, ja | kein Kanal; Begleiter aus dem Zweig, nur zum Schalten des Multicast-Begleiters |
+| Multicast-Begleiter (Konzept 33) | wie eingeschaltet | wie produktiv beim Auffrischen, in der Verwaltung schaltbar | wie produktiv beim Auffrischen, in der Verwaltung schaltbar |
 | Testbetrieb, Name im Kopf | aus, keiner | an, «Test» | an, «Dev» |
 | Daten | echt | Kopie von produktiv, vor jedem Kandidaten frisch | Kopie von produktiv, vor jedem neuen Zweig frisch (ausser mit `--keep-data`) |
 | Kerne, `cpuunits`, RAM | 10, 512, 4 GB | 10, 256, 4 GB | 6, 128, 8 GB (baut Images) |
@@ -79,8 +79,9 @@ und jeder erscheint mit dem Gesehenen in der Ausgabe von `refresh.sh`:
 3. **Riegel (c), die Prüfung vor dem Start.** `docker compose config` im Ziel muss für den Dienst
    `slouchcat` `SLOUCHCAT_SANDBOX=on` ausweisen, dazu den Namen des Ziels, das erwartete Image und
    `/media` nur lesbar ohne weitere Einhängung darunter; auf test für Server und Updater-Begleiter denselben
-   Kanal `candidate` (Befund aus dem Review von Stufe 1), auf dev keinen Updater-Begleiter. Sonst startet
-   nichts.
+   Kanal `candidate` (Befund aus dem Review von Stufe 1). Nach dem Auffrischen von dev darf es dort keinen
+   Updater-Begleiter geben; `dev-deploy.sh` ergänzt ihn danach und verlangt dann genau den aus dem Zweig,
+   ohne Kanal, ohne Manifest-Adresse und ohne Medien («Einspielen auf dev», Schritt 6). Sonst startet nichts.
 
 Nach dem Start muss `GET /api/v1/healthz` die erwartete Version, `sandbox: true` und den Namen des
 Ziels melden; sonst hält das Skript den Stack wieder an und meldet den Fehler. Hinter diesen Riegeln
@@ -362,7 +363,11 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
    `commit-<kurzer sha>`) und trägt denselben Text als `VERSION`. Das ist keine semantische
    Version, darum führt die Verwaltung es als Entwicklungsstand und bietet kein «Installieren» an
    (`isRelease` in `server/internal/admin/update.go`). `git describe` wird nicht benutzt; ein Zweig,
-   dessen Name wie eine Version beginnt, bekommt die Vorsilbe `b-`.
+   dessen Name wie eine Version beginnt, bekommt die Vorsilbe `b-`. Dasselbe hindert den Updater-Begleiter
+   von dev daran, ein Release zu installieren oder sich selbst zu ersetzen: Zu einer laufenden Version,
+   die er nicht lesen kann, gibt es keine neuere (`updater.Newer`, `selfUpdate`). Fehlt dem Commit
+   `deploy/Dockerfile.updater`, `deploy/compose.updater.yaml` oder `deploy/compose.multicast.yaml`,
+   bricht das Skript hier ab.
 2. **Dev und Belegung**, vor allem Teuren und vor der ersten Änderung: Über den Host liest das
    Skript `compose.env.yaml` von CT 192; nennt sie nicht `SLOUCHCAT_INSTANCE_NAME: "Dev"` und
    `SLOUCHCAT_SANDBOX: "on"` oder nennt sie einen Kanal, bricht es ab, ohne etwas zu ändern. Dann
@@ -379,6 +384,11 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
      Belegung keinen vollen Hash, lehnt das Skript ab, ohne etwas zu ändern. Nach einem
      gescheiterten Lauf (`stopped`) lehnt es `--keep-data` immer ab, auch für denselben Zweig.
 
+   Arbeitet der Updater-Begleiter von dev gerade (`updater/state.json` nennt eine laufende
+   Installation, `updater/multicast.json` einen laufenden Schaltauftrag), bricht das Skript ab, ohne
+   etwas zu ändern; fehlende Dateien sind in Ordnung. Dieselbe Prüfung läuft vor Schritt 5 noch
+   einmal, weil Wächter und Bau Minuten dauern.
+
    Danach **belegt** das Skript dev mit `pending`. Gelesen und geschrieben wird unter einer Sperre
    in dev (`flock` auf `dev-occupancy.json.lock`, nur für die Dauer des einen Befehls, kein Prozess
    bleibt stehen) und nur, wenn die Datei noch das Gelesene enthält. Zwei Sitzungen können dev so
@@ -392,7 +402,10 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
    `TestSandboxHasATestPerRow` und `TestSandboxCoversEveryOutwardSite` (ein Zweig vor Stufe 1):
    nichts wird gebaut oder eingespielt. Das Protokoll liegt in einer Datei von `mktemp`
    (`$TMPDIR/slouchcat-dev-deploy-<tag>.XXXXXX.log`); sie bleibt nur, wenn die Wächter rot waren.
-4. **Bauen auf dev** aus `git archive` (`/root/build-<tag>`, danach gelöscht).
+4. **Bauen auf dev** aus `git archive` (`/root/build-<tag>`, danach gelöscht): das Image des Servers
+   und mit demselben Tag und derselben `VERSION` das des Updater-Begleiters
+   (`deploy/Dockerfile.updater`, `ghcr.io/slouchcat/slouchcat-updater:<tag>`). Scheitert einer der
+   zwei Bauten, läuft dev unverändert weiter.
 5. **Daten:** `refresh.sh dev --no-start` über den Host, jedes Mal, ausser der Aufruf nennt
    `--keep-data` und Schritt 2 lässt es zu (dann hält das Skript nur den Stack an). Solange produktiv vor
    1.45.0 steht, braucht es `--target-version 1.45.0`, das an `refresh.sh` weitergeht.
@@ -400,14 +413,26 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
    mit Absicht: Das Auffrischen ist Infrastruktur, der Commit ist die Fracht. Die Wächter dagegen
    kommen aus dem eingespielten Commit selbst; die eigene Prüfung des Skripts, dass beide
    Wächtertests liefen und grün waren, ist das Tor.
-6. `SLOUCHCAT_VERSION=<tag>` in der `.env` von dev, dann Riegel (b) und (c) mit dem Image des
-   Zweigs. Weil mit `--keep-data` kein Auffrischen läuft, ist das die einzige Prüfung; sie verlangt
-   darum dasselbe wie Riegel (c) von `refresh.sh`: Testbetrieb an, Name «Dev», das Image, kein
-   Updater-Begleiter (der Dienst `multicast` geht durch), **kein Update-Kanal**, `/media` nur
-   lesbar und **nichts weiter darunter**, Projekt `slouchcat`.
-7. Start und `healthz`: Version gleich dem Tag, `sandbox: true`, Name «Dev»; sonst wieder anhalten.
+6. **Einstellen und prüfen.** `compose.updater.yaml` und `compose.multicast.yaml` des Commits kommen nach
+   `/opt/slouchcat/deploy` (je in einem Schritt ersetzt, Eigentümer und Modus wie `compose.yaml` dort,
+   ein Link wird ersetzt statt verfolgt). In der `.env` von dev setzt das Skript in einem Schreiben
+   `SLOUCHCAT_VERSION` und `SLOUCHCAT_UPDATER_VERSION` auf `<tag>`, `SLOUCHCAT_DEPLOY_DIR` auf den
+   Ordner und nimmt `compose.updater.yaml` in `COMPOSE_FILE` auf, vor `compose.env.yaml`, das zuletzt
+   bleibt. Ob `compose.multicast.yaml` in der Liste steht, ändert es nie.
+
+   Dann Riegel (b) und (c) mit den Images des Zweigs. Weil mit `--keep-data` kein Auffrischen läuft,
+   ist das die einzige Prüfung; sie verlangt darum, was Riegel (c) von `refresh.sh` verlangt:
+   Testbetrieb an, Name «Dev», das Image, **kein Update-Kanal**, `/media` nur lesbar und **nichts
+   weiter darunter**, Projekt `slouchcat` (der Dienst `multicast` geht durch). Anders als dort muss der
+   Dienst `updater` da sein, mit genau dem Image `slouchcat-updater:<tag>`. Weder er noch der Server
+   haben einen Kanal oder `SLOUCHCAT_UPDATE_MANIFEST_URL`, und er hängt nichts ein ausser dem
+   Docker-Socket, dem Ordner `deploy` und den zwei leeren `tmpfs` über `config/` und `cache/`: keine
+   Medien, keine Aufnahmen.
+7. Start und `healthz`: Version gleich dem Tag, `sandbox: true`, Name «Dev»; dazu muss
+   `slouchcat-updater` laufen, ohne einen Neustart seit dem Start. Sonst wieder anhalten.
 8. Belegung `running` schreiben.
-9. Ältere Zweig-Images von uns entfernen (Images mit Version `X.Y.Z` und das laufende bleiben).
+9. Ältere Zweig-Images von uns entfernen, vom Server und vom Updater-Begleiter (Images mit Version
+   `X.Y.Z` und die laufenden bleiben).
 
 **Reihenfolge, entschieden beim Bau:** Gebaut wird vor dem Auffrischen, damit ein Fehler im Bau
 dev unberührt lässt. Das Auffrischen startet nichts (`--no-start`); dev startet erst mit dem
@@ -439,10 +464,14 @@ im selben Heimnetz treten dann denselben Gruppen bei.
 
 - **test** hat den Updater-Begleiter und damit den Knopf. Was du dort schaltest, gilt bis zum nächsten
   Auffrischen; danach steht wieder die Liste von produktiv.
-- **dev** hat keinen Updater-Begleiter, also keinen Knopf. Ein- und Ausschalten lässt sich dort nicht
-  abnehmen, nur die Karte mit den Schritten von Hand und die Frage im Quell-Dialog ohne Knopf. Der Begleiter
-  läuft auf dev mit dem Zweig-Image, weil beide Dienste `SLOUCHCAT_VERSION` lesen.
-- `--keep-data` frischt nicht auf: Liste und Ordner von dev bleiben, wie sie sind.
+- **dev** hat seit dem 22. Dezember 2026 einen eigenen Updater-Begleiter aus demselben Zweig (Marcos
+  Entscheid «Ja, Updater auf dev»), nur für diesen Schalter; ein Release installiert er dort nie
+  («Einspielen auf dev», Schritt 1). Der Multicast-Begleiter läuft auf dev mit dem Zweig-Image, weil beide
+  Dienste `SLOUCHCAT_VERSION` lesen.
+- Was du auf dev schaltest, bleibt bei jedem Einspielen mit `--keep-data` stehen. Ohne `--keep-data` steht
+  danach wieder die Liste von produktiv.
+- Ein von Hand gestartetes `refresh.sh dev` lässt dev ohne Updater-Begleiter und damit ohne Schalter, bis
+  zum nächsten `dev-deploy.sh`.
 
 ### Aufnahmen auf dev und test: ein eigener Versuchsordner (Konzept 32)
 

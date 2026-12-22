@@ -367,6 +367,10 @@ eine andere Fassung kann er nicht starten: Die Zusatzdatei kommt aus dem Release
 oder liegt schon im Projektordner, den der Server nicht einhängt, und passt das Image aus `.env` nicht zum
 laufenden, lehnt der Updater ab (`env_drift`).
 
+Auf dev (Konzept 29) läuft seit dem 22. Dezember 2026 ein Updater aus demselben Zweig-Commit, ohne Kanal und
+nur für diese zwei Schaltaufträge: Ein Release installiert er dort nie, weil sich die Version eines
+Zweig-Images nicht als Version lesen lässt (`updater.Newer`).
+
 `docs/dev/UMGEBUNGEN.md` (Auffrischen), Konzept 31 (Abschnitte 8.5 und 20.2) und `CLAUDE.md` Regel 3 sind
 nachgezogen.
 

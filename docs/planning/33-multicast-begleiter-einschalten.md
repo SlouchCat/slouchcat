@@ -329,20 +329,24 @@ der Installation).
 
 ### 7.1 Zustände
 
-| Begleiter antwortet | in der Zusammenstellung | Updater | Anzeige | Knopf |
+| Begleiter antwortet | in der Zusammenstellung | Updater | Anzeige | Schalter |
 |---|---|---|---|---|
-| nein | nein | `ready` | «Aus» | «Einschalten» |
-| nein | nein | `refuses` | «Aus», Grund in einem Satz | keiner; Schritte von Hand (7.5) |
-| nein | unbekannt | `outdated` | «Aus», «Updater veraltet» mit dem Befehl | keiner |
-| nein | unbekannt | `missing` | «Antwortet nicht» | keiner; Schritte von Hand |
-| ja | ja | `ready` | «Läuft», Schnittstellen des Begleiters | «Ausschalten» |
-| ja | ja | `refuses` | «Läuft», Grund in einem Satz | keiner; Anleitung |
-| ja | unbekannt | `outdated`, `missing` | «Läuft (von Hand verwaltet)» | keiner; Anleitung |
-| ja | nein | jeder | «Läuft, nicht von Slouchcat eingerichtet» (eigenes Projekt, `docker run`) | keiner; Anleitung |
-| nein | ja | `ready` | Warnung «Eingeschaltet, antwortet nicht», Hinweis auf `docker compose logs multicast` und die Schnittstelle | «Ausschalten» |
-| nein | ja | `refuses` | dieselbe Warnung, Grund in einem Satz | keiner |
-| ja | unbekannt | `refuses` | «Läuft (von Hand verwaltet)», Grund in einem Satz | keiner; Anleitung |
-| nein | unbekannt | `refuses` | «Antwortet nicht», Grund in einem Satz | keiner; Schritte von Hand |
+| nein | nein | `ready` | «Aus» | aus |
+| nein | nein | `refuses` | «Aus», Grund in einem Satz | aus, gesperrt; Schritte von Hand (7.5) |
+| nein | unbekannt | `outdated` | «Aus», «Updater veraltet» mit dem Befehl | aus, gesperrt |
+| nein | unbekannt | `missing` | «Antwortet nicht» | aus, gesperrt; Schritte von Hand |
+| ja | ja | `ready` | «Läuft», Schnittstellen des Begleiters | ein |
+| ja | ja | `refuses` | «Läuft», Grund in einem Satz | ein, gesperrt; Anleitung |
+| ja | unbekannt | `outdated`, `missing` | «Läuft (von Hand verwaltet)», Grund in einem Satz | ein, gesperrt; Anleitung |
+| ja | nein | jeder | «Läuft, nicht von Slouchcat eingerichtet» (eigenes Projekt, `docker run`) | ein, gesperrt; Anleitung |
+| nein | ja | `ready` | Warnung «Eingeschaltet, antwortet nicht», Hinweis auf `docker compose logs multicast` und die Schnittstelle | ein |
+| nein | ja | `refuses` | dieselbe Warnung, Grund in einem Satz | ein, gesperrt |
+| ja | unbekannt | `refuses` | «Läuft (von Hand verwaltet)», Grund in einem Satz | ein, gesperrt; Anleitung |
+| nein | unbekannt | `refuses` | «Antwortet nicht», Grund in einem Satz | aus, gesperrt; Schritte von Hand |
+
+Statt der Knöpfe «Einschalten» und «Ausschalten» hat die Karte einen Schalter (Marco,
+22. Dezember 2026). Er steht immer da und zeigt den wirklichen Zustand, nie den Wunsch; gesperrt
+nennt er den Grund direkt darunter.
 
 Die letzten zwei Zeilen kamen beim Bau dazu: Ohne Compose-Labels weiss der Updater nicht, was in
 der Zusammenstellung steht. Der Grund `busy` ist in keiner Zeile ein Fehler (Auftrag eben beendet,
@@ -351,12 +355,12 @@ von selbst nach.
 
 Zwei Zustände liegen über der Tabelle:
 
-- **Ein Auftrag läuft:** die Wartefläche (7.4); kein Knopf.
+- **Ein Auftrag läuft:** die Wartefläche (7.4); der Schalter ist gesperrt.
 - **Der letzte Auftrag ist gescheitert:** Die Karte zeigt Richtung, Grund und Meldung als Hinweis
-  über dem Zustand, bis ein neuer Auftrag beginnt.
+  unter dem Schalter, bis ein neuer Auftrag beginnt.
 
 Wer von Hand eingerichtet hat, mit Updater und einer `COMPOSE_FILE`-Zeile, die zu den Labels
-passt, steht in der Zeile «Läuft» mit dem Knopf «Ausschalten»: Für den Updater ist das dieselbe
+passt, steht in der Zeile «Läuft» mit bedienbarem Schalter: Für den Updater ist das dieselbe
 Einrichtung.
 
 ### 7.2 Karte «Multicast-Begleiter»
@@ -364,7 +368,10 @@ Einrichtung.
 Auf der Seite mit den Fernseh-Einstellungen, bei «Empfangsplätze» und «Empfang ohne Zuschauer»:
 eine Karte, zugeklappt wie die anderen, mit Zustand, einem Satz Erklärung («Nur für Sender, die
 dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp:// oder rtp://.
-Für alle anderen Sender brauchst du den Begleiter nicht.») und dem Knopf. (Beim Bau berichtigt:
+Für alle anderen Sender brauchst du den Begleiter nicht.») und dem Schalter «Multicast-Begleiter».
+Darunter steht immer: «Beim Ein- und Ausschalten startet Slouchcat kurz neu. Laufende Wiedergaben
+brechen ab.» Umlegen öffnet die Nachfrage; der Schalter springt erst um, wenn der Begleiter
+wirklich läuft oder weg ist, und ist gesperrt, solange der Updater prüft. (Beim Bau berichtigt:
 Der frühere Satz nahm Listen aus, doch eine Senderliste kann Multicast-Adressen enthalten, 7.3.)
 
 - **Einschalten** fragt nach: «Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen
@@ -523,15 +530,21 @@ Darum gehört zum Paket (Entscheid: test **und** dev bekommen den Begleiter):
 - `dev-deploy.sh` prüft die Zusammenstellung von dev streng, sieht dabei aber nur `slouchcat`,
   den Updater und den Kanal an; ein Dienst `multicast` geht heute schon durch. Der Bau belegt das
   mit einem Test und ergänzt `docs/dev/UMGEBUNGEN.md` (heute: dev ohne Begleiter).
+- **dev bekommt einen eigenen Updater** (Marco am 22. Dezember 2026 auf Rückfrage: «Ja, Updater auf
+  dev»). `dev-deploy.sh` baut ihn aus demselben Commit, ergänzt `compose.updater.yaml` in der Liste und
+  lässt `compose.multicast.yaml` darin, wie sie steht: Was auf dev geschaltet ist, bleibt mit
+  `--keep-data`. Der Updater dient dort nur dem Schalter; ein Release installiert er nie, weil sich die
+  Version eines Zweig-Images nicht als Version lesen lässt. `refresh.sh` lässt ihn weiter weg.
 - Folge, die Marco kennt: Bis zu drei Empfänger im selben Heimnetz treten denselben Gruppen bei.
 
 ### 11.2 Abnahme
 
-dev hat keinen Updater und bekommt keinen (`dev-deploy.sh` bricht mit einem ab). Der Knopf lässt
-sich dort nicht abnehmen.
+Seit dem 22. Dezember 2026 ist dev der Abnahmeort des Schalters, noch vor dem Merge (11.1); vorher
+hatte dev keinen Updater, und erst test hätte ihn zeigen können.
 
-- **dev:** die Zustände ohne Updater (7.1, Zeilen `missing`), die Schritte von Hand, die Frage im
-  Quell-Dialog ohne Knopf.
+- **dev:** einschalten, ausschalten, wieder einschalten, die Frage im Quell-Dialog mit Schalter. Die
+  Zustände ohne Updater (7.1, Zeilen `missing`) und die Schritte von Hand zeigen die Tests und
+  Storybook; auf dev sind sie nur nach einem von Hand gestarteten `refresh.sh dev` zu sehen.
 - **test:** der Kandidat mit Updater: einschalten, ausschalten, wieder einschalten, ein Update
   mit eingeschaltetem Begleiter (3.5).
 - **produktiv:** danach, von Marco.
