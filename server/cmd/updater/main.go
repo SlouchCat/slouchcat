@@ -232,7 +232,7 @@ func newUpdater(ctx context.Context, cfg settings, docker Docker, log *slog.Logg
 		client: &http.Client{Timeout: manifestTimeout, CheckRedirect: httpsRedirects},
 		every:  pollInterval, wait: waitTimeout, version: version,
 		pullPauses: pullPauses, selfEvery: selfEvery, helperCheck: helperCheck,
-		companionHold: updater.CompanionHold,
+		companionHold: updater.CompanionHold, goneWait: companionGoneWait,
 	}
 	u.recover()
 	u.recoverCompanion()

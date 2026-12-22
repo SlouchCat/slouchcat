@@ -73,6 +73,8 @@ type Updater struct {
 	// helperCheck is how long a self-update watches its helper container after the start;
 	// companionHold how long the multicast companion must run steadily after its start.
 	helperCheck, companionHold time.Duration
+	// goneWait is how long a resumed order looks for a server docker says is not there.
+	goneWait time.Duration
 
 	// ctx is the lifetime of the process; an install runs under it, not under its request.
 	ctx context.Context

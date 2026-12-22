@@ -44,6 +44,13 @@ const (
 	// seeLog ends the message of a failed docker compose call. What compose prints goes only to the
 	// log (redacted): it quotes lines of a broken env file, and GET /multicast shows the message.
 	seeLog = "; see the log of the updater"
+	// companionMark is a file in the deploy folder while an order may recreate the server. It is the
+	// proof that a server that is gone got lost in an order: the server can write multicast.json,
+	// but it does not mount this folder.
+	companionMark = ".multicast-restarting"
+	// companionGoneWait is how long a resumed order goes on looking for the server after docker said
+	// clearly that there is no such container.
+	companionGoneWait = 30 * time.Second
 )
 
 // companionBackup is the suffix (after ".bak-vor-") of the env file backup of an order.
@@ -237,7 +244,7 @@ func (u *Updater) checkImage(ctx context.Context, p Project, svc, id string) *re
 	return nil
 }
 
-// imageDiffers reports whether compose would recreate the server c from another image than it has.
+// imageDiffers reports whether compose would recreate the server from another image than c has.
 // Without two images to compare it does not hold the way back up: compose never pulls here, so a
 // missing image fails by itself.
 func (u *Updater) imageDiffers(c Container, p Project) bool {
@@ -457,6 +464,7 @@ func (j *companionJob) phase(ph updater.CompanionPhase) {
 func (j *companionJob) finish(ph updater.CompanionPhase, code updater.Code, msg string) {
 	j.o.Phase, j.o.Code, j.o.Message = ph, code, withNote(msg, j.note)
 	j.o.FinishedAt, j.o.RollingBack = j.u.now(), false
+	j.u.removeMark() // before multicast.json: from here on nobody may take the order for a running one
 	own := j.uselessBackup()
 	if own != "" {
 		j.o.EnvBackup = ""
@@ -541,6 +549,35 @@ func (j *companionJob) envBack(msg string) (string, error) {
 	return msg, err
 }
 
+// restartMark is the content of companionMark: the order it belongs to.
+type restartMark struct {
+	Direction updater.CompanionDirection `json:"direction"`
+	StartedAt time.Time                  `json:"startedAt"`
+}
+
+func (u *Updater) markPath() string { return filepath.Join(u.cfg.deployDir, companionMark) }
+
+// mark writes companionMark, before every compose up of the server. Without it the order goes on:
+// only a server that gets lost in it does not come back by itself.
+func (j *companionJob) mark() {
+	if err := updater.WriteJSON(j.u.markPath(), restartMark{j.o.Direction, j.o.StartedAt}, 0o600); err != nil {
+		j.u.log.Warn("updater: mark of the order for the multicast companion not written", "file", companionMark, "err", err)
+	}
+}
+
+// marked reports whether companionMark belongs to the order o.
+func (u *Updater) marked(o updater.CompanionOrder) bool {
+	var m restartMark
+	err := updater.ReadJSON(u.markPath(), &m)
+	return err == nil && m.Direction == o.Direction && m.StartedAt.Equal(o.StartedAt)
+}
+
+func (u *Updater) removeMark() {
+	if err := os.Remove(u.markPath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		u.log.Warn("updater: mark of the order for the multicast companion not removed", "file", companionMark, "err", err)
+	}
+}
+
 // interrupted reports whether the updater is being stopped. The order then ends where it is, as an
 // install does: multicast.json keeps the running phase and the next start takes over.
 func (j *companionJob) interrupted() bool {
@@ -558,6 +595,7 @@ func (j *companionJob) run() {
 	if j.o.Direction == updater.CompanionOn && !j.startCompanion() {
 		return
 	}
+	j.mark()
 	j.phase(updater.CompanionRestarting)
 	j.settle(j.u.upOnly(j.next, service), false)
 }
@@ -713,8 +751,9 @@ func (j *companionJob) complete() {
 // rollback takes the order back after the server was (perhaps) recreated: env file, server with the
 // old list, and the companion goes when the order had started it. RollingBack is written first, so
 // that a start after an interruption finishes this. A server that already runs healthy with the old
-// list is left alone. One that compose would recreate from another image is not recreated (env_drift);
-// a server that is gone has no image to compare with, and bringing it back comes first.
+// list is left alone. One that compose would recreate from another image is not recreated (env_drift).
+// For a server that is gone the companion tells the image: both run the same one. When the companion
+// is gone too, there is nothing to compare with, and bringing the server back comes first.
 func (j *companionJob) rollback(code updater.Code, cause string) {
 	u := j.u
 	on := j.o.Direction == updater.CompanionOn
@@ -725,11 +764,19 @@ func (j *companionJob) rollback(code updater.Code, cause string) {
 	cancel()
 	onOld := err == nil && companionConfigured(configFiles(c)) != on
 	healthy := onOld && c.Healthy()
-	drift := err == nil && !healthy && len(j.old.ConfigFiles) > 0 && u.imageDiffers(c, j.old)
-	const drifted = "the env file and the compose files name another image than the one of the server, so the server was not recreated"
-	if drift && !onOld { // the env file, the companion and the server stay together
+	known := c // the container whose image counts
+	if noContainer(err) {
+		known = u.ownCompanion(j.old)
+	}
+	drift := !healthy && len(j.old.ConfigFiles) > 0 && u.imageDiffers(known, j.old)
+	drifted := "the env file and the compose files name another image than the one that ran, so the server was not recreated"
+	down := ""
+	if !c.Running || c.Restarting {
+		down = "the server does not run: check SLOUCHCAT_VERSION in the env file, then run docker compose up -d"
+	}
+	if drift && err == nil && !onOld { // the env file, the companion and the server stay together
 		if !j.interrupted() {
-			j.finish(updater.CompanionFailed, updater.CodeEnvDrift, withNote(cause, drifted+" and keeps the new list"))
+			j.finish(updater.CompanionFailed, updater.CodeEnvDrift, withNote(withNote(cause, drifted+" and keeps the new list"), down))
 		}
 		return
 	}
@@ -739,6 +786,7 @@ func (j *companionJob) rollback(code updater.Code, cause string) {
 		return
 	}
 	if !healthy && !drift {
+		j.mark()
 		if err := u.upOnly(j.old, service); err != nil {
 			cause = withNote(cause, "docker compose up of the server with the old list failed"+seeLog)
 		} else {
@@ -755,7 +803,7 @@ func (j *companionJob) rollback(code updater.Code, cause string) {
 	}
 	switch {
 	case drift:
-		j.finish(updater.CompanionFailed, updater.CodeEnvDrift, withNote(cause, drifted))
+		j.finish(updater.CompanionFailed, updater.CodeEnvDrift, withNote(withNote(cause, drifted), down))
 	case !healthy:
 		j.finish(updater.CompanionFailed, updater.CodeRollbackFailed, withNote(cause, "the server did not come back with the old list either"))
 	case envErr != nil:
@@ -839,7 +887,7 @@ func (u *Updater) removeCompanion(p Project) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(u.ctx), commandTimeout)
 	defer cancel()
 	c, err := u.docker.Container(ctx, updater.MulticastContainer)
-	if err == nil && (c.Labels[labelProject] != p.Name || c.Labels[labelService] != updater.MulticastService) {
+	if err == nil && !companionOf(c, p) {
 		return fmt.Errorf("the container %s does not belong to this compose project", updater.MulticastContainer)
 	}
 	if err == nil {
@@ -849,6 +897,22 @@ func (u *Updater) removeCompanion(p Project) error {
 		return nil
 	}
 	return err
+}
+
+// companionOf reports whether the container c is the service multicast of p.
+func companionOf(c Container, p Project) bool {
+	return c.Labels[labelProject] == p.Name && c.Labels[labelService] == updater.MulticastService
+}
+
+// ownCompanion returns the companion of p, or an empty Container without one.
+func (u *Updater) ownCompanion(p Project) Container {
+	ctx, cancel := context.WithTimeout(u.ctx, commandTimeout)
+	defer cancel()
+	c, err := u.docker.Container(ctx, updater.MulticastContainer)
+	if err != nil || !companionOf(c, p) {
+		return Container{}
+	}
+	return c
 }
 
 // noContainer reports whether docker answered that there is no container of that name.
@@ -924,8 +988,14 @@ func (u *Updater) pruneCompanionBackups(env string) {
 // recoverCompanion loads multicast.json, as recover does for state.json. The server can write the
 // folder: an order without a known phase and direction counts as none, and what a running one says
 // is checked against the labels of the server before anything happens (resumeCompanion). An order
-// interrupted while checking ends here; Resume ends any other one.
+// interrupted while checking ends here; Resume ends any other one. A mark without an order to
+// resume is left over and goes.
 func (u *Updater) recoverCompanion() {
+	defer func() {
+		if !u.resumeOrder {
+			u.removeMark()
+		}
+	}()
 	u.companion = updater.CompanionOrder{Phase: updater.CompanionIdle}
 	var o updater.CompanionOrder
 	err := updater.ReadJSON(filepath.Join(u.cfg.dir(), updater.MulticastFile), &o)
@@ -960,7 +1030,8 @@ func (u *Updater) recoverCompanion() {
 //   - restarting, waiting: with the new list on the server the order goes on, and a server compose
 //     made but never started is started first; otherwise it is taken back. When the server is gone
 //     (the machine went down while compose recreated it) it comes back with the old list, see
-//     projectWithoutServer.
+//     projectWithoutServer, but only with the mark of this order: without it multicast.json may be
+//     forged and the server removed on purpose.
 //   - removing: the companion is removed again.
 //   - RollingBack: the order is taken back.
 //
@@ -979,7 +1050,7 @@ func (u *Updater) resumeCompanion() {
 	if err != nil && j.interrupted() {
 		return
 	}
-	gone := restarted && noContainer(err)
+	gone := restarted && noContainer(err) && u.marked(o)
 	var p Project
 	var r *refusal
 	switch {
@@ -1028,6 +1099,7 @@ func (u *Updater) resumeCompanion() {
 			j.rollback(updater.CodeInterrupted, cause) // ends env_drift
 			return
 		}
+		j.mark()
 		j.phase(updater.CompanionRestarting)
 		j.settle(u.upOnly(p, service), true)
 	case restarted:
@@ -1048,15 +1120,23 @@ func (u *Updater) resumeCompanion() {
 	}
 }
 
-// awaitServer inspects the server, again and again for up to u.wait while docker does not find it:
-// after a restart of the machine docker may answer before everything is there.
+// awaitServer inspects the server again and again while docker does not find it: after a restart of
+// the machine docker may answer before everything is there. It waits up to u.wait while docker does
+// not answer, but only u.goneWait once docker says that there is no such container.
 func (u *Updater) awaitServer() (Container, error) {
-	deadline := time.Now().Add(u.wait)
+	start := time.Now()
+	var gone time.Time // the first of the clear answers in a row
 	for {
 		ctx, cancel := context.WithTimeout(u.ctx, commandTimeout)
 		c, err := u.docker.Container(ctx, u.cfg.container)
 		cancel()
-		if err == nil || !time.Now().Before(deadline) {
+		switch {
+		case !noContainer(err):
+			gone = time.Time{}
+		case gone.IsZero():
+			gone = time.Now()
+		}
+		if err == nil || time.Since(start) >= u.wait || (!gone.IsZero() && time.Since(gone) >= u.goneWait) {
 			return c, err
 		}
 		select {

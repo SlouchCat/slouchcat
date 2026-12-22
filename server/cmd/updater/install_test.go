@@ -64,6 +64,7 @@ type fakeDocker struct {
 	rmContErr   error                     // RemoveContainer error for the companion
 	probeErr    error                     // compose config --quiet
 	probeGate   chan struct{}             // when set, compose config --quiet waits for it
+	upGate      chan struct{}             // when set, up waits for it before it does anything
 
 	companionImage string                       // ImageID behind the service multicast; "": imageID
 	companionLook  func(c *Container, look int) // called with the lock held before the look-th inspect of the companion
@@ -184,6 +185,13 @@ func (f *fakeDocker) Compose(ctx context.Context, p Project, args ...string) err
 		}
 		return err
 	case "up":
+		if f.upGate != nil {
+			select {
+			case <-f.upGate:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		if args[len(args)-1] == updater.MulticastService {
@@ -296,6 +304,7 @@ type harness struct {
 	u        *Updater
 	stop     context.CancelFunc // ends the updater's process context (SIGTERM)
 	wait     time.Duration      // u.wait when set; start applies it before Resume
+	goneWait time.Duration      // u.goneWait when set
 	version  string             // u.version when set (the updater's own version, "dev" otherwise)
 	token    []byte
 	logs     *bytes.Buffer
@@ -377,6 +386,10 @@ func (h *harness) start() {
 	}
 	if h.wait != 0 {
 		u.wait = h.wait
+	}
+	u.goneWait = 20 * time.Millisecond
+	if h.goneWait != 0 {
+		u.goneWait = h.goneWait
 	}
 	h.u, h.token = u, token
 	h.t.Cleanup(u.wg.Wait)

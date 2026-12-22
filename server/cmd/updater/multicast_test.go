@@ -151,6 +151,9 @@ func (h *harness) ended() updater.CompanionOrder {
 	if exists(h.t, filepath.Join(h.deploy, "updater", updater.StateFile)) {
 		h.t.Error("an order wrote state.json")
 	}
+	if exists(h.t, filepath.Join(h.deploy, companionMark)) {
+		h.t.Error("the mark is still there after the end")
+	}
 	if strings.Contains(h.logs.String(), string(h.token)) || strings.Contains(h.logs.String(), "secret-FAKE") {
 		h.t.Error("a secret appears in the log")
 	}
@@ -926,6 +929,10 @@ func TestCompanionInterrupted(t *testing.T) {
 			if got.Phase != tc.want || got.Code != tc.code || got.Direction != tc.dir || (got.Message == "") != (tc.want == updater.CompanionDone) {
 				t.Errorf("order = %+v, want %s %q", got, tc.want, tc.code)
 			}
+			// Every env_drift of the table leaves a server that does not run.
+			if strings.Contains(got.Message, "then run docker compose up -d") != (tc.code == updater.CodeEnvDrift) {
+				t.Errorf("message = %q", got.Message)
+			}
 			if env := h.readEnv(); env != tc.wantEnv {
 				t.Errorf(".env = %q", env)
 			}
@@ -1260,6 +1267,12 @@ func TestCompanionKeepsEnvEdits(t *testing.T) {
 func TestCompanionServerGone(t *testing.T) {
 	const on, off = updater.CompanionOn, updater.CompanionOff
 	missing := newCommandError("container", errors.New("exit status 1"), []byte("Error response from daemon: No such container: slouchcat"))
+	began := time.Now()
+	noMark := func(h *harness) {
+		if err := os.Remove(filepath.Join(h.deploy, companionMark)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	setLabel := func(key, value string) func(h *harness) {
 		return func(h *harness) { h.fake.self.Labels[key] = value }
 	}
@@ -1281,10 +1294,34 @@ func TestCompanionServerGone(t *testing.T) {
 			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOn, []string{"up slouchcat " + listOn}, "was gone"},
 		{"rolling back with the old env", updater.CompanionOrder{Direction: on, Phase: updater.CompanionWaiting, RollingBack: true, EnvBackup: bakOn}, mcEnvOff, nil,
 			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOff, []string{"up slouchcat " + listOff}, "was gone"},
-		// Bringing the server back goes before env_drift.
-		{"image gone too", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+		// The companion tells the image the server had; without it bringing the server back comes first.
+		{"another image than the companion", updater.CompanionOrder{Direction: off, Phase: updater.CompanionRestarting, EnvBackup: bakOff}, mcEnvOff,
 			func(h *harness) { h.fake.imageID = "sha256:rebuilt" },
+			updater.CompanionFailed, updater.CodeEnvDrift, mcEnvOn, nil, "then run docker compose up -d"},
+		{"another image and no companion", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) { h.fake.imageID, h.fake.companion = "sha256:rebuilt", nil },
 			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOff, []string{"up slouchcat " + listOff}, "was gone"},
+		// Without the mark of this very order nothing starts: the server can write multicast.json.
+		{"no mark", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			noMark,
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "check the server"},
+		{"no mark and rolling back", updater.CompanionOrder{Direction: on, Phase: updater.CompanionWaiting, RollingBack: true, EnvBackup: bakOn}, mcEnvOn,
+			noMark,
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "check the server"},
+		{"mark of the other direction", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) { h.writeMark(off, began) },
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "check the server"},
+		{"mark of another order", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) { h.writeMark(on, began.Add(-time.Second)) },
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "check the server"},
+		{"mark behind a link", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) {
+				path := filepath.Join(h.deploy, companionMark)
+				if err := errors.Join(os.Rename(path, path+"-real"), os.Symlink(path+"-real", path)); err != nil {
+					t.Fatal(err)
+				}
+			},
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "check the server"},
 		{"before the restart", updater.CompanionOrder{Direction: on, Phase: updater.CompanionStarting, EnvBackup: bakOn}, mcEnvOn, nil,
 			updater.CompanionFailed, updater.CodeInterrupted, mcEnvOn, nil, "check the server"},
 		{"no updater container", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
@@ -1334,9 +1371,12 @@ func TestCompanionServerGone(t *testing.T) {
 				}
 				return nil
 			}
+			h.fake.companion.ImageID = "sha256:img"
+			h.writeMark(tc.order.Direction, began)
 			if tc.setup != nil {
 				tc.setup(h)
 			}
+			tc.order.StartedAt = began
 			h.writeOrder(tc.order)
 			h.start()
 			o := h.ended()
@@ -1357,22 +1397,202 @@ func TestCompanionServerGone(t *testing.T) {
 	}
 }
 
-// Right after the machine started docker may not find the server yet: the order waits for it.
-func TestCompanionServerAppearsLate(t *testing.T) {
-	h := mcHarness(t, true)
-	h.write(bakOn, mcEnvOff)
+// writeMark writes the mark an order leaves in the deploy folder before it recreates the server.
+func (h *harness) writeMark(dir updater.CompanionDirection, began time.Time) {
+	h.t.Helper()
+	if err := updater.WriteJSON(filepath.Join(h.deploy, companionMark), restartMark{dir, began}, 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// The mark lies there at every up of the server, on the way back and after a resume too, and belongs
+// to the order; a link in its place is replaced, not followed. ended checks that it goes.
+func TestCompanionMark(t *testing.T) {
+	const on, off = updater.CompanionOn, updater.CompanionOff
+	for _, tc := range []struct {
+		name string
+		dir  updater.CompanionDirection
+		fail bool // the server comes up only at the second up
+		down bool // resumed with a server that was made but never started
+		old  bool // resumed with the old list on it
+		ups  int
+	}{
+		{"on", on, false, false, false, 1},
+		{"off", off, false, false, false, 1},
+		{"way back", on, true, false, false, 2},
+		{"resumed", on, false, true, false, 1},
+		{"resumed and back", on, true, true, false, 2},
+		{"resumed on the way back", on, false, true, true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := mcHarness(t, (tc.down && !tc.old) || tc.dir == off)
+			target, path := filepath.Join(h.deploy, "target"), filepath.Join(h.deploy, companionMark)
+			h.write("target", "x")
+			if err := os.Symlink(target, path); err != nil {
+				t.Fatal(err)
+			}
+			h.fake.afterUp = func(f *fakeDocker, n int) {
+				f.c.Running, f.c.Status, f.c.Health = true, "running", "healthy"
+				if tc.fail && n == 1 {
+					f.c.Health = "unhealthy"
+				}
+				var m restartMark
+				info, err := os.Lstat(path)
+				if err != nil || info.Mode() != 0o600 {
+					t.Errorf("mark at up %d = %v, %v", n, info, err)
+					return
+				}
+				if err := updater.ReadJSON(path, &m); err != nil {
+					t.Error(err)
+				}
+				if o := h.diskOrder(); m.Direction != tc.dir || m.StartedAt.IsZero() || !m.StartedAt.Equal(o.StartedAt) {
+					t.Errorf("mark at up %d = %+v, order %+v", n, m, o)
+				}
+			}
+			if tc.down {
+				h.write(bakOn, mcEnvOff)
+				h.fake.c.Running, h.fake.c.Status, h.fake.c.Health = false, "created", ""
+				h.writeOrder(updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn, StartedAt: time.Now()})
+				h.start()
+				h.ended()
+			} else {
+				h.start()
+				h.switchTo(tc.dir)
+			}
+			if h.fake.ups != tc.ups || h.readFile("target") != "x" {
+				t.Errorf("%d ups, target %q", h.fake.ups, h.readFile("target"))
+			}
+		})
+	}
+}
+
+// A mark nobody needs any more goes at the start, whatever multicast.json says about the past.
+func TestCompanionMarkLeftOver(t *testing.T) {
+	for name, order := range map[string]*updater.CompanionOrder{
+		"no order":    nil,
+		"ended order": {Direction: updater.CompanionOn, Phase: updater.CompanionDone},
+		"checking":    {Direction: updater.CompanionOn, Phase: updater.CompanionChecking},
+		"unknown":     {Direction: updater.CompanionOn, Phase: "exploding"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := mcHarness(t, false)
+			h.writeMark(updater.CompanionOn, time.Time{})
+			if order != nil {
+				h.writeOrder(*order)
+			}
+			h.start()
+			h.u.wg.Wait()
+			if exists(t, filepath.Join(h.deploy, companionMark)) || len(h.steps()) != 0 {
+				t.Errorf("the mark is still there, or something started: %q", h.steps())
+			}
+		})
+	}
+}
+
+// The updater stops while it waits for the recreated server, and the server is gone at the next
+// start: the mark the order wrote itself brings it back.
+func TestCompanionLostServerComesBack(t *testing.T) {
+	h := mcHarness(t, false)
+	h.fake.self = &Container{Running: true, Status: "running", Labels: map[string]string{
+		labelProject: "slouchcat", labelWorkingDir: h.deploy, labelConfigFiles: filepath.Join(h.deploy, "compose.yaml")}}
+	h.fake.afterUp = func(f *fakeDocker, _ int) { f.c.Health = "starting" }
 	h.wait = time.Minute
-	looks := 0
-	h.fake.inspectFn = func(*fakeDocker) error {
-		if looks++; looks < 5 {
+	h.start()
+	if status, _ := h.order(updater.CompanionOn); status != http.StatusAccepted {
+		t.Fatalf("order = %d", status)
+	}
+	h.waitOrder(updater.CompanionWaiting)
+	h.stop()
+	if !h.u.drain(5 * time.Second) {
+		t.Fatal("the order did not stop")
+	}
+	h.fake.afterUp = func(f *fakeDocker, _ int) { f.c.Health = "healthy" }
+	h.fake.inspectFn = func(f *fakeDocker) error {
+		if f.ups == 1 {
 			return errors.New("no such container")
 		}
 		return nil
 	}
-	h.writeOrder(updater.CompanionOrder{Direction: updater.CompanionOn, Phase: updater.CompanionRestarting, EnvBackup: bakOn})
 	h.start()
-	if o := h.ended(); o.Phase != updater.CompanionDone || len(h.steps()) != 0 {
-		t.Errorf("order = %+v, compose calls %q", o, h.steps())
+	if o := h.ended(); o.Phase != updater.CompanionRolledBack || o.Code != updater.CodeInterrupted {
+		t.Errorf("order = %+v", o)
+	}
+	if got := h.steps(); got[len(got)-1] != "up slouchcat "+listOff || h.readEnv() != mcEnvOff {
+		t.Errorf("compose calls = %q, .env = %q", got, h.readEnv())
+	}
+}
+
+// How long a resumed order looks for the server depends on what docker answers.
+func TestCompanionWaitsForServer(t *testing.T) {
+	order := updater.CompanionOrder{Direction: updater.CompanionOn, Phase: updater.CompanionRestarting, EnvBackup: bakOn}
+	for _, tc := range []struct {
+		name     string
+		answer   string // of docker, for the first looks
+		looks    int    // the look that finds the server; 0: never
+		goneWait time.Duration
+		want     updater.CompanionPhase
+	}{
+		{"appears late", "no such container", 5, time.Minute, updater.CompanionDone},
+		{"clearly gone", "no such container", 0, 0, updater.CompanionFailed},
+		// Longer than the wait after a clear answer.
+		{"docker not there yet", "Cannot connect to the Docker daemon", 30, time.Millisecond, updater.CompanionDone},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := mcHarness(t, true)
+			h.write(bakOn, mcEnvOff)
+			h.wait, h.goneWait = 20*time.Second, tc.goneWait
+			looks := 0
+			h.fake.inspectFn = func(*fakeDocker) error {
+				if looks++; tc.looks == 0 || looks < tc.looks {
+					return errors.New(tc.answer)
+				}
+				return nil
+			}
+			h.writeOrder(order)
+			began := time.Now()
+			h.start()
+			if o := h.ended(); o.Phase != tc.want || len(h.steps()) != 0 {
+				t.Errorf("order = %+v, compose calls %q", o, h.steps())
+			}
+			if took := time.Since(began); took > h.wait/2 {
+				t.Errorf("took %s", took)
+			}
+		})
+	}
+}
+
+// A SIGTERM does not cut off a docker compose up under way: it would leave a half recreated
+// container.
+func TestCompanionShutdownDuringUp(t *testing.T) {
+	for _, svc := range []string{updater.MulticastService, service} {
+		t.Run(svc, func(t *testing.T) {
+			// Switching off recreates only the server.
+			dir, done := updater.CompanionOn, func(f *fakeDocker) bool { return f.companion != nil }
+			if svc == service {
+				dir, done = updater.CompanionOff, func(f *fakeDocker) bool { return f.ups == 1 }
+			}
+			h := mcHarness(t, svc == service)
+			h.fake.upGate = make(chan struct{})
+			h.start()
+			if status, _ := h.order(dir); status != http.StatusAccepted {
+				t.Fatalf("order = %d", status)
+			}
+			h.waitFake("the up", func(f *fakeDocker) bool {
+				c := f.calls[len(f.calls)-1]
+				return slices.Contains(c, "up") && c[len(c)-1] == svc
+			})
+			h.stop()
+			if h.u.drain(50 * time.Millisecond) {
+				t.Error("the order ended during the up")
+			}
+			close(h.fake.upGate)
+			if !h.u.drain(5 * time.Second) {
+				t.Fatal("the order did not stop")
+			}
+			if !done(h.fake) {
+				t.Errorf("the up of %s was cut off", svc)
+			}
+		})
 	}
 }
 

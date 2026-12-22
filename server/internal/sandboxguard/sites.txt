@@ -195,5 +195,6 @@ file  internal/updater  WriteJSON  helper  writes a JSON file atomically at the 
 file  internal/updater  (*Recorder).write  inside  writes server.json into the folder shared with the updater companion (the recorder's own path, paper 8.2)
 file  cmd/updater  (*Updater).persist  inside  writes state.json into the updater's own folder (statePath, paper 8.2)
 file  cmd/updater  (*Updater).setCompanion  inside  writes multicast.json, the last order for the multicast companion, into the updater's own folder (cfg.dir(), concept 33 section 4.1)
+file  cmd/updater  (*companionJob).mark  inside  writes .multicast-restarting, the mark of a running order for the multicast companion, into the deploy folder (markPath, concept 33 section 4.2)
 file  cmd/updater  (*Updater).claimSelfUpdate  inside  writes the self-update record into the updater's own folder (cfg.dir(), paper 8.2)
 file  cmd/updater  *  inside  the updater companion: its token, its deploy folder (.env backups and restores) and its own files (paper 8.2)
