@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
+import { noGuideData } from '@/test/liveTv';
 import type { LiveSource } from './queries';
 import { hasLogin, PROBE_DELAY_MS } from './SourceDialog';
 
@@ -46,14 +47,15 @@ const fileList: LiveSource = { ...list, id: 3, name: 'Aus Datei', origin: '' };
 
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
+  ...noGuideData,
   'GET /admin/live/sources': () => json({ sources: [stream, list, fileList] }),
   ...extra,
 });
 
 async function openAdd() {
-  const { history } = renderApp('/admin/tv?tab=quellen');
+  const { history } = renderApp('/admin/tv?tab=programmdaten');
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
+  await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
   const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
   return { user, dialog, history };
 }
