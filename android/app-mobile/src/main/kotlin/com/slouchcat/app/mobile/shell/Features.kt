@@ -42,5 +42,5 @@ val features: List<Feature> = listOf(
     NotificationsFeature(),
     TvLinkFeature(),
     LiveTvFeature(),
-    ShareServerFeature,
+    ShareServerFeature(),
 )

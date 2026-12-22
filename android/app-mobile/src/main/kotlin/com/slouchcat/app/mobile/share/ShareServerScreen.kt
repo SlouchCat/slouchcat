@@ -101,7 +101,7 @@ fun ShareServerScreen(
 @Composable
 private fun Failure(error: LoadError, onRetry: () -> Unit) {
     val text = if (error == LoadError.Offline) stringResource(R.string.app_share_failed) else error.text()
-    Note(text, warning = true, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    Note(text, warning = true, modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite })
     SlouchcatButton(stringResource(R.string.app_share_retry), onClick = onRetry, kind = ButtonKind.Secondary, block = true)
 }
 

@@ -25,9 +25,9 @@ data class SharedAddress(val address: HttpUrl, val code: String?) {
 }
 
 /**
- * What the page can show (concept 35, 3.2). [public]: the server's public address. [own]: the one
- * this phone is connected through, only when it differs and is no loopback address. Both `null`:
- * there is no address another device could use.
+ * What the page can show (concept 35, 3.2); a loopback address never counts. [public]: the server's
+ * public address. [own]: the one this phone is connected through, only when it differs. Both
+ * `null`: there is no address another device could use.
  */
 data class SharedServer(val public: SharedAddress?, val own: SharedAddress?, val validKey: Boolean)
 
@@ -69,7 +69,8 @@ class ShareServerViewModel(private val session: SessionManager, private val serv
     }
 
     private fun shared(own: HttpUrl, publicUrl: String?, key: String): SharedServer {
-        val public = publicUrl?.let(ServerCode::address)
+        // A public address of this device only is as good as none, whatever the server has set.
+        val public = publicUrl?.let(ServerCode::address)?.takeIf { it.host !in LOOPBACK }
         // The stored address went through ServerAddress.parse at the setup; once more costs nothing and compares alike.
         val here = ServerCode.address(ServerAddress.display(own))?.takeIf { it != public && it.host !in LOOPBACK }
         return SharedServer(

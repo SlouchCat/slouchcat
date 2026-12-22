@@ -70,8 +70,8 @@ class ShareServerViewModelTest {
         val shared = vm.loaded()
         assertEquals("https://media.example.test", shared.public!!.text)
         assertEquals("http://192.0.2.10:8096", shared.own!!.text)
-        assertEquals(ServerCode.Read.Ok("https://media.example.test/".toHttpUrl(), key), ServerCode.read(shared.public!!.code!!))
-        assertEquals(ServerCode.Read.Ok("http://192.0.2.10:8096/".toHttpUrl(), key), ServerCode.read(shared.own!!.code!!))
+        assertEquals(ServerCode.Read.Ok("https://media.example.test/".toHttpUrl(), key), ServerCode.read(shared.public.code!!))
+        assertEquals(ServerCode.Read.Ok("http://192.0.2.10:8096/".toHttpUrl(), key), ServerCode.read(shared.own.code!!))
         assertFalse(vm.state.value.localOnly)
         vm.onLocalOnly(true)
         assertTrue(vm.state.value.localOnly)
@@ -104,6 +104,33 @@ class ShareServerViewModelTest {
     }
 
     @Test
+    fun aPublicLoopbackAddressCountsAsNotSet() = runTest(dispatcher) {
+        for (public in listOf("http://localhost:8096", "https://127.0.0.1", "http://[::1]:8096")) {
+            val shared = vm("http://192.0.2.10:8096", offered(public)).loaded()
+            assertNull(shared.public)
+            assertEquals("http://192.0.2.10:8096", shared.own!!.text)
+            val nothing = vm("http://localhost:8096", offered(public)).loaded()
+            assertNull(nothing.public)
+            assertNull(nothing.own)
+        }
+    }
+
+    @Test
+    fun everyRefusalIsAFailureAndNeverTheAnswerOfAnOlderServer() = runTest(dispatcher) {
+        // 401, 403, 426, 5xx: only a 404 goes on to the health of the server.
+        val refusals = mapOf(
+            ApiResult.SignedOut to LoadError.Failed,
+            ApiResult.NotAllowed("client_not_allowed") to LoadError.NotAllowed,
+            ApiResult.AppTooOld to LoadError.Failed,
+            ApiResult.Failed(503, null) to LoadError.Failed,
+        )
+        for ((answer, error) in refusals) {
+            val vm = vm("https://media.example.test", FakeServer(answer, health(key)))
+            assertEquals(Loadable.Failed(error), vm.state.value.server)
+        }
+    }
+
+    @Test
     fun anOlderServerIsSharedWithTheStoredAddressAndTheKeyOfItsHealth() = runTest(dispatcher) {
         val shared = vm("https://media.example.test", FakeServer(ApiResult.NotFound, health(key))).loaded()
         assertNull(shared.public)
@@ -125,7 +152,7 @@ class ShareServerViewModelTest {
         val shared = vm("https://media.example.test", offered(long)).loaded()
         assertTrue(shared.validKey)
         assertEquals(long, shared.public!!.text)
-        assertNull(shared.public!!.code)
+        assertNull(shared.public.code)
         assertNotNull(shared.own!!.code)
     }
 

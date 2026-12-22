@@ -16,7 +16,6 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavHostController
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
+import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappableWhenScrolled
 import com.slouchcat.core.api.crypto.Base64Url
 import com.slouchcat.core.design.QrContent
 import com.slouchcat.core.design.SlouchcatTheme
@@ -93,7 +93,7 @@ class ShareServerScreenTest {
     private fun choice() {
         show(public, own)
         compose.onNodeWithText(s(R.string.app_share_title)).assertIsDisplayed()
-        compose.assertEveryControlLabelledAndTappable()
+        compose.assertEveryControlLabelledAndTappableWhenScrolled()
         code(public)
         compose.onNodeWithText(s(R.string.app_share_everywhere)).performScrollTo().assertIsSelected()
         compose.onNodeWithText(s(R.string.app_share_localOnly)).assertIsNotSelected().performClick()
@@ -169,7 +169,7 @@ class ShareServerScreenTest {
     private fun failed() {
         show(ShareServerUiState(Loadable.Failed(LoadError.Offline)))
         compose.onNodeWithText(s(R.string.app_share_failed)).assertIsDisplayed()
-        compose.onNode(hasAnyDescendant(hasText(s(R.string.app_share_failed))) and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertExists()
+        compose.onNode(hasText(s(R.string.app_share_failed)) and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)).assertExists()
         compose.assertEveryControlLabelledAndTappable()
         compose.onNodeWithText(s(R.string.app_share_retry)).assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(listOf("retry"), events)
