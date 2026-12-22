@@ -355,6 +355,7 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 		if reason := unplayableOf(rc.endErr()); reason != "" && ch.unplayable == "" && !stopped {
 			s.markUnplayable(ch.id, reason)
 		}
+		s.checkEnded(ch.id, rc, pr)
 		close(gone)
 	})
 	if err != nil {
