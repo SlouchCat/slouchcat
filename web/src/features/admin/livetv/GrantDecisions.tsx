@@ -78,7 +78,8 @@ interface ProposalProps {
   onDecided: GrantDecisionsProps['onDecided'];
 }
 
-function Proposal({ source, proposal, multicast, onDecided }: ProposalProps) {
+/** One open proposal with its decision; the step «Netzwerk» shows the home network with it. */
+export function Proposal({ source, proposal, multicast, onDecided }: ProposalProps) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const headingId = useId();

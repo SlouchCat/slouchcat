@@ -1,0 +1,266 @@
+/* The steps «Programm», «Netzwerk» and «Fertig» of the guided steps (concept 34). */
+
+.step,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  min-width: 0;
+}
+
+.step {
+  gap: var(--sc-space-6);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}
+
+.title {
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-xl);
+  font-weight: var(--sc-font-weight-semibold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.blockTitle {
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+/* A title takes the focus by script when its button went; only the keyboard shows it. */
+.title:focus:not(:focus-visible),
+.blockTitle:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.lead {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  min-width: 0;
+  padding: var(--sc-space-5);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+}
+
+.blockHead,
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+}
+
+.summaryText {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  min-width: 0;
+}
+
+.score {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-medium);
+}
+
+.rows,
+.targets,
+.checks {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A channel, the programme channel it gets, and the buttons. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) auto;
+  gap: var(--sc-space-3);
+  align-items: center;
+  padding-block: var(--sc-space-3);
+}
+
+.previewRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-3);
+  padding-block: var(--sc-space-3);
+}
+
+.row + .row,
+.previewRow + .previewRow {
+  border-block-start: 1px solid var(--sc-color-border-subtle);
+}
+
+.channel {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-3);
+  min-width: 0;
+}
+
+.arrow {
+  display: inline-flex;
+  color: var(--sc-color-text-secondary);
+}
+
+.target {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.name {
+  min-width: 0;
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.now {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  color: var(--sc-color-text-primary);
+  font-family: var(--sc-font-family-mono);
+  font-size: var(--sc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.targets {
+  gap: var(--sc-space-1);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  gap: var(--sc-space-2) var(--sc-space-4);
+  margin: 0;
+  color: var(--sc-color-text-primary);
+}
+
+.facts dt {
+  color: var(--sc-color-text-secondary);
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1) var(--sc-space-3);
+  align-items: baseline;
+  margin: 0;
+}
+
+.numbered {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  margin: 0;
+  padding-inline-start: var(--sc-space-5);
+}
+
+.numbered > li {
+  padding-inline-start: var(--sc-space-1);
+}
+
+.numbered .now {
+  display: block;
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--sc-space-3);
+}
+
+.check {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: flex-start;
+  padding: var(--sc-space-4);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.outcome:empty {
+  position: absolute;
+}
+
+.causes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin-block: var(--sc-space-2) 0;
+  padding-inline-start: var(--sc-space-5);
+}
+
+.number {
+  flex: none;
+  min-width: 3ch;
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* On a phone the programme stands below the channel, and the buttons are 44 px high. */
+@media (width < 600px) {
+  .block {
+    padding: var(--sc-space-4);
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sc-space-2);
+  }
+
+  .arrow {
+    display: none;
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sc-space-1);
+  }
+
+  .facts dd {
+    margin-block-end: var(--sc-space-2);
+  }
+
+  .step button,
+  .step a {
+    min-height: var(--sc-size-control-height);
+  }
+}

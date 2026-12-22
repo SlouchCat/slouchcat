@@ -771,7 +771,10 @@
         "refreshOneGone": "„{{name}}“ gibt es als Programmquelle nicht mehr. Die Liste zeigt den aktuellen Stand."
       },
       "overview": {
-        "endBody": "Das Bild von „{{channel}}“ stoppt auf dem Gerät innert Sekunden. Das Gerät kann den Sender danach wieder öffnen."
+        "endBody": "Das Bild von „{{channel}}“ stoppt auf dem Gerät innert Sekunden. Das Gerät kann den Sender danach wieder öffnen.",
+        "quality": {
+          "unread": "Die anderen Qualitäten dieses Kanals ließen sich nicht laden."
+        }
       },
       "hints": {
         "untrusted_proxy": "Geräte hinter diesem Proxy gelten als außer Haus: Trage den Proxy in SLOUCHCAT_TRUSTED_PROXIES ein.",
@@ -996,6 +999,16 @@
         "failed": {
           "more": "Mehr dazu steht unter „Einstellungen“ auf der Karte „Multicast-Begleiter“."
         }
+      },
+      "setupGuide": {
+        "loadFailed": "Das Programm ließ sich nicht laden"
+      },
+      "setupNetwork": {
+        "fromList": "aus „{{name}}“",
+        "checkFailed": "Der Empfang ließ sich nicht prüfen",
+        "someSilentTitle_one": "„{{name}}“ liefert kein Bild",
+        "someSilentTitle_other": "{{count}} geprüfte Kanäle liefern kein Bild",
+        "unsureTitle": "Nicht alle Kanäle ließen sich prüfen"
       }
     }
   },

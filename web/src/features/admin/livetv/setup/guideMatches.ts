@@ -1,0 +1,120 @@
+import type { LiveEntryRef } from '../queries';
+import {
+  refKey,
+  type GuideTarget,
+  type LiveEntryMapping,
+  type LiveEntryMatch,
+} from './stepQueries';
+
+// Where every chosen channel stands in step 3 (concept 34, 4.4): what the server worked out, under
+// what the administrator decided by hand. The rules themselves are the server's.
+
+export interface GuideRow {
+  key: string;
+  ref: LiveEntryRef;
+  /** The programme channel it gets; null for none. */
+  target: GuideTarget | null;
+  /** What to choose from, the most similar first. */
+  candidates: readonly GuideTarget[];
+}
+
+export interface GuideGroups {
+  /** Mapped by the server, for sure. */
+  auto: GuideRow[];
+  /** Similar names only: without a yes they stay without a programme. */
+  check: GuideRow[];
+  /** Not in the programme data. */
+  none: GuideRow[];
+  /** Decided by hand, also «Ohne Programm lassen» (without a target). */
+  hand: GuideRow[];
+}
+
+const isTarget = (mapping: LiveEntryMapping, target: GuideTarget | undefined): boolean =>
+  target !== undefined &&
+  mapping.epgSourceId === target.epgSourceId &&
+  mapping.epgChannelId === target.epgChannelId;
+
+/** Whether a mapping only pins the server's own hit, so nobody chose it by hand. */
+const isPin = (mapping: LiveEntryMapping, match: LiveEntryMatch | undefined): boolean =>
+  match?.pin === true && isTarget(mapping, match.hit);
+
+export const mappingOf = (ref: LiveEntryRef, target: GuideTarget | null): LiveEntryMapping =>
+  target ? { ref, epgSourceId: target.epgSourceId, epgChannelId: target.epgChannelId } : { ref };
+
+/** `mappings` with others in the place of those of the same channels. */
+export function withMappings(
+  mappings: readonly LiveEntryMapping[],
+  next: readonly LiveEntryMapping[],
+): LiveEntryMapping[] {
+  const changed = new Set(next.map((mapping) => refKey(mapping.ref)));
+  return [...mappings.filter((mapping) => !changed.has(refKey(mapping.ref))), ...next];
+}
+
+/** The hits the next load would not find by itself and that no mapping holds yet. */
+export function missingPins(
+  mappings: readonly LiveEntryMapping[],
+  matches: readonly LiveEntryMatch[],
+): LiveEntryMapping[] {
+  const held = new Set(mappings.map((mapping) => refKey(mapping.ref)));
+  return matches.flatMap((match) =>
+    match.pin && match.hit && !held.has(refKey(match.ref)) ? [mappingOf(match.ref, match.hit)] : [],
+  );
+}
+
+/** What was chosen by hand: another programme source brings its own hits. */
+export function withoutPins(
+  mappings: readonly LiveEntryMapping[],
+  matches: readonly LiveEntryMatch[],
+): LiveEntryMapping[] {
+  const byRef = new Map(matches.map((match) => [refKey(match.ref), match]));
+  return mappings.filter((mapping) => !isPin(mapping, byRef.get(refKey(mapping.ref))));
+}
+
+/** `picked` knows the names of what was found by search, by `sourceId:channelId`. */
+export function guideGroups(
+  matches: readonly LiveEntryMatch[],
+  mappings: readonly LiveEntryMapping[],
+  picked: ReadonlyMap<string, GuideTarget>,
+): GuideGroups {
+  const held = new Map(mappings.map((mapping) => [refKey(mapping.ref), mapping]));
+  const groups: GuideGroups = { auto: [], check: [], none: [], hand: [] };
+  for (const match of matches) {
+    const key = refKey(match.ref);
+    const { ref, candidates } = match;
+    const mapping = held.get(key);
+    if (mapping && !isPin(mapping, match)) {
+      groups.hand.push({ key, ref, candidates, target: targetOf(mapping, match, picked) });
+    } else if (match.mode === 'manual') {
+      groups.hand.push({ key, ref, candidates, target: match.hit ?? null });
+    } else if (match.hit) {
+      groups.auto.push({ key, ref, candidates, target: match.hit });
+    } else {
+      groups[candidates.length > 0 ? 'check' : 'none'].push({ key, ref, candidates, target: null });
+    }
+  }
+  return groups;
+}
+
+export const targetKey = (target: Pick<GuideTarget, 'epgSourceId' | 'epgChannelId'>): string =>
+  `${target.epgSourceId}:${target.epgChannelId}`;
+
+function targetOf(
+  mapping: LiveEntryMapping,
+  match: LiveEntryMatch,
+  picked: ReadonlyMap<string, GuideTarget>,
+): GuideTarget | null {
+  const { epgSourceId, epgChannelId } = mapping;
+  if (epgSourceId === undefined || epgChannelId === undefined) return null;
+  const known = [...(match.hit ? [match.hit] : []), ...match.candidates].find((entry) =>
+    isTarget(mapping, entry),
+  );
+  // After a reload only the id is known of a channel that was found by search.
+  return (
+    known ??
+    picked.get(targetKey({ epgSourceId, epgChannelId })) ?? {
+      epgSourceId,
+      epgChannelId,
+      name: epgChannelId,
+    }
+  );
+}

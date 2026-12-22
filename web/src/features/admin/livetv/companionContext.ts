@@ -5,10 +5,11 @@ import type { LiveMulticast } from './queries';
 /**
  * Where an order was asked for. A refusal stands there, and the page returns there after the
  * order: to the source with a `sourceId`, else to the card in «Einstellungen». `dialog` is the
- * step with the proposals of a source, `source` its line in «Quellen».
+ * step with the proposals of a source, `source` its line in «Quellen», `setup` the step
+ * «Netzwerk» of the guided steps (concept 34).
  */
 export interface CompanionPlace {
-  at: 'card' | 'dialog' | 'grants' | 'overview' | 'source';
+  at: 'card' | 'dialog' | 'grants' | 'overview' | 'source' | 'setup';
   sourceId?: number;
 }
 
