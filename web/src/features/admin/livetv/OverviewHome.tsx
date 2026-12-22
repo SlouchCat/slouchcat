@@ -161,7 +161,7 @@ export function OverviewHome({ titleRef, onMessage }: OverviewHomeProps) {
               })}
               actions={
                 <>
-                  <ButtonLink size="sm" href={setupPaths.step(source.id, 2)}>
+                  <ButtonLink size="sm" href={setupPaths.lists}>
                     {t('admin.tv.overview.home.showNew')}
                   </ButtonLink>
                   <AriaButton
@@ -375,20 +375,6 @@ function Sources({ sources }: { sources: readonly LiveSource[] }) {
                     {t('admin.tv.overview.home.grantNow')}
                   </ButtonLink>
                 )}
-                <ButtonLink
-                  size="sm"
-                  href={setupPaths.step(id, 2)}
-                  aria-label={t('admin.tv.overview.home.channelsLabel', { name })}
-                >
-                  {t('admin.tv.overview.home.channels')}
-                </ButtonLink>
-                <ButtonLink
-                  size="sm"
-                  href={setupPaths.step(id, 3)}
-                  aria-label={t('admin.tv.overview.home.guideLabel', { name })}
-                >
-                  {t('admin.tv.overview.home.guide')}
-                </ButtonLink>
                 {withNetwork.has(id) && !waiting.has(id) && (
                   <ButtonLink
                     size="sm"

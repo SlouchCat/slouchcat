@@ -7878,10 +7878,6 @@
           "networkOpen": "Network not allowed yet",
           "grantNow": "Allow now",
           "grantNowLabel": "Allow the network for {{name}} now",
-          "channels": "Channels",
-          "channelsLabel": "Change the channels of {{name}}",
-          "guide": "Programme",
-          "guideLabel": "Change the programme of {{name}}",
           "network": "Network",
           "networkLabel": "Check the network of {{name}}",
           "draftGrants": "This permission is only needed once the channel lists are saved. You decide on it at the end of the setup."
@@ -8895,7 +8891,6 @@
       },
       "setupGuide": {
         "title": "What is on your channels?",
-        "lead": "Choose where Slouchcat gets the programme from. You can go on at any time and do this later.",
         "legend": "Programme",
         "fits": "Fits your source.",
         "ownGuide": "Comes from your source.",
@@ -8958,7 +8953,6 @@
       },
       "setupNetwork": {
         "title": "Allow the network",
-        "lead": "Some of your channels come into the home network by multicast. Slouchcat needs your permission for that once.",
         "found": "Found in your channels",
         "unknown": "Your channels need no new permission right now. If saving brings a network after all, you see it here before it is allowed.",
         "networks": "Networks",
@@ -9056,8 +9050,6 @@
         "oneSilentTitle": "“{{name}}” shows no picture"
       },
       "setupDone": {
-        "title": "Your channels are ready",
-        "lead": "This is how they are in television now. The programme appears once it is loaded.",
         "networkTitle": "Network not allowed yet",
         "network": "The channels play as soon as you allow it.",
         "empty": "No channel list with channels yet.",

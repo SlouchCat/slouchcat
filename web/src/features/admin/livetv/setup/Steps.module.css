@@ -12,27 +12,14 @@
   gap: var(--sc-space-6);
 }
 
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-space-2);
-}
-
-.title {
-  color: var(--sc-color-text-primary);
-  font-size: var(--sc-font-size-xl);
-  font-weight: var(--sc-font-weight-semibold);
-  line-height: var(--sc-font-line-height-snug);
-}
-
 .blockTitle {
   color: var(--sc-color-text-primary);
   font-size: var(--sc-font-size-md);
   font-weight: var(--sc-font-weight-semibold);
 }
 
-/* A title takes the focus by script when its button went; only the keyboard shows it. */
-.title:focus:not(:focus-visible),
+/* They take the focus by script when a button went; only the keyboard shows it. */
+.step:focus:not(:focus-visible),
 .blockTitle:focus:not(:focus-visible) {
   outline: none;
 }

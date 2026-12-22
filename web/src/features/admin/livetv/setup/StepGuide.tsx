@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
@@ -74,8 +74,7 @@ const NO_MATCHES: LiveEntryMatch[] = [];
  */
 export function StepGuide({ source, setup, refs, onChange }: StepGuideProps) {
   const { t } = useTranslation();
-  const headingId = useId();
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
   const [choosing, setChoosing] = useState(false);
   // The hits of the source shown last, to tell its pins from what was chosen by hand.
   const seen = useRef<readonly LiveEntryMatch[]>(NO_MATCHES);
@@ -99,13 +98,14 @@ export function StepGuide({ source, setup, refs, onChange }: StepGuideProps) {
   };
 
   return (
-    <section className={styles.step} aria-labelledby={headingId}>
-      <div className={styles.head}>
-        <h2 id={headingId} ref={titleRef} tabIndex={-1} className={styles.title}>
-          {t('admin.tv.setupGuide.title')}
-        </h2>
-        <p className={styles.lead}>{t('admin.tv.setupGuide.lead')}</p>
-      </div>
+    // The title of the step is the page's; what replaces a pressed control is this group.
+    <div
+      ref={titleRef}
+      tabIndex={-1}
+      role="group"
+      aria-label={t('admin.tv.setupGuide.title')}
+      className={styles.step}
+    >
       {!guide || choosing ? (
         <GuideChoice
           source={source}
@@ -146,7 +146,7 @@ export function StepGuide({ source, setup, refs, onChange }: StepGuideProps) {
           }}
         />
       )}
-    </section>
+    </div>
   );
 }
 

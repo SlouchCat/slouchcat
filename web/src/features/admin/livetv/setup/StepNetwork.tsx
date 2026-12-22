@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -52,8 +52,7 @@ interface StepNetworkProps {
  */
 export function StepNetwork({ sourceId, save, onDone }: StepNetworkProps) {
   const { t } = useTranslation();
-  const headingId = useId();
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const [status, say] = useStatusMessage();
   return (
@@ -65,13 +64,14 @@ export function StepNetwork({ sourceId, save, onDone }: StepNetworkProps) {
       onReturn={() => titleRef.current?.focus()}
       progressRef={progressRef}
     >
-      <section className={styles.step} aria-labelledby={headingId}>
-        <div className={styles.head}>
-          <h2 id={headingId} ref={titleRef} tabIndex={-1} className={styles.title}>
-            {t('admin.tv.setupNetwork.title')}
-          </h2>
-          <p className={styles.lead}>{t('admin.tv.setupNetwork.lead')}</p>
-        </div>
+      {/* The title of the step is the page's; what replaces a pressed control is this group. */}
+      <div
+        ref={titleRef}
+        tabIndex={-1}
+        role="group"
+        aria-label={t('admin.tv.setupNetwork.title')}
+        className={styles.step}
+      >
         <StatusRegion message={status} />
         <NetworkSteps
           sourceId={sourceId}
@@ -81,14 +81,14 @@ export function StepNetwork({ sourceId, save, onDone }: StepNetworkProps) {
           titleRef={titleRef}
           progressRef={progressRef}
         />
-      </section>
+      </div>
     </CompanionProvider>
   );
 }
 
 interface NetworkStepsProps extends StepNetworkProps {
   say: ReturnType<typeof useStatusMessage>[1];
-  titleRef: RefObject<HTMLHeadingElement | null>;
+  titleRef: RefObject<HTMLDivElement | null>;
   progressRef: RefObject<HTMLDivElement | null>;
 }
 

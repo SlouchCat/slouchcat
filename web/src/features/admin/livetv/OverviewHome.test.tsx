@@ -134,10 +134,6 @@ describe('the start of «Fernsehen» (concept 34, section 6)', () => {
     );
     const used = screen.getByRole('region', { name: 'Quellen in Gebrauch' });
     expect(within(used).getByText(/40 von 300 Kanälen in Gebrauch/)).toBeVisible();
-    expect(within(used).getByRole('link', { name: 'Kanäle von TV7 ändern' })).toHaveAttribute(
-      'href',
-      '/admin/tv/quelle/7/einrichten?schritt=2',
-    );
     expect(within(used).queryByRole('link', { name: /Netzwerk/ })).toBeNull();
   });
 
@@ -176,7 +172,7 @@ describe('the start of «Fernsehen» (concept 34, section 6)', () => {
     expect(await screen.findByText('12 neue Kanäle bei TV7')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ansehen' })).toHaveAttribute(
       'href',
-      '/admin/tv/quelle/7/einrichten?schritt=2',
+      '/admin/tv?tab=kanallisten',
     );
     await user.click(screen.getByRole('button', { name: 'Nicht mehr zeigen' }));
     await waitFor(() => expect(screen.queryByText('12 neue Kanäle bei TV7')).toBeNull());

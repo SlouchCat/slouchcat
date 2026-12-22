@@ -35,7 +35,6 @@ interface StepDoneProps {
  */
 export function StepDone({ sourceId, groupIds }: StepDoneProps) {
   const { t, i18n } = useTranslation();
-  const headingId = useId();
   const count = new Intl.NumberFormat(intlLocale(i18n.language));
   const lists = useQuery({ ...channelListsQuery, refetchOnMount: 'always' });
   const isNetworkOpen = useNetworkOpen().has(sourceId);
@@ -46,13 +45,7 @@ export function StepDone({ sourceId, groupIds }: StepDoneProps) {
   const list = shown.find((entry) => entry.id === picked) ?? shown[0];
 
   return (
-    <section className={styles.step} aria-labelledby={headingId}>
-      <div className={styles.head}>
-        <h2 id={headingId} tabIndex={-1} className={styles.title}>
-          {t('admin.tv.setupDone.title')}
-        </h2>
-        <p className={styles.lead}>{t('admin.tv.setupDone.lead')}</p>
-      </div>
+    <div className={styles.step}>
       {isNetworkOpen && (
         <Notice
           tone="warning"
@@ -106,7 +99,7 @@ export function StepDone({ sourceId, groupIds }: StepDoneProps) {
           {t('admin.tv.setupDone.overview')}
         </ButtonLink>
       </div>
-    </section>
+    </div>
   );
 }
 

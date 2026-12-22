@@ -7878,10 +7878,6 @@
           "networkOpen": "Netzwerk noch nicht freigegeben",
           "grantNow": "Jetzt freigeben",
           "grantNowLabel": "Netzwerk für {{name}} jetzt freigeben",
-          "channels": "Kanäle",
-          "channelsLabel": "Kanäle von {{name}} ändern",
-          "guide": "Programm",
-          "guideLabel": "Programm von {{name}} ändern",
           "network": "Netzwerk",
           "networkLabel": "Netzwerk von {{name}} prüfen",
           "draftGrants": "Diese Freigabe wird erst beim Speichern der Kanallisten gebraucht. Du entscheidest sie am Schluss der Einrichtung."
@@ -8895,7 +8891,6 @@
       },
       "setupGuide": {
         "title": "Was läuft auf deinen Kanälen?",
-        "lead": "Wähle, woher Slouchcat das Programm nimmt. Du kannst jederzeit weitergehen und das später nachholen.",
         "legend": "Programm",
         "fits": "Passt zu deiner Quelle.",
         "ownGuide": "Kommt von deiner Quelle.",
@@ -8958,7 +8953,6 @@
       },
       "setupNetwork": {
         "title": "Netzwerk freigeben",
-        "lead": "Einige deiner Kanäle kommen per Multicast ins Heimnetz. Dafür braucht Slouchcat einmal deine Freigabe.",
         "found": "Gefunden in deinen Kanälen",
         "unknown": "Deine Kanäle brauchen im Moment keine neue Freigabe. Kommt beim Speichern doch ein Netz dazu, siehst du es hier, bevor es freigegeben wird.",
         "networks": "Netze",
@@ -9056,8 +9050,6 @@
         "oneSilentTitle": "«{{name}}» liefert kein Bild"
       },
       "setupDone": {
-        "title": "Deine Kanäle sind bereit",
-        "lead": "So stehen sie jetzt im Fernsehen. Das Programm erscheint, sobald es geladen ist.",
         "networkTitle": "Netzwerk noch nicht freigegeben",
         "network": "Die Kanäle laufen, sobald du es freigibst.",
         "empty": "Noch keine Kanalliste mit Kanälen.",
