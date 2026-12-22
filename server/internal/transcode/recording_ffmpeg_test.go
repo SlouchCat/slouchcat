@@ -394,10 +394,11 @@ func TestRecordingLateSound(t *testing.T) {
 // TestRecordingAACHeadNamesTheSound: AAC of a transport stream (ADTS) carries no
 // AudioSpecificConfig in its tables, and a head written without it is refused by the browser's MSE
 // (CHUNK_DEMUXER_ERROR_APPEND_FAILED in Chromium). The head of every section names the sound, also
-// when the decision was to copy it, and the sound keeps its channels.
+// when the decision was to copy it, and the sound keeps its channels (3 become 2: 2.1 has no channel
+// configuration of its own).
 func TestRecordingAACHeadNamesTheSound(t *testing.T) {
 	r := hlsRunner(t)
-	for _, channels := range []int{1, 2, 6} {
+	for channels, want := range map[int]int{1: 1, 2: 2, 3: 2, 6: 6} {
 		t.Run(strconv.Itoa(channels)+" channels", func(t *testing.T) {
 			rec := &testRecording{}
 			rec.appendTS(t, r, avTS(t, r, 5, "-ac", strconv.Itoa(channels)))
@@ -416,8 +417,8 @@ func TestRecordingAACHeadNamesTheSound(t *testing.T) {
 				if err != nil || len(asc) < 2 || asc[0]>>3 != 2 {
 					t.Errorf("section %d: AudioSpecificConfig %x, %v; want AAC-LC", section, asc, err)
 				}
-				if ch := initChannels(t, r, init); ch != channels {
-					t.Errorf("section %d: %d channels, want %d", section, ch, channels)
+				if ch := initChannels(t, r, init); ch != want {
+					t.Errorf("section %d: %d channels, want %d", section, ch, want)
 				}
 			}
 		})
@@ -489,8 +490,15 @@ func TestRecordingPIDAfterTableChange(t *testing.T) {
 			sec1 = i
 		}
 	}
-	init0, _ := segmentsOf(t, s, 0, 0, 1)
-	init1, _ := segmentsOf(t, s, 1, sec1, sec1+1)
+	init0, segs0 := segmentsOf(t, s, 0, 0, 1)
+	init1, segs1 := segmentsOf(t, s, 1, sec1, sec1+1)
+	// The encode gives either track the channels of the chosen one, so the tone tells them apart:
+	// 440 Hz on PID 257, 880 Hz on PID 258.
+	for name, part := range map[string][]byte{"before the change": append(slices.Clone(init0), segs0[0]...), "after it": append(slices.Clone(init1), segs1[0]...)} {
+		if hz := toneOf(t, r, part); hz < 800 || hz > 960 {
+			t.Errorf("%s: a tone of %.0f Hz, want the 880 Hz of PID 258", name, hz)
+		}
+	}
 	for name, init := range map[string][]byte{"before the change": init0, "after it": init1} {
 		if ch := initChannels(t, r, init); ch != 1 {
 			t.Errorf("%s: sound with %d channels, want the mono track of PID 258", name, ch)
@@ -501,6 +509,31 @@ func TestRecordingPIDAfterTableChange(t *testing.T) {
 	if es, ok := a.audio(258); !ok || es.PID != 300 {
 		t.Errorf("fallback %+v %v", es, ok)
 	}
+}
+
+// toneOf is the frequency of the sine in the sound of an init segment with a segment, from its
+// zero crossings.
+func toneOf(t *testing.T, r Runner, mp4 []byte) float64 {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "part.mp4")
+	if err := os.WriteFile(path, mp4, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pcm, err := exec.Command(r.FFmpegPath, "-v", "error", "-i", path, "-map", "0:a:0", "-ac", "1", "-ar", "48000", "-f", "s16le", "pipe:1").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, crossings := len(pcm)/2, 0
+	if n < 48000 {
+		t.Fatalf("%d samples of sound, want at least a second", n)
+	}
+	positive := func(i int) bool { return pcm[2*i+1]&0x80 == 0 }
+	for i := 1; i < n; i++ {
+		if positive(i) != positive(i-1) {
+			crossings++
+		}
+	}
+	return float64(crossings) / 2 * 48000 / float64(n)
 }
 
 // initChannels is the channel count of the sound of an init segment.

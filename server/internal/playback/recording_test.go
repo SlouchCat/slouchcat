@@ -3,6 +3,7 @@ package playback
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
@@ -125,5 +126,50 @@ func TestDecideRecordingAudioLanguage(t *testing.T) {
 		if target := RecordingTarget(d, host); target.AudioStream != c.want {
 			t.Errorf("%s: sound %d, want %d", c.name, target.AudioStream, c.want)
 		}
+	}
+}
+
+// The form Wandlung never copies AAC: the decision counts the encode, so picture and sound stay
+// within a bit-rate limit also for 5.1, which gives way to stereo where it does not fit. Without a
+// limit a device that reports 6 channels gets them, a browser gets stereo.
+func TestDecideRecordingAACWithinTheLimit(t *testing.T) {
+	t.Parallel()
+	probe := transcode.Probe{Format: transcode.Format{Name: "mpegts", BitRate: 8_000_000}, Streams: []transcode.Stream{
+		{Index: 0, Type: "video", Codec: "h264", Width: 1920, Height: 1080, PixFmt: "yuv420p"},
+		{Index: 1, Type: "audio", Codec: "aac", Channels: 6, BitRate: 256_000},
+	}}
+	browser := &model.PlaybackCapabilities{Containers: []string{"mp4"}, Video: []string{"h264"}, Audio: []string{"aac"}, HLS: "mse"}
+	surround := &model.PlaybackCapabilities{Containers: []string{"mp4"}, Video: []string{"h264"}, Audio: []string{"aac"}, HLS: "mse", MaxAudioChannels: 6}
+	host := transcode.Capabilities{Backend: transcode.BackendSoftware}
+	segs := []transcode.RecordingSegment{{Offset: 0, End: 1000, Duration: 4 * time.Second}}
+	for _, c := range []struct {
+		name     string
+		caps     *model.PlaybackCapabilities
+		limit    int
+		mode     string
+		channels int
+	}{
+		{"browser", browser, 0, ModeRemux, 0},
+		{"browser, limit", browser, 1000, ModeTranscode, 0},
+		{"browser, smallest limit", browser, 200, ModeTranscode, 0},
+		{"5.1", surround, 0, ModeRemux, 6},
+		{"5.1, limit", surround, 1000, ModeTranscode, 6},
+		{"5.1, smallest limit", surround, 200, ModeTranscode, 0},
+	} {
+		d := DecideRecording(probe, c.caps, model.PlaybackLimits{MaxBitrateKbps: c.limit}, host)
+		if d.Mode != c.mode || d.AudioCopy || d.AudioChannels != c.channels {
+			t.Errorf("%s: mode %s, copy %v, %d channels; want %s, encoded, %d", c.name, d.Mode, d.AudioCopy, d.AudioChannels, c.mode, c.channels)
+		}
+		p, err := transcode.NewRecordingPlan(probe, RecordingTarget(d, host), segs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := p.VideoBitrate + transcode.OutputAudioBitrate(probe, p.Target); c.limit > 0 && got > c.limit*1000 {
+			t.Errorf("%s: %d bit/s, above the limit of %d kbit/s", c.name, got, c.limit)
+		}
+	}
+	// The capabilities a caller passes are not changed.
+	if !slices.Equal(browser.Audio, []string{"aac"}) {
+		t.Errorf("caps changed: %+v", browser)
 	}
 }

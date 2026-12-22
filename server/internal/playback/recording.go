@@ -28,6 +28,8 @@ const RecordingContainer = "ts"
 //     into the form Wandlung for another reason (its sound, no HLS) keeps the copy of the picture
 //     and shows the fields as it shows TV. A transcode deinterlaces anyway. The form Original
 //     keeps the picture as it is.
+//   - The form Wandlung never copies AAC (transcode.NewRecordingPlan): it is decided as sound the
+//     device lacks, so the picture's share of a bit-rate limit counts the encode, not the track.
 func DecideRecording(probe transcode.Probe, caps *model.PlaybackCapabilities, limits model.PlaybackLimits, host transcode.Capabilities) Decision {
 	return DecideRecordingFor(probe, caps, limits, host, model.PlaybackPrefs{})
 }
@@ -60,6 +62,10 @@ func DecideRecordingFor(probe transcode.Probe, caps *model.PlaybackCapabilities,
 	d := Decide(file, &probe, req)
 	if d.Mode == ModeRemux && v != nil && v.InterlacedPicture() && !playsTS {
 		req.ForceTranscode = true
+		d = Decide(file, &probe, req)
+	}
+	if d.Mode != ModeDirect && d.AudioCopy && file.AudioCodec == "aac" {
+		req.Caps.Audio = slices.DeleteFunc(slices.Clone(c.Audio), func(s string) bool { return s == "aac" })
 		d = Decide(file, &probe, req)
 	}
 	return d

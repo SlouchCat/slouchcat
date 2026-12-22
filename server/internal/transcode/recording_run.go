@@ -89,12 +89,12 @@ func interlaced(fieldOrder string) bool {
 // seek and keeps the stream's timestamps (-copyts); -output_ts_offset (offset) puts the picture at
 // the recording time of the index. Picture and sound are chosen by their PID in the tables at the
 // entry point (the anchor): the sound of the target's track when the tables still name its PID,
-// else the first sound. A copied sound must still have the probed format, else it is encoded. An
-// interlaced picture is decoded on the CPU and deinterlaced (bwdif, as the live conversion) before
-// the backend's chain. cuts are the boundaries start+1..stop-1 as the time of their entry point's
-// picture after the anchor's (runCuts): the segment muxer counts from the run's first picture, so
-// every cut meets the picture of its entry point in every run. encode reports whether the run
-// encodes the picture: the limits and the environment of the run follow it (K32-S-16).
+// else the first sound. The sound is always encoded (NewRecordingPlan). An interlaced picture is
+// decoded on the CPU and deinterlaced (bwdif, as the live conversion) before the backend's chain.
+// cuts are the boundaries start+1..stop-1 as the time of their entry point's picture after the
+// anchor's (runCuts): the segment muxer counts from the run's first picture, so every cut meets the
+// picture of its entry point in every run. encode reports whether the run encodes the picture: the
+// limits and the environment of the run follow it (K32-S-16).
 func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recordingAnchor, offset time.Duration, cuts []time.Duration) (args []string, encode bool, err error) {
 	if start < 0 || stop <= start || stop > len(p.Segments) {
 		return nil, false, fmt.Errorf("segments %d..%d out of range (0..%d)", start, stop-1, len(p.Segments)-1)
@@ -166,19 +166,20 @@ func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recor
 		}
 	}
 	if hasAudio {
-		if t.AudioCopy && es.Codec == src.Codec {
-			args = append(args, "-c:a", "copy")
-		} else {
-			channels := 2
-			if t.AudioChannels > 0 {
-				channels = min(t.AudioChannels, max(src.Channels, 2))
-			}
-			kbps := EncodeAudioBitrate("", channels) / 1000
-			if t.AudioBitrate > 0 {
-				kbps = t.AudioBitrate
-			}
-			args = append(args, "-c:a", "aac", "-b:a", strconv.Itoa(kbps)+"k", "-ac", strconv.Itoa(channels))
+		channels := 2
+		if t.AudioChannels > 0 {
+			channels = min(t.AudioChannels, max(src.Channels, 2))
 		}
+		// ffmpeg's layouts of 3 and 7 channels have no AAC channel configuration of their own: the
+		// head would describe them by a program config element. The next lower count has one.
+		if channels == 3 || channels == 7 {
+			channels--
+		}
+		kbps := EncodeAudioBitrate("", channels) / 1000
+		if t.AudioBitrate > 0 {
+			kbps = t.AudioBitrate
+		}
+		args = append(args, "-c:a", "aac", "-b:a", strconv.Itoa(kbps)+"k", "-ac", strconv.Itoa(channels))
 	}
 	args = append(args, "-output_ts_offset", seconds6(offset))
 	// The segment muxer measures -segment_times from the first picture of the run.
