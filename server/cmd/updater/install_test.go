@@ -64,6 +64,11 @@ type fakeDocker struct {
 	rmContErr   error                     // RemoveContainer error for the companion
 	probeErr    error                     // compose config --quiet
 	probeGate   chan struct{}             // when set, compose config --quiet waits for it
+
+	companionImage string                       // ImageID behind the service multicast; "": imageID
+	companionLook  func(c *Container, look int) // called with the lock held before the look-th inspect of the companion
+	companionLooks int
+	imageLook      func() // called without the lock at every ComposeImage
 }
 
 func (f *fakeDocker) Container(_ context.Context, name string) (Container, error) {
@@ -79,6 +84,9 @@ func (f *fakeDocker) Container(_ context.Context, name string) (Container, error
 		return *f.helper, nil
 	}
 	if name == updater.MulticastContainer && f.companion != nil {
+		if f.companionLooks++; f.companionLook != nil {
+			f.companionLook(f.companion, f.companionLooks)
+		}
 		return *f.companion, nil
 	}
 	if name != "slouchcat" {
@@ -92,7 +100,13 @@ func (f *fakeDocker) Container(_ context.Context, name string) (Container, error
 	return f.c, nil
 }
 
+// companionRef is the image compose resolves for the service multicast.
+const companionRef = "ghcr.io/slouchcat/slouchcat:companion"
+
 func (f *fakeDocker) ComposeImage(_ context.Context, p Project, service string) (string, error) {
+	if f.imageLook != nil {
+		f.imageLook()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, append(p.args(), "config", "--format", "json", service))
@@ -101,6 +115,9 @@ func (f *fakeDocker) ComposeImage(_ context.Context, p Project, service string) 
 	}
 	if service == updaterService {
 		return "ghcr.io/slouchcat/slouchcat-updater:1.18.0", nil
+	}
+	if service == updater.MulticastService {
+		return companionRef, nil
 	}
 	return "ghcr.io/slouchcat/slouchcat:1.16.0", nil
 }
@@ -120,9 +137,12 @@ func (f *fakeDocker) RepoDigests(_ context.Context, ref string) ([]string, error
 	return f.digests, nil
 }
 
-func (f *fakeDocker) ImageID(context.Context, string) (string, error) {
+func (f *fakeDocker) ImageID(_ context.Context, ref string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if ref == companionRef && f.companionImage != "" {
+		return f.companionImage, nil
+	}
 	if f.imageID == "" {
 		return "", errors.New("no such image")
 	}

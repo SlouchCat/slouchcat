@@ -321,12 +321,12 @@ func TestCompanionOffAfterSetupByHand(t *testing.T) {
 	env := strings.Replace(mcEnvOn, "compose.multicast.yaml:compose.updater.yaml", "compose.updater.yaml:compose.multicast.yaml", 1)
 	h.write(".env", env)
 	h.label("compose.yaml", "compose.updater.yaml", "compose.multicast.yaml")
-	h.fake.upErrs = []error{errors.New("exit status 1")}
+	h.fake.afterUp = func(f *fakeDocker, n int) { f.c.Health = map[bool]string{true: "unhealthy", false: "healthy"}[n == 1] }
 	h.start()
 	if s := h.status(); !s.Configured || s.Refusal != "" {
 		t.Errorf("status = %+v", s)
 	}
-	if o := h.switchTo(updater.CompanionOff); o.Phase != updater.CompanionRolledBack || o.Code != updater.CodeCommandFailed {
+	if o := h.switchTo(updater.CompanionOff); o.Phase != updater.CompanionRolledBack || o.Code != updater.CodeUnhealthy {
 		t.Errorf("order = %+v", o)
 	}
 	if got := h.readEnv(); got != env {
@@ -656,7 +656,7 @@ func TestCompanionNotRunning(t *testing.T) {
 		}, log, 1},
 		{"up fails", func(*harness, *fakeDocker) error {
 			return newCommandError("compose", errors.New("exit status 1"), []byte("no such image: x"))
-		}, "no such image: x", 0},
+		}, "docker compose up of the multicast companion failed", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := mcHarness(t, false)
@@ -691,8 +691,7 @@ func TestCompanionProbeFailed(t *testing.T) {
 			h.start()
 			env := h.readEnv()
 			o := h.switchTo(dir)
-			if o.Phase != updater.CompanionFailed || o.Code != updater.CodeProbeFailed || !strings.Contains(o.Message, "yaml: line 3") ||
-				strings.Contains(o.Message, "secret-FAKE") {
+			if o.Phase != updater.CompanionFailed || o.Code != updater.CodeProbeFailed || strings.Contains(o.Message, "yaml: line 3") {
 				t.Errorf("order = %+v", o)
 			}
 			if got := h.readEnv(); got != env {
@@ -722,8 +721,9 @@ func TestCompanionRollback(t *testing.T) {
 		setup func(h *harness)
 		phase updater.CompanionPhase
 		code  updater.Code
+		stays bool // the server never left the old list and is healthy: it is not recreated again
 	}{
-		{"unhealthy", unhealthy(1), updater.CompanionRolledBack, updater.CodeUnhealthy},
+		{"unhealthy", unhealthy(1), updater.CompanionRolledBack, updater.CodeUnhealthy, false},
 		{"crash loop", func(h *harness) {
 			h.fake.afterUp = func(f *fakeDocker, n int) {
 				f.c.Running, f.c.RestartCount = true, 0
@@ -731,14 +731,22 @@ func TestCompanionRollback(t *testing.T) {
 					f.c.Running, f.c.RestartCount = false, maxRestarts
 				}
 			}
-		}, updater.CompanionRolledBack, updater.CodeUnhealthy},
-		{"up fails", func(h *harness) { h.fake.upErrs = []error{errors.New("exit status 1")} }, updater.CompanionRolledBack, updater.CodeCommandFailed},
+		}, updater.CompanionRolledBack, updater.CodeUnhealthy, false},
+		{"up fails", func(h *harness) { h.fake.upErrs = []error{errors.New("exit status 1")} }, updater.CompanionRolledBack, updater.CodeCommandFailed, true},
 		{"server not recreated", func(h *harness) {
 			old := h.fake.c.Labels
 			h.fake.afterUp = func(f *fakeDocker, _ int) { f.c.Labels = old }
-		}, updater.CompanionRolledBack, updater.CodeUnhealthy},
-		{"both unhealthy", unhealthy(2), updater.CompanionFailed, updater.CodeRollbackFailed},
-		{"both ups fail", func(h *harness) { h.fake.upErr = errors.New("exit status 1") }, updater.CompanionFailed, updater.CodeRollbackFailed},
+		}, updater.CompanionRolledBack, updater.CodeUnhealthy, true},
+		{"both unhealthy", unhealthy(2), updater.CompanionFailed, updater.CodeRollbackFailed, false},
+		{"both ups fail", func(h *harness) {
+			h.fake.upErr = errors.New("exit status 1")
+			h.fake.inspectFn = func(f *fakeDocker) error {
+				if c := f.calls; len(c) > 0 && slices.Contains(c[len(c)-1], "up") {
+					f.c.Health = "unhealthy" // the failed up took the server down
+				}
+				return nil
+			}
+		}, updater.CompanionFailed, updater.CodeRollbackFailed, false},
 	} {
 		for _, dir := range []updater.CompanionDirection{updater.CompanionOn, updater.CompanionOff} {
 			t.Run(tc.name+" "+string(dir), func(t *testing.T) {
@@ -746,7 +754,7 @@ func TestCompanionRollback(t *testing.T) {
 				tc.setup(h)
 				h.start()
 				env, list := h.readEnv(), listOff
-				if dir == updater.CompanionOff {
+				if (dir == updater.CompanionOff) != tc.stays {
 					list = listOn
 				}
 				o := h.switchTo(dir)
@@ -757,7 +765,7 @@ func TestCompanionRollback(t *testing.T) {
 					t.Errorf(".env = %q", got)
 				}
 				if got := h.steps(); got[len(got)-1] != "up slouchcat "+list {
-					t.Errorf("compose calls = %q, want the old list last", got)
+					t.Errorf("compose calls = %q, want the list %q last", got, list)
 				}
 				if on := h.fake.companion != nil; on != (dir == updater.CompanionOff) {
 					t.Errorf("companion runs: %v", on)
@@ -806,6 +814,20 @@ func TestCompanionNotRemoved(t *testing.T) {
 func TestCompanionInterrupted(t *testing.T) {
 	const on, off = updater.CompanionOn, updater.CompanionOff
 	started := func(h *harness) { h.fake.companion = companionContainer() }
+	down := func(status string) func(h *harness) {
+		return func(h *harness) {
+			h.fake.c.Running, h.fake.c.Status, h.fake.c.Health = false, status, ""
+			h.fake.afterUp = func(f *fakeDocker, _ int) { f.c.Running, f.c.Status, f.c.Health = true, "running", "healthy" }
+		}
+	}
+	rebuilt := func(h *harness) { h.fake.imageID = "sha256:rebuilt" }
+	both := func(setups ...func(h *harness)) func(h *harness) {
+		return func(h *harness) {
+			for _, f := range setups {
+				f(h)
+			}
+		}
+	}
 	for _, tc := range []struct {
 		name    string
 		dir     updater.CompanionDirection
@@ -837,7 +859,19 @@ func TestCompanionInterrupted(t *testing.T) {
 		{name: "restarting: new list", dir: on, phase: updater.CompanionRestarting, env: mcEnvOn, applied: true,
 			want: updater.CompanionDone, wantEnv: mcEnvOn, runs: true},
 		{name: "restarting: old list", dir: on, phase: updater.CompanionRestarting, env: mcEnvOn, setup: started,
+			want: updater.CompanionRolledBack, code: updater.CodeInterrupted, wantEnv: mcEnvOff, removed: true},
+		{name: "restarting: old list and server down", dir: on, phase: updater.CompanionRestarting, env: mcEnvOn, setup: both(started, down("exited")),
 			want: updater.CompanionRolledBack, code: updater.CodeInterrupted, wantEnv: mcEnvOff, steps: []string{"up slouchcat " + listOff}, removed: true},
+		{name: "restarting: old list and server down with another image", dir: on, phase: updater.CompanionRestarting, env: mcEnvOn,
+			setup: both(started, down("exited"), rebuilt),
+			want:  updater.CompanionFailed, code: updater.CodeEnvDrift, wantEnv: mcEnvOff, removed: true},
+		{name: "restarting: new list and never started", dir: on, phase: updater.CompanionRestarting, env: mcEnvOn, applied: true, setup: down("created"),
+			want: updater.CompanionDone, wantEnv: mcEnvOn, steps: []string{"up slouchcat " + listOn}, runs: true},
+		{name: "restarting: new list and never started with another image", dir: on, phase: updater.CompanionRestarting, env: mcEnvOn, applied: true,
+			setup: both(down("created"), rebuilt),
+			want:  updater.CompanionFailed, code: updater.CodeEnvDrift, wantEnv: mcEnvOn, runs: true},
+		{name: "waiting off: new list and exited", dir: off, phase: updater.CompanionWaiting, env: mcEnvOff, applied: true, setup: both(started, down("exited")),
+			want: updater.CompanionDone, wantEnv: mcEnvOff, steps: []string{"up slouchcat " + listOff}, removed: true},
 		{name: "waiting: new list", dir: on, phase: updater.CompanionWaiting, env: mcEnvOn, applied: true,
 			want: updater.CompanionDone, wantEnv: mcEnvOn, runs: true},
 		{name: "waiting: new list and server unhealthy", dir: on, phase: updater.CompanionWaiting, env: mcEnvOn, applied: true, setup: func(h *harness) {
@@ -850,7 +884,7 @@ func TestCompanionInterrupted(t *testing.T) {
 		{name: "waiting off: new list", dir: off, phase: updater.CompanionWaiting, env: mcEnvOff, applied: true, setup: started,
 			want: updater.CompanionDone, wantEnv: mcEnvOff, removed: true},
 		{name: "restarting off: old list", dir: off, phase: updater.CompanionRestarting, env: mcEnvOff,
-			want: updater.CompanionRolledBack, code: updater.CodeInterrupted, wantEnv: mcEnvOn, steps: []string{"up slouchcat " + listOn}, runs: true},
+			want: updater.CompanionRolledBack, code: updater.CodeInterrupted, wantEnv: mcEnvOn, runs: true},
 		{name: "removing", dir: off, phase: updater.CompanionRemoving, env: mcEnvOff, applied: true, setup: started,
 			want: updater.CompanionDone, wantEnv: mcEnvOff, removed: true},
 		{name: "removing: already gone", dir: off, phase: updater.CompanionRemoving, env: mcEnvOff, applied: true,
@@ -860,7 +894,10 @@ func TestCompanionInterrupted(t *testing.T) {
 		{name: "rolling back: env old and server new", dir: on, phase: updater.CompanionWaiting, rolling: true, env: mcEnvOff, applied: true,
 			want: updater.CompanionRolledBack, code: updater.CodeUnhealthy, wantEnv: mcEnvOff, steps: []string{"up slouchcat " + listOff}, removed: true},
 		{name: "rolling back: all but the companion", dir: on, phase: updater.CompanionRestarting, rolling: true, env: mcEnvOff, setup: started,
-			want: updater.CompanionRolledBack, code: updater.CodeUnhealthy, wantEnv: mcEnvOff, steps: []string{"up slouchcat " + listOff}, removed: true},
+			want: updater.CompanionRolledBack, code: updater.CodeUnhealthy, wantEnv: mcEnvOff, removed: true},
+		{name: "rolling back: server new with another image", dir: on, phase: updater.CompanionWaiting, rolling: true, env: mcEnvOn, applied: true,
+			setup: both(down("exited"), rebuilt),
+			want:  updater.CompanionFailed, code: updater.CodeEnvDrift, wantEnv: mcEnvOn, runs: true},
 		{name: "rolling back off", dir: off, phase: updater.CompanionWaiting, rolling: true, env: mcEnvOff, applied: true, setup: started,
 			want: updater.CompanionRolledBack, code: updater.CodeUnhealthy, wantEnv: mcEnvOn, steps: []string{"up slouchcat " + listOn}, runs: true},
 		{name: "rolling back: the old one does not come up", dir: on, phase: updater.CompanionWaiting, rolling: true, env: mcEnvOn, applied: true,
@@ -1094,7 +1131,7 @@ func TestCompanionExclusion(t *testing.T) {
 	})
 }
 
-// A done order leaves the three youngest backups of each of its two patterns, by time, and touches
+// An order leaves the three youngest backups of each of its two patterns, by time, and touches
 // no other.
 func TestCompanionBackupsTidied(t *testing.T) {
 	h := mcHarness(t, false)
@@ -1128,21 +1165,489 @@ func TestCompanionBackupsTidied(t *testing.T) {
 	}
 }
 
-// A failed order tidies nothing.
-func TestCompanionBackupsKeptOnFailure(t *testing.T) {
-	h := mcHarness(t, false)
-	for _, n := range []string{"", "-2", "-3", "-4"} {
-		h.write(bakOn+n, "x")
+// A failed or rolled back order leaves no copy of the env file of its own when the old list is back,
+// and at most three of its pattern in any case.
+func TestCompanionBackupsAfterFailure(t *testing.T) {
+	const foreign = "COMPOSE_FILE=compose.yaml\n"
+	for _, tc := range []struct {
+		name  string
+		setup func(h *harness)
+		phase updater.CompanionPhase
+		env   string
+		own   bool // its backup stays
+	}{
+		{"probe failed", func(h *harness) { h.fake.probeErr = errors.New("exit status 1") }, updater.CompanionFailed, mcEnvOff, false},
+		{"rolled back", func(h *harness) { h.fake.upErrs = []error{errors.New("exit status 1")} }, updater.CompanionRolledBack, mcEnvOff, false},
+		{"list changed meanwhile", func(h *harness) {
+			h.fake.companionUp = func(*fakeDocker) error {
+				h.write(".env", foreign)
+				return errors.New("exit status 1")
+			}
+		}, updater.CompanionFailed, foreign, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := mcHarness(t, false)
+			for i, n := range []string{"", "-2", "-3", "-4"} {
+				h.write(bakOn+n, "x")
+				at := time.Now().Add(time.Duration(i-10) * time.Minute)
+				if err := os.Chtimes(filepath.Join(h.deploy, bakOn+n), at, at); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tc.setup(h)
+			h.start()
+			o := h.switchTo(updater.CompanionOn)
+			want, name := []string{"-2", "-3", "-4"}, ""
+			if tc.own {
+				want, name = []string{"-3", "-4", "-5"}, bakOn+"-5"
+			}
+			if o.Phase != tc.phase || o.EnvBackup != name || strings.Contains(o.Message, "check COMPOSE_FILE") != tc.own {
+				t.Errorf("order = %+v, want the backup %q", o, name)
+			}
+			if got := h.readEnv(); got != tc.env {
+				t.Errorf(".env = %q", got)
+			}
+			var got []string
+			for _, n := range []string{"", "-2", "-3", "-4", "-5"} {
+				if exists(t, filepath.Join(h.deploy, bakOn+n)) {
+					got = append(got, n)
+				}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("backups = %q, want %q", got, want)
+			}
+		})
 	}
-	h.fake.probeErr = errors.New("exit status 1")
+}
+
+// The way back changes only COMPOSE_FILE: what someone wrote to the env file meanwhile stays.
+func TestCompanionKeepsEnvEdits(t *testing.T) {
+	edit := func(h *harness) { h.write(".env", strings.Replace(h.readEnv(), "PUID=1000", "PUID=1234", 1)) }
+	for name, setup := range map[string]func(h *harness){
+		"companion down": func(h *harness) {
+			h.fake.companionUp = func(*fakeDocker) error {
+				edit(h)
+				return errors.New("exit status 1")
+			}
+		},
+		"server unhealthy": func(h *harness) {
+			h.fake.afterUp = func(f *fakeDocker, n int) {
+				f.c.Health = "healthy"
+				if n == 1 {
+					edit(h)
+					f.c.Health = "unhealthy"
+				}
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := mcHarness(t, false)
+			setup(h)
+			h.start()
+			if o := h.switchTo(updater.CompanionOn); o.Phase == updater.CompanionDone {
+				t.Errorf("order = %+v", o)
+			}
+			if got, want := h.readEnv(), strings.Replace(mcEnvOff, "PUID=1000", "PUID=1234", 1); got != want {
+				t.Errorf(".env = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// The machine went down while compose recreated the server: there is no container slouchcat any more.
+// It comes back with the old list; the project comes from the updater's own container, whose list of
+// compose files does not count.
+func TestCompanionServerGone(t *testing.T) {
+	const on, off = updater.CompanionOn, updater.CompanionOff
+	missing := newCommandError("container", errors.New("exit status 1"), []byte("Error response from daemon: No such container: slouchcat"))
+	setLabel := func(key, value string) func(h *harness) {
+		return func(h *harness) { h.fake.self.Labels[key] = value }
+	}
+	for _, tc := range []struct {
+		name  string
+		order updater.CompanionOrder
+		env   string
+		setup func(h *harness)
+
+		want    updater.CompanionPhase
+		code    updater.Code
+		wantEnv string
+		steps   []string
+		message string
+	}{
+		{"on", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn, nil,
+			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOff, []string{"up slouchcat " + listOff}, "was gone"},
+		{"off", updater.CompanionOrder{Direction: off, Phase: updater.CompanionWaiting, EnvBackup: bakOff}, mcEnvOff, nil,
+			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOn, []string{"up slouchcat " + listOn}, "was gone"},
+		{"rolling back with the old env", updater.CompanionOrder{Direction: on, Phase: updater.CompanionWaiting, RollingBack: true, EnvBackup: bakOn}, mcEnvOff, nil,
+			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOff, []string{"up slouchcat " + listOff}, "was gone"},
+		// Bringing the server back goes before env_drift.
+		{"image gone too", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) { h.fake.imageID = "sha256:rebuilt" },
+			updater.CompanionRolledBack, updater.CodeInterrupted, mcEnvOff, []string{"up slouchcat " + listOff}, "was gone"},
+		{"before the restart", updater.CompanionOrder{Direction: on, Phase: updater.CompanionStarting, EnvBackup: bakOn}, mcEnvOn, nil,
+			updater.CompanionFailed, updater.CodeInterrupted, mcEnvOn, nil, "check the server"},
+		{"no updater container", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) { h.fake.self = nil },
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "check the server"},
+		{"no project", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			setLabel(labelProject, ""),
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "check the server"},
+		{"folder outside", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			setLabel(labelWorkingDir, "/opt"),
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "lies outside"},
+		{"env file outside", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			setLabel(labelEnvFile, "/etc/environment"),
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "lies outside"},
+		{"forged backup", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: "../" + bakOn}, mcEnvOn, nil,
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "not started again"},
+		{"list without the updater", updater.CompanionOrder{Direction: off, Phase: updater.CompanionRestarting}, "COMPOSE_FILE=compose.yaml:compose.multicast.yaml\n", nil,
+			updater.CompanionFailed, updater.CodeRollbackFailed, "COMPOSE_FILE=compose.yaml:compose.multicast.yaml\n", nil, "does not name compose.updater.yaml"},
+		{"compose file missing", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) {
+				if err := os.Remove(filepath.Join(h.deploy, "compose.yaml")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "compose.yaml is not there"},
+		{"compose file behind a link", updater.CompanionOrder{Direction: on, Phase: updater.CompanionRestarting, EnvBackup: bakOn}, mcEnvOn,
+			func(h *harness) {
+				path := filepath.Join(h.deploy, "compose.yaml")
+				if err := errors.Join(os.Remove(path), os.Symlink("/etc/hostname", path)); err != nil {
+					t.Fatal(err)
+				}
+			},
+			updater.CompanionFailed, updater.CodeRollbackFailed, mcEnvOn, nil, "lies outside"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := mcHarness(t, true)
+			h.write(".env", tc.env)
+			h.write(bakOn, mcEnvOff)
+			h.write(bakOff, mcEnvOn)
+			h.fake.self = &Container{Running: true, Status: "running", Labels: map[string]string{
+				labelProject: "slouchcat", labelWorkingDir: h.deploy, labelEnvFile: h.env,
+				labelConfigFiles: filepath.Join(h.deploy, "compose.intel.yaml"), // of an older day
+			}}
+			h.fake.inspectFn = func(f *fakeDocker) error {
+				if f.ups == 0 {
+					return missing
+				}
+				return nil
+			}
+			if tc.setup != nil {
+				tc.setup(h)
+			}
+			h.writeOrder(tc.order)
+			h.start()
+			o := h.ended()
+			if o.Phase != tc.want || o.Code != tc.code || !strings.Contains(o.Message, tc.message) {
+				t.Errorf("order = %+v, want %s %s with %q", o, tc.want, tc.code, tc.message)
+			}
+			if got := h.readEnv(); got != tc.wantEnv {
+				t.Errorf(".env = %q", got)
+			}
+			if got := h.steps(); !slices.Equal(got, tc.steps) {
+				t.Errorf("compose calls = %q, want %q", got, tc.steps)
+			}
+			removed := tc.want == updater.CompanionRolledBack && tc.order.Direction == on
+			if (h.fake.companion == nil) != removed {
+				t.Errorf("companion = %v, removed %q", h.fake.companion, h.fake.rmCont)
+			}
+		})
+	}
+}
+
+// Right after the machine started docker may not find the server yet: the order waits for it.
+func TestCompanionServerAppearsLate(t *testing.T) {
+	h := mcHarness(t, true)
+	h.write(bakOn, mcEnvOff)
+	h.wait = time.Minute
+	looks := 0
+	h.fake.inspectFn = func(*fakeDocker) error {
+		if looks++; looks < 5 {
+			return errors.New("no such container")
+		}
+		return nil
+	}
+	h.writeOrder(updater.CompanionOrder{Direction: updater.CompanionOn, Phase: updater.CompanionRestarting, EnvBackup: bakOn})
 	h.start()
-	if o := h.switchTo(updater.CompanionOn); o.EnvBackup != bakOn+"-5" {
+	if o := h.ended(); o.Phase != updater.CompanionDone || len(h.steps()) != 0 {
+		t.Errorf("order = %+v, compose calls %q", o, h.steps())
+	}
+}
+
+// The companion comes up and crashes before the hold is over.
+func TestCompanionCrashesDuringHold(t *testing.T) {
+	for name, crash := range map[string]func(c *Container){
+		"restarted": func(c *Container) { c.RestartCount = 1 },
+		"exited":    func(c *Container) { c.Running, c.Status = false, "exited" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := mcHarness(t, false)
+			h.fake.companionLook = func(c *Container, look int) {
+				if look == 3 {
+					crash(c)
+				}
+			}
+			h.start()
+			h.u.companionHold = 2 * time.Second // far more than three looks take
+			if o := h.switchTo(updater.CompanionOn); o.Phase != updater.CompanionFailed || o.Code != updater.CodeCompanionNotRunning {
+				t.Errorf("order = %+v", o)
+			}
+			if h.fake.ups != 0 || h.fake.companion != nil || h.readEnv() != mcEnvOff {
+				t.Errorf("server ups %d, companion %v, .env %q", h.fake.ups, h.fake.companion, h.readEnv())
+			}
+		})
+	}
+}
+
+// While compose reads the new list the env file is already changed, so multicast.json must name the
+// backup.
+func TestCompanionBackupNamedBeforeTheProbe(t *testing.T) {
+	h := mcHarness(t, false)
+	h.fake.probeGate = make(chan struct{})
+	h.start()
+	if status, _ := h.order(updater.CompanionOn); status != http.StatusAccepted {
+		t.Fatalf("order = %d", status)
+	}
+	h.waitFake("the probe", func(f *fakeDocker) bool {
+		return slices.ContainsFunc(f.calls, func(c []string) bool { return slices.Contains(c, "--quiet") })
+	})
+	if o := h.diskOrder(); o.Phase != updater.CompanionPreparing || o.EnvBackup != bakOn || h.readEnv() != mcEnvOn || h.readFile(bakOn) != mcEnvOff {
+		t.Errorf("multicast.json during the probe = %+v, .env = %q", o, h.readEnv())
+	}
+	close(h.fake.probeGate)
+	h.ended()
+}
+
+// waitFake waits until done holds for the fake docker.
+func (h *harness) waitFake(what string, done func(f *fakeDocker) bool) {
+	h.t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h.fake.mu.Lock()
+		ok := done(h.fake)
+		h.fake.mu.Unlock()
+		if ok {
+			return
+		}
+		if time.Now().After(deadline) {
+			h.t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A SIGTERM while the companion is watched: the phase stays, and the next start takes it back.
+func TestCompanionShutdownWhileStarting(t *testing.T) {
+	h := mcHarness(t, false)
+	h.start()
+	h.u.companionHold = time.Minute
+	if status, _ := h.order(updater.CompanionOn); status != http.StatusAccepted {
+		t.Fatalf("order = %d", status)
+	}
+	h.waitFake("the companion", func(f *fakeDocker) bool { return f.companionLooks > 1 })
+	h.stop()
+	if !h.u.drain(5 * time.Second) {
+		t.Fatal("the order did not stop")
+	}
+	if o := h.diskOrder(); o.Phase != updater.CompanionStarting || o.EnvBackup != bakOn || h.readEnv() != mcEnvOn || h.fake.companion == nil {
+		t.Errorf("multicast.json = %+v, .env = %q, companion %v", o, h.readEnv(), h.fake.companion)
+	}
+	h.start()
+	if o := h.ended(); o.Phase != updater.CompanionFailed || o.Code != updater.CodeInterrupted {
 		t.Errorf("order = %+v", o)
 	}
-	for _, n := range []string{"", "-2", "-3", "-4", "-5"} {
-		if !exists(t, filepath.Join(h.deploy, bakOn+n)) {
-			t.Errorf("%s is gone", bakOn+n)
+	if h.readEnv() != mcEnvOff || h.fake.companion != nil || h.fake.ups != 0 {
+		t.Errorf(".env = %q, companion %v, server ups %d", h.readEnv(), h.fake.companion, h.fake.ups)
+	}
+}
+
+// A SIGTERM on the way back: RollingBack is stored, so the next start does not carry the order on.
+func TestCompanionShutdownWhileRollingBack(t *testing.T) {
+	for _, dir := range []updater.CompanionDirection{updater.CompanionOn, updater.CompanionOff} {
+		t.Run(string(dir), func(t *testing.T) {
+			h := mcHarness(t, dir == updater.CompanionOff)
+			env := h.readEnv()
+			h.fake.afterUp = func(f *fakeDocker, n int) {
+				switch n {
+				case 1: // crash loop with the new list
+					f.c.Running, f.c.RestartCount, f.c.Health = false, maxRestarts, ""
+				case 2: // the old list still starts
+					f.c.Running, f.c.RestartCount, f.c.Health = true, 0, "starting"
+				default:
+					f.c.Health = "healthy"
+				}
+			}
+			h.wait = time.Minute
+			h.start()
+			if status, _ := h.order(dir); status != http.StatusAccepted {
+				t.Fatalf("order = %d", status)
+			}
+			h.waitFake("the way back", func(f *fakeDocker) bool { return f.ups == 2 })
+			h.stop()
+			if !h.u.drain(5 * time.Second) {
+				t.Fatal("the order did not stop")
+			}
+			if o := h.diskOrder(); !o.RollingBack || o.Phase != updater.CompanionWaiting || !o.FinishedAt.IsZero() {
+				t.Errorf("multicast.json = %+v, want it rolling back", o)
+			}
+			h.start()
+			if o := h.ended(); o.Phase != updater.CompanionRolledBack || o.Code != updater.CodeUnhealthy {
+				t.Errorf("order = %+v", o)
+			}
+			if got := h.readEnv(); got != env || (h.fake.companion != nil) != (dir == updater.CompanionOff) {
+				t.Errorf(".env = %q, companion %v", got, h.fake.companion)
+			}
+		})
+	}
+}
+
+// Someone writes the env file while the checks run: the order does not overwrite it.
+func TestCompanionEnvChangedDuringChecks(t *testing.T) {
+	for _, dir := range []updater.CompanionDirection{updater.CompanionOn, updater.CompanionOff} {
+		t.Run(string(dir), func(t *testing.T) {
+			h := mcHarness(t, dir == updater.CompanionOff)
+			edited := strings.Replace(h.readEnv(), "PUID=1000", "PUID=1234", 1)
+			h.fake.imageLook = func() { h.write(".env", edited) }
+			h.start()
+			o := h.switchTo(dir)
+			if o.Phase != updater.CompanionFailed || o.Code != updater.CodeComposeFileMismatch || o.EnvBackup != "" {
+				t.Errorf("order = %+v", o)
+			}
+			if got := h.readEnv(); got != edited || len(h.steps()) != 0 || len(h.fake.rmCont) != 0 {
+				t.Errorf(".env = %q, compose calls %q, removed %q", got, h.steps(), h.fake.rmCont)
+			}
+		})
+	}
+}
+
+// The new list names another image for the companion than the one the server runs: nothing starts.
+func TestCompanionImageDiffers(t *testing.T) {
+	h := mcHarness(t, false)
+	h.fake.companionImage = "sha256:other"
+	h.start()
+	if o := h.switchTo(updater.CompanionOn); o.Phase != updater.CompanionFailed || o.Code != updater.CodeEnvDrift || !strings.Contains(o.Message, companionRef) {
+		t.Errorf("order = %+v", o)
+	}
+	if got := h.steps(); len(got) != 1 || h.readEnv() != mcEnvOff || h.fake.companion != nil {
+		t.Errorf("compose calls = %q, .env = %q, companion %v", got, h.readEnv(), h.fake.companion)
+	}
+}
+
+// Whether the companion is configured comes from the label alone, also when the project is refused.
+func TestCompanionConfiguredOfRefusedProject(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		h := mcHarness(t, on)
+		h.fake.c.Labels[labelConfigFiles] += ",/opt/compose.extra.yaml"
+		h.start()
+		if s := h.status(); s.Configured != on || s.Refusal != updater.CodeOutsideDeployDir {
+			t.Errorf("status = %+v, want configured %v and %s", s, on, updater.CodeOutsideDeployDir)
 		}
+	}
+	h := mcHarness(t, true)
+	h.fake.inspectFn = func(*fakeDocker) error { return errors.New("no such container") }
+	h.start()
+	if s := h.status(); s.Configured || s.Refusal != updater.CodeNoComposeLabels {
+		t.Errorf("status without a container = %+v", s)
+	}
+}
+
+// GET /multicast never answers with what docker said before the last step of an order, and an order
+// does not wait for a look at docker under way.
+func TestCompanionStatusIsFresh(t *testing.T) {
+	t.Run("server recreated", func(t *testing.T) {
+		h := mcHarness(t, false)
+		h.fake.probeGate = make(chan struct{})
+		h.fake.afterUp = func(f *fakeDocker, _ int) { f.c.Health = "starting" }
+		h.wait = time.Minute
+		h.start()
+		h.status()
+		if status, _ := h.order(updater.CompanionOn); status != http.StatusAccepted {
+			t.Fatalf("order = %d", status)
+		}
+		if s := h.status(); s.Configured { // fills the view during the order
+			t.Errorf("status before the restart = %+v", s)
+		}
+		close(h.fake.probeGate)
+		h.waitOrder(updater.CompanionWaiting)
+		if s := h.status(); !s.Configured {
+			t.Errorf("status while waiting = %+v, want configured", s)
+		}
+		h.fake.mu.Lock()
+		h.fake.c.Health = "healthy"
+		h.fake.mu.Unlock()
+		h.ended()
+	})
+	t.Run("order during a look", func(t *testing.T) {
+		h := mcHarness(t, false)
+		h.start()
+		looks := 0
+		h.fake.inspectFn = func(*fakeDocker) error { looks++; return nil }
+		h.fake.imageLook = func() {
+			h.fake.imageLook = nil
+			h.u.setCompanion(updater.CompanionOrder{Phase: updater.CompanionIdle})
+		}
+		h.status()
+		h.status()
+		if looks != 2 {
+			t.Errorf("%d looks, want a second one after the order", looks)
+		}
+	})
+	t.Run("refusal during a look", func(t *testing.T) {
+		h := mcHarness(t, false)
+		h.start()
+		h.u.view.mu.Lock() // a look that hangs
+		answered := make(chan int, 1)
+		go func() {
+			_, status := h.u.StartCompanion(updater.CompanionOff)
+			answered <- status
+		}()
+		select {
+		case status := <-answered:
+			if status != http.StatusUnprocessableEntity {
+				t.Errorf("order = %d", status)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("the refusal waits for the look")
+		}
+		h.u.view.mu.Unlock()
+	})
+}
+
+// What docker compose prints may quote a broken env file: it stays in the log of the updater.
+func TestCompanionComposeOutputStaysInside(t *testing.T) {
+	quoted := newCommandError("compose", errors.New("exit status 1"), []byte(`failed to read .env: unexpected character "?" near "hunter2"`))
+	for _, tc := range []struct {
+		name  string
+		setup func(h *harness)
+	}{
+		{"image", func(h *harness) { h.fake.imageErr = quoted }},
+		{"probe", func(h *harness) { h.fake.probeErr = quoted }},
+		{"companion", func(h *harness) { h.fake.companionUp = func(*fakeDocker) error { return quoted } }},
+		{"server", func(h *harness) { h.fake.upErr = quoted }},
+		{"way back", func(h *harness) {
+			h.fake.upErrs = []error{nil, quoted}
+			h.fake.afterUp = func(f *fakeDocker, _ int) { f.c.Health = "unhealthy" }
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := mcHarness(t, false)
+			tc.setup(h)
+			h.start()
+			before := h.status()
+			_, o := h.order(updater.CompanionOn)
+			h.u.wg.Wait()
+			after := h.status()
+			for _, msg := range []string{before.RefusalMessage, o.Message, after.RefusalMessage, after.Order.Message} {
+				if strings.Contains(msg, "hunter2") {
+					t.Errorf("message = %q", msg)
+				}
+			}
+			if !strings.Contains(o.Message+after.Order.Message, "see the log of the updater") {
+				t.Errorf("messages = %q, %q", o.Message, after.Order.Message)
+			}
+		})
 	}
 }
 

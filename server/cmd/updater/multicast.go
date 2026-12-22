@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -38,8 +39,11 @@ const (
 	updaterComposeFile = "compose.updater.yaml"
 	// companionViewFor is how long GET /multicast answers from the last look at Docker.
 	companionViewFor = 10 * time.Second
-	// companionKeep is how many env file backups of each of the two patterns a done order leaves.
+	// companionKeep is how many env file backups of each of the two patterns an order leaves.
 	companionKeep = 3
+	// seeLog ends the message of a failed docker compose call. What compose prints goes only to the
+	// log (redacted): it quotes lines of a broken env file, and GET /multicast shows the message.
+	seeLog = "; see the log of the updater"
 )
 
 // companionBackup is the suffix (after ".bak-vor-") of the env file backup of an order.
@@ -111,10 +115,10 @@ func withCompanion(names []string, dir updater.CompanionDirection) []string {
 	return slices.Insert(out, i, updater.MulticastComposeFile)
 }
 
-// companionConfigured reports whether compose.multicast.yaml is one of the compose files of p,
-// wherever it stands in the list.
-func companionConfigured(p Project) bool {
-	return slices.ContainsFunc(p.ConfigFiles, func(f string) bool { return filepath.Base(f) == updater.MulticastComposeFile })
+// companionConfigured reports whether compose.multicast.yaml is one of the compose files, wherever it
+// stands in the list.
+func companionConfigured(files []string) bool {
+	return slices.ContainsFunc(files, func(f string) bool { return filepath.Base(f) == updater.MulticastComposeFile })
 }
 
 // withFiles returns p with the compose files names of its project folder.
@@ -134,7 +138,8 @@ func (u *Updater) composeEnv(files []string) (envFile, []string, *refusal) {
 	for _, name := range files {
 		f, err := readEnvFile(name, u.cfg.uid, u.cfg.gid)
 		if err != nil {
-			return envFile{}, nil, refuse(updater.CodeComposeFileUnsupported, "could not read the env file: %v", err)
+			u.log.Warn("updater: env file not read for the multicast companion", "file", name, "err", err)
+			return envFile{}, nil, refuse(updater.CodeComposeFileUnsupported, "the env file %s could not be read as a regular file", filepath.Base(name))
 		}
 		if hasKey(f.data, pathSeparatorKey) {
 			return envFile{}, nil, refuse(updater.CodeComposeFileUnsupported, "%s sets %s", filepath.Base(name), pathSeparatorKey)
@@ -155,9 +160,10 @@ func (u *Updater) composeEnv(files []string) (envFile, []string, *refusal) {
 
 // companionPlan is an accepted order.
 type companionPlan struct {
-	old, next Project // the compose files as they are and as the order leaves them
-	env       envFile // the env file before the order, with its COMPOSE_FILE line
-	names     []string
+	old, next          Project  // the compose files as they are and as the order leaves them
+	oldNames, newNames []string // the same as the names in COMPOSE_FILE
+	env                envFile  // the env file with that line, as the checks read it
+	imageID            string   // the image the server runs
 
 	// Only for switching on: compose.multicast.yaml as it is, the content to write over it (nil:
 	// leave it), and the running version, which names its backup.
@@ -181,7 +187,7 @@ func (u *Updater) companionProject(ctx context.Context) (Container, Project, *re
 // section 3.2).
 func (u *Updater) checkCompanion(ctx context.Context, c Container, p Project, dir updater.CompanionDirection) (companionPlan, *refusal) {
 	var plan companionPlan
-	switch configured := companionConfigured(p); {
+	switch configured := companionConfigured(p.ConfigFiles); {
 	case configured && dir == updater.CompanionOn:
 		return plan, refuse(updater.CodeAlreadyOn, "%s is already one of the compose files", updater.MulticastComposeFile)
 	case !configured && dir == updater.CompanionOff:
@@ -196,13 +202,9 @@ func (u *Updater) checkCompanion(ctx context.Context, c Container, p Project, di
 			"COMPOSE_FILE in %s does not name the compose files the server was started with; run docker compose up -d first", filepath.Base(env.path))
 	}
 	next := withCompanion(names, dir)
-	plan = companionPlan{old: p, next: p.withFiles(next), env: env, names: next, version: runningVersion(c)}
-	ref, err := u.docker.ComposeImage(ctx, p, service)
-	if err != nil {
-		return plan, refuse(updater.CodeEnvDrift, "%s", failedMessage("could not resolve the image of the server", err))
-	}
-	if id, err := u.docker.ImageID(ctx, ref); err != nil || id == "" || id != c.ImageID {
-		return plan, refuse(updater.CodeEnvDrift, "the env file and the compose files name the image %s, but the server runs another one", ref)
+	plan = companionPlan{old: p, next: p.withFiles(next), oldNames: names, newNames: next, env: env, imageID: c.ImageID, version: runningVersion(c)}
+	if r := u.checkImage(ctx, p, service, c.ImageID); r != nil {
+		return plan, r
 	}
 	if dir == updater.CompanionOff {
 		return plan, nil
@@ -210,13 +212,43 @@ func (u *Updater) checkCompanion(ctx context.Context, c Container, p Project, di
 	if _, err := u.docker.Container(ctx, updater.MulticastContainer); err == nil {
 		return plan, refuse(updater.CodeContainerNameTaken, "a container named %s already exists", updater.MulticastContainer)
 	}
+	var err error
 	if plan.file, err = u.companionFile(p); err != nil {
-		return plan, refuse(updater.CodeDeployFiles, "%v", err)
+		u.log.Warn("updater: compose file of the multicast companion not usable", "err", err)
+		return plan, refuse(updater.CodeDeployFiles, "%s is not a regular file in the project folder", updater.MulticastComposeFile)
 	}
 	if info, err := os.Lstat(filepath.Join(p.WorkingDir, updater.MulticastDir)); err == nil && !info.IsDir() {
 		return plan, refuse(updater.CodeDeployFiles, "%s next to the compose files is not a folder", updater.MulticastDir)
 	}
 	return plan, nil
+}
+
+// checkImage refuses with env_drift unless the image compose resolves for svc is the image id: compose
+// would start another version than the one that runs.
+func (u *Updater) checkImage(ctx context.Context, p Project, svc, id string) *refusal {
+	ref, err := u.docker.ComposeImage(ctx, p, svc)
+	if err != nil {
+		u.log.Warn("updater: image not resolved for the multicast companion", "service", svc, "err", err)
+		return refuse(updater.CodeEnvDrift, "docker compose could not resolve the image of the service %s"+seeLog, svc)
+	}
+	if got, err := u.docker.ImageID(ctx, ref); err != nil || got == "" || got != id {
+		return refuse(updater.CodeEnvDrift, "the env file and the compose files name the image %s for the service %s, but the server runs another one", ref, svc)
+	}
+	return nil
+}
+
+// imageDiffers reports whether compose would recreate the server c from another image than it has.
+// Without two images to compare it does not hold the way back up: compose never pulls here, so a
+// missing image fails by itself.
+func (u *Updater) imageDiffers(c Container, p Project) bool {
+	ctx, cancel := context.WithTimeout(u.ctx, commandTimeout)
+	defer cancel()
+	ref, err := u.docker.ComposeImage(ctx, p, service)
+	if err != nil || c.ImageID == "" {
+		return false
+	}
+	id, err := u.docker.ImageID(ctx, ref)
+	return err == nil && id != "" && id != c.ImageID
 }
 
 // companionFile reads compose.multicast.yaml of the project, which may be missing: it must be a
@@ -273,11 +305,15 @@ func (u *Updater) fetchCompanionFile(ctx context.Context, plan *companionPlan) *
 	return nil
 }
 
-// companionView is the last look at Docker for GET /multicast.
+// companionView is the last look at Docker for GET /multicast. It counts only while gen stands where
+// it stood before that look; setCompanion moves gen on, without waiting for a look under way.
 type companionView struct {
+	gen atomic.Uint64
+
 	mu         sync.Mutex
 	at         time.Time
-	full       bool // the checks ran too, not only the look at the labels
+	seen       uint64 // gen before the look
+	full       bool   // the checks ran too, not only the look at the labels
 	configured bool
 	refusal    *refusal
 }
@@ -301,18 +337,20 @@ func (u *Updater) companionStatus() updater.CompanionStatus {
 
 // lookAtCompanion returns whether the companion is in the compose project of the server and, with
 // full, why an order in the direction of the button would be refused. It answers from the last look
-// for companionViewFor.
+// for companionViewFor. The label alone says what is configured, also when the project lies outside
+// the deploy folder.
 func (u *Updater) lookAtCompanion(full bool) (configured bool, r *refusal) {
 	v := &u.view
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if age := u.now().Sub(v.at); age >= 0 && age < companionViewFor && (v.full || !full) {
+	gen := v.gen.Load()
+	if age := u.now().Sub(v.at); v.seen == gen && age >= 0 && age < companionViewFor && (v.full || !full) {
 		return v.configured, v.refusal
 	}
 	ctx, cancel := context.WithTimeout(u.ctx, checkTimeout)
 	defer cancel()
 	c, p, r := u.companionProject(ctx)
-	configured = r == nil && companionConfigured(p)
+	configured = companionConfigured(configFiles(c))
 	if r == nil && full {
 		dir := updater.CompanionOn
 		if configured {
@@ -324,15 +362,8 @@ func (u *Updater) lookAtCompanion(full bool) (configured bool, r *refusal) {
 			_, r = u.checkCompanion(ctx, c, p, dir)
 		}
 	}
-	v.at, v.full, v.configured, v.refusal = u.now(), full, configured, r
+	v.at, v.seen, v.full, v.configured, v.refusal = u.now(), gen, full, configured, r
 	return configured, r
-}
-
-// forgetCompanionView makes the next GET /multicast look at Docker again.
-func (u *Updater) forgetCompanionView() {
-	u.view.mu.Lock()
-	u.view.at = time.Time{}
-	u.view.mu.Unlock()
 }
 
 // companionHeld is the refusal while something else runs or the last order ended less than
@@ -350,8 +381,10 @@ func (u *Updater) companionHeld() *refusal {
 }
 
 // setCompanion makes o the current order and writes it to multicast.json, as set and persist do for
-// state.json.
+// state.json. Every step makes GET /multicast look at Docker again: the order may have changed what
+// is configured.
 func (u *Updater) setCompanion(o updater.CompanionOrder) {
+	u.view.gen.Add(1)
 	u.mu.Lock()
 	u.companion = o
 	u.mu.Unlock()
@@ -392,7 +425,6 @@ func (u *Updater) StartCompanion(dir updater.CompanionDirection) (updater.Compan
 		r = u.fetchCompanionFile(ctx, &plan)
 	}
 	if r != nil {
-		u.forgetCompanionView()
 		u.setCompanion(prev) // nothing changed: multicast.json keeps the last order
 		u.log.Info("updater: order for the multicast companion refused", "direction", dir, "code", r.code, "message", r.msg)
 		o.Phase, o.FinishedAt, o.Code, o.Message = updater.CompanionFailed, u.now(), r.code, r.msg
@@ -411,7 +443,8 @@ type companionJob struct {
 	u *Updater
 	o updater.CompanionOrder
 	companionPlan
-	// noWayBack is set when a resumed order cannot put the env file back; old may be empty then.
+	// noWayBack is set when a resumed order cannot put the env file back; oldNames is empty then, and
+	// old when the labels do not name the old list either.
 	noWayBack error
 }
 
@@ -424,9 +457,88 @@ func (j *companionJob) phase(ph updater.CompanionPhase) {
 func (j *companionJob) finish(ph updater.CompanionPhase, code updater.Code, msg string) {
 	j.o.Phase, j.o.Code, j.o.Message = ph, code, withNote(msg, j.note)
 	j.o.FinishedAt, j.o.RollingBack = j.u.now(), false
-	j.u.forgetCompanionView()
+	own := j.uselessBackup()
+	if own != "" {
+		j.o.EnvBackup = ""
+	}
 	j.u.setCompanion(j.o)
+	if own != "" {
+		if err := os.Remove(own); err != nil {
+			j.u.log.Warn("updater: env file backup not removed", "file", filepath.Base(own), "err", err)
+		}
+	}
+	j.u.pruneCompanionBackups(j.env.path)
 	j.u.log.Info("updater: order for the multicast companion finished", "direction", j.o.Direction, "phase", ph, "code", code, "message", j.o.Message)
+}
+
+// uselessBackup returns the path of the env file backup of this order when the env file names the old
+// list again: every backup is a copy of all secrets, and failed orders must not pile them up. The
+// name of a resumed order is checked like in undoCompanionEnv.
+func (j *companionJob) uselessBackup() string {
+	if j.o.EnvBackup == "" || j.env.path == "" {
+		return ""
+	}
+	env, err := readEnvFile(j.env.path, j.u.cfg.uid, j.u.cfg.gid)
+	if err != nil {
+		return ""
+	}
+	path, data, err := env.companionBackup(j.o)
+	if err != nil {
+		return ""
+	}
+	for _, d := range [][]byte{env.data, data} {
+		if names, err := composeNames(d); err != nil || !slices.Equal(names, j.oldNames) {
+			return ""
+		}
+	}
+	return path
+}
+
+// companionBackup returns the path and the content of the backup of f that the order o names. The
+// name is not trusted: it must be one of this direction's backups next to f and a regular file.
+func (f envFile) companionBackup(o updater.CompanionOrder) (string, []byte, error) {
+	if o.EnvBackup == "" {
+		return "", nil, errors.New("no backup is named")
+	}
+	path, err := f.findBackup(companionBackup(o.Direction), o.EnvBackup)
+	if err != nil {
+		return "", nil, err
+	}
+	data, _, err := readRegular(path)
+	return path, data, err
+}
+
+// restoreEnv puts the old list back into COMPOSE_FILE. It changes only that value of the file as it
+// is now, so that nothing else someone wrote meanwhile is lost; a line that names neither list is
+// not the updater's and stays.
+func (j *companionJob) restoreEnv() error {
+	env, err := readEnvFile(j.env.path, j.u.cfg.uid, j.u.cfg.gid)
+	if err != nil {
+		return err
+	}
+	names, err := composeNames(env.data)
+	switch {
+	case err != nil:
+		return err
+	case slices.Equal(names, j.oldNames):
+		return nil
+	case !slices.Equal(names, j.newNames):
+		return errors.New("COMPOSE_FILE was changed meanwhile")
+	}
+	return env.write(setValue(env.data, composeFileKey, strings.Join(j.oldNames, ":")))
+}
+
+// envBack is restoreEnv for the end of an order: msg with the reason when the file did not come back.
+func (j *companionJob) envBack(msg string) (string, error) {
+	err := j.noWayBack
+	if err == nil {
+		err = j.restoreEnv()
+	}
+	if err != nil {
+		j.u.log.Error("updater: restore env file", "err", err)
+		msg = withNote(msg, "could not put the env file back; check COMPOSE_FILE: "+err.Error())
+	}
+	return msg, err
 }
 
 // interrupted reports whether the updater is being stopped. The order then ends where it is, as an
@@ -451,7 +563,7 @@ func (j *companionJob) run() {
 }
 
 // prepare writes the compose file and the folder of the companion (switching on), backs up the env
-// file, sets COMPOSE_FILE and lets compose read the new list.
+// file, sets COMPOSE_FILE, lets compose read the new list and checks the image of the companion.
 func (j *companionJob) prepare() bool {
 	u := j.u
 	fail := func(code updater.Code, msg string) bool {
@@ -482,20 +594,26 @@ func (j *companionJob) prepare() bool {
 		return fail("", "could not back up the env file: "+err.Error())
 	}
 	u.setCompanion(j.o) // names the backup before the env file changes
-	if err := env.write(setValue(env.data, composeFileKey, strings.Join(j.names, ":"))); err != nil {
-		u.restoreEnv(env) // the rename may have happened before the error
-		return fail("", "could not write the env file: "+err.Error())
+	if err := env.write(setValue(env.data, composeFileKey, strings.Join(j.newNames, ":"))); err != nil {
+		msg, _ := j.envBack("could not write the env file: " + err.Error()) // the rename may have happened before the error
+		return fail("", msg)
 	}
 	ctx, cancel := context.WithTimeout(u.ctx, commandTimeout)
 	defer cancel()
+	var r *refusal
 	if err := u.docker.Compose(ctx, j.next, "config", "--quiet"); err != nil {
-		u.restoreEnv(env)
-		if j.interrupted() {
-			return false
-		}
-		return fail(updater.CodeProbeFailed, failedMessage("docker compose refused the new list of compose files", err))
+		r = refuse(updater.CodeProbeFailed, "docker compose refused the new list of compose files"+seeLog)
+	} else if j.o.Direction == updater.CompanionOn {
+		r = u.checkImage(ctx, j.next, updater.MulticastService, j.imageID)
 	}
-	return true
+	if r == nil {
+		return true
+	}
+	msg, _ := j.envBack(r.msg)
+	if j.interrupted() {
+		return false
+	}
+	return fail(r.code, msg)
 }
 
 // writeFile writes compose.multicast.yaml of the running release, with a backup of the one there.
@@ -521,7 +639,7 @@ func (j *companionJob) startCompanion() bool {
 	j.phase(updater.CompanionStarting)
 	msg := ""
 	if err := u.upOnly(j.next, updater.MulticastService); err != nil {
-		msg = failedMessage("docker compose up of the multicast companion failed", err)
+		msg = "docker compose up of the multicast companion failed" + seeLog
 	} else if !u.watchCompanion(j.next) {
 		msg = u.companionDown()
 	}
@@ -534,10 +652,7 @@ func (j *companionJob) startCompanion() bool {
 	if err := u.removeCompanion(j.next); err != nil {
 		msg = withNote(msg, "the companion could not be removed: "+err.Error())
 	}
-	if err := j.env.restore(); err != nil {
-		u.log.Error("updater: restore env file", "err", err)
-		msg = withNote(msg, "could not put the env file back; check COMPOSE_FILE: "+err.Error())
-	}
+	msg, _ = j.envBack(msg)
 	j.finish(updater.CompanionFailed, updater.CodeCompanionNotRunning, msg)
 	return false
 }
@@ -551,13 +666,12 @@ func (j *companionJob) settle(upErr error, resumed bool) {
 	var code updater.Code
 	var cause string
 	if upErr != nil {
-		code, cause = updater.CodeCommandFailed, failedMessage("docker compose up of the server failed", upErr)
+		code, cause = updater.CodeCommandFailed, "docker compose up of the server failed"+seeLog
 	} else {
 		j.phase(updater.CompanionWaiting)
 		listed := false
 		healthy, gaveUp := u.poll(u.ctx, func(c Container) bool {
-			p, r := u.project(c)
-			listed = r == nil && companionConfigured(p) == on
+			listed = companionConfigured(configFiles(c)) == on
 			return c.Healthy()
 		})
 		switch {
@@ -593,44 +707,55 @@ func (j *companionJob) complete() {
 			return
 		}
 	}
-	u.pruneCompanionBackups(j.env.path)
 	j.finish(updater.CompanionDone, "", "")
 }
 
 // rollback takes the order back after the server was (perhaps) recreated: env file, server with the
 // old list, and the companion goes when the order had started it. RollingBack is written first, so
-// that a start after an interruption finishes this.
+// that a start after an interruption finishes this. A server that already runs healthy with the old
+// list is left alone. One that compose would recreate from another image is not recreated (env_drift);
+// a server that is gone has no image to compare with, and bringing it back comes first.
 func (j *companionJob) rollback(code updater.Code, cause string) {
 	u := j.u
+	on := j.o.Direction == updater.CompanionOn
 	j.o.RollingBack = true
 	u.setCompanion(j.o)
-	envErr := j.noWayBack
-	if envErr == nil {
-		envErr = j.env.restore()
-	}
-	if envErr != nil {
-		u.log.Error("updater: restore env file", "err", envErr)
-		cause = withNote(cause, "could not put the env file back; check COMPOSE_FILE: "+envErr.Error())
-	}
-	if len(j.old.ConfigFiles) == 0 {
-		j.finish(updater.CompanionFailed, updater.CodeRollbackFailed, cause)
+	ctx, cancel := context.WithTimeout(u.ctx, commandTimeout)
+	c, err := u.docker.Container(ctx, u.cfg.container)
+	cancel()
+	onOld := err == nil && companionConfigured(configFiles(c)) != on
+	healthy := onOld && c.Healthy()
+	drift := err == nil && !healthy && len(j.old.ConfigFiles) > 0 && u.imageDiffers(c, j.old)
+	const drifted = "the env file and the compose files name another image than the one of the server, so the server was not recreated"
+	if drift && !onOld { // the env file, the companion and the server stay together
+		if !j.interrupted() {
+			j.finish(updater.CompanionFailed, updater.CodeEnvDrift, withNote(cause, drifted+" and keeps the new list"))
+		}
 		return
 	}
-	healthy := false
-	if err := u.upOnly(j.old, service); err != nil {
-		cause = withNote(cause, failedMessage("docker compose up of the server with the old list failed", err))
-	} else {
-		healthy, _ = u.waitHealthy(u.ctx)
+	cause, envErr := j.envBack(cause)
+	if len(j.old.ConfigFiles) == 0 {
+		j.finish(updater.CompanionFailed, updater.CodeRollbackFailed, withNote(cause, "the server was not started again"))
+		return
+	}
+	if !healthy && !drift {
+		if err := u.upOnly(j.old, service); err != nil {
+			cause = withNote(cause, "docker compose up of the server with the old list failed"+seeLog)
+		} else {
+			healthy, _ = u.waitHealthy(u.ctx)
+		}
 	}
 	if !healthy && j.interrupted() {
 		return
 	}
-	if j.o.Direction == updater.CompanionOn {
+	if on {
 		if err := u.removeCompanion(j.old); err != nil {
 			cause = withNote(cause, "the companion could not be removed: "+err.Error())
 		}
 	}
 	switch {
+	case drift:
+		j.finish(updater.CompanionFailed, updater.CodeEnvDrift, withNote(cause, drifted))
 	case !healthy:
 		j.finish(updater.CompanionFailed, updater.CodeRollbackFailed, withNote(cause, "the server did not come back with the old list either"))
 	case envErr != nil:
@@ -720,17 +845,22 @@ func (u *Updater) removeCompanion(p Project) error {
 	if err == nil {
 		err = u.docker.RemoveContainer(ctx, updater.MulticastContainer, true)
 	}
-	if err != nil && strings.Contains(strings.ToLower(err.Error()), "no such container") {
+	if noContainer(err) {
 		return nil
 	}
 	return err
+}
+
+// noContainer reports whether docker answered that there is no container of that name.
+func noContainer(err error) bool {
+	return err != nil && strings.Contains(strings.ToLower(err.Error()), "no such container")
 }
 
 // raiseCompanion recreates the companion after an install, so that it runs the image of the new
 // release, when the project has it. A failure does not change the result of the install; it returns
 // the note for the message.
 func (u *Updater) raiseCompanion(p Project) string {
-	if !companionConfigured(p) {
+	if !companionConfigured(p.ConfigFiles) {
 		return ""
 	}
 	if err := u.upOnly(p, updater.MulticastService); err != nil {
@@ -747,7 +877,6 @@ func (u *Updater) raiseCompanionOfServer() string {
 	defer cancel()
 	_, p, r := u.companionProject(ctx)
 	if r != nil {
-		u.log.Warn("updater: multicast companion not checked after the install", "err", r.Error())
 		return ""
 	}
 	return u.raiseCompanion(p)
@@ -757,7 +886,7 @@ func (u *Updater) raiseCompanionOfServer() string {
 // patterns of the orders next to the env file: each one holds every secret of the file. It never
 // touches another backup.
 func (u *Updater) pruneCompanionBackups(env string) {
-	if env == "" { // a resumed order without a readable env file
+	if env == "" { // an order that never got to the env file
 		return
 	}
 	dir := filepath.Dir(env)
@@ -823,8 +952,10 @@ func (u *Updater) recoverCompanion() {
 //
 //   - preparing, starting: the server was not touched. The companion goes (starting), the env file
 //     comes back, the order is failed.
-//   - restarting, waiting: with the new list on the server the order goes on, otherwise it is taken
-//     back.
+//   - restarting, waiting: with the new list on the server the order goes on, and a server compose
+//     made but never started is started first; otherwise it is taken back. When the server is gone
+//     (the machine went down while compose recreated it) it comes back with the old list, see
+//     projectWithoutServer.
 //   - removing: the companion is removed again.
 //   - RollingBack: the order is taken back.
 //
@@ -839,13 +970,22 @@ func (u *Updater) resumeCompanion() {
 	cause := fmt.Sprintf("the updater stopped during the phase %s", o.Phase)
 	restarted := o.RollingBack || o.Phase == updater.CompanionRestarting || o.Phase == updater.CompanionWaiting
 
-	ctx, cancel := context.WithTimeout(u.ctx, checkTimeout)
-	_, p, r := u.companionProject(ctx)
-	cancel()
+	c, err := u.awaitServer()
+	if err != nil && j.interrupted() {
+		return
+	}
+	gone := restarted && noContainer(err)
+	var p Project
+	var r *refusal
+	switch {
+	case err == nil:
+		p, r = u.project(c)
+	case gone:
+		p, r = u.projectWithoutServer()
+	default:
+		r = refuse(updater.CodeNoComposeLabels, "container %s not found", u.cfg.container)
+	}
 	if r != nil {
-		if j.interrupted() {
-			return
-		}
 		code := updater.CodeInterrupted
 		if restarted {
 			code = updater.CodeRollbackFailed
@@ -853,9 +993,21 @@ func (u *Updater) resumeCompanion() {
 		j.finish(updater.CompanionFailed, code, cause+"; the compose project of the server could not be read ("+r.msg+"); check the server and COMPOSE_FILE in the env file")
 		return
 	}
-	applied := companionConfigured(p) == on
 	j.next = p // the project folder and name; its list only counts when applied
-	j.env, j.old, j.noWayBack = u.undoCompanionEnv(o, p)
+	if j.env, j.oldNames, j.noWayBack = u.undoCompanionEnv(o, p); j.noWayBack == nil {
+		j.old, j.newNames = p.withFiles(j.oldNames), withCompanion(j.oldNames, o.Direction)
+	}
+	if gone {
+		if j.noWayBack == nil {
+			j.noWayBack = u.checkGone(j.old)
+		}
+		if j.noWayBack != nil {
+			j.old = Project{} // not certain which files the server had: nothing is started
+		}
+		j.rollback(updater.CodeInterrupted, cause+" and the container of the server was gone")
+		return
+	}
+	applied := companionConfigured(p.ConfigFiles) == on
 	if !applied {
 		j.old = p
 	}
@@ -863,12 +1015,22 @@ func (u *Updater) resumeCompanion() {
 	case o.RollingBack:
 		j.rollback(updater.CodeUnhealthy, cause+" while taking the order back")
 	case restarted && applied:
-		j.settle(nil, true)
+		if c.Status != "created" && c.Status != "exited" {
+			j.settle(nil, true)
+			return
+		}
+		if u.imageDiffers(c, p) {
+			j.rollback(updater.CodeInterrupted, cause) // ends env_drift
+			return
+		}
+		j.phase(updater.CompanionRestarting)
+		j.settle(u.upOnly(p, service), true)
 	case restarted:
-		j.rollback(updater.CodeInterrupted, cause+"; the server still runs with the old list")
+		j.rollback(updater.CodeInterrupted, cause+"; the server still has the old list")
 	case o.Phase == updater.CompanionRemoving && applied && !on:
 		j.complete()
 	case o.Phase == updater.CompanionRemoving || applied:
+		j.env = envFile{} // its backups stay too
 		j.finish(updater.CompanionFailed, updater.CodeInterrupted, cause+", which does not fit the compose files of the server; nothing was changed")
 	default:
 		if o.Phase == updater.CompanionStarting && on {
@@ -876,50 +1038,84 @@ func (u *Updater) resumeCompanion() {
 				cause = withNote(cause, "the companion could not be removed: "+err.Error())
 			}
 		}
-		err := j.noWayBack
-		if err == nil {
-			err = j.env.restore()
-		}
-		if err != nil {
-			u.log.Error("updater: restore env file", "err", err)
-			cause = withNote(cause, "could not put the env file back; check COMPOSE_FILE: "+err.Error())
-		}
+		cause, _ = j.envBack(cause)
 		j.finish(updater.CompanionFailed, updater.CodeInterrupted, withNote(cause, "the server was not touched"))
 	}
 }
 
-// undoCompanionEnv returns the env file of p with the COMPOSE_FILE value it had before the order o
-// and the project with that list. When the file does not name the list the order wrote, there is
-// nothing to undo; on an error only the env file is returned, as it is. The old value comes from the backup named in multicast.json, which is not
-// trusted: the name must be one of this order's backups next to the env file (findBackup), the file
-// a regular one, and its list the current one but for the companion. Only the one value is taken
-// from it, so an old backup cannot bring back anything else.
-func (u *Updater) undoCompanionEnv(o updater.CompanionOrder, p Project) (envFile, Project, error) {
+// awaitServer inspects the server, again and again for up to u.wait while docker does not find it:
+// after a restart of the machine docker may answer before everything is there.
+func (u *Updater) awaitServer() (Container, error) {
+	deadline := time.Now().Add(u.wait)
+	for {
+		ctx, cancel := context.WithTimeout(u.ctx, commandTimeout)
+		c, err := u.docker.Container(ctx, u.cfg.container)
+		cancel()
+		if err == nil || !time.Now().Before(deadline) {
+			return c, err
+		}
+		select {
+		case <-u.ctx.Done():
+			return Container{}, err
+		case <-time.After(u.every):
+		}
+	}
+}
+
+// projectWithoutServer reads the project name, its folder and its env files from the labels of the
+// updater's own container, for a server that is gone. Its list of compose files does not count: it
+// is the one of the day the updater was made. The list comes from the env file and its backup
+// (undoCompanionEnv).
+func (u *Updater) projectWithoutServer() (Project, *refusal) {
+	ctx, cancel := context.WithTimeout(u.ctx, checkTimeout)
+	defer cancel()
+	c, err := u.docker.Container(ctx, u.cfg.updaterContainer)
+	if err != nil {
+		return Project{}, refuse(updater.CodeNoComposeLabels, "neither the container %s nor %s found", u.cfg.container, u.cfg.updaterContainer)
+	}
+	return u.projectOf(c, u.cfg.updaterContainer)
+}
+
+// checkGone checks the project a server that is gone is started with: its list must name the updater,
+// so that it is the list of this project, and every file must be there, inside the deploy folder.
+func (u *Updater) checkGone(p Project) error {
+	if !slices.ContainsFunc(p.ConfigFiles, func(f string) bool { return filepath.Base(f) == updaterComposeFile }) {
+		return errors.New("COMPOSE_FILE does not name " + updaterComposeFile)
+	}
+	if r := u.insideDeploy(p); r != nil {
+		return r
+	}
+	for _, f := range p.ConfigFiles {
+		if info, err := os.Stat(f); err != nil || !info.Mode().IsRegular() {
+			return errors.New("the compose file " + filepath.Base(f) + " is not there")
+		}
+	}
+	return nil
+}
+
+// undoCompanionEnv returns the env file of p and the list of compose files it named before the order
+// o. When it does not name the list the order wrote, that is the list it names now. Otherwise the old
+// list comes from the backup named in multicast.json, which is not trusted (companionBackup): it must
+// be the current one but for the companion. Nothing else is taken from the backup, so an old one
+// cannot bring back anything else. On an error the env file is returned without a list.
+func (u *Updater) undoCompanionEnv(o updater.CompanionOrder, p Project) (envFile, []string, error) {
 	env, names, r := u.composeEnv(p.EnvFiles)
 	if r != nil {
-		return envFile{}, Project{}, r
+		return envFile{}, nil, r
 	}
 	if slices.Contains(names, updater.MulticastComposeFile) != (o.Direction == updater.CompanionOn) {
-		return env, p.withFiles(names), nil
+		return env, names, nil
 	}
-	if o.EnvBackup == "" {
-		return env, Project{}, errors.New("no backup is named")
-	}
-	path, err := env.findBackup(companionBackup(o.Direction), o.EnvBackup)
+	path, data, err := env.companionBackup(o)
 	if err != nil {
-		return env, Project{}, err
-	}
-	data, _, err := readRegular(path)
-	if err != nil {
-		return env, Project{}, err
+		return env, nil, err
 	}
 	old, err := composeNames(data)
 	if err != nil {
-		return env, Project{}, err
+		return env, nil, err
 	}
 	if !slices.Equal(withCompanion(old, o.Direction), names) {
-		return envFile{}, Project{}, fmt.Errorf("the backup %s does not fit the env file", filepath.Base(path))
+		return env, nil, fmt.Errorf("the backup %s does not fit the env file", filepath.Base(path))
 	}
-	env.data = setValue(env.data, composeFileKey, strings.Join(old, ":"))
-	return env, p.withFiles(old), nil
+	return env, old, nil
 }
