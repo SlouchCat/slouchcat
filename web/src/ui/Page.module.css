@@ -20,6 +20,10 @@
   max-width: var(--sc-size-form-max);
 }
 
+.formWide .column {
+  max-width: calc(var(--sc-size-form-max) * 1.6);
+}
+
 .content {
   padding: calc(var(--sc-size-header-height) + var(--sc-space-8)) var(--page-gutter)
     var(--sc-space-16);

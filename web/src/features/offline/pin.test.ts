@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { bytesToBase64Url } from '@/lib/base64url';
 import { offlineProfile, storedProfile } from '@/test/offlineFixtures';
 import {
   base64urlDecode,
-  base64urlEncode,
   deriveLocalVerifier,
   hexToBytes,
   lockDelayMs,
@@ -35,7 +35,7 @@ describe('PBKDF2-SHA256', () => {
     expect([...hexToBytes('00ff10')]).toEqual([0, 255, 16]);
     expect(() => hexToBytes('abc')).toThrow();
     const bytes = Uint8Array.from([251, 255, 0, 1]);
-    expect(base64urlEncode(bytes)).toBe('-_8AAQ');
+    expect(bytesToBase64Url(bytes)).toBe('-_8AAQ');
     expect([...base64urlDecode('-_8AAQ')]).toEqual([...bytes]);
   });
 });
@@ -51,7 +51,7 @@ describe('verifiers (AN-19)', () => {
   it('checks the separate offline PIN against the server’s verifier', async () => {
     const salt = Uint8Array.from({ length: 16 }, (_, index) => index);
     const hash = await pbkdf2('123456', salt, 10);
-    const server = { salt: base64urlEncode(salt), iterations: 10, hash: base64urlEncode(hash) };
+    const server = { salt: bytesToBase64Url(salt), iterations: 10, hash: bytesToBase64Url(hash) };
     expect(await matchesServerVerifier('123456', server)).toBe(true);
     expect(await matchesServerVerifier('654321', server)).toBe(false);
   });
@@ -72,7 +72,11 @@ describe('verifiers (AN-19)', () => {
       snapshot: offlineProfile({
         hasPin: true,
         pinSalt: SALT,
-        offlinePin: { salt: base64urlEncode(hexToBytes(SALT)), iterations: 5, hash: verifier.hash },
+        offlinePin: {
+          salt: bytesToBase64Url(hexToBytes(SALT)),
+          iterations: 5,
+          hash: verifier.hash,
+        },
       }),
       pinVerifier: verifier,
     });

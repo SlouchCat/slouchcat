@@ -273,10 +273,11 @@ interface FormDialogProps {
    */
   returnFocus?: RefObject<HTMLElement | null>;
   /**
+   * "medium" fits two columns side by side (a QR code beside its text, concept 35).
    * "wide" gives the dialog the room a list needs instead of the width of a form column: a
    * folder browser read through a letterbox is the slowest way to find a folder.
    */
-  size?: 'regular' | 'wide';
+  size?: 'regular' | 'medium' | 'wide';
   /** The form. It closes the dialog itself (`onOpenChange(false)`) after a successful submit. */
   children: ReactNode;
 }
@@ -352,7 +353,7 @@ export function FormDialog({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
     >
-      <Modal className={`${styles.modal} ${size === 'wide' ? styles.wide : ''}`}>
+      <Modal className={`${styles.modal} ${size === 'regular' ? '' : styles[size]}`}>
         <Dialog className={styles.dialog}>
           <div className={styles.head}>
             <Heading slot="title" className={styles.title}>

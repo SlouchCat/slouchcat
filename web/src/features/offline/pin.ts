@@ -1,3 +1,4 @@
+import { bytesToBase64Url } from '@/lib/base64url';
 import {
   OFFLINE_PIN_ITERATIONS,
   type LocalPinVerifier,
@@ -24,12 +25,6 @@ export function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
     bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
   }
   return bytes;
-}
-
-export function base64urlEncode(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 export function base64urlDecode(text: string): Uint8Array<ArrayBuffer> {
@@ -73,7 +68,7 @@ export async function deriveLocalVerifier(
   iterations = OFFLINE_PIN_ITERATIONS,
 ): Promise<LocalPinVerifier> {
   const hash = await pbkdf2(pin, hexToBytes(saltHex), iterations);
-  return { salt: saltHex, iterations, hash: base64urlEncode(hash) };
+  return { salt: saltHex, iterations, hash: bytesToBase64Url(hash) };
 }
 
 /** Whether `pin` matches a verifier of the server (separate offline PIN, base64url salt). */

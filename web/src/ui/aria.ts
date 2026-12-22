@@ -45,6 +45,7 @@ export {
 export { CheckboxGroup } from './CheckboxGroup';
 export { Choices, type Choice } from './Choices';
 export { CodeBlock } from './CodeBlock';
+export { CopyField } from './CopyField';
 export { DataTable, type DataColumn } from './DataTable';
 export { ConfirmDialog, ConfirmInputDialog, FormDialog } from './Dialog';
 export { EditorDialog } from './EditorDialog';
@@ -133,6 +134,8 @@ export { MasterDetail, type MasterDetailItem } from './MasterDetail';
 export { RankedChoiceList, type RankedChoice } from './RankedChoiceList';
 export { RankHint, RankSelect, rankTo, type RankMode } from './RankSelect';
 export { SaveBar } from './SaveBar';
+// The QR code with the server's address for the phone app (concept 35).
+export { ServerCode } from './ServerCode';
 export { SectionHeader } from './SectionHeader';
 export { SettingRow } from './SettingRow';
 export { StatusStrip } from './StatusStrip';
