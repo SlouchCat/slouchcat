@@ -78,7 +78,8 @@ SLOUCHCAT-SERVER.1.<Adresse, base64url>.<Serverschlüssel, base64url>
 
 Der Hinweis hängt nur daran, ob die öffentliche Adresse fehlt. Die Seite rät nicht, ob eine Adresse im
 Heimnetz liegt: Ein Browser kann das an einem Namen nicht erkennen. Einzige Ausnahme: Ist die eigene
-Adresse `localhost`, `127.0.0.1` oder `[::1]`, gibt es weder Code noch «Nur hier im Netz». Fehlt dann
+Adresse `localhost`, `127.0.0.1` oder `[::1]`, gibt es weder Code noch «Nur hier im Netz». Eine solche
+öffentliche Adresse gilt als nicht gesetzt. Fehlt dann
 auch die öffentliche Adresse, steht dort der Hinweis, sie einzutragen.
 
 **Wahl der Adresse (O-1).** Schritt 5 findet oft beim Betreiber zu Hause statt. In manchen
@@ -91,8 +92,9 @@ Wahl: «Überall» (Vorgabe) und «Nur hier im Netz». Sie gilt für «Server te
 (`SessionManager`). Wer später für unterwegs wechselt, meldet sich neu an. Ein Fernseher, den dieses
 Handy verbindet, bekommt ebenfalls die Heimnetz-Adresse. Der Hinweis beim Code sagt darum: «Dieser
 Code gilt nur in diesem Netz. Für unterwegs trägt das andere Handy später die Adresse für überall ein
-und meldet sich neu an.» Was beim Wechsel mit Downloads geschieht, prüft der Bau; löscht er sie,
-gehört auch das in den Hinweis.
+und meldet sich neu an.» Geprüft beim Bau (am Code gelesen): Der Wechsel
+selbst löscht keine Downloads. Das Abmelden davor fragt danach, mit «Löschen» als Vorauswahl. Diese
+Frage genügt, der Hinweis erwähnt Downloads nicht.
 
 ## 4. Handy-App
 
@@ -174,7 +176,9 @@ die Seite `/welcome` mit dem Knopf «Weiter zu Slouchcat».
 - **Am Handy** (schmale Anzeige mit Touch): kein Code, denn den eigenen Bildschirm kann man nicht
   scannen. Stattdessen die Serveradresse mit «Kopieren» und die Schritte als Text. Den Code zeigt
   «QR-Code trotzdem zeigen», zugeklappt.
-- **iPhone:** «Die App gibt es für Android. Auf dem iPhone benutzt du Slouchcat im Browser.»
+- **iPhone und iPad:** «Die App gibt es für Android. Auf iPhone und iPad benutzt du Slouchcat im Browser.»
+  Auf diesen Geräten steht der Satz vor den Schritten, am PC darunter. Ein Android-Handy zeigt ihn nicht.
+- **Adresswahl am Handy:** Die Wahl aus 3.2 steht direkt über der Adresse, ausserhalb des Aufklappers.
 - Eigene Adresse, damit ein Neuladen nicht auf der verbrauchten Einladung (410) endet. Die Seite ist
   `account`. Kein Menüpunkt führt später hin; den Code zeigen dann «Server teilen» und die Verwaltung.
 - `web/e2e/invite.spec.ts` erwartet heute nach dem Annehmen die Startseite und wird angepasst.

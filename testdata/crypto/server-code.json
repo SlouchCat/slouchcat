@@ -141,6 +141,16 @@
       }
     },
     {
+      "name": "encode: key with spare bits set",
+      "input": {
+        "address": "https://medien.example.org",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H5"
+      },
+      "expected": {
+        "code": null
+      }
+    },
+    {
       "name": "read: domain",
       "input": {
         "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
@@ -367,6 +377,24 @@
       "name": "read: key of 31 bytes",
       "input": {
         "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: key with spare bits set",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H5"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address with spare bits set",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmd.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
       },
       "expected": {
         "kind": "foreign"
