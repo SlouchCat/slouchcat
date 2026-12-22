@@ -8,6 +8,7 @@ package liveq
 import (
 	"context"
 	"database/sql"
+	"strings"
 )
 
 const getLiveEntryLogoSource = `-- name: GetLiveEntryLogoSource :one
@@ -103,6 +104,117 @@ func (q *Queries) GetLiveQualityEntry(ctx context.Context, id int64) (GetLiveQua
 		&i.ChannelName,
 	)
 	return i, err
+}
+
+const listLiveMatchChannels = `-- name: ListLiveMatchChannels :many
+SELECT id, CAST(coalesce(entry_id, 0) AS INTEGER) AS entry_id, name, own_name, tvg_id, epg_source_id, epg_channel_id, epg_mode,
+       CAST(missing_since IS NOT NULL AS INTEGER) AS missing
+FROM live_channels
+ORDER BY number, id
+`
+
+type ListLiveMatchChannelsRow struct {
+	ID           int64
+	EntryID      int64
+	Name         string
+	OwnName      sql.NullString
+	TvgID        sql.NullString
+	EpgSourceID  sql.NullInt64
+	EpgChannelID sql.NullString
+	EpgMode      string
+	Missing      int64
+}
+
+// Every channel in television with what the mapping needs (as ListLiveEpgMappings, the missing ones
+// too), and the entry it stands for (0: a single address).
+func (q *Queries) ListLiveMatchChannels(ctx context.Context) ([]ListLiveMatchChannelsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveMatchChannels)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveMatchChannelsRow{}
+	for rows.Next() {
+		var i ListLiveMatchChannelsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EntryID,
+			&i.Name,
+			&i.OwnName,
+			&i.TvgID,
+			&i.EpgSourceID,
+			&i.EpgChannelID,
+			&i.EpgMode,
+			&i.Missing,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveMatchEntries = `-- name: ListLiveMatchEntries :many
+SELECT e.id, e.name, e.tvg_id, e.kept_own_name, e.kept_epg_source_id, e.kept_epg_channel_id
+FROM live_source_entries AS e
+WHERE e.id IN (/*SLICE:ids*/?) AND NOT EXISTS (SELECT 1 FROM live_channels AS c WHERE c.entry_id = e.id)
+`
+
+type ListLiveMatchEntriesRow struct {
+	ID               int64
+	Name             string
+	TvgID            sql.NullString
+	KeptOwnName      sql.NullString
+	KeptEpgSourceID  sql.NullInt64
+	KeptEpgChannelID sql.NullString
+}
+
+// Entries that are not in television with what the mapping needs: the own name and the mapping by hand
+// they kept when they left it come back with them.
+func (q *Queries) ListLiveMatchEntries(ctx context.Context, ids []int64) ([]ListLiveMatchEntriesRow, error) {
+	query := listLiveMatchEntries
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveMatchEntriesRow{}
+	for rows.Next() {
+		var i ListLiveMatchEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.TvgID,
+			&i.KeptOwnName,
+			&i.KeptEpgSourceID,
+			&i.KeptEpgChannelID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLiveQualitySiblings = `-- name: ListLiveQualitySiblings :many

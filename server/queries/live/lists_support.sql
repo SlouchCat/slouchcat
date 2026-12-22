@@ -53,3 +53,18 @@ ORDER BY e.id;
 -- name: SwitchOffLiveSingleChannel :exec
 -- A single address made in the guided steps: its one channel is off until a channel list has it.
 UPDATE live_channels SET enabled = 0 WHERE source_id = @source_id AND entry_id IS NULL;
+
+-- name: ListLiveMatchChannels :many
+-- Every channel in television with what the mapping needs (as ListLiveEpgMappings, the missing ones
+-- too), and the entry it stands for (0: a single address).
+SELECT id, CAST(coalesce(entry_id, 0) AS INTEGER) AS entry_id, name, own_name, tvg_id, epg_source_id, epg_channel_id, epg_mode,
+       CAST(missing_since IS NOT NULL AS INTEGER) AS missing
+FROM live_channels
+ORDER BY number, id;
+
+-- name: ListLiveMatchEntries :many
+-- Entries that are not in television with what the mapping needs: the own name and the mapping by hand
+-- they kept when they left it come back with them.
+SELECT e.id, e.name, e.tvg_id, e.kept_own_name, e.kept_epg_source_id, e.kept_epg_channel_id
+FROM live_source_entries AS e
+WHERE e.id IN (sqlc.slice('ids')) AND NOT EXISTS (SELECT 1 FROM live_channels AS c WHERE c.entry_id = e.id);

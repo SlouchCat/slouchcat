@@ -40,18 +40,6 @@ func (s *Service) ServeEntryLogo(w http.ResponseWriter, r *http.Request, entryID
 	return errListsSupportPending
 }
 
-// MatchEntries answers matchLiveEntries: what epg.Match maps with every channel in television plus refs,
-// against every programme source; nothing is stored. The hit of guideSourceID (0: no choice) counts
-// before those of the others and is pinned when the ordinary run would not find it. A stored mapping by
-// hand stays. The order is that of refs; unknown references are left out.
-// *model.ValidationError (refs, guideSourceId).
-func (s *Service) MatchEntries(ctx context.Context, refs []model.LiveEntryRef, guideSourceID int64) (model.LiveEntryMatches, error) {
-	if len(refs) == 0 || len(refs) > model.LiveRefsMax || slices.ContainsFunc(refs, func(r model.LiveEntryRef) bool { return !r.Valid() }) {
-		return model.LiveEntryMatches{}, (&model.ValidationError{}).Add("refs", "invalid_value")
-	}
-	return model.LiveEntryMatches{}, errListsSupportPending
-}
-
 // SetGrantInterface answers setLiveGrantInterface: every granted multicast group of the source uses the
 // interface name from now on; the receptions that change end (reload). model.ErrNotFound;
 // *model.ValidationError on interface: unknown_interface (the companion does not allow it, or does not

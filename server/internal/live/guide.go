@@ -211,6 +211,7 @@ func (s *Service) loadGuides(ctx context.Context, byHand bool, sourceID int64) e
 		if err := s.storeEpgChannels(ctx, r.ID, l.guide); err != nil {
 			return err
 		}
+		s.guideSeen.keep(r, l.guide, now)
 	}
 	if err := s.mapGuides(ctx, loads, now); err != nil {
 		return err

@@ -159,6 +159,8 @@ type Service struct {
 	// download of each programme source is («Unterwegs»).
 	list      sourceListCache
 	guideProg guideProgress
+	// guideSeen is what the last loads read of every programme channel (guidematch.go).
+	guideSeen guideMemory
 	// guideMu and logoMu let one programme load and one logo run work at a time.
 	guideMu, logoMu sync.Mutex
 	// logosFromStart asks the logo job to start its next portion from the first channel (channels

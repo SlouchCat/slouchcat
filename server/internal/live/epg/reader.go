@@ -184,6 +184,10 @@ type Channel struct {
 	// Current is the title of the programme running at Now, "" when none (the evidence of a
 	// suggestion, section 13.3 rule 3).
 	Current string
+	// Near are the programme running at Now, if one does, and those that start next within 24 hours, at
+	// most nearMax, by start, with times and title only (concept 34 section 4.4: what runs on a channel
+	// whose programmes are not kept). A missing end is the next start.
+	Near []Programme
 	// Programmes are kept only for channels Want accepts: cleaned, in the window, by start.
 	Programmes []Programme
 }
@@ -214,7 +218,12 @@ type summary struct {
 	currentStart time.Time
 	current      string
 	currentSet   bool
+	running      *Programme  // the programme of current, nil when none runs
+	next         []Programme // the first to start after now, by start
 }
+
+// nearMax is the most programmes of Channel.Near.
+const nearMax = 4
 
 // Read reads the file element by element (encoding/xml; HTML entities and the encodings of
 // golang.org/x/net/html/charset are accepted, external entities are not resolved) and returns its
@@ -342,6 +351,7 @@ func (f *File) Read(ctx context.Context, opts Options) (*Guide, error) {
 		s := sums[c.ID]
 		c.Upcoming = s.upcoming
 		c.Current = s.current
+		c.Near = s.near()
 		if ps, ok := progs[c.ID]; ok {
 			c.Programmes = clean(ps, from, to, f.limits.Programmes)
 		}
@@ -356,14 +366,54 @@ func (s *summary) add(r raw, now time.Time) {
 	if running || (r.Start.After(now) && r.Start.Before(now.Add(upcoming))) {
 		s.upcoming = true
 	}
-	if r.Start.After(now) || (s.currentSet && r.Start.Before(s.currentStart)) {
+	if r.Start.After(now) {
+		s.addNext(r, now)
+		return
+	}
+	if s.currentSet && r.Start.Before(s.currentStart) {
 		return
 	}
 	s.currentSet, s.currentStart = true, r.Start
-	s.current = ""
+	s.current, s.running = "", nil
 	if running {
 		s.current = cleanText(r.Title, maxName)
+		s.running = &Programme{Start: r.Start, Stop: r.Stop, Title: s.current}
 	}
+}
+
+// addNext keeps r when it is one of the first to start after now (on the same start the last entry
+// wins).
+func (s *summary) addNext(r raw, now time.Time) {
+	if !r.Start.Before(now.Add(upcoming)) || (len(s.next) == nearMax && !r.Start.Before(s.next[nearMax-1].Start)) {
+		return
+	}
+	p := Programme{Start: r.Start, Stop: r.Stop, Title: cleanText(r.Title, maxName)}
+	i, found := slices.BinarySearchFunc(s.next, p, func(a, b Programme) int { return a.Start.Compare(b.Start) })
+	if found {
+		s.next[i] = p
+		return
+	}
+	s.next = slices.Insert(s.next, i, p)
+	s.next = s.next[:min(len(s.next), nearMax)]
+}
+
+// near is Channel.Near: a missing end is the next start, an overlap is cut there; the last one without
+// an end is left out.
+func (s *summary) near() []Programme {
+	ps := s.next
+	if s.running != nil {
+		ps = append([]Programme{*s.running}, ps...)
+	}
+	out := make([]Programme, 0, min(len(ps), nearMax))
+	for i, p := range ps[:min(len(ps), nearMax)] {
+		if i+1 < len(ps) && (p.Stop.IsZero() || p.Stop.After(ps[i+1].Start)) {
+			p.Stop = ps[i+1].Start
+		}
+		if !p.Stop.IsZero() {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // clean applies the rules of section 13.2 to the programmes of one channel: on the same start the
