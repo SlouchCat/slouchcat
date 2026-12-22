@@ -21,7 +21,7 @@ den Inhalt einer `.env` aus.
 | Update-Kanal, Updater-Begleiter | `stable`, ja | `candidate`, ja | keiner, nein |
 | Multicast-Begleiter (Konzept 33) | wie eingeschaltet | wie produktiv beim Auffrischen, in der Verwaltung schaltbar | wie produktiv beim Auffrischen, ohne Knopf |
 | Testbetrieb, Name im Kopf | aus, keiner | an, «Test» | an, «Dev» |
-| Daten | echt | Kopie von produktiv, vor jedem Kandidaten frisch | Kopie von produktiv, vor jedem neuen Zweig frisch |
+| Daten | echt | Kopie von produktiv, vor jedem Kandidaten frisch | Kopie von produktiv, vor jedem neuen Zweig frisch (ausser mit `--keep-data`) |
 | Kerne, `cpuunits`, RAM | 10, 512, 4 GB | 10, 256, 4 GB | 6, 128, 8 GB (baut Images) |
 | Wurzelplatte | 64 GB | 64 GB | 96 GB (Images und Bau-Cache) |
 | `/srv/media` | eigene Platte `mp0` | die Platte von CT 190, nur lesbar | die Platte von CT 190, nur lesbar |
@@ -371,7 +371,13 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
    - `running` mit einem anderen Zweig verlangt `--replace`;
    - `pending` (ein anderer Lauf ist dran oder ist gestorben) verlangt `--replace`;
    - `stopped` (ein früherer Lauf ist gescheitert, dev steht still) nimmt jeden Zweig;
-   - `--keep-data` nur, wenn derselbe Zweig `running` ist.
+   - `--keep-data` nur, wenn dev `running` ist: für denselben Zweig, oder zusammen mit `--replace`
+     für einen anderen, wenn der Commit aus der Belegung ein Vorfahre des einzuspielenden ist
+     (Marcos Entscheid vom 22. Dezember 2026). So bleiben die Daten von dev beim Wechsel auf einen
+     Zweig, der auf dem laufenden aufsetzt; nur ein Nachfahre kennt alle Migrationen, die auf dev
+     schon angewandt sind. Ist der Commit kein Vorfahre, fehlt er im Checkout oder nennt die
+     Belegung keinen vollen Hash, lehnt das Skript ab, ohne etwas zu ändern. Nach einem
+     gescheiterten Lauf (`stopped`) lehnt es `--keep-data` immer ab, auch für denselben Zweig.
 
    Danach **belegt** das Skript dev mit `pending`. Gelesen und geschrieben wird unter einer Sperre
    in dev (`flock` auf `dev-occupancy.json.lock`, nur für die Dauer des einen Befehls, kein Prozess
@@ -387,8 +393,8 @@ zeigt, hätte dort `docker compose down` ausgeführt und die `.env` umgeschriebe
    nichts wird gebaut oder eingespielt. Das Protokoll liegt in einer Datei von `mktemp`
    (`$TMPDIR/slouchcat-dev-deploy-<tag>.XXXXXX.log`); sie bleibt nur, wenn die Wächter rot waren.
 4. **Bauen auf dev** aus `git archive` (`/root/build-<tag>`, danach gelöscht).
-5. **Daten:** `refresh.sh dev --no-start` über den Host, jedes Mal, ausser derselbe Zweig bleibt und
-   der Aufruf nennt `--keep-data` (dann hält das Skript nur den Stack an). Solange produktiv vor
+5. **Daten:** `refresh.sh dev --no-start` über den Host, jedes Mal, ausser der Aufruf nennt
+   `--keep-data` und Schritt 2 lässt es zu (dann hält das Skript nur den Stack an). Solange produktiv vor
    1.45.0 steht, braucht es `--target-version 1.45.0`, das an `refresh.sh` weitergeht.
    Gesendet wird das `refresh.sh` **des Checkouts**, nicht das des eingespielten Commits, und das
    mit Absicht: Das Auffrischen ist Infrastruktur, der Commit ist die Fracht. Die Wächter dagegen

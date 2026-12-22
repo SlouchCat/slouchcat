@@ -26,6 +26,10 @@ git -C "$R" -c user.name=Test -c user.email=t@example.test commit -qm init
 git -C "$R" branch claude/feature-a
 git -C "$R" branch claude/feature-b
 git -C "$R" branch 1.2.3-hotfix
+# claude/next descends from the commit of the branches above, claude/side is another line from there.
+child() { git -C "$R" -c user.name=Test -c user.email=t@example.test commit-tree -p HEAD -m "$1" 'HEAD^{tree}'; }
+git -C "$R" branch claude/next "$(child next)"
+git -C "$R" branch claude/side "$(child side)"
 script=$R/scripts/env/dev-deploy.sh
 
 mkdir -p "$work/bin" "$work/inner"
@@ -107,6 +111,14 @@ printf 'curl %s\n' "$*" >>"$FAKE_LOG"
 s=true; [ ! -e "$FAKE_DIR/health_off" ] || s=false
 v=$(awk 'index($0, "SLOUCHCAT_VERSION=") == 1 { v = substr($0, 19) } END { print v }' "$FAKE_DIR/deploy/.env")
 jq -nc --arg v "$v" --argjson s "$s" '{version: $v, sandbox: $s, instanceName: "Dev"}'
+EOF
+# git: the real one; notes each call in $FAKE_DIR/git.log.
+REAL_GIT=$(command -v git)
+export REAL_GIT
+cat >"$work/bin/git" <<'EOF'
+#!/usr/bin/env bash
+[ -z "${FAKE_DIR:-}" ] || printf 'git %s\n' "$*" >>"$FAKE_DIR/git.log"
+exec "$REAL_GIT" "$@"
 EOF
 # docker on the development machine itself would be a mistake.
 # shellcheck disable=SC2016 # the fake's own "$*" and "$FAKE_LOG"
@@ -230,20 +242,90 @@ hasnt "3b builds nothing" 'docker build' "$FAKE_LOG"
 [ ! -e "$(OCC)" ] && pass "3b no occupancy, as before" || fail "3b occupancy left" "$(OCC)"
 rm -f "$TMPDIR"/*
 
-# 4. --keep-data: no refresh for the same running branch, refused for another or a stopped one.
+# 4. --keep-data: no refresh for the same running branch, nor with --replace for a descendant of the
+#    commit on dev; refused for everything else, and then nothing has changed.
 fresh
 cp "$work/occ-a.json" "$(OCC)"
 run claude/feature-a --keep-data
 [ "$RC" = 0 ] && pass "4 --keep-data for the same branch" || fail "4 exit $RC" "$OUT"
 hasnt "4 no refresh" 'dev --no-start' "$FAKE_LOG"
+has "4 says why the data stay" 'kept \(--keep-data, same branch\); stack stopped' "$OUT"
+# keep_refused <case> <jq filter over the occupancy of claude/feature-a> <pattern> <arguments...>
+keep_refused() {
+  fresh
+  jq -c "$2" "$work/occ-a.json" >"$(OCC)"
+  cp "$(OCC)" "$work/occ-before.json"
+  run "${@:4}"
+  [ "$RC" != 0 ] && pass "$1 stops" || fail "$1 exit $RC" "$OUT"
+  has "$1 says why" "$3" "$OUT"
+  cmp -s "$work/occ-before.json" "$(OCC)" && pass "$1 the occupancy is unchanged" || fail "$1 the occupancy changed" "$(OCC)"
+  hasnt "$1 no guard, build, refresh, stop or claim" '^go |^docker |--no-start|flock' "$FAKE_LOG"
+}
+keep_ok() { # keep_ok <case> <jq filter> <reason in the output> <arguments...>
+  fresh
+  jq -c "$2" "$work/occ-a.json" >"$(OCC)"
+  run "${@:4}"
+  [ "$RC" = 0 ] && pass "$1 deploys" || fail "$1 exit $RC" "$OUT"
+  hasnt "$1 no refresh" 'dev --no-start' "$FAKE_LOG"
+  has "$1 stops the stack" '^docker compose down ' "$FAKE_LOG"
+  has "$1 says why the data stay" "kept \(--keep-data, $3\); stack stopped" "$OUT"
+  occ_is "$1 occupancy running" .state running
+  occ_is "$1 occupancy names the branch" .branch "$4"
+}
+next=$(git -C "$R" rev-parse claude/next)
+side=$(git -C "$R" rev-parse claude/side)
+tree=$(git -C "$R" rev-parse 'HEAD^{tree}')
+keep_refused 4b . 'dev shows another branch \(claude/feature-a\); give --replace' claude/next --keep-data
+only='only while a deployment runs on dev; dev shows .claude/feature-a.'
+keep_refused 4c '.state = "stopped"' "$only \(stopped\)" claude/feature-a --keep-data
+keep_refused 4c2 '.state = "stopped"' "$only \(stopped\)" claude/next --replace --keep-data
+keep_refused 4c3 '.state = "pending"' "$only \(pending\)" claude/next --replace --keep-data
+keep_refused 4c4 '.state = "pending"' 'under way \(or died\) .*give --replace' claude/next --keep-data
 fresh
-cp "$work/occ-a.json" "$(OCC)"
-run claude/feature-b --replace --keep-data
-[ "$RC" != 0 ] && pass "4b --keep-data for another branch is refused" || fail "4b exit $RC" "$OUT"
+run claude/next --replace --keep-data
+[ "$RC" != 0 ] && [ ! -e "$(OCC)" ] && pass "4c5 an empty dev has no data to keep" || fail "4c5 exit $RC" "$OUT"
+# ... another branch: a descendant, or the same commit under another name.
+keep_ok 4d . "claude/next descends from $short of claude/feature-a" claude/next --replace --keep-data
+keep_ok 4e . "claude/feature-b descends from $short of claude/feature-a" claude/feature-b --replace --keep-data
+# ... an older commit, and one of another line.
+keep_refused 4f ".branch = \"claude/next\" | .commit = \"$next\"" \
+  "commit running on dev \(${next:0:7}, claude/next\) is no ancestor of $short" claude/feature-a --replace --keep-data
+keep_refused 4g ".branch = \"claude/side\" | .commit = \"$side\"" \
+  "commit running on dev \(${side:0:7}, claude/side\) is no ancestor of ${next:0:7}" claude/next --replace --keep-data
+# ... a commit this repository does not have, or an object that is no commit.
+keep_refused 4h '.commit = ("d" * 40)' \
+  'the commit running on dev \(d{40}, claude/feature-a\) is not in this repository' claude/next --replace --keep-data
+keep_refused 4i ".commit = \"$tree\"" 'is not in this repository' claude/next --replace --keep-data
+# ... no full hash: git is never asked about it.
+no_hash() { # no_hash <case> <jq value of commit>
+  keep_refused "$1" ".commit = $2" 'names no full commit hash' claude/next --replace --keep-data
+  hasnt "$1 git never sees it" 'merge-base|cat-file' "$FAKE_DIR/git.log"
+}
+no_hash 4j '""'
+no_hash 4k null
+no_hash 4l "\"$short\""
+no_hash 4m '"--output=evil"'
+no_hash 4n '"claude/feature-a"'
+no_hash 4o "\"$sha\\n--all\""
+no_hash 4p "\"$sha^\""
+no_hash 4q "{\"a\": \"$sha\"}"
+# ... an occupancy that is no JSON.
 fresh
-jq -c '.state = "stopped"' "$work/occ-a.json" >"$(OCC)"
-run claude/feature-a --keep-data
-[ "$RC" != 0 ] && pass "4c --keep-data after a failed deployment is refused" || fail "4c exit $RC" "$OUT"
+printf '%s\n' '{"state":"running","commit":' >"$(OCC)"
+cp "$(OCC)" "$work/occ-before.json"
+run claude/next --replace --keep-data
+[ "$RC" != 0 ] && cmp -s "$work/occ-before.json" "$(OCC)" && pass "4u an unreadable occupancy stops, unchanged" || fail "4u exit $RC" "$OUT"
+has "4u says why" 'dev-occupancy.json on dev does not parse' "$OUT"
+hasnt "4u no guard, build, refresh, stop or claim" '^go |^docker |--no-start|flock' "$FAKE_LOG"
+# ... the same branch does not look at the commit, as before.
+keep_ok 4r '.commit = "junk"' 'same branch' claude/feature-a --keep-data
+keep_ok 4s 'del(.commit)' 'same branch' claude/feature-a --keep-data
+# ... and without --keep-data another branch is refreshed whatever its commit.
+fresh
+jq -c '.commit = "junk"' "$work/occ-a.json" >"$(OCC)"
+run claude/next --replace
+[ "$RC" = 0 ] && pass "4t --replace alone does not look at the commit" || fail "4t exit $RC" "$OUT"
+has "4t refreshes" 'dev --no-start' "$FAKE_LOG"
 
 # 5. The checks before and after the start (bolt c, j-10).
 config_refused() { # config_refused <case> <jq filter> <pattern>
@@ -362,6 +444,9 @@ fresh
 run "$sha" --dry-run
 has "6b a bare commit" "branch commit:[0-9a-f]{40}, image ghcr.io/slouchcat/slouchcat:commit-$short" "$OUT"
 [ ! -s "$FAKE_LOG" ] && pass "6c --dry-run runs nothing" || fail "6c dry run called something" "$FAKE_LOG"
+run claude/next --replace --keep-data --dry-run
+has "6f the dry run names the rule of --keep-data" 'descends from the commit running on dev; checked in step 2' "$OUT"
+[ ! -s "$FAKE_LOG" ] && pass "6f and runs nothing" || fail "6f dry run called something" "$FAKE_LOG"
 run no-such-branch
 [ "$RC" != 0 ] && pass "6d an unknown ref" || fail "6d exit $RC"
 run --help

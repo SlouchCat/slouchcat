@@ -22,6 +22,10 @@
 # The refresh is the checkout's scripts/env/refresh.sh, not the deployed commit's: the refresh is
 # infrastructure, the commit is the payload. The guard tests come from the deployed commit itself.
 #
+# --keep-data leaves out the refresh, so dev's database stays with every migration applied to it. The
+# same branch may do that. Another one may with --replace, if the commit running on dev (from the
+# occupancy) is an ancestor of the one deployed: only a descendant knows all those migrations.
+#
 # The small helpers (ok, die, need_tools, ...) are copied on purpose into each script of
 # scripts/env/: the piped ones cannot source a library. Keep them in step.
 set -euo pipefail
@@ -33,7 +37,8 @@ usage: dev-deploy.sh <branch or commit> [--replace] [--keep-data] [--target-vers
 
   <branch or commit>  what dev shows next (a local or origin/ branch, or a commit)
   --replace           dev shows another branch (or a deployment is pending): take it over
-  --keep-data         the same branch stays: no refresh, its data stay
+  --keep-data         no refresh, the data of dev stay: for the branch running on dev, or with
+                      --replace for another one that descends from the commit running on dev
   --target-version    passed on to refresh.sh, needed while production runs a version without
                       sandbox mode (below 1.45.0)
   --dry-run           prints the steps, runs nothing
@@ -56,7 +61,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 REF='' REPLACE=0 KEEP_DATA=0 TARGET_VERSION='' DRY_RUN=0
 STARTED=0 DONE=0 BUILD_DIR='' EXPORT='' GUARD_LOG='' GUARDS_RED=0 FAIL_REASON=''
-CLAIMED=0 DISTURBED=0 OCC_FINAL=0 PREV_OCC='' PENDING='' RUNNING_OCC=''
+CLAIMED=0 DISTURBED=0 OCC_FINAL=0 PREV_OCC='' PENDING='' RUNNING_OCC='' KEEP_WHY=''
 branch='' sha='' tag='' who=''
 
 # Printing never stops the script: after a dropped connection every write fails, and the
@@ -263,7 +268,8 @@ if [[ "$DRY_RUN" == 1 ]]; then
   say "  [3/9] git archive $short, go test ./... -run '^TestSandbox' -count=1 in its server/ (guards 1 and 2)"
   say "  [4/9] build $IMAGE:$tag on dev from git archive"
   if [[ "$KEEP_DATA" == 1 ]]; then
-    say "  [5/9] keep the data of dev (--keep-data, only for the same branch); stop its stack"
+    say "  [5/9] keep the data of dev (--keep-data: the branch running on dev, or with --replace another one"
+    say "        that descends from the commit running on dev; checked in step 2); stop its stack"
   else
     say "  [5/9] refresh dev without start on $PVE (refresh.sh dev --no-start${TARGET_VERSION:+ --target-version $TARGET_VERSION})"
   fi
@@ -312,8 +318,28 @@ case "$occ_state" in
     fi
     ;;
 esac
-if [[ "$KEEP_DATA" == 1 && ("$occ_state" != running || "$occ_branch" != "$branch") ]]; then
-  die "--keep-data only for the same branch running on dev; dev shows '${occ_branch:-nothing}' (${occ_state:-empty})"
+if [[ "$KEEP_DATA" == 1 ]]; then
+  [[ "$occ_state" == running ]] ||
+    die "--keep-data only while a deployment runs on dev; dev shows '${occ_branch:-nothing}' (${occ_state:-empty}). Nothing was changed"
+  if [[ "$occ_branch" == "$branch" ]]; then
+    KEEP_WHY="same branch"
+  else
+    # Another branch, with --replace (required above). The commit comes from a file on dev: it reaches
+    # git only as a full hash.
+    occ_commit=$(jq -r '.commit // ""' <<<"$PREV_OCC" 2>/dev/null) || occ_commit=''
+    [[ "$occ_commit" =~ ^[0-9a-f]{40}$ ]] ||
+      die "--keep-data for another branch: the occupancy of dev names no full commit hash, so nobody can tell which migrations its data have. Nothing was changed; without --keep-data the refresh replaces the data of dev"
+    git -C "$repo" cat-file -e "$occ_commit^{commit}" 2>/dev/null ||
+      die "--keep-data for another branch: the commit running on dev ($occ_commit, $occ_branch) is not in this repository. Nothing was changed; fetch it and run again"
+    rc=0
+    git -C "$repo" merge-base --is-ancestor "$occ_commit" "$sha" || rc=$?
+    case "$rc" in
+      0) KEEP_WHY="$branch descends from ${occ_commit:0:7} of $occ_branch" ;;
+      1) die "--keep-data for another branch: the commit running on dev (${occ_commit:0:7}, $occ_branch) is no ancestor of $short, which may lack migrations the data of dev already have. Nothing was changed; merge it first, or without --keep-data the refresh replaces the data of dev" ;;
+      *) die "--keep-data for another branch: git merge-base failed (exit $rc). Nothing was changed" ;;
+    esac
+  fi
+  ok "the data of dev can stay: $KEEP_WHY"
 fi
 PENDING=$(occ_json pending)
 rc=0
@@ -376,7 +402,7 @@ step 5 "data of dev"
 DISTURBED=1
 if [[ "$KEEP_DATA" == 1 ]]; then
   dev_compose down >/dev/null 2>&1 || die "docker compose down failed on dev; see why with: $(by_hand down)"
-  ok "kept (--keep-data, same branch); stack stopped"
+  ok "kept (--keep-data, $KEEP_WHY); stack stopped"
 else
   args="dev --no-start${TARGET_VERSION:+ --target-version $TARGET_VERSION}"
   info "refresh.sh $args on $PVE (the checkout's refresh.sh)"
