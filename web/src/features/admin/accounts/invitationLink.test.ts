@@ -17,6 +17,12 @@ describe('address of the invitation link (concept 35, section 6)', () => {
     expect(invitationAddress({ serverKey: 'k' }, HOME)).toEqual({ base: HOME, source: 'own' });
   });
 
+  it('takes the own address when the public one only works on the server itself', () => {
+    expect(invitationAddress({ publicUrl: 'http://localhost:8096', serverKey: 'k' }, HOME)).toEqual(
+      { base: HOME, source: 'own' },
+    );
+  });
+
   it('takes the own address, marked as failed, without an answer', () => {
     expect(invitationAddress(null, HOME)).toEqual({ base: HOME, source: 'failed' });
   });

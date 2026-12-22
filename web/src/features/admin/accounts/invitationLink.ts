@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { isLoopback } from '@/lib/serverCode';
 import { serverShareQuery, type ServerShare } from '../../shared/serverShare';
 
 /**
@@ -21,7 +22,8 @@ export function invitationAddress(
   ownAddress: string,
 ): InvitationAddress {
   if (!share) return { base: ownAddress, source: 'failed' };
-  return share.publicUrl
+  // A loopback address counts as not set, as for the server code (section 3.2).
+  return share.publicUrl && !isLoopback(share.publicUrl)
     ? { base: share.publicUrl.replace(/\/+$/, ''), source: 'public' }
     : { base: ownAddress, source: 'own' };
 }
