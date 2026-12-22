@@ -262,16 +262,10 @@ func (q *Queries) KeepLiveSourceGroupTargetNames(ctx context.Context, ids []int6
 }
 
 const listLiveChannelGroupFacts = `-- name: ListLiveChannelGroupFacts :many
-WITH cg AS (
-    SELECT c.channel_id, c.group_id FROM live_channel_groups AS c WHERE c.channel_id IN (/*SLICE:ids*/?)
-), members AS (
-    SELECT x.group_id, count(*) AS n FROM live_channel_groups AS x
-    WHERE x.group_id IN (SELECT cg.group_id FROM cg) GROUP BY x.group_id
-)
-SELECT cg.channel_id, g.id, g.name, g.origin_source_id, CAST(m.n AS INTEGER) AS members
-FROM cg
+SELECT cg.channel_id, g.id, g.name, g.origin_source_id
+FROM live_channel_groups AS cg
 JOIN live_groups AS g ON g.id = cg.group_id
-JOIN members AS m ON m.group_id = g.id
+WHERE cg.channel_id IN (/*SLICE:ids*/?)
 ORDER BY g.position, g.id
 `
 
@@ -280,13 +274,9 @@ type ListLiveChannelGroupFactsRow struct {
 	ID             int64
 	Name           string
 	OriginSourceID sql.NullInt64
-	Members        int64
 }
 
-// The groups of channels with their origin and how many channels each holds, for the facts of a
-// take-out. The members are counted once per group over its index rows, not once per channel and
-// group (reasoning, not measured: a take-out of 24 000 channels of one group would count that group
-// 24 000 times).
+// The groups of channels with their origin, for the facts of a take-out.
 func (q *Queries) ListLiveChannelGroupFacts(ctx context.Context, ids []int64) ([]ListLiveChannelGroupFactsRow, error) {
 	query := listLiveChannelGroupFacts
 	var queryParams []interface{}
@@ -311,54 +301,7 @@ func (q *Queries) ListLiveChannelGroupFacts(ctx context.Context, ids []int64) ([
 			&i.ID,
 			&i.Name,
 			&i.OriginSourceID,
-			&i.Members,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listLiveEmptySourceGroups = `-- name: ListLiveEmptySourceGroups :many
-SELECT g.id, g.name FROM live_groups AS g
-WHERE g.origin_source_id IS NOT NULL AND g.id IN (/*SLICE:ids*/?)
-  AND NOT EXISTS (SELECT 1 FROM live_channel_groups AS cg WHERE cg.group_id = g.id)
-ORDER BY g.position, g.id
-`
-
-type ListLiveEmptySourceGroupsRow struct {
-	ID   int64
-	Name string
-}
-
-// Of the given groups, those that came from a source and hold no channel any more.
-func (q *Queries) ListLiveEmptySourceGroups(ctx context.Context, ids []int64) ([]ListLiveEmptySourceGroupsRow, error) {
-	query := listLiveEmptySourceGroups
-	var queryParams []interface{}
-	if len(ids) > 0 {
-		for _, v := range ids {
-			queryParams = append(queryParams, v)
-		}
-		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
-	} else {
-		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
-	}
-	rows, err := q.db.QueryContext(ctx, query, queryParams...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListLiveEmptySourceGroupsRow{}
-	for rows.Next() {
-		var i ListLiveEmptySourceGroupsRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -404,43 +347,6 @@ func (q *Queries) ListLiveFavoritesOfChannels(ctx context.Context, ids []int64) 
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listLiveGroupsOfChannels = `-- name: ListLiveGroupsOfChannels :many
-SELECT DISTINCT group_id FROM live_channel_groups WHERE channel_id IN (/*SLICE:ids*/?)
-`
-
-func (q *Queries) ListLiveGroupsOfChannels(ctx context.Context, ids []int64) ([]int64, error) {
-	query := listLiveGroupsOfChannels
-	var queryParams []interface{}
-	if len(ids) > 0 {
-		for _, v := range ids {
-			queryParams = append(queryParams, v)
-		}
-		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
-	} else {
-		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
-	}
-	rows, err := q.db.QueryContext(ctx, query, queryParams...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var group_id int64
-		if err := rows.Scan(&group_id); err != nil {
-			return nil, err
-		}
-		items = append(items, group_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

@@ -106,6 +106,7 @@ type listState struct {
 	entries           []listEntry
 	groupIdx          map[int64]int
 	entryIdx          map[int64]int
+	tiles             []listTile // tiles.go
 }
 
 // sourceListCache holds the state of the source read last (see the head of the file). The state
@@ -263,6 +264,7 @@ func loadList(ctx context.Context, q *liveq.Queries, sourceID, version int64) (*
 	if last >= 0 {
 		st.groups[last].end = len(erows)
 	}
+	st.tiles = st.buildTiles()
 	return st, nil
 }
 
@@ -914,10 +916,7 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 		Groups: []model.LiveListApplyGroup{}}
 	counts := d.groupCounts()
 	var removes []int64
-	// freed: numbers of the removals, free for the adds of the same draft as in the apply; refill:
-	// viewers' groups the adds go into by default, which do not become empty.
-	var freed []int
-	refill := map[int64]bool{}
+	var freed []int // numbers of the removals, free for the adds of the same draft as in the apply
 	for g := range d.st.groups {
 		grp := &d.st.groups[g]
 		ref := model.LiveListGroupRef{ID: grp.id, Title: grp.title}
@@ -951,9 +950,6 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 			sum.Singles += added
 		default:
 			sugg := grp.suggestion(byName, names)
-			if sugg.Kind == model.LiveTargetGroup {
-				refill[sugg.GroupID] = true
-			}
 			if sum.GroupsCount++; len(sum.Groups) < previewGroupsMax {
 				n := grp.end - grp.first
 				sum.Groups = append(sum.Groups, model.LiveListApplyGroup{ID: grp.id, Title: grp.title, Entries: n,
@@ -977,7 +973,7 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 			return d.chosen[g]
 		}
 		return stored
-	}, refill)
+	})
 	return sum, err
 }
 
@@ -1042,10 +1038,11 @@ func cleanTarget(t model.LiveGroupTarget) (model.LiveGroupTarget, bool) {
 // groups is stored, the marked entries come into the offer through offerEntries: numbered from
 // «Nummern ab» in the order group of the source, then entry, each chosen group into its target (the
 // named one, else its Suggestion, which it keeps as its stored target), the singly marked ones into
-// Single; they take back an own name and a mapping by hand they kept and are no longer new. Groups
-// from a source that became empty go; list_version goes up. Then the catalog is reloaded, the logo
-// folders of the channels taken out are removed and, with new channels, the programme sources and
-// the logo job are queued. model.ErrNotFound, model.ErrLiveNoSourceList, model.ErrLiveListChanged,
+// Single; they take back an own name and a mapping by hand they kept and are no longer new. A group
+// that becomes empty stays (concept 34, 3 point 7); list_version goes up. A source with a draft is
+// refused: only saving the draft brings its channels into television (SaveLists). Then the catalog is
+// reloaded, the logo folders of the channels taken out are removed and, with new channels, the
+// programme sources and the logo job are queued. model.ErrNotFound, model.ErrLiveNoSourceList, model.ErrLiveListChanged,
 // *model.ValidationError (steps, numberFrom, targets).
 func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.LiveListApply) (model.LiveListApplied, error) {
 	verr := validateSteps(nil, in.Steps)
@@ -1109,6 +1106,11 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 		if version != in.ListVersion {
 			return model.ErrLiveListChanged
 		}
+		if setup, err := setupOf(ctx, q, sourceID); err != nil {
+			return err
+		} else if setup.Valid {
+			return (&model.ValidationError{}).Add("steps", "invalid_value")
+		}
 		if err := s.groupsExist(ctx, q, known); errors.Is(err, model.ErrNotFound) {
 			return (&model.ValidationError{}).Add("targets", "invalid_value")
 		} else if err != nil {
@@ -1127,7 +1129,7 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 		if total > 0 && from > m3u.MaxNumber {
 			return (&model.ValidationError{}).Add("numberFrom", model.LiveNumbersExceedMax)
 		}
-		taken, touched, _, _, err := takeOutTx(ctx, q, removeIDs)
+		taken, _, _, err := takeOutTx(ctx, q, removeIDs)
 		if err != nil {
 			return err
 		}
@@ -1147,9 +1149,6 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 		}
 		if err := q.ClearLiveSourceGroupsNew(ctx, sourceID); err != nil {
 			return fmt.Errorf("source groups not new: %w", err)
-		}
-		if out.GroupsDropped, err = dropEmptyGroups(ctx, q, touched); err != nil {
-			return err
 		}
 		if err := q.BumpLiveSourceListVersion(ctx, sourceID); err != nil {
 			return fmt.Errorf("list version: %w", err)
@@ -1336,15 +1335,15 @@ func takeOutRows(ctx context.Context, q *liveq.Queries, ids []int64) ([]liveq.Li
 // it number, places in groups, keeping warm and the favourites of the profiles. The channel of a
 // single address has no channel list and is skipped (20.3.12, point 8). A channel of a chosen group
 // becomes an exception there by itself: the group stays chosen, its entry is not in the offer. It
-// returns the channels taken out, the viewers' groups that held them (the caller drops those that
-// became empty, after it brought new channels in), how many were skipped and the sources touched.
-func takeOutTx(ctx context.Context, q *liveq.Queries, ids []int64) (taken, touched []int64, skipped int, sources []int64, err error) {
+// returns the channels taken out, how many were skipped and the sources touched. A group that
+// becomes empty stays.
+func takeOutTx(ctx context.Context, q *liveq.Queries, ids []int64) (taken []int64, skipped int, sources []int64, err error) {
 	if len(ids) == 0 {
-		return nil, nil, 0, nil, nil
+		return nil, 0, nil, nil
 	}
 	rows, err := takeOutRows(ctx, q, ids)
 	if err != nil {
-		return nil, nil, 0, nil, err
+		return nil, 0, nil, err
 	}
 	seen := map[int64]bool{}
 	for _, r := range rows {
@@ -1358,44 +1357,15 @@ func takeOutTx(ctx context.Context, q *liveq.Queries, ids []int64) (taken, touch
 			sources = append(sources, r.SourceID)
 		}
 	}
-	groups := map[int64]bool{}
 	for part := range slices.Chunk(taken, bulkMax) {
-		ids, err := q.ListLiveGroupsOfChannels(ctx, part)
-		if err != nil {
-			return nil, nil, 0, nil, fmt.Errorf("groups of channels: %w", err)
-		}
-		for _, id := range ids {
-			if !groups[id] {
-				groups[id] = true
-				touched = append(touched, id)
-			}
-		}
 		if err := q.KeepLiveEntryValues(ctx, part); err != nil {
-			return nil, nil, 0, nil, fmt.Errorf("keep entry values: %w", err)
+			return nil, 0, nil, fmt.Errorf("keep entry values: %w", err)
 		}
 		if _, err := q.DeleteLiveOfferedChannels(ctx, part); err != nil {
-			return nil, nil, 0, nil, fmt.Errorf("take channels out: %w", err)
+			return nil, 0, nil, fmt.Errorf("take channels out: %w", err)
 		}
 	}
-	return taken, touched, skipped, sources, nil
-}
-
-// dropEmptyGroups drops those of the groups that came from a source and hold no channel any more;
-// own groups stay, also empty. It returns their names.
-func dropEmptyGroups(ctx context.Context, q *liveq.Queries, groups []int64) ([]string, error) {
-	names := []string{}
-	var ids []int64
-	for part := range slices.Chunk(groups, bulkMax) {
-		rows, err := q.ListLiveEmptySourceGroups(ctx, part)
-		if err != nil {
-			return nil, fmt.Errorf("empty groups: %w", err)
-		}
-		for _, r := range rows {
-			ids = append(ids, r.ID)
-			names = append(names, r.Name)
-		}
-	}
-	return names, dropGroups(ctx, q, ids)
+	return taken, skipped, sources, nil
 }
 
 // dropGroups deletes viewers' groups inside the write transaction of q; the groups of sources that
@@ -1458,21 +1428,18 @@ func (s *Service) takeOutChannels(ctx context.Context, ids []int64, dryRun bool,
 			offered = append(offered, r)
 		}
 		out.Channels = len(offered)
-		out.Facts, err = s.removalFacts(ctx, q, offered, nil, nil)
+		out.Facts, err = s.removalFacts(ctx, q, offered, nil)
 		return out, err
 	}
 	var taken []int64
 	err := s.tx(ctx, func(q *liveq.Queries) error {
-		var touched, sources []int64
+		var sources []int64
 		var err error
 		if ids, err = recheck.apply(ids); err != nil {
 			return err
 		}
 		ids = slices.Compact(slices.Sorted(slices.Values(ids)))
-		if taken, touched, out.Skipped, sources, err = takeOutTx(ctx, q, ids); err != nil {
-			return err
-		}
-		if out.GroupsDropped, err = dropEmptyGroups(ctx, q, touched); err != nil {
+		if taken, out.Skipped, sources, err = takeOutTx(ctx, q, ids); err != nil {
 			return err
 		}
 		for _, id := range sources {
@@ -1491,20 +1458,26 @@ func (s *Service) takeOutChannels(ctx context.Context, ids []int64, dryRun bool,
 	return out, s.reload(ctx)
 }
 
-// removalFacts are the facts of channels with an entry that would leave the offer (20.3.5).
-// chosen tells whether a group of the source is chosen (the draft of the preview); nil takes the
-// stored choice. refill are viewers' groups the same draft brings new channels into: they do not
-// become empty (the apply drops empty groups after the adds).
+// removalFacts are the facts of channels that would leave the offer (20.3.5). chosen tells whether a
+// group of the source is chosen (the draft of the preview); nil takes the stored choice. The channel
+// of a single address (EntryID 0, only from SaveLists) is only switched off: it counts among the
+// channels, the viewers and the recordings and keeps everything else. No group goes with its last
+// channel, so DroppedGroups stays empty (concept 34, section 3 point 7).
 func (s *Service) removalFacts(ctx context.Context, q *liveq.Queries, rows []liveq.ListLiveTakeOutChannelsRow,
-	chosen func(sourceGroupID int64, stored bool) bool, refill map[int64]bool) (*model.LiveRemovalFacts, error) {
+	chosen func(sourceGroupID int64, stored bool) bool) (*model.LiveRemovalFacts, error) {
 	f := &model.LiveRemovalFacts{Channels: len(rows), Watching: []model.LiveRemovalViewer{}, OwnGroups: []model.LiveGroupCount{},
 		DroppedGroups: []string{}, Exceptions: []model.LiveListGroupRef{}, Remaining: []model.LiveRemovalRemaining{}}
+	all := make([]int64, 0, len(rows)) // with the single addresses
 	ids := make([]int64, 0, len(rows))
 	sourceOf := make(map[int64]int64, len(rows))
 	bySource := map[int64]int{}
 	sourceName := map[int64]string{}
 	exceptions := map[int64]*model.LiveListGroupRef{}
 	for _, r := range rows {
+		all = append(all, r.ID)
+		if r.EntryID == 0 {
+			continue
+		}
 		ids = append(ids, r.ID)
 		sourceOf[r.ID] = r.SourceID
 		bySource[r.SourceID]++
@@ -1545,8 +1518,24 @@ func (s *Service) removalFacts(ctx context.Context, q *liveq.Queries, rows []liv
 			f.Exceptions = append(f.Exceptions, *exceptions[id])
 		}
 	}
-	s.watchingFacts(f, idSet(ids))
-	if err := groupFacts(ctx, q, f, ids, sourceOf, bySource, sourceName, refill); err != nil {
+	s.watchingFacts(f, idSet(all))
+	for part := range slices.Chunk(all, bulkMax) {
+		channels := make([]sql.NullInt64, 0, len(part))
+		for _, id := range part {
+			channels = append(channels, sql.NullInt64{Int64: id, Valid: true})
+		}
+		recordings, err := q.CountLiveChannelsRecordings(ctx, channels)
+		if err != nil {
+			return nil, fmt.Errorf("live: recordings of channels: %w", err)
+		}
+		rules, err := q.CountLiveChannelsRecordingRules(ctx, channels)
+		if err != nil {
+			return nil, fmt.Errorf("live: recording rules of channels: %w", err)
+		}
+		f.Recordings += int(recordings)
+		f.RecordingRules += int(rules)
+	}
+	if err := groupFacts(ctx, q, f, ids, sourceOf, bySource, sourceName); err != nil {
 		return nil, err
 	}
 	profiles := map[int64]bool{}
@@ -1592,14 +1581,13 @@ func (s *Service) watchingFacts(f *model.LiveRemovalFacts, channels map[int64]bo
 	}
 }
 
-// groupFacts adds the places in own groups, the groups from a source that become empty and what of
-// each source stays in the offer.
+// groupFacts adds the places in own groups and what of each source stays in the offer.
 func groupFacts(ctx context.Context, q *liveq.Queries, f *model.LiveRemovalFacts, ids []int64, sourceOf map[int64]int64,
-	bySource map[int64]int, sourceName map[int64]string, refill map[int64]bool) error {
+	bySource map[int64]int, sourceName map[int64]string) error {
 	type group struct {
-		name            string
-		origin          bool
-		members, leaves int
+		name   string
+		origin bool
+		leaves int
 	}
 	groups := map[int64]*group{}
 	var order []int64
@@ -1612,7 +1600,7 @@ func groupFacts(ctx context.Context, q *liveq.Queries, f *model.LiveRemovalFacts
 		for _, r := range rows {
 			g := groups[r.ID]
 			if g == nil {
-				g = &group{name: r.Name, origin: r.OriginSourceID.Valid, members: int(r.Members)}
+				g = &group{name: r.Name, origin: r.OriginSourceID.Valid}
 				groups[r.ID] = g
 				order = append(order, r.ID)
 			}
@@ -1622,15 +1610,11 @@ func groupFacts(ctx context.Context, q *liveq.Queries, f *model.LiveRemovalFacts
 	}
 	for _, id := range order {
 		g := groups[id]
-		switch {
-		case !g.origin:
-			if f.OwnGroupsCount++; len(f.OwnGroups) < factsTop {
-				f.OwnGroups = append(f.OwnGroups, model.LiveGroupCount{ID: id, Name: g.name, Channels: g.leaves})
-			}
-		case g.leaves == g.members && !refill[id]:
-			if f.DroppedGroupsCount++; len(f.DroppedGroups) < factsTop {
-				f.DroppedGroups = append(f.DroppedGroups, g.name)
-			}
+		if g.origin {
+			continue
+		}
+		if f.OwnGroupsCount++; len(f.OwnGroups) < factsTop {
+			f.OwnGroups = append(f.OwnGroups, model.LiveGroupCount{ID: id, Name: g.name, Channels: g.leaves})
 		}
 	}
 	for _, src := range slices.Sorted(func(yield func(int64) bool) {

@@ -407,8 +407,9 @@ func (s *Service) ListGroupChannels(ctx context.Context, id int64) ([]model.Live
 // go in front of in.Before or, with 0, at the end of the group; a channel already in the group moves
 // there. When in.Before is one of the channels, they go in front of the next channel of the group
 // that is not. in.From (not the group) loses them in the same transaction. Unknown channels are
-// skipped. model.ErrNotFound for an unknown group or From, *model.ValidationError for channelIds
-// (none, too many) and beforeChannelId (not in the group).
+// skipped, as is the channel of a source with a draft (withoutDrafts). model.ErrNotFound for an
+// unknown group or From, *model.ValidationError for channelIds (none, too many) and beforeChannelId
+// (not in the group).
 func (s *Service) PlaceGroupChannels(ctx context.Context, groupID int64, in model.LiveGroupPlace) error {
 	ids := make([]int64, 0, len(in.ChannelIDs))
 	placing := make(map[int64]bool, len(in.ChannelIDs))
@@ -427,6 +428,10 @@ func (s *Service) PlaceGroupChannels(ctx context.Context, groupID int64, in mode
 	}
 	err := s.tx(ctx, func(q *liveq.Queries) error {
 		if err := s.groupsExist(ctx, q, check); err != nil { // inside the write: a group deleted meanwhile is 404
+			return err
+		}
+		var err error
+		if ids, err = withoutDrafts(ctx, q, ids); err != nil {
 			return err
 		}
 		members, err := q.ListLiveGroupMembers(ctx, groupID)

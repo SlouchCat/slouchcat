@@ -975,7 +975,7 @@ func TestTapEndsWithItsReason(t *testing.T) {
 			}
 		}, TapChannelGone, ErrTapChannelGone},
 		{"the source is deleted", func(t *testing.T, e *env, _ *keptConns, _, src int64) {
-			if err := e.s.DeleteSource(t.Context(), src); err != nil {
+			if err := e.s.DeleteSource(t.Context(), src, false); err != nil {
 				t.Fatal(err)
 			}
 		}, TapChannelGone, ErrTapChannelGone},

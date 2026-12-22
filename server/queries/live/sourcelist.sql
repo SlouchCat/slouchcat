@@ -105,20 +105,10 @@ SET kept_own_name = (SELECT c.own_name FROM live_channels AS c WHERE c.entry_id 
                            FROM live_channels AS c WHERE c.entry_id = live_source_entries.id)
 WHERE id IN (SELECT c.entry_id FROM live_channels AS c WHERE c.id IN (sqlc.slice('ids')) AND c.entry_id IS NOT NULL);
 
--- name: ListLiveGroupsOfChannels :many
-SELECT DISTINCT group_id FROM live_channel_groups WHERE channel_id IN (sqlc.slice('ids'));
-
 -- name: DeleteLiveOfferedChannels :execrows
 -- Channels leave the offer; groups, favourites and the place in groups go with them (ON DELETE
 -- CASCADE). The channel of a single address stays: it goes only with its source.
 DELETE FROM live_channels WHERE id IN (sqlc.slice('ids')) AND entry_id IS NOT NULL;
-
--- name: ListLiveEmptySourceGroups :many
--- Of the given groups, those that came from a source and hold no channel any more.
-SELECT g.id, g.name FROM live_groups AS g
-WHERE g.origin_source_id IS NOT NULL AND g.id IN (sqlc.slice('ids'))
-  AND NOT EXISTS (SELECT 1 FROM live_channel_groups AS cg WHERE cg.group_id = g.id)
-ORDER BY g.position, g.id;
 
 -- name: KeepLiveSourceGroupTargetNames :exec
 -- Before groups are deleted, the groups of sources that target them keep their name, so a later
@@ -128,20 +118,11 @@ SET group_name = (SELECT g.name FROM live_groups AS g WHERE g.id = live_source_g
 WHERE group_id IN (SELECT g.id FROM live_groups AS g WHERE g.id IN (sqlc.slice('ids')));
 
 -- name: ListLiveChannelGroupFacts :many
--- The groups of channels with their origin and how many channels each holds, for the facts of a
--- take-out. The members are counted once per group over its index rows, not once per channel and
--- group (reasoning, not measured: a take-out of 24 000 channels of one group would count that group
--- 24 000 times).
-WITH cg AS (
-    SELECT c.channel_id, c.group_id FROM live_channel_groups AS c WHERE c.channel_id IN (sqlc.slice('ids'))
-), members AS (
-    SELECT x.group_id, count(*) AS n FROM live_channel_groups AS x
-    WHERE x.group_id IN (SELECT cg.group_id FROM cg) GROUP BY x.group_id
-)
-SELECT cg.channel_id, g.id, g.name, g.origin_source_id, CAST(m.n AS INTEGER) AS members
-FROM cg
+-- The groups of channels with their origin, for the facts of a take-out.
+SELECT cg.channel_id, g.id, g.name, g.origin_source_id
+FROM live_channel_groups AS cg
 JOIN live_groups AS g ON g.id = cg.group_id
-JOIN members AS m ON m.group_id = g.id
+WHERE cg.channel_id IN (sqlc.slice('ids'))
 ORDER BY g.position, g.id;
 
 -- name: ListLiveFavoritesOfChannels :many

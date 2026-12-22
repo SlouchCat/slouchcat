@@ -178,7 +178,7 @@ func (s *server) DeleteLiveSource(ctx context.Context, req gen.DeleteLiveSourceR
 	if s.opts.Live == nil {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
-	if err := s.opts.Live.DeleteSource(ctx, req.SourceId); err != nil {
+	if err := s.opts.Live.DeleteSource(ctx, req.SourceId, req.Params.OnlySetup != nil && *req.Params.OnlySetup); err != nil {
 		return s.problem(ctx, err), nil
 	}
 	return gen.DeleteLiveSource204Response{}, nil

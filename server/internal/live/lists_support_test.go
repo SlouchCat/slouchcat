@@ -6,7 +6,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -146,6 +148,7 @@ func TestSwitchQuality(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	e.seedViewer()
+	e.s.o.queue = jobs.NewQueue(e.db.Write, time.Now) // without a worker: the jobs after the save wait
 	ctx := t.Context()
 	e.answer().set(listAddress, qualityList)
 	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{Setup: true})
@@ -162,7 +165,12 @@ func TestSwitchQuality(t *testing.T) {
 		return 0
 	}
 	sd, hd, fhd := entry("sd"), entry("hd"), entry("fhd")
-	e.offerByName("RTL SD")
+	list := "Alle"
+	saved, err := e.s.SaveLists(ctx, model.LiveListsSave{SourceID: src.ID, Changes: model.LiveListChanges{
+		Lists: []model.LiveListChange{{LiveListKey: newList("all"), Name: &list, Add: entryRefs(sd)}}}})
+	if err != nil || saved.Added != 1 {
+		t.Fatalf("save the draft: %+v %v", saved, err)
+	}
 	if _, err := e.db.Write.Exec(`UPDATE live_channels SET number = 7, own_name = 'Mein RTL', formats = '["h264","aac"]', unplayable = 'encrypted',
 		epg_mode = 'id', epg_channel_id = 'rtl.sd', epg_source_id = source_id, logo_state = 'ok', logo_hash = 'fit-x'`); err != nil {
 		t.Fatal(err)

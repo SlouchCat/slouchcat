@@ -12,51 +12,107 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
-// Channel lists in guided steps (concept 34, ADR 0063): the tiles of a source with search and
-// suggestions, the channel lists with their members, the draft of a source that is not saved yet and
-// saving everything in one transaction. The grouping of the qualities is in quality.go.
-
-// errListsEditPending is the answer of the operations of this file that server package S1 of concept
-// 34 implements (501 not_implemented until then).
-var errListsEditPending = fmt.Errorf("live: channel lists, concept 34 package S1: %w", model.ErrNotImplemented)
-
-// SearchEntries answers searchLiveEntries: the tiles of a source narrowed by in, a page of them or with
-// in.IDsOnly the references of all. Computed on the list in memory (listState); the browser never loads
-// every entry. The tiles of a list or a login are in the order of the source; a single address has one
-// tile. An entry missing in the source comes only when it is in television or named in in.Refs.
-// model.ErrNotFound; model.ErrLiveNoSourceList for programme data; *model.ValidationError (q,
-// sourceGroupIds, theme, refs, offset, limit; idsOnly with model.LiveTooMany above model.LiveRefsMax).
-func (s *Service) SearchEntries(ctx context.Context, sourceID int64, in model.LiveEntrySearch) (model.LiveEntryPage, error) {
-	if _, err := setupOf(ctx, liveq.New(s.db.Read), sourceID); err != nil {
-		return model.LiveEntryPage{}, err
-	}
-	return model.LiveEntryPage{}, errListsEditPending
-}
-
-// ListSuggestions answers listLiveListSuggestions: the themes (in the order of model.LiveThemes) with at
-// least one tile that SearchEntries finds with the same theme, each with its count and at most
-// model.LiveListFirst examples. The rules are data in Go: languages from the prefix and the group of
-// the source, topics from words in group and name. Errors as SearchEntries, without the validation.
-func (s *Service) ListSuggestions(ctx context.Context, sourceID int64) ([]model.LiveListSuggestion, error) {
-	if _, err := setupOf(ctx, liveq.New(s.db.Read), sourceID); err != nil {
-		return nil, err
-	}
-	return nil, errListsEditPending
-}
+// Channel lists in guided steps (concept 34, ADR 0063): the channel lists with their members, the draft
+// of a source that is not saved yet and the marks «neu». The tiles are in tiles.go, the suggestions in
+// themes.go, saving in lists_save.go.
 
 // Lists answers listLiveLists: every channel list in the order of the administration with its count and
 // at most model.LiveListFirst first members, and how many enabled channels are in no list.
 func (s *Service) Lists(ctx context.Context) (model.LiveLists, error) {
-	return model.LiveLists{}, errListsEditPending
+	tx, err := s.db.Read.BeginTx(ctx, &sql.TxOptions{ReadOnly: true}) // one state for lists and members
+	if err != nil {
+		return model.LiveLists{}, fmt.Errorf("live: begin read: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := liveq.New(tx)
+	groups, err := q.ListLiveGroups(ctx)
+	if err != nil {
+		return model.LiveLists{}, fmt.Errorf("live: list groups: %w", err)
+	}
+	assigned, err := q.ListLiveGroupMembers(ctx, 0)
+	if err != nil {
+		return model.LiveLists{}, fmt.Errorf("live: list group members: %w", err)
+	}
+	first := map[int64][]int64{}
+	var ids []int64
+	for _, a := range assigned {
+		if len(first[a.GroupID]) < model.LiveListFirst {
+			first[a.GroupID] = append(first[a.GroupID], a.ChannelID)
+			ids = append(ids, a.ChannelID)
+		}
+	}
+	members, err := listMembers(ctx, q, ids)
+	if err != nil {
+		return model.LiveLists{}, err
+	}
+	without, err := q.CountLiveChannelsWithoutList(ctx)
+	if err != nil {
+		return model.LiveLists{}, fmt.Errorf("live: channels without a list: %w", err)
+	}
+	out := model.LiveLists{Lists: make([]model.LiveListOverview, 0, len(groups)), WithoutList: int(without)}
+	for _, g := range groups {
+		l := model.LiveListOverview{ID: g.ID, Name: g.Name, Hidden: g.Hidden == 1, Count: int(g.ChannelCount), First: []model.LiveListMember{}}
+		for _, id := range first[g.ID] {
+			l.First = append(l.First, members[id])
+		}
+		out.Lists = append(out.Lists, l)
+	}
+	return out, nil
 }
 
 // ListMembers answers getLiveListMembers: every channel of a list in its order, of every source, also
 // those switched off or missing; model.ErrNotFound for an unknown list.
 func (s *Service) ListMembers(ctx context.Context, groupID int64) ([]model.LiveListMember, error) {
-	if err := s.groupsExist(ctx, liveq.New(s.db.Read), []int64{groupID}); err != nil {
+	tx, err := s.db.Read.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("live: begin read: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := liveq.New(tx)
+	if err := s.groupsExist(ctx, q, []int64{groupID}); err != nil {
 		return nil, err
 	}
-	return nil, errListsEditPending
+	assigned, err := q.ListLiveGroupMembers(ctx, groupID)
+	if err != nil {
+		return nil, fmt.Errorf("live: list group members: %w", err)
+	}
+	ids := make([]int64, 0, len(assigned))
+	for _, a := range assigned {
+		ids = append(ids, a.ChannelID)
+	}
+	members, err := listMembers(ctx, q, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.LiveListMember, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, members[id])
+	}
+	return out, nil
+}
+
+// listMembers reads channels as members of a channel list, by id.
+func listMembers(ctx context.Context, q *liveq.Queries, ids []int64) (map[int64]model.LiveListMember, error) {
+	out := make(map[int64]model.LiveListMember, len(ids))
+	for part := range slices.Chunk(ids, bulkMax) {
+		rows, err := q.ListLiveListMemberRows(ctx, part)
+		if err != nil {
+			return nil, fmt.Errorf("live: members of lists: %w", err)
+		}
+		for _, r := range rows {
+			m := model.LiveListMember{Ref: model.LiveEntryRef{EntryID: r.EntryID.Int64}, ChannelID: r.ID, Name: r.Name,
+				Number: int(r.Number.Int64), SourceID: r.SourceID, SourceName: r.SourceName, Quality: r.Quality, EpgMode: r.EpgMode,
+				Enabled: r.Enabled == 1, Missing: r.Missing == 1, HasLogo: r.HasLogo == 1}
+			if !r.EntryID.Valid {
+				m.Ref = model.LiveEntryRef{ChannelID: r.ID}
+			}
+			if r.OwnName.Valid {
+				m.Name = r.OwnName.String
+			}
+			out[r.ID] = m
+		}
+	}
+	return out, nil
 }
 
 // setupOf returns the stored draft of a source, not valid when it has none; model.ErrNotFound for an
@@ -90,39 +146,57 @@ func (s *Service) Setup(ctx context.Context, sourceID int64) (model.LiveSetup, e
 }
 
 // SaveSetup answers saveLiveSetup: it replaces the draft of a source and changes nothing else; that the
-// source still has one is checked inside the write. Entries that are gone may stay in the draft.
-// model.ErrNotFound, model.ErrLiveSetupDone, *model.ValidationError (step, changes, guide, mappings).
+// source still has one is checked inside the write. Entries that are gone may stay in the draft, and
+// that a name is free is checked only by SaveLists. model.ErrNotFound, model.ErrLiveSetupDone,
+// *model.ValidationError (step, changes, changes.lists.<index>.name, guide, mappings).
 func (s *Service) SaveSetup(ctx context.Context, sourceID int64, in model.LiveSetup) error {
-	stored, err := setupOf(ctx, liveq.New(s.db.Read), sourceID)
-	if err != nil {
+	if err := openSetup(ctx, liveq.New(s.db.Read), sourceID); err != nil {
 		return err
 	}
-	if !stored.Valid {
-		return model.ErrLiveSetupDone
+	verr := validateListChanges(nil, in.Changes)
+	verr = validateMappings(verr, in.Mappings)
+	if in.Step < model.LiveSetupLists || in.Step > model.LiveSetupNetwork {
+		verr = verr.Add("step", "invalid_value")
 	}
-	return errListsEditPending
+	if g := in.Guide; g != nil && (g.Kind != model.LiveSetupGuideSource || g.SourceID < 1) &&
+		(g.Kind != model.LiveSetupGuideNone || g.SourceID != 0) {
+		verr = verr.Add("guide", "invalid_value")
+	}
+	if verr != nil {
+		return verr
+	}
+	stored, err := json.Marshal(in)
+	if err != nil {
+		return fmt.Errorf("live: write draft: %w", err)
+	}
+	return s.tx(ctx, func(q *liveq.Queries) error {
+		if err := openSetup(ctx, q, sourceID); err != nil {
+			return err
+		}
+		if g := in.Guide; g != nil && g.Kind == model.LiveSetupGuideSource {
+			head, err := q.GetLiveSourceListHead(ctx, g.SourceID)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("programme source of the draft: %w", err)
+			}
+			if err != nil || head.Kind != model.LiveSourceGuide {
+				return (&model.ValidationError{}).Add("guide", "invalid_value")
+			}
+		}
+		if _, err := q.SetLiveSourceSetup(ctx, liveq.SetLiveSourceSetupParams{Setup: sql.NullString{String: string(stored), Valid: true},
+			Now: s.now().UnixMilli(), ID: sourceID}); err != nil {
+			return fmt.Errorf("store draft: %w", err)
+		}
+		return nil
+	})
 }
 
-// SaveLists answers saveLiveLists (concept 34, section 5.2): everything of in in one transaction, or
-// with in.DryRun only what it would do. A channel leaves television only when this request takes its last
-// list (deleting a list included): an entry through takeOutTx, a single address is switched off; put
-// into a list again it is switched on. New channels get numbers behind the last one in the order of the
-// lists and their places. Unknown references are left out. Afterwards: reloadAdopting of every source
-// concerned, every programme source read anew (byHand), the logo job, the logos of removed channels gone,
-// list_version of every source concerned up, the draft of in.SourceID ended.
-// model.ErrNotFound (source, list), model.ErrLiveSetupDone, *model.ValidationError (changes, mappings,
-// changes.lists.<index>.name), *model.LiveFieldError (name taken, too_many_groups on changes).
-func (s *Service) SaveLists(ctx context.Context, in model.LiveListsSave) (model.LiveListsSaved, error) {
-	if in.SourceID != 0 {
-		stored, err := setupOf(ctx, liveq.New(s.db.Read), in.SourceID)
-		if err != nil {
-			return model.LiveListsSaved{}, err
-		}
-		if !stored.Valid {
-			return model.LiveListsSaved{}, model.ErrLiveSetupDone
-		}
+// openSetup checks that a source has a draft: model.ErrNotFound, model.ErrLiveSetupDone.
+func openSetup(ctx context.Context, q *liveq.Queries, sourceID int64) error {
+	stored, err := setupOf(ctx, q, sourceID)
+	if err == nil && !stored.Valid {
+		return model.ErrLiveSetupDone
 	}
-	return model.LiveListsSaved{}, errListsEditPending
+	return err
 }
 
 // MarkSourceEntriesSeen answers markLiveSourceEntriesSeen («Nicht mehr zeigen», at once): every entry of

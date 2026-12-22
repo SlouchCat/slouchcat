@@ -443,14 +443,26 @@ func mergeValidation(a error, b *model.ValidationError) error {
 }
 
 // DeleteSource removes the source and its channels; their receptions end and their receivers are
-// closed.
-func (s *Service) DeleteSource(ctx context.Context, sourceID int64) error {
-	n, err := liveq.New(s.db.Write).DeleteLiveSource(ctx, sourceID)
+// closed. With onlySetup («Verwerfen» of the guided steps) only a source with a draft goes: one saved
+// already, also right before the write, is model.ErrLiveSetupDone. model.ErrNotFound.
+func (s *Service) DeleteSource(ctx context.Context, sourceID int64, onlySetup bool) error {
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		if onlySetup {
+			if err := openSetup(ctx, q, sourceID); err != nil {
+				return err
+			}
+		}
+		n, err := q.DeleteLiveSource(ctx, sourceID)
+		if err != nil {
+			return fmt.Errorf("delete source: %w", err)
+		}
+		if n == 0 {
+			return model.ErrNotFound
+		}
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("live: delete source: %w", err)
-	}
-	if n == 0 {
-		return model.ErrNotFound
+		return err
 	}
 	s.refreshNowNext(ctx) // the programmes of the source went with it
 	return s.reload(ctx)

@@ -208,3 +208,71 @@ func TestLiveListsBodyLimit(t *testing.T) {
 		}
 	}
 }
+
+// TestLiveListsRealAnswers runs concept 34 through the contract with the real service: tiles and
+// suggestions, saving with a dry run before it, the lists and their members, taking out, the refusals.
+func TestLiveListsRealAnswers(t *testing.T) {
+	t.Parallel()
+	h, id := liveListFixture(t)
+	source := fmt.Sprintf("/admin/live/sources/%d", id)
+
+	var page gen.LiveEntryPage
+	decodeJSON(t, liveCall(t, h, http.MethodPost, source+"/entries/search", `{"theme":"german"}`, http.StatusOK), &page)
+	if page.Total != 3 || page.Matching != 3 || len(page.Entries) != 3 || page.Groups == nil || len(*page.Groups) != 2 || page.ListVersion == 0 ||
+		page.Refs != nil {
+		t.Fatalf("page %+v", page)
+	}
+	one := page.Entries[0]
+	if one.Name != "CH: Eins" || one.Quality != gen.LiveQuality("HD") || !one.Quality.Valid() || len(one.Qualities) != 1 || one.ChannelId != nil ||
+		one.GroupIds == nil || one.Ref.EntryId == nil || one.Ref.ChannelId != nil {
+		t.Fatalf("tile %+v", one)
+	}
+	var ids gen.LiveEntryPage
+	decodeJSON(t, liveCall(t, h, http.MethodPost, source+"/entries/search", `{"idsOnly":true,"q":"ch:"}`, http.StatusOK), &ids)
+	if ids.Refs == nil || len(*ids.Refs) != 2 || len(ids.Entries) != 0 {
+		t.Fatalf("identifiers %+v", ids)
+	}
+	refusedWith(t, h, http.MethodPost, source+"/entries/search", `{"refs":[{}]}`, http.StatusUnprocessableEntity, "validation_failed", "refs")
+	var suggested gen.LiveListSuggestions
+	decodeJSON(t, liveCall(t, h, http.MethodGet, source+"/suggestions", "", http.StatusOK), &suggested)
+	if len(suggested.Suggestions) != 3 || suggested.Suggestions[0].Theme != gen.LiveListTheme("german") || len(suggested.Suggestions[0].Examples) != 3 {
+		t.Fatalf("suggestions %+v", suggested)
+	}
+
+	refs, err := json.Marshal(*ids.Refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"changes":{"lists":[{"key":"n","name":"News","add":` + string(refs) + `}]}`
+	var saved gen.LiveListsSaved
+	decodeJSON(t, liveCall(t, h, http.MethodPost, "/admin/live/lists", body+`,"dryRun":true}`, http.StatusOK), &saved)
+	if saved.Added != 2 || saved.Removed != 0 || saved.Removal != nil || len(saved.Created) != 0 {
+		t.Fatalf("dry run %+v", saved)
+	}
+	decodeJSON(t, liveCall(t, h, http.MethodPost, "/admin/live/lists", body+`}`, http.StatusOK), &saved)
+	if saved.Added != 2 || len(saved.Created) != 1 || saved.Created[0].Key != "n" {
+		t.Fatalf("saved %+v", saved)
+	}
+	refusedWith(t, h, http.MethodPost, "/admin/live/lists", body+`}`, http.StatusUnprocessableEntity, "taken", "")
+
+	var lists gen.LiveLists
+	decodeJSON(t, liveCall(t, h, http.MethodGet, "/admin/live/lists", "", http.StatusOK), &lists)
+	if len(lists.Lists) != 1 || lists.Lists[0].Count != 2 || len(lists.Lists[0].First) != 2 || lists.WithoutList != 0 {
+		t.Fatalf("lists %+v", lists)
+	}
+	list := saved.Created[0].GroupId
+	var members gen.LiveListMembers
+	decodeJSON(t, liveCall(t, h, http.MethodGet, fmt.Sprintf("/admin/live/lists/%d/members", list), "", http.StatusOK), &members)
+	if len(members.Members) != 2 || members.Members[0].Number != 1 || !members.Members[1].Quality.Valid() || !members.Members[0].EpgMode.Valid() ||
+		members.Members[0].SourceName != "Liste" {
+		t.Fatalf("members %+v", members)
+	}
+
+	decodeJSON(t, liveCall(t, h, http.MethodPost, "/admin/live/lists", fmt.Sprintf(`{"changes":{"deletedGroupIds":[%d]}}`, list), http.StatusOK), &saved)
+	if saved.Removed != 2 || saved.Removal == nil || saved.Removal.Channels != 2 {
+		t.Fatalf("list deleted %+v", saved)
+	}
+	refusedWith(t, h, http.MethodGet, fmt.Sprintf("/admin/live/lists/%d/members", list), "", http.StatusNotFound, "not_found", "")
+	refusedWith(t, h, http.MethodPut, source+"/setup", `{"step":2,"changes":{},"mappings":[]}`, http.StatusConflict, "live_setup_done", "")
+	refusedWith(t, h, http.MethodPost, "/admin/live/lists", fmt.Sprintf(`{"sourceId":%d,"changes":{}}`, id), http.StatusConflict, "live_setup_done", "")
+}

@@ -8,6 +8,7 @@ package liveq
 import (
 	"context"
 	"database/sql"
+	"strings"
 )
 
 const clearLiveSourceNew = `-- name: ClearLiveSourceNew :execrows
@@ -21,6 +22,64 @@ func (q *Queries) ClearLiveSourceNew(ctx context.Context, sourceID int64) (int64
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const countLiveChannelsRecordingRules = `-- name: CountLiveChannelsRecordingRules :one
+SELECT count(*) FROM recording_rules WHERE channel_id IN (/*SLICE:ids*/?)
+`
+
+// Section 3 point 5: the series rules on channels, of all accounts.
+func (q *Queries) CountLiveChannelsRecordingRules(ctx context.Context, ids []sql.NullInt64) (int64, error) {
+	query := countLiveChannelsRecordingRules
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	row := q.db.QueryRowContext(ctx, query, queryParams...)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countLiveChannelsRecordings = `-- name: CountLiveChannelsRecordings :one
+SELECT count(*) FROM recordings
+WHERE state IN ('planned', 'waiting', 'recording') AND deleting = 0 AND channel_id IN (/*SLICE:ids*/?)
+`
+
+// Section 3 point 5: the planned and running recordings of channels, of all accounts.
+func (q *Queries) CountLiveChannelsRecordings(ctx context.Context, ids []sql.NullInt64) (int64, error) {
+	query := countLiveChannelsRecordings
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	row := q.db.QueryRowContext(ctx, query, queryParams...)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countLiveChannelsWithoutList = `-- name: CountLiveChannelsWithoutList :one
+SELECT count(*) FROM live_channels AS c
+WHERE c.enabled = 1 AND NOT EXISTS (SELECT 1 FROM live_channel_groups AS cg WHERE cg.channel_id = c.id)
+`
+
+// The channels switched on that are in no channel list ("Ohne Liste").
+func (q *Queries) CountLiveChannelsWithoutList(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLiveChannelsWithoutList)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const getLiveSourceSetup = `-- name: GetLiveSourceSetup :one
@@ -37,6 +96,265 @@ func (q *Queries) GetLiveSourceSetup(ctx context.Context, id int64) (sql.NullStr
 	var setup sql.NullString
 	err := row.Scan(&setup)
 	return setup, err
+}
+
+const listLiveDraftSingles = `-- name: ListLiveDraftSingles :many
+SELECT c.id FROM live_channels AS c JOIN live_sources AS s ON s.id = c.source_id WHERE s.setup IS NOT NULL
+`
+
+// The channels of single addresses whose source has a draft: only saving it switches them on.
+func (q *Queries) ListLiveDraftSingles(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveDraftSingles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveListMemberRows = `-- name: ListLiveListMemberRows :many
+SELECT c.id, c.entry_id, c.source_id, s.name AS source_name, c.name, c.own_name, c.number, c.epg_mode, c.enabled,
+       CAST(coalesce(e.quality, '') AS TEXT) AS quality,
+       CAST(c.missing_since IS NOT NULL AS INTEGER) AS missing,
+       CAST(c.logo_state = 'ok' AND c.logo_hash IS NOT NULL AS INTEGER) AS has_logo
+FROM live_channels AS c
+JOIN live_sources AS s ON s.id = c.source_id
+LEFT JOIN live_source_entries AS e ON e.id = c.entry_id
+WHERE c.id IN (/*SLICE:ids*/?)
+`
+
+type ListLiveListMemberRowsRow struct {
+	ID         int64
+	EntryID    sql.NullInt64
+	SourceID   int64
+	SourceName string
+	Name       string
+	OwnName    sql.NullString
+	Number     sql.NullInt64
+	EpgMode    string
+	Enabled    int64
+	Quality    string
+	Missing    int64
+	HasLogo    int64
+}
+
+// The channels of channel lists as the administration shows them there (LiveListMember).
+func (q *Queries) ListLiveListMemberRows(ctx context.Context, ids []int64) ([]ListLiveListMemberRowsRow, error) {
+	query := listLiveListMemberRows
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveListMemberRowsRow{}
+	for rows.Next() {
+		var i ListLiveListMemberRowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EntryID,
+			&i.SourceID,
+			&i.SourceName,
+			&i.Name,
+			&i.OwnName,
+			&i.Number,
+			&i.EpgMode,
+			&i.Enabled,
+			&i.Quality,
+			&i.Missing,
+			&i.HasLogo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveListsOfChannels = `-- name: ListLiveListsOfChannels :many
+SELECT cg.channel_id, cg.group_id
+FROM live_channel_groups AS cg
+JOIN live_groups AS g ON g.id = cg.group_id
+WHERE cg.channel_id IN (/*SLICE:ids*/?)
+ORDER BY cg.channel_id, g.position, g.id
+`
+
+type ListLiveListsOfChannelsRow struct {
+	ChannelID int64
+	GroupID   int64
+}
+
+// The channel lists of channels, those of one channel in the order of the administration.
+func (q *Queries) ListLiveListsOfChannels(ctx context.Context, ids []int64) ([]ListLiveListsOfChannelsRow, error) {
+	query := listLiveListsOfChannels
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveListsOfChannelsRow{}
+	for rows.Next() {
+		var i ListLiveListsOfChannelsRow
+		if err := rows.Scan(&i.ChannelID, &i.GroupID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveRefEntries = `-- name: ListLiveRefEntries :many
+SELECT e.id, e.source_id, CAST(e.missing_since IS NOT NULL AS INTEGER) AS missing,
+       CAST(coalesce(c.id, 0) AS INTEGER) AS channel_id, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup
+FROM live_source_entries AS e
+JOIN live_sources AS s ON s.id = e.source_id
+LEFT JOIN live_channels AS c ON c.entry_id = e.id
+WHERE e.id IN (/*SLICE:ids*/?)
+`
+
+type ListLiveRefEntriesRow struct {
+	ID        int64
+	SourceID  int64
+	Missing   int64
+	ChannelID int64
+	HasSetup  int64
+}
+
+// Entries by id with what putting them into a channel list needs: their channel (0: not in
+// television), whether the source still lists them and whether the source has a draft.
+func (q *Queries) ListLiveRefEntries(ctx context.Context, ids []int64) ([]ListLiveRefEntriesRow, error) {
+	query := listLiveRefEntries
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveRefEntriesRow{}
+	for rows.Next() {
+		var i ListLiveRefEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourceID,
+			&i.Missing,
+			&i.ChannelID,
+			&i.HasSetup,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveRefSingles = `-- name: ListLiveRefSingles :many
+SELECT c.id, c.source_id, c.enabled, CAST(s.setup IS NOT NULL AS INTEGER) AS has_setup
+FROM live_channels AS c
+JOIN live_sources AS s ON s.id = c.source_id
+WHERE c.entry_id IS NULL AND c.id IN (/*SLICE:ids*/?)
+`
+
+type ListLiveRefSinglesRow struct {
+	ID       int64
+	SourceID int64
+	Enabled  int64
+	HasSetup int64
+}
+
+// The channels of single addresses among the ids (a channel of a list is named by its entry).
+func (q *Queries) ListLiveRefSingles(ctx context.Context, ids []int64) ([]ListLiveRefSinglesRow, error) {
+	query := listLiveRefSingles
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveRefSinglesRow{}
+	for rows.Next() {
+		var i ListLiveRefSinglesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourceID,
+			&i.Enabled,
+			&i.HasSetup,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setLiveSourceSetup = `-- name: SetLiveSourceSetup :execrows

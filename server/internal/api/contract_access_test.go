@@ -610,8 +610,7 @@ var adminRegistry = map[string]adminCall{
 		ownerStatus: http.StatusNotFound},
 	"saveLiveSetup": {contract: "PUT /admin/live/sources/{sourceId}/setup", path: "/admin/live/sources/9999/setup",
 		body: `{"step":2,"changes":{},"mappings":[]}`, ownerStatus: http.StatusNotFound},
-	// 501 until package S1 of concept 34 implements it, then 200.
-	"listLiveLists": {contract: "GET /admin/live/lists", path: "/admin/live/lists", ownerStatus: http.StatusNotImplemented},
+	"listLiveLists": {contract: "GET /admin/live/lists", path: "/admin/live/lists", ownerStatus: http.StatusOK},
 	"saveLiveLists": {contract: "POST /admin/live/lists", path: "/admin/live/lists",
 		body: `{"sourceId":9999,"changes":{}}`, ownerStatus: http.StatusNotFound},
 	"getLiveListMembers": {contract: "GET /admin/live/lists/{groupId}/members", path: "/admin/live/lists/9999/members",
