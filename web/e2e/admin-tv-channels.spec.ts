@@ -178,6 +178,7 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await tabTo(page, overview, 30);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
     const channels = page.getByRole('tab', { name: 'Sender' });
     await expectFocusOn(page, channels);
     await expect(page).toHaveURL(/\/admin\/tv\?tab=sender$/);
@@ -411,7 +412,7 @@ test('the selection across a filter change: what still matches stays, «all hits
   await removeSources(owner);
   try {
     await addOfferListFile(owner, BIG, BIG_COUNT);
-    await openTv(page, { name: 'Sender', steps: 2 });
+    await openTv(page, { name: 'Sender', steps: 3 });
     const table = page.getByRole('table', { name: 'Sender im Angebot' });
     const box = (n: string) => table.getByRole('checkbox', { name: `E2E Kanal ${n} auswählen` });
     const bar = page.getByRole('region', { name: 'Aktionen für die Auswahl' });
@@ -896,7 +897,7 @@ test('the reception settings: slots, «Schnelles Zappen» and run-on by keyboard
   const settings = (await before.json()) as Settings;
   try {
     await addListFile(owner, SOURCE);
-    await openTv(page, { name: 'Sender', steps: 2 });
+    await openTv(page, { name: 'Sender', steps: 3 });
     const channels = page.getByRole('tab', { name: 'Sender' });
 
     // «Einstellungen» by →: the run-on, saved with «Speichern».
@@ -978,7 +979,7 @@ test('the pause settings: fold, fields, refusal at the field and saving by keybo
   expect(settings.pauseStore.dir).toMatch(/[/\\]cache[/\\]live-pause$/);
   expect(settings.pauseStore).toMatchObject({ state: 'ok', active: 0 });
   try {
-    await openTv(page, { name: 'Einstellungen', steps: 5 });
+    await openTv(page, { name: 'Einstellungen', steps: 6 });
     const band = page.getByRole('button', { name: 'Pause', exact: true });
     await expect(band).toHaveAccessibleDescription('In Ordnung');
     await resetFocus(page);

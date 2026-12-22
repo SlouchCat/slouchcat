@@ -8,7 +8,6 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { TABS_TO_PAGE_ACTION } from './admin';
 import {
   BIG_GROUPS,
   BIG_LIST,
@@ -143,13 +142,14 @@ test('choose a group of a big source, make an exception and take it by keyboard 
   await removeSources(owner);
   await page.setViewportSize({ width: 1440, height: 900 });
   try {
-    await page.goto('/admin/tv?tab=quellen');
+    await page.goto('/admin/tv?tab=programmdaten');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
 
-    // «Quelle hinzufügen», a name, the file; the file has no count, so the form asks what comes in.
-    const add = page.getByRole('button', { name: 'Quelle hinzufügen' });
+    // «Programmquelle hinzufügen», a name, the file; the file has no count, so the form asks what comes in.
+    const add = page.getByRole('button', { name: 'Programmquelle hinzufügen' });
+    await expect(add).toBeVisible();
     await resetFocus(page);
-    await tabTo(page, add, TABS_TO_PAGE_ACTION + 4);
+    await tabTo(page, add);
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Quelle hinzufügen' });
     await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Name/ }));
@@ -474,10 +474,10 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await resetFocus(page);
     await expectNoFocusTrap(page, 120);
 
-    // Back leaves for «Quellen», where the dialog led from.
+    // Back leaves for «Programmdaten», where the dialog led from.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goBack();
-    await expect(page).toHaveURL(/\/admin\/tv\?tab=quellen$/);
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=programmdaten$/);
   } finally {
     await removeSources(owner);
   }

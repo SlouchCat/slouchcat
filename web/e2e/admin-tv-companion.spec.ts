@@ -168,8 +168,8 @@ test('switch the companion on from the source that needs it, and return to it @k
   await removeSources(owner);
   try {
     const mock = await mockCompanion(page);
-    await page.goto('/admin/tv?tab=quellen');
-    const add = page.getByRole('button', { name: 'Quelle hinzufügen' });
+    await page.goto('/admin/tv?tab=programmdaten');
+    const add = page.getByRole('button', { name: 'Programmquelle hinzufügen' });
     await expect(add).toBeVisible();
     await resetFocus(page);
     await tabTo(page, add, 60);
