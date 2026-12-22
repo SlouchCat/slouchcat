@@ -2,12 +2,15 @@ package live
 
 import (
 	"cmp"
-	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
@@ -37,141 +40,146 @@ func proposals(t *testing.T, e *env) map[string]string {
 }
 
 // TestDraftGrants is concept 34 section 4.5: the proposals name what the draft of a source will need;
-// nothing of it can be decided, adopted or received before the saving, and afterwards the same targets
-// are proposed.
+// nothing of it can be decided, adopted or received before saveLiveLists, and afterwards the same targets
+// are proposed and can be decided.
 func TestDraftGrants(t *testing.T) {
 	const second = "https://198.51.100.8/zweite.m3u"
 	f := newFakeCompanion()
 	f.ifaces = []companion.Interface{{Name: "eth0", Default: true}, {Name: "eth1"}}
 	e, _ := grantEnv(t, WithMulticast(f))
+	e.s.o.queue = jobs.NewQueue(e.db.Write, time.Now) // without a worker: the jobs after the save wait
+	ctx := t.Context()
 	a := e.answer()
-	list := multicastList(0, 6) + "#EXTINF:-1,Heim\nhttp://10.0.0.5:8080/a.ts\n#EXTINF:-1,Weit\nhttp://198.51.100.7/1.ts\n"
-	a.set(listAddress, list)
+	a.set(listAddress, multicastList(0, 6)+"#EXTINF:-1,Heim\nhttp://10.0.0.5:8080/a.ts\n#EXTINF:-1,Weit\nhttp://198.51.100.7/1.ts\n")
 	src := e.createList("TV7", listAddress, model.LiveSourceInput{Setup: true})
 	single := e.createList("Einzeln", "udp://@239.193.0.1:5000", model.LiveSourceInput{Setup: true})
-	mc, home, one := fmt.Sprintf("%d multicast", src.ID), fmt.Sprintf("%d local", src.ID), fmt.Sprintf("%d multicast", single.ID)
+	shared := e.createList("Geteilt", "udp://@239.193.0.2:5000", model.LiveSourceInput{Setup: true})
+	mc, home := fmt.Sprintf("%d multicast", src.ID), fmt.Sprintf("%d local", src.ID)
+	one, two := fmt.Sprintf("%d multicast", single.ID), fmt.Sprintf("%d multicast", shared.ID)
 
-	refs := func(names ...string) []model.LiveEntryRef {
-		t.Helper()
-		var out []model.LiveEntryRef
-		for _, n := range names {
-			var id int64
-			if err := e.db.Read.QueryRow(`SELECT id FROM live_source_entries WHERE stream_url_enc IS NOT NULL AND name = ?`, n).Scan(&id); err != nil {
-				t.Fatal(n, err)
-			}
-			out = append(out, model.LiveEntryRef{EntryID: id})
-		}
-		return out
-	}
-	names := strings.Split(e.text(`SELECT group_concat(name, '|') FROM (SELECT name FROM live_source_entries WHERE source_id = ? ORDER BY id)`, src.ID), "|")
-	if len(names) != 8 {
-		t.Fatalf("entries %v", names)
-	}
-	draft := func(c model.LiveListChanges) {
-		t.Helper()
-		b, err := json.Marshal(model.LiveSetup{Step: model.LiveSetupNetwork, Changes: c})
+	var ids []int64 // the entries of src in the order of its list
+	for _, v := range strings.Split(e.text(`SELECT group_concat(id) FROM (SELECT id FROM live_source_entries WHERE source_id = ? ORDER BY id)`, src.ID), ",") {
+		id, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.db.Write.Exec(`UPDATE live_sources SET setup = ? WHERE id = ?`, string(b), src.ID); err != nil {
+		ids = append(ids, id)
+	}
+	if len(ids) != 8 {
+		t.Fatalf("entries %v", ids)
+	}
+	draft := func(id int64, c model.LiveListChanges) {
+		t.Helper()
+		if err := e.s.SaveSetup(ctx, id, model.LiveSetup{Step: model.LiveSetupNetwork, Changes: c}); err != nil {
 			t.Fatal(err)
 		}
 	}
+	save := func(id int64, c model.LiveListChanges) model.LiveListsSaved {
+		t.Helper()
+		out, err := e.s.SaveLists(ctx, model.LiveListsSave{SourceID: id, Changes: c})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
 	refused := func(id int64, kind string) {
 		t.Helper()
-		for _, decision := range []string{"grant", "refuse"} {
-			if err := e.s.DecideGrants(t.Context(), model.Session{}, id, model.LiveGrantDecision{Kind: kind, Decision: decision}); !hasField(err, "kind", "no_proposal") {
+		for _, decision := range []string{decisionGrant, decisionRefuse} {
+			if err := e.s.DecideGrants(ctx, model.Session{}, id, model.LiveGrantDecision{Kind: kind, Decision: decision}); !hasField(err, "kind", "no_proposal") {
 				t.Fatalf("%s %s of a draft: %v", decision, kind, err)
 			}
 		}
 	}
-
-	// Without a choice only the channel of the single address.
-	if got := proposals(t, e); len(got) != 1 || got[one] != "draft udp://239.193.0.1:5000 x1 eth0" {
-		t.Fatalf("empty draft: %v", got)
-	}
-
-	// Two lists share an entry; one takes an entry out again; a missing entry, a deleted list and one
-	// that does not exist bring nothing.
-	var deleted int64
-	if err := e.db.Write.QueryRow(`INSERT INTO live_groups (name, position, created_at) VALUES ('Alt', 1, 1) RETURNING id`).Scan(&deleted); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.db.Write.Exec(`UPDATE live_source_entries SET missing_since = 1 WHERE name = ?`, names[4]); err != nil {
-		t.Fatal(err)
-	}
-	draft(model.LiveListChanges{DeletedGroupIDs: []int64{deleted}, Lists: []model.LiveListChange{
-		{LiveListKey: model.LiveListKey{Key: "a"}, Add: refs(names[0], names[1], names[2], names[4], names[7]), Remove: refs(names[1])},
-		{LiveListKey: model.LiveListKey{Key: "b"}, Add: refs(names[0], "Heim")},
-		{LiveListKey: model.LiveListKey{GroupID: deleted}, Add: refs(names[3])},
-		{LiveListKey: model.LiveListKey{GroupID: 9999}, Add: refs(names[5])},
-	}})
-	want := map[string]string{one: "udp://239.193.0.1:5000 x1 eth0", home: "http://10.0.0.5:8080/a.ts x1 ",
-		mc: "udp://239.192.0.0:5000 x1 udp://239.192.0.2:5000 x1 eth0"}
-	before := proposals(t, e)
-	for k, w := range want {
-		if before[k] != "draft "+w {
-			t.Errorf("%s: %q, want draft %q", k, before[k], w)
+	expect := func(when string, want map[string]string) {
+		t.Helper()
+		if got := proposals(t, e); !maps.Equal(got, want) {
+			t.Fatalf("%s: %q, want %q", when, got, want)
 		}
 	}
-	if len(before) != len(want) {
-		t.Fatalf("proposals %v", before)
+
+	// Without a choice only the channels of the single addresses.
+	want := map[string]string{one: "draft udp://239.193.0.1:5000 x1 eth0", two: "draft udp://239.193.0.2:5000 x1 eth0"}
+	expect("empty drafts", want)
+
+	// A list that was deleted after the draft named it brings nothing.
+	gone, err := e.s.CreateGroup(ctx, "Alt")
+	if err != nil {
+		t.Fatal(err)
 	}
+	draft(src.ID, model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: model.LiveListKey{GroupID: gone.ID}, Add: entryRefs(ids[3])}}})
+	want[mc] = "draft udp://239.192.0.3:5000 x1 eth0"
+	expect("into a stored list", want)
+	if _, err := e.db.Write.Exec(`DELETE FROM live_groups WHERE id = ?`, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	delete(want, mc)
+	expect("the list deleted", want)
+
+	// Two lists share an entry; one takes an entry out again; a missing entry brings nothing.
+	if _, err := e.db.Write.Exec(`UPDATE live_source_entries SET missing_since = 1 WHERE id = ?`, ids[4]); err != nil {
+		t.Fatal(err)
+	}
+	nameA, nameB, nameC := "A", "B", "C"
+	changes := model.LiveListChanges{Lists: []model.LiveListChange{
+		{LiveListKey: newList("a"), Name: &nameA, Add: entryRefs(ids[0], ids[1], ids[2], ids[4], ids[7]), Remove: entryRefs(ids[1])},
+		{LiveListKey: newList("b"), Name: &nameB, Add: entryRefs(ids[0], ids[6])},
+	}}
+	draft(src.ID, changes)
+	groups, address := "udp://239.192.0.0:5000 x1 udp://239.192.0.2:5000 x1 eth0", "http://10.0.0.5:8080/a.ts x1 "
+	want[mc], want[home] = "draft "+groups, "draft "+address
+	expect("two lists", want)
 
 	// Nothing is decided, received or counted as open.
 	refused(src.ID, model.LiveGrantMulticast)
 	refused(src.ID, model.LiveGrantLocal)
 	refused(single.ID, model.LiveGrantMulticast)
-	if st, err := e.s.Status(t.Context()); err != nil || st.OpenGrants != 0 {
+	if st, err := e.s.Status(ctx); err != nil || st.OpenGrants != 0 {
 		t.Fatalf("open grants %d %v", st.OpenGrants, err)
 	}
 	if n := e.text(`SELECT count(*) FROM live_grants`); n != "0" || len(f.joins) != 0 {
 		t.Fatalf("%s grants, joins %v", n, f.joins)
 	}
 
-	// Another source gets the group of the single address granted: the draft does not adopt it yet.
-	a.set(second, "#EXTM3U\n#EXTINF:-1,Gleich\nudp://@239.193.0.1:5000\n")
+	// Saved, the same targets are proposed and open; the other drafts wait on.
+	saved := save(src.ID, changes)
+	if n := saved.NetworkOpen; len(n) != 2 || n[0].Count+n[1].Count != 3 {
+		t.Fatalf("open after the save %+v", n)
+	}
+	want[mc], want[home] = groups, address
+	expect("saved", want)
+	refused(single.ID, model.LiveGrantMulticast)
+	e.grant(src.ID, model.LiveGrantMulticast)
+	e.grant(src.ID, model.LiveGrantLocal)
+	delete(want, mc)
+	delete(want, home)
+	expect("decided", want)
+
+	own := func(id int64, name *string) model.LiveListChanges {
+		return model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: newList("c"), Name: name, Add: []model.LiveEntryRef{{ChannelID: id}}}}}
+	}
+	save(single.ID, own(single.ChannelID, &nameC))
+	want[one] = "udp://239.193.0.1:5000 x1 eth0"
+	expect("single address saved", want)
+	e.grant(single.ID, model.LiveGrantMulticast)
+	delete(want, one)
+
+	// Another source has the group of the last draft granted: it is adopted with the saving, not before.
+	a.set(second, "#EXTM3U\n#EXTINF:-1,Gleich\nudp://@239.193.0.2:5000\n")
 	slots := 4
 	other := e.createList("Zweite", second, model.LiveSourceInput{Slots: &slots})
 	e.grant(other.ID, model.LiveGrantMulticast)
-	if err := e.s.reloadAdopting(t.Context(), single.ID); err != nil {
+	delete(want, two)
+	expect("granted for another source", want)
+	if err := e.s.reloadAdopting(ctx, shared.ID); err != nil {
 		t.Fatal(err)
 	}
-	if n := e.text(`SELECT count(*) FROM live_grants WHERE source_id = ?`, single.ID); n != "0" {
+	adopted := func() string { return e.text(`SELECT count(*) FROM live_grants WHERE source_id = ?`, shared.ID) }
+	if n := adopted(); n != "0" {
 		t.Fatalf("a draft adopted %s grants", n)
 	}
-	delete(want, one)
-
-	// What the saving does: the channels come, the drafts end.
-	for _, n := range []string{names[0], names[2], names[7], "Heim"} {
-		e.offerByName(n)
+	name := "D"
+	if saved := save(shared.ID, own(shared.ChannelID, &name)); len(saved.NetworkOpen) != 0 || adopted() != "1" {
+		t.Fatalf("saved: open %+v, %s adopted", saved.NetworkOpen, adopted())
 	}
-	if _, err := e.db.Write.Exec(`UPDATE live_sources SET setup = NULL`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.db.Write.Exec(`UPDATE live_channels SET enabled = 1`); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []int64{src.ID, single.ID} {
-		if err := e.s.reloadAdopting(t.Context(), id); err != nil {
-			t.Fatal(err)
-		}
-	}
-	after := proposals(t, e)
-	for k, w := range want {
-		if after[k] != w {
-			t.Errorf("saved, %s: %q, want %q", k, after[k], w)
-		}
-	}
-	if len(after) != len(want) {
-		t.Fatalf("saved: %v", after)
-	}
-	if n := e.text(`SELECT count(*) FROM live_grants WHERE source_id = ?`, single.ID); n != "1" {
-		t.Fatalf("the saved single address adopted %s grants", n)
-	}
-	e.grant(src.ID, model.LiveGrantMulticast)
-	e.grant(src.ID, model.LiveGrantLocal)
-	if got := proposals(t, e); len(got) != 0 {
-		t.Fatalf("after the decision: %v", got)
-	}
+	expect("all saved", want)
 }
