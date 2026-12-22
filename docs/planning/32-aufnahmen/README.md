@@ -1,7 +1,7 @@
 # Konzept 32: Fernsehaufnahmen («Aufnahmen»)
 
-Stand: 20. Dezember 2026, Fassung 2 (nach unabhängiger Prüfung), nachgeführt mit dem Mockup V3 und Marcos
-Entscheiden zu den Oberflächen (14.10). Grundlage ist Marcos Auftrag vom 19. Dezember 2026
+Stand: 22. Dezember 2026, Fassung 2 (nach unabhängiger Prüfung), nachgeführt mit dem Mockup V3, Marcos
+Entscheiden zu den Oberflächen (14.10) und seiner Abnahme von dev. Grundlage ist Marcos Auftrag vom 19. Dezember 2026
 ([auftrag-2026-12-19.md](auftrag-2026-12-19.md)) mit den 19 verbindlichen Entscheiden DVR-001 bis DVR-019. Der
 Auftrag hebt den bisherigen Ausschluss von Aufnahmen auf, und zwar nur für die hier beschriebene Funktion; alle
 anderen Nicht-Ziele bleiben. Der Architekturentscheid steht in
@@ -9,13 +9,18 @@ anderen Nicht-Ziele bleiben. Der Architekturentscheid steht in
 die nicht mitgeschrieben haben (Kritik, Architektur, Sicherheit); was sie fanden und was diese Fassung daraus
 gemacht hat, steht in [pruefung.md](pruefung.md).
 
-**Status: zur Freigabe vorgelegt.** Der Auftrag verlangt, nach Paket 1 (Analyse, Spezifikation, Bauplan)
-anzuhalten. Während der Analyse hat Marco am 19. Dezember 2026 geschrieben: «Ich gehe schlafen. Mache einfach
+**Status: gebaut und von Marco auf dev abgenommen (22. Dezember 2026).** Marco: «Ich nehme alles ab von dev. Kannst
+du nun alles mergen, prüfen und weitermachen damit ich dies bald in test und prod habe» (Entscheidungsprotokoll,
+22. Dezember 2026). Was gebaut ist, was geprüft ist und was offen bleibt, steht je Vorgabe im
+[Abschlussbericht](abschlussbericht.md); die Anleitung für die Benutzung ist
+[docs/benutzer/aufnahmen.md](../../benutzer/aufnahmen.md).
+
+**Wie es dazu kam.** Der Auftrag verlangte, nach Paket 1 (Analyse, Spezifikation, Bauplan) anzuhalten. Während der Analyse hat Marco am 19. Dezember 2026 geschrieben: «Ich gehe schlafen. Mache einfach
 weiter und folge den Empfehlungen. Du bist autonom.» Die Produktfragen, die die Analyse aufgeworfen hat, sind
 darum in Abschnitt 21 **nach der jeweiligen Empfehlung entschieden** und dort einzeln mit ihrer Alternative
-aufgeführt (O-2 bis O-14); bestätigt hat Marco sie noch nicht, und er kann jede umstossen. Nicht berührt sind
-die Verbote des Auftrags, Abschnitt 12: kein Merge nach `main`, kein Tag, kein Release, keine Änderung an
-produktiv oder test ohne sein ausdrückliches Wort.
+aufgeführt (O-2 bis O-14). Einzeln bestätigt hat Marco sie auch mit der Abnahme nicht, und er kann jede
+umstossen. Den Merge hat er am 22. Dezember 2026 beauftragt. Tag und Freigabe-Lauf brauchen weiter sein
+ausdrückliches Wort für das Release (Konzept 29, ADR 0056).
 
 **Das Mockup liegt vor.** Seit dem 20. Dezember 2026 liegt das freigegebene Mockup aus dem Auftrag in der
 Fassung V3 vor (`SlouchCat_DVR_Mockups_V3.html`, SHA-256
@@ -2543,8 +2548,10 @@ Reihenfolge der Ausführung: 2, 4a, 3a, 3b, 4b, 4c, 5a, 5b, 5c, 8 (Server-Teil);
 ist, dass die Ergänzung zum Mockup (`docs/planning/mockups/32-aufnahmen/ergaenzung/`) vorliegt und von Marco
 freigegeben ist; das ist seit dem 20. Dezember 2026 erfüllt (14.10, E-M9 bis E-M22). Am 20. Dezember 2026 hat Marco
 den Bauauftrag für die Pakete 6 und 7 erteilt: lokal auf dem Zweig `claude/aufnahmen`, ohne Push, ohne Pull
-Request, ohne `task ci`, ohne Einspielen auf dev. Paket 9, `task ci`, Push, Pull Request, Einspielen auf dev und
-Merge bleiben ohne sein Wort verboten. Gemeinsame Bausteine der Oberflächen werden herausgelöst, wo es sinnvoll
+Request, ohne `task ci`, ohne Einspielen auf dev. **Nachtrag vom 22. Dezember 2026:** Die Pakete 2 bis 8 sind
+gebaut und liefen auf dev, Marco hat den Stand abgenommen; damit sind auch `task ci`, Push, Pull Request und
+Merge beauftragt. Paket 9 (Abschluss) umfasst Anleitung, Benutzerdokumentation, Nachträge und den
+[Abschlussbericht](abschlussbericht.md). Gemeinsame Bausteine der Oberflächen werden herausgelöst, wo es sinnvoll
 ist, statt kopiert (Marcos Antwort vom selben Tag); die Liste steht in den Bauaufträgen. 4a kommt früh, weil es den
 Kern des Fernsehens berührt (Rang 1) und nichts von den Aufnahmen voraussetzt.
 
@@ -2617,10 +2624,10 @@ Tests, die sich mit Marcos Entscheiden ändern (bewusst angepasst, nicht übersp
    in denselben Commit.
 
 Die Pakete 2 bis 5c und 8 (Server-Teil) hängen nicht vom Mockup ab. Für die Pakete 6 und 7 liegen Mockup,
-freigegebene Ergänzung und Marcos Bauauftrag vom 20. Dezember 2026 vor (20.2); offen bleiben Paket 9,
-`task ci`, Push, Pull Request, Einspielen auf dev und Merge.
+freigegebene Ergänzung und Marcos Bauauftrag vom 20. Dezember 2026 vor (20.2). Gebaut und auf dev abgenommen
+sind sie seit dem 22. Dezember 2026.
 
-Fassungen: Server und Vertrag 1.60.0. Die Handy-App und die TV-App bekommen mit Paket 7 je eine neue Fassung;
+Fassungen: gebaut als Server und Vertrag 1.60.0, ausgeliefert wird mit 1.61.0. Die Handy-App und die TV-App bekommen mit Paket 7 je eine neue Fassung;
 Nummern legt der Bau fest.
 
 ## 21. Entscheide und offene Punkte
@@ -2631,13 +2638,16 @@ Nichts. O-1 (das Mockup) ist erledigt: Es liegt seit dem 20. Dezember 2026 vor, 
 entschieden (21.4). Erledigt ist auch die Freigabe der Ergänzung zum Mockup samt ihren Weichen (E-M9 bis E-M21,
 21.4). Die Vorschläge zur Bedienung, die er nicht einzeln entschieden hat, stehen gesammelt in 21.5; er hat sie
 mit der Freigabe der Ergänzung angenommen. Den Bauauftrag für die Pakete 6 und 7 hat er am 20. Dezember 2026
-erteilt (20.2). Offen bleibt sein Wort für Paket 9, `task ci`, Push, Pull Request, Einspielen auf dev und Merge.
+erteilt (20.2). Am 22. Dezember 2026 hat er den Stand auf dev abgenommen und Merge und Prüfung beauftragt. Sein
+Wort braucht noch das Release (Tag und Freigabe-Lauf). Ohne Nachweis sind die Wiedergabe an einem Gerät oder
+Emulator und die übrigen Grenzen im [Abschlussbericht](abschlussbericht.md), Abschnitte 4 und 5.
 
 ### 21.2 Auf Marcos Wort nach Empfehlung entschieden
 
 Marco am 19. Dezember 2026: «Mache einfach weiter und folge den Empfehlungen.» Jede dieser Fragen ist eine
 Produktentscheidung, die der Auftrag offen lässt oder bei der zwei seiner Sätze gegeneinander stehen.
-Entschieden ist jeweils die Empfehlung, **von Marco noch nicht einzeln bestätigt**; die Alternative steht dabei,
+Entschieden ist jeweils die Empfehlung, **von Marco nicht einzeln bestätigt** (auch nicht mit der Abnahme vom
+22. Dezember 2026); die Alternative steht dabei,
 damit er sie mit einem Wort wählen kann. O-8 bis O-14 sind nach der unabhängigen Prüfung dazugekommen.
 
 | Nr. | Frage | Entschieden (Empfehlung) | Alternative | Grund |
@@ -2749,7 +2759,7 @@ nennt, welcher Vorschlag durch einen Entscheid genauer gefasst ist.
   auch, worauf der Bau wartet.
 - `docs/spec/01-anforderungen-v1.md` und `docs/planning/03-plan-v1.md`: derselbe Nachtrag bei den Nicht-Zielen.
 - Konzept 31: Nachträge in 1.2, 5.9, 12, 13 und 21.6.
-- ADR 0062 neu (Status «vorgeschlagen»); Nachträge in ADR 0057 (Testbetrieb), ADR 0059 (ein Empfang) und
+- ADR 0062 neu (Status damals «vorgeschlagen», seit dem 22. Dezember 2026 «angenommen»); Nachträge in ADR 0057 (Testbetrieb), ADR 0059 (ein Empfang) und
   ADR 0060 (Pause); alle gelten mit der Freigabe dieses Konzepts.
 - `docs/planning/04-entscheidungen.md`: Frage 41, Nachtrag vom 20. Dezember 2026 zum Mockup (14.10).
 - `docs/dev/CURRENT_STATUS.md`: Stand.
@@ -2766,4 +2776,5 @@ nennt, welcher Vorschlag durch einen Entscheid genauer gefasst ist.
   `scripts/env/dev-deploy.sh`.
 - `docs/INSTALLATION.md` und `deploy/`: Aufnahmeordner einhängen, `SLOUCHCAT_BROWSE_ROOTS`, Hinweis zu Zugängen
   mit einem Platz und zu gehaltenen Plätzen bei gestörter Quelle.
-- Benutzerdokumentation: Aufnehmen, Serien, Zustände und Gründe, Speicher, Kinderprofile.
+- Benutzerdokumentation: Aufnehmen, Serien, Zustände und Gründe, Speicher, Kinderprofile
+  (`docs/benutzer/aufnahmen.md`).

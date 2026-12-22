@@ -322,8 +322,8 @@ kann das den Haushalt aussperren.
 
 ## Nachtrag vom 19. Dezember 2026: Fernsehaufnahmen (Konzept 32)
 
-> **Vorgeschlagen**, gilt mit Marcos Freigabe von Konzept 32 (Frage 41 im Entscheidungsprotokoll,
-> [ADR 0062](0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)). Gebaut ist davon noch nichts.
+> **Angenommen** am 22. Dezember 2026 mit Marcos Abnahme von dev (Frage 41 im Entscheidungsprotokoll,
+> [ADR 0062](0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)) und gebaut (Konzept 32, Pakete 2 bis 8).
 
 **Anlass:** Marcos Auftrag vom 19. Dezember 2026 (`docs/planning/32-aufnahmen/auftrag-2026-12-19.md`,
 Abschnitt 8) verlangt: Eine Kopie der Produktivdatenbank darf auf test oder dev nicht unkontrolliert

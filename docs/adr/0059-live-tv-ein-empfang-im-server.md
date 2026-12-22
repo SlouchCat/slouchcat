@@ -181,8 +181,8 @@ nur, wer Multicast nutzt (`compose.multicast.yaml`).
 
 ## Nachtrag vom 19. Dezember 2026: Aufnahmen als weiterer Leser (Konzept 32)
 
-> **Vorgeschlagen**, gilt mit Marcos Freigabe von Konzept 32 (Frage 41 im Entscheidungsprotokoll,
-> [ADR 0062](0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)). Gebaut ist davon noch nichts.
+> **Angenommen** am 22. Dezember 2026 mit Marcos Abnahme von dev (Frage 41 im Entscheidungsprotokoll,
+> [ADR 0062](0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)) und gebaut (Konzept 32, Pakete 2 bis 8).
 
 Marcos Auftrag vom 19. Dezember 2026 hebt den Ausschluss von Aufnahmen für die Funktion aus Konzept 32 auf.
 Der Kern dieses ADR bleibt: ein Empfang je Sender im Server, ein Ring, Leser mit eigenem Lesezeiger. Neu ist

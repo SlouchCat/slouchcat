@@ -1,7 +1,8 @@
 # ADR 0062: Fernsehaufnahmen als Verbraucher des einen Empfangs
 
-- Status: **vorgeschlagen** (19. Dezember 2026). Angenommen wird das ADR mit Marcos Freigabe von Konzept 32
-  (Frage 41 im Entscheidungsprotokoll). Bis dahin ist nichts davon gebaut.
+- Status: **angenommen** (22. Dezember 2026, mit Marcos Abnahme von dev, Frage 41 im Entscheidungsprotokoll und
+  Zeile vom 22. Dezember) und **gebaut** (Konzept 32, Pakete 2 bis 8). Vorgeschlagen am 19. Dezember 2026. Die nach
+  Empfehlung entschiedenen Punkte O-2 bis O-14 hat Marco nicht einzeln bestätigt.
 - Quelle: Konzept `docs/planning/32-aufnahmen/README.md` in Fassung 2 (Abschnitte 4 bis 12, 17), Marcos Auftrag vom
   19. Dezember 2026 (`docs/planning/32-aufnahmen/auftrag-2026-12-19.md`, DVR-001 bis DVR-019), Prüfung
   `docs/planning/32-aufnahmen/pruefung.md`.
