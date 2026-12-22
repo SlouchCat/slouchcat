@@ -134,7 +134,9 @@ function GuideForm({
         const name = nameOf(typed, t('admin.tv.setupGuide.own'));
         created = await createLiveSource({ name, address: typed });
       }
-      await refreshLiveEpgSource(created.id);
+      // The source is there from here on. When its first load does not start, the step says so and
+      // offers another one; trying the whole again would only make a second source.
+      await refreshLiveEpgSource(created.id).catch(() => undefined);
       return { kind: 'source', sourceId: created.id };
     },
     onSuccess: async (chosen) => {

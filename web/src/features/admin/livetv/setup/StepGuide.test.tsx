@@ -6,8 +6,8 @@ import { json, mockApi, problem, type Call, type Routes } from '@/test/api';
 import { renderPart } from '@/test/steps';
 import type { LiveEpgSource, LiveSource } from '../queries';
 import { StepGuide } from './StepGuide';
-import type { LiveSetup } from './queries';
 import type { GuideTarget, LiveEntryMatch } from './stepQueries';
+import type { DraftContent } from './useDraftSave';
 
 // Step 3, «Programm» (concept 34, 4.4): where the programme comes from, the summary first, the
 // suggestions with «Stimmt», the correction by hand, and faults that hold nothing up.
@@ -56,8 +56,8 @@ const matches: LiveEntryMatch[] = [
   match(4, { candidates: [target('vier', 'Vier TV')] }),
   match(5),
 ];
-const empty: LiveSetup = { step: 3, changes: {}, mappings: [] };
-const chosen: LiveSetup = { ...empty, guide: { kind: 'source', sourceId: 3 } };
+const empty: DraftContent = { step: 3, changes: {}, mappings: [] };
+const chosen: DraftContent = { ...empty, guide: { kind: 'source', sourceId: 3 } };
 
 interface State {
   sources: LiveEpgSource[];
@@ -101,7 +101,7 @@ function server(start: Partial<State> = {}, extra: Routes = {}) {
 const refs = [1, 2, 3, 4, 5].map((entryId) => ({ entryId }));
 
 /** The step with its draft, as the page of the steps holds it. */
-function renderStep(setup: LiveSetup, of: LiveSource = source) {
+function renderStep(setup: DraftContent, of: LiveSource = source) {
   const latest = { setup };
   function Holder() {
     const [value, setValue] = useState(setup);
@@ -170,6 +170,22 @@ describe('where the programme comes from', () => {
       guideHint: 'tv7',
     });
     expect(posts(calls, '/admin/live/epg/sources/9/refresh')).toHaveLength(1);
+  });
+
+  it('takes a source it made although its first load fails, and makes no second one', async () => {
+    const { calls } = server(
+      { sources: [] },
+      {
+        'POST /admin/live/sources': () => json({ ...source, id: 50, kind: 'guide' }, 201),
+        'POST /admin/live/epg/sources/*/refresh': () => problem(500, 'internal'),
+      },
+    );
+    const latest = renderStep(empty, { ...source, guideHint: 'tv7' });
+    const events = user();
+    await events.click(await screen.findByRole('radio', { name: /TV7 EPG/ }));
+    await events.click(screen.getByRole('button', { name: 'Laden und zuordnen' }));
+    await waitFor(() => expect(latest.setup.guide).toEqual({ kind: 'source', sourceId: 50 }));
+    expect(posts(calls, '/admin/live/sources')).toHaveLength(1);
   });
 
   it('refuses an address of channels at its field and creates nothing', async () => {
@@ -293,6 +309,47 @@ describe('the summary and the suggestions', () => {
     await events.click(screen.getByRole('button', { name: 'Laden und zuordnen' }));
     await waitFor(() => expect(latest.setup.guide?.sourceId).toBe(4));
     expect(latest.setup.mappings.filter((entry) => entry.ref.entryId === 4)).toHaveLength(1);
+  });
+
+  it('drops the pins of the old source also while a reload knows no matches', async () => {
+    const { state } = server({
+      sources: [guide(), guide({ id: 4, name: 'Anderes' })],
+      answer: { matches: [], loading: true, needsLoad: false },
+    });
+    const latest = renderStep({
+      ...chosen,
+      mappings: [
+        { ref: { entryId: 2 }, epgSourceId: 3, epgChannelId: 'zwei' },
+        { ref: { entryId: 4 } },
+        { ref: { entryId: 5 }, epgSourceId: 9, epgChannelId: 'von-hand' },
+      ],
+    });
+    const events = user();
+    await events.click(await screen.findByRole('button', { name: 'Andere Programmquelle' }));
+    await events.click(await screen.findByRole('radio', { name: /Anderes/ }));
+    state.answer = { matches: [], loading: false, needsLoad: false };
+    await events.click(screen.getByRole('button', { name: 'Laden und zuordnen' }));
+    await waitFor(() => expect(latest.setup.guide?.sourceId).toBe(4));
+    expect(latest.setup.mappings).toEqual([
+      { ref: { entryId: 4 } },
+      { ref: { entryId: 5 }, epgSourceId: 9, epgChannelId: 'von-hand' },
+    ]);
+  });
+
+  it('says when more channels leave than the preview can count', async () => {
+    const { calls } = server();
+    renderPart(
+      <StepGuide
+        source={source}
+        setup={chosen}
+        refs={refs}
+        removed={Array.from({ length: 5001 }, (_, n) => ({ entryId: 100 + n }))}
+        onChange={() => undefined}
+      />,
+    );
+    expect(await screen.findByText(/^Du nimmst mehr als 5.?000 Kanäle heraus/)).toBeVisible();
+    const [asked] = posts(calls, '/admin/live/epg/match');
+    expect((asked?.body as { removed: unknown[] }).removed).toHaveLength(5000);
   });
 });
 
