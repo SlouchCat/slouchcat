@@ -124,7 +124,9 @@ func TestWriterThreeAccountsOneChannel(t *testing.T) {
 			VALUES (3, 'third@example.test', 'x', 'user', 0, 1, 18, 1, 1)`)
 		e.exec(`INSERT INTO profiles (id, account_id, name, max_rating, is_default, live_tv, created_at, updated_at) VALUES (30, 3, 'Dritt', 18, 1, 1, 1, 1)`)
 		e.start()
-		p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute)
+		// The provider sends a picture every full second after the first tap; the half second keeps the
+		// end of the window off a picture, which else reaches one tap before its end and another not.
+		p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute+fakeFrame/2)
 		third := model.Session{Account: model.Account{ID: 3, LiveTV: true, MaxRating: 18},
 			Profile: model.Profile{ID: 30, AccountID: 3, LiveTV: true, MaxRating: 18, IsPrimary: true}}
 		ids := []string{e.order(pPrimary, chOne, p), e.order(pGuest, chOne, p)}
