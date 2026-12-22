@@ -122,6 +122,9 @@ gab es keinen Unterbruch.
      eine bestehende). Grund: Solange die Datei nicht in der Label-Liste steht, pflegt
      das Update sie nicht, und sie kann veraltet sein.
    - Hat sie eigene Änderungen, bleibt sie, und die Meldung nennt es.
+   - Läuft kein Release (ein Zweig-Image auf dev, ein selbst gebauter Stand), gibt es nichts zum
+     Vergleichen: Der Updater ruft kein Manifest ab und nimmt eine vorhandene Datei, wie sie ist;
+     fehlt sie, lehnt er mit `deploy_files` ab.
    - Erreicht der Updater das Manifest nicht, benutzt er eine vorhandene Datei, wie sie ist; fehlt
      sie, lehnt er ab (`deploy_files`).
    - Wie bei `deployFiles` gilt: nur eine gewöhnliche Datei im Projektordner selbst, kein Link
