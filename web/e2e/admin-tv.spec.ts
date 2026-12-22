@@ -229,10 +229,10 @@ test('add a list by file, sync it and remove it by keyboard; an address names it
 // The network grant of a multicast source (concept 31, 8.4 and 11.6) by keyboard (rule 8): the
 // check says the address needs a grant, «Hinzufügen» stores the source and shows the proposal as
 // the next step, which says what it opens (the group with its port) before «Freigeben»; Tab from
-// its sentence reaches «Freigeben», Enter grants. In «Einstellungen» the grant stands in the
+// its sentence reaches the way to the companion, then «Freigeben», Enter grants. In «Einstellungen» the grant stands in the
 // source's collapsed group, «Entziehen» asks first and revokes; the source waits for a grant
-// again. The e2e server runs without a companion and without any stream: the proposal names the
-// missing companion, and nothing is ever received.
+// again. The e2e server runs without a companion and without any stream: the step names the
+// missing companion (switching it: admin-tv-companion.spec.ts), and nothing is ever received.
 const MULTICAST = 'E2E Multicast';
 
 test('grant the multicast group of a new source and revoke it by keyboard @keyboard', async ({
@@ -273,7 +273,10 @@ test('grant the multicast group of a new source and revoke it by keyboard @keybo
         'Freigeben öffnet 1 Multicast-Gruppe: 239.1.1.1, Port 5000, für 1 Sender.',
       ),
     ).toBeVisible();
-    await expect(proposal.getByText('Begleiter fehlt')).toBeVisible();
+    // Above the proposal: the companion it needs, by hand, since this server has no updater.
+    await expect(step.getByText('Diese Quelle braucht den Multicast-Begleiter')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, step.getByRole('button', { name: 'Schritte von Hand' }));
     await page.keyboard.press('Tab');
     await expectFocusOn(page, proposal.getByRole('button', { name: 'Freigeben' }));
     await expectVisibleFocus(page);
