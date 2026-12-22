@@ -4,7 +4,7 @@ import { intlLocale } from '@/i18n';
 import { Chip, Icon, type PlaceSpan } from '@/ui';
 import { AriaButton, TextField } from '@/ui/aria';
 import { moved, refOf, type RefKey } from '../setupState';
-import type { ChannelInfo, InfoState } from './channelInfo';
+import { isUnread, type ChannelInfo, type InfoState } from './channelInfo';
 import { ROW_DRAG_TYPE } from './drag';
 import styles from './Lists.module.css';
 import { LogoPlate } from './LogoPlate';
@@ -71,7 +71,7 @@ export function OrderView({
   // The rows in view that are known by reference only.
   const need = keys
     .slice(span.start, span.end + 1)
-    .filter((key) => infoOf(key) === undefined)
+    .filter((key) => isUnread(infoOf(key)))
     .join(',');
   useEffect(() => {
     if (need !== '') onNeed(need.split(','));

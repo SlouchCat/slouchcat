@@ -44,6 +44,24 @@ export const infoOfMember = (member: LiveListMember): ChannelInfo => ({
 /** `gone`: the source does not know the reference any more; `failed`: it could not be read. */
 export type InfoState = ChannelInfo | 'gone' | 'failed' | undefined;
 
+/** Whether a name is still to be read, also after it could not be read once. */
+export const isUnread = (state: InfoState): boolean => state === undefined || state === 'failed';
+
+/** References by the source they come from; `undefined` for those without one. */
+export function bySource(
+  keys: readonly RefKey[],
+  sourceOf: (key: RefKey) => number | undefined,
+): Map<number | undefined, RefKey[]> {
+  const out = new Map<number | undefined, RefKey[]>();
+  for (const key of keys) {
+    const source = sourceOf(key);
+    const group = out.get(source);
+    if (group) group.push(key);
+    else out.set(source, [key]);
+  }
+  return out;
+}
+
 /**
  * The names and logos of channels that are only put in so far: the changes hold nothing but
  * references («Alle n hinzufügen», a draft taken up again). What the page has seen as a tile is
@@ -92,10 +110,13 @@ export class ChannelInfoStore {
     if (changed) this.tell();
   }
 
-  /** Asks for channels on screen; those asked for in one go are read together. */
+  /**
+   * Asks for channels on screen; those asked for in one go are read together. One that could not
+   * be read is read again.
+   */
   ask(keys: readonly RefKey[]) {
     for (const key of keys) {
-      if (!this.known.has(key) && !this.running.has(key)) this.waiting.add(key);
+      if (isUnread(this.known.get(key)) && !this.running.has(key)) this.waiting.add(key);
     }
     if (this.waiting.size === 0 || this.scheduled) return;
     this.scheduled = true;
@@ -114,16 +135,18 @@ export class ChannelInfoStore {
   }
 
   private async read(keys: readonly RefKey[]) {
-    const bySource = new Map<number, RefKey[]>();
     const waits: Promise<void>[] = [];
+    const idle: RefKey[] = [];
     for (const key of keys) {
       const running = this.running.get(key);
-      const source = this.sourceOf.get(key) ?? this.source;
       if (running) waits.push(running);
-      else if (source === undefined) this.known.set(key, 'gone');
-      else bySource.set(source, [...(bySource.get(source) ?? []), key]);
+      else idle.push(key);
     }
-    for (const [source, wanted] of bySource) {
+    for (const [source, wanted] of bySource(idle, (key) => this.sourceOf.get(key) ?? this.source)) {
+      if (source === undefined) {
+        for (const key of wanted) this.known.set(key, 'gone');
+        continue;
+      }
       for (let at = 0; at < wanted.length; at += TILES_PAGE_MAX) {
         const part = wanted.slice(at, at + TILES_PAGE_MAX);
         const reading = this.readPart(source, part);
@@ -158,7 +181,7 @@ export class ChannelInfoStore {
           this.known.set(key, { ...info, key, quality: quality?.quality ?? info.quality });
         }
       }
-      for (const key of part) if (!this.known.has(key)) this.known.set(key, 'gone');
+      for (const key of part) if (isUnread(this.known.get(key))) this.known.set(key, 'gone');
     } catch {
       for (const key of part) if (!this.known.has(key)) this.known.set(key, 'failed');
     } finally {

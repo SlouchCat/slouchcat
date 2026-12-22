@@ -4,7 +4,7 @@ import { intlLocale } from '@/i18n';
 import { Chip } from '@/ui';
 import type { LiveListMember } from '../queries';
 import { keyOf, refOf, type ListView, type RefKey } from '../setupState';
-import type { ChannelInfoStore } from './channelInfo';
+import { isUnread, type ChannelInfoStore } from './channelInfo';
 import { DRAG_TYPE } from './drag';
 import styles from './Lists.module.css';
 import { LogoPlate } from './LogoPlate';
@@ -53,7 +53,7 @@ export function ListColumn({
     return { keys, byKey };
   });
   const need = strips
-    .flatMap(({ keys, byKey }) => keys.filter((key) => !byKey.has(key) && !info.get(key)))
+    .flatMap(({ keys, byKey }) => keys.filter((key) => !byKey.has(key) && isUnread(info.get(key))))
     .join(',');
   useEffect(() => {
     if (need !== '') info.ask(need.split(','));

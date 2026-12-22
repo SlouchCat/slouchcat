@@ -72,18 +72,29 @@ export const editOf = (edits: Edits, id: string): ListEdit =>
 export const isDirty = (edits: Edits): boolean =>
   edits.lists.length > 0 || edits.deleted.length > 0 || edits.listOrder !== undefined;
 
-/** The lists in their order: the stored ones with their changes, new ones behind them. */
-export function listViews(edits: Edits, stored: readonly StoredList[]): ListView[] {
+/**
+ * The lists in their order: the stored ones with their changes, new ones behind them. `held` has
+ * the channels of stored lists as far as they are read: only with them a channel that another
+ * administrator put in meanwhile counts once.
+ */
+export function listViews(
+  edits: Edits,
+  stored: readonly StoredList[],
+  held?: ReadonlyMap<number, readonly RefKey[]>,
+): ListView[] {
   const views: ListView[] = stored
     .filter((list) => !edits.deleted.includes(list.id))
     .map((list) => {
       const edit = editOf(edits, listIdOf(list.id));
+      const keys = held?.get(list.id);
       return {
         id: listIdOf(list.id),
         groupId: list.id,
         name: edit.name ?? list.name,
         hidden: edit.hidden ?? list.hidden,
-        count: Math.max(0, list.count + edit.add.length - edit.remove.length),
+        count: keys
+          ? membersOf(keys, edit).length
+          : Math.max(0, list.count + edit.add.length - edit.remove.length),
         edit,
       };
     });
