@@ -31,13 +31,6 @@ const isTarget = (mapping: LiveEntryMapping, target: GuideTarget | undefined): b
   mapping.epgSourceId === target.epgSourceId &&
   mapping.epgChannelId === target.epgChannelId;
 
-/**
- * Whether a mapping only pins the server's own hit, so nobody chose it by hand. The hit alone says
- * so: after another load the server may find it by itself (`pin` false), and the pin is still none.
- */
-const isPin = (mapping: LiveEntryMapping, match: LiveEntryMatch | undefined): boolean =>
-  isTarget(mapping, match?.hit);
-
 /** The contract's length of `epgName`. */
 const NAME_MAX = 200;
 
@@ -61,33 +54,25 @@ export function withMappings(
   return [...mappings.filter((mapping) => !changed.has(keyOf(mapping.ref))), ...next];
 }
 
-/** The hits the next load would not find by itself and that no mapping holds yet. */
+/**
+ * The hits the next load would not find by itself and that no mapping holds yet. `pinned` tells them
+ * from what was chosen by hand, also after a reload.
+ */
 export function missingPins(
   mappings: readonly LiveEntryMapping[],
   matches: readonly LiveEntryMatch[],
 ): LiveEntryMapping[] {
   const held = new Set(mappings.map((mapping) => keyOf(mapping.ref)));
   return matches.flatMap((match) =>
-    match.pin && match.hit && !held.has(keyOf(match.ref)) ? [mappingOf(match.ref, match.hit)] : [],
+    match.pin && match.hit && !held.has(keyOf(match.ref))
+      ? [{ ...mappingOf(match.ref, match.hit), pinned: true }]
+      : [],
   );
 }
 
-/**
- * What was chosen by hand: another programme source brings its own hits. A mapping to the source
- * before (`old`) whose match is not known, as shortly after a reload, may be a pin and goes too.
- */
-export function withoutPins(
-  mappings: readonly LiveEntryMapping[],
-  matches: readonly LiveEntryMatch[],
-  old: number | undefined,
-): LiveEntryMapping[] {
-  const byRef = new Map(matches.map((match) => [keyOf(match.ref), match]));
-  return mappings.filter((mapping) => {
-    const match = byRef.get(keyOf(mapping.ref));
-    if (!match) return mapping.epgSourceId === undefined || mapping.epgSourceId !== old;
-    return !isPin(mapping, match);
-  });
-}
+/** What was chosen by hand: another programme source brings its own hits. */
+export const withoutPins = (mappings: readonly LiveEntryMapping[]): LiveEntryMapping[] =>
+  mappings.filter((mapping) => !mapping.pinned);
 
 /** `picked` knows the names of what was found by search, by `sourceId:channelId`. */
 export function guideGroups(
@@ -101,8 +86,13 @@ export function guideGroups(
     const key = keyOf(match.ref);
     const { ref, candidates } = match;
     const mapping = held.get(key);
-    if (mapping && !isPin(mapping, match)) {
-      groups.hand.push({ key, ref, candidates, target: targetOf(mapping, match, picked) });
+    if (mapping) {
+      groups[mapping.pinned ? 'auto' : 'hand'].push({
+        key,
+        ref,
+        candidates,
+        target: targetOf(mapping, match, picked),
+      });
     } else if (match.mode === 'manual') {
       groups.hand.push({ key, ref, candidates, target: match.hit ?? null });
     } else if (match.hit) {

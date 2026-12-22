@@ -42,9 +42,17 @@ describe('guideGroups', () => {
   });
 
   it('counts a pin of the server’s own hit as automatic', () => {
-    const { auto, hand } = guideGroups(all, [mappingOf({ entryId: 2 }, guide('zwei'))], none);
+    const { auto, hand } = guideGroups(all, missingPins([], all), none);
     expect(keys(auto)).toEqual(['e1', 'e2']);
     expect(hand).toEqual([]);
+    // Another load finds it by itself, or another one: still chosen by nobody.
+    const later = [match(2, { mode: 'name', hit: guide('andere') })];
+    expect(keys(guideGroups(later, missingPins([], all), none).auto)).toEqual(['e2']);
+  });
+
+  it('counts the server’s own hit as chosen by hand once somebody chose it', () => {
+    const mappings = withMappings(missingPins([], all), [mappingOf({ entryId: 2 }, guide('zwei'))]);
+    expect(keys(guideGroups(all, mappings, none).hand)).toEqual(['e2']);
   });
 
   it('knows the name of a channel found by search, and its id after a reload', () => {
@@ -65,28 +73,19 @@ describe('guideGroups', () => {
 
 describe('the pins of the draft', () => {
   it('adds only what is missing and never over a choice by hand', () => {
-    expect(missingPins([], all)).toEqual([mappingOf({ entryId: 2 }, guide('zwei'))]);
+    expect(missingPins([], all)).toEqual([
+      { ...mappingOf({ entryId: 2 }, guide('zwei')), pinned: true },
+    ]);
     expect(missingPins([mappingOf({ entryId: 2 }, null)], all)).toEqual([]);
   });
 
-  it('drops them for another programme source and keeps the choices by hand', () => {
-    const byHand = mappingOf({ entryId: 3 }, guide('drei'));
-    expect(withoutPins([mappingOf({ entryId: 2 }, guide('zwei')), byHand], all, 3)).toEqual([
-      byHand,
-    ]);
-  });
-
-  it('takes the server’s own hit for no choice by hand once a load finds it by itself', () => {
-    const own = mappingOf({ entryId: 1 }, guide('eins'));
-    expect(keys(guideGroups(all, [own], none).auto)).toEqual(['e1', 'e2']);
-    expect(withoutPins([own], all, 3)).toEqual([]);
-  });
-
-  it('keeps nothing of the old source that nobody can tell from a pin', () => {
-    const elsewhere = { ref: { entryId: 8 }, epgSourceId: 9, epgChannelId: 'acht' };
-    const left = { ref: { entryId: 9 } };
+  it('drops them for another programme source and keeps every choice by hand', () => {
+    const [pin] = missingPins([], all);
+    // By hand the very hit of the server, and one no match is known of any more.
+    const same = mappingOf({ entryId: 1 }, guide('eins'));
     const unknown = mappingOf({ entryId: 7 }, guide('sieben'));
-    expect(withoutPins([unknown, elsewhere, left], all, 3)).toEqual([elsewhere, left]);
+    const left = { ref: { entryId: 9 } };
+    expect(withoutPins([pin!, same, unknown, left])).toEqual([same, unknown, left]);
   });
 
   it('replaces the mapping of the same channel', () => {

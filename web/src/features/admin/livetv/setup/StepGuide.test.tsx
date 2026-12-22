@@ -235,7 +235,13 @@ describe('the summary and the suggestions', () => {
     ).toBeVisible();
     await waitFor(() =>
       expect(latest.setup.mappings).toEqual([
-        { ref: { entryId: 2 }, epgSourceId: 3, epgChannelId: 'zwei', epgName: 'Zwei CH' },
+        {
+          ref: { entryId: 2 },
+          epgSourceId: 3,
+          epgChannelId: 'zwei',
+          epgName: 'Zwei CH',
+          pinned: true,
+        },
       ]),
     );
   });
@@ -318,7 +324,7 @@ describe('the summary and the suggestions', () => {
     expect(latest.setup.mappings.filter((entry) => entry.ref.entryId === 4)).toHaveLength(1);
   });
 
-  it('drops the pins of the old source also while a reload knows no matches', async () => {
+  it('tells pins from choices by hand also while a reload knows no matches', async () => {
     const { state } = server({
       sources: [guide(), guide({ id: 4, name: 'Anderes' })],
       answer: { matches: [], loading: true, needsLoad: false },
@@ -326,9 +332,9 @@ describe('the summary and the suggestions', () => {
     const latest = renderStep({
       ...chosen,
       mappings: [
-        { ref: { entryId: 2 }, epgSourceId: 3, epgChannelId: 'zwei' },
+        { ref: { entryId: 2 }, epgSourceId: 3, epgChannelId: 'zwei', pinned: true },
         { ref: { entryId: 4 } },
-        { ref: { entryId: 5 }, epgSourceId: 9, epgChannelId: 'von-hand' },
+        { ref: { entryId: 5 }, epgSourceId: 3, epgChannelId: 'von-hand' },
       ],
     });
     const events = user();
@@ -339,7 +345,7 @@ describe('the summary and the suggestions', () => {
     await waitFor(() => expect(latest.setup.guide?.sourceId).toBe(4));
     expect(latest.setup.mappings).toEqual([
       { ref: { entryId: 4 } },
-      { ref: { entryId: 5 }, epgSourceId: 9, epgChannelId: 'von-hand' },
+      { ref: { entryId: 5 }, epgSourceId: 3, epgChannelId: 'von-hand' },
     ]);
   });
 
