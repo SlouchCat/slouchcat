@@ -105,6 +105,23 @@ export const Framed: Story = {
   ],
 };
 
+/**
+ * One task in steps («Kanäle hinzufügen»): on a phone without the area's tabs and the line over
+ * the title, title and way out in one line; on a wide screen like every other page.
+ */
+export const FramedGuided: Story = {
+  ...Framed,
+  args: {
+    title: 'Kanäle hinzufügen',
+    guided: true,
+    help: undefined,
+    liveSeconds: undefined,
+    status: undefined,
+    actions: <AriaButton variant="ghost">Später weitermachen</AriaButton>,
+    children: <p>Der Schritt.</p>,
+  },
+};
+
 /** The frame in the compact density of the administration. */
 export const FramedCompact: Story = { ...Framed, globals: { density: 'compact' } };
 

@@ -77,7 +77,7 @@ function writeHidden(since: string) {
 }
 
 interface UnderwayProps {
-  /** «Diese Sender zeigen»: «Sender» narrowed to the channels new since `since`. */
+  /** «Diese Kanäle zeigen»: «Alle Kanäle» narrowed to the channels new since `since`. */
   onShow?: (since: string) => void;
   /** The strip's title, focusable by script: where a page puts the focus after new channels. */
   titleRef?: Ref<HTMLParagraphElement>;

@@ -7,12 +7,12 @@ import type {
   LiveSource,
 } from '../queries';
 
-// The filter of the page «Sender» (concept 31, 20.3.5 and 20.3.8; the mockup's SD_KEYS): the
+// The filter of the page «Alle Kanäle» (concept 31, 20.3.5 and 20.3.8; the mockup's SD_KEYS): the
 // search text and one list of chosen values per facet, as the page holds it, and the filter of
 // `searchLiveAdminChannels` it becomes. The server filters and counts; the browser only names the
 // values (Regel 12: no rule of the server is computed here).
 
-/** The facets of «Sender», in the order of the filter column. */
+/** The facets of «Alle Kanäle», in the order of the filter column. */
 export const FACET_KEYS = [
   'source',
   'sourceGroup',
@@ -31,7 +31,7 @@ export type FacetKey = (typeof FACET_KEYS)[number];
 export interface ChannelFilter {
   q: string;
   facets: Readonly<Partial<Record<FacetKey, readonly string[]>>>;
-  /** «Diese Sender zeigen» of «Unterwegs»: the channels new in the offer since then. */
+  /** «Diese Kanäle zeigen» of «Unterwegs»: the channels new in the offer since then. */
   addedSince?: string;
 }
 
@@ -70,7 +70,7 @@ export function requestFilter(filter: ChannelFilter): LiveAdminChannelFilter {
   return out;
 }
 
-/** Whether any facet, the search or «Diese Sender zeigen» narrows the list. */
+/** Whether any facet, the search or «Diese Kanäle zeigen» narrows the list. */
 export const isFiltered = (filter: ChannelFilter): boolean =>
   filter.q.trim() !== '' ||
   filter.addedSince !== undefined ||

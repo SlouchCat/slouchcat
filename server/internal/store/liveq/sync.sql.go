@@ -134,31 +134,26 @@ func (q *Queries) InsertLiveSourceEntry(ctx context.Context, arg InsertLiveSourc
 }
 
 const insertLiveSourceGroup = `-- name: InsertLiveSourceGroup :one
-INSERT INTO live_source_groups (source_id, title, prefix, chosen, is_new, group_name, created_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+INSERT INTO live_source_groups (source_id, title, prefix, is_new, created_at)
+VALUES (?1, ?2, ?3, ?4, ?5)
 RETURNING id
 `
 
 type InsertLiveSourceGroupParams struct {
-	SourceID  int64
-	Title     string
-	Prefix    string
-	Chosen    int64
-	IsNew     int64
-	GroupName sql.NullString
-	Now       int64
+	SourceID int64
+	Title    string
+	Prefix   string
+	IsNew    int64
+	Now      int64
 }
 
-// A group the source names for the first time: "neu" after a later sync, chosen only when the source
-// is created with "Alles uebernehmen" (then group_name is the suggested name of its viewers' group).
+// A group the source names for the first time: "neu" after a later sync.
 func (q *Queries) InsertLiveSourceGroup(ctx context.Context, arg InsertLiveSourceGroupParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, insertLiveSourceGroup,
 		arg.SourceID,
 		arg.Title,
 		arg.Prefix,
-		arg.Chosen,
 		arg.IsNew,
-		arg.GroupName,
 		arg.Now,
 	)
 	var id int64
@@ -196,7 +191,7 @@ type ListLiveSourceEntriesForSyncRow struct {
 
 // The sync of a list or an Xtream login against the channel list of its source, package 14.2 of
 // concept 31 (package store/liveq, plan section 20.3.4, ADR 0061). The sync writes every entry to
-// live_source_entries and brings only new entries of chosen groups into the offer (offer.go). Addresses
+// live_source_entries and brings nothing into the offer (concept 34, ADR 0063). Addresses
 // are stored encrypted; the queries never decrypt. Times are Unix milliseconds. Keep these comments
 // ASCII: sqlc counts bytes.
 // The entries of one source with their channel in the offer (channel_id NULL when there is none), by
@@ -241,7 +236,7 @@ func (q *Queries) ListLiveSourceEntriesForSync(ctx context.Context, sourceID int
 }
 
 const listLiveSourceGroupsForSync = `-- name: ListLiveSourceGroupsForSync :many
-SELECT g.id, g.title, g.chosen, g.group_id, g.group_name,
+SELECT g.id, g.title,
        CAST((SELECT count(*) FROM live_source_entries AS e WHERE e.source_group_id = g.id) AS INTEGER) AS entries,
        CAST((SELECT count(*) FROM live_source_entries AS e JOIN live_channels AS c ON c.entry_id = e.id
              WHERE e.source_group_id = g.id) AS INTEGER) AS offered
@@ -251,17 +246,13 @@ ORDER BY g.id
 `
 
 type ListLiveSourceGroupsForSyncRow struct {
-	ID        int64
-	Title     string
-	Chosen    int64
-	GroupID   sql.NullInt64
-	GroupName sql.NullString
-	Entries   int64
-	Offered   int64
+	ID      int64
+	Title   string
+	Entries int64
+	Offered int64
 }
 
-// The groups of one source with the count of their entries and of those in the offer (a group that
-// is not chosen and has some is partly marked, "teils markiert").
+// The groups of one source with the count of their entries and of those in the offer.
 func (q *Queries) ListLiveSourceGroupsForSync(ctx context.Context, sourceID int64) ([]ListLiveSourceGroupsForSyncRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveSourceGroupsForSync, sourceID)
 	if err != nil {
@@ -274,9 +265,6 @@ func (q *Queries) ListLiveSourceGroupsForSync(ctx context.Context, sourceID int6
 		if err := rows.Scan(
 			&i.ID,
 			&i.Title,
-			&i.Chosen,
-			&i.GroupID,
-			&i.GroupName,
 			&i.Entries,
 			&i.Offered,
 		); err != nil {

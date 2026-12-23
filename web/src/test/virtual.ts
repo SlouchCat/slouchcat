@@ -116,7 +116,7 @@ export interface VirtualRowsLayout {
  * each measured row (`[data-index]`) is `rowHeight` tall and the window `viewport` high, and the
  * window scrolls (scrollTo, scrollY). Without it every row measures 0 px, so the virtualizer finds
  * room for all of them and draws a window up to the last place, and every click and key press
- * redraws all those rows with their controls (the unit tests of «Sender» and «Gruppen» ran into
+ * redraws all those rows with their controls (the unit tests of «Alle Kanäle» and «Gruppen» ran into
  * the test timeout on the runner). With it a dozen rows plus the overscan are drawn, as in a
  * browser. Undone by vi.restoreAllMocks.
  */

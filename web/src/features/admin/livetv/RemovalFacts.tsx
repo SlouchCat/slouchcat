@@ -3,15 +3,11 @@ import { useTranslation } from 'react-i18next';
 import type { LiveRemovalFacts } from './queries';
 import styles from './RemovalFacts.module.css';
 
-// What both confirmations say before channels leave the offer (concept 31 package 14, 20.3.5; the
-// mockup's `removalFacts`): «Übernehmen …» of a source's channel list and «Aus dem Angebot
-// nehmen …» of «Sender». Who is watching, what is lost (numbers, places in own groups, keeping
-// warm, favourites, emptied groups), what stays stored and where the channels become exceptions,
-// and what of each source stays in the offer. Every number is the server's (`LiveRemovalFacts`);
+// What the confirmation says before channels leave television («Aus dem Fernsehen nehmen …» of
+// «Alle Kanäle», concept 31 package 14, 20.3.5). Who is watching, what is lost (numbers, places in
+// channel lists, keeping warm, favourites), what stays stored, and what of each source stays in
+// television. Every number is the server's (`LiveRemovalFacts`);
 // the browser only puts them into the mockup's sentences.
-
-const quoted = (t: TFunction, names: readonly string[]) =>
-  names.map((name) => t('admin.tv.quoted', { name })).join(t('admin.tv.removal.listSeparator'));
 
 /** The sentences of «Geht verloren». */
 export function losses(t: TFunction, facts: LiveRemovalFacts): string[] {
@@ -51,16 +47,6 @@ export function losses(t: TFunction, facts: LiveRemovalFacts): string[] {
         : t('admin.tv.removal.favorites', { channels }),
     );
   }
-  if (facts.droppedGroupsCount > 0) {
-    out.push(
-      facts.droppedGroups.length > 0
-        ? t('admin.tv.removal.emptyGroupsNamed', {
-            count: facts.droppedGroupsCount,
-            names: quoted(t, facts.droppedGroups),
-          })
-        : t('admin.tv.removal.emptyGroups', { count: facts.droppedGroupsCount }),
-    );
-  }
   out.push(t('admin.tv.removal.noFetch'));
   return out;
 }
@@ -81,24 +67,12 @@ export function kept(t: TFunction, facts: LiveRemovalFacts): string {
   return t('admin.tv.removal.kept', { items: joined });
 }
 
-/** Where the channels become exceptions of a chosen group, which keeps following. */
-export function exceptions(t: TFunction, facts: LiveRemovalFacts): string | null {
-  if (facts.exceptionsCount === 0) return null;
-  const titles = facts.exceptions.map((group) => group.title);
-  const more = facts.exceptionsCount - titles.length;
-  if (more > 0) {
-    return t('admin.tv.removal.exceptionsMore', { names: quoted(t, titles), count: more });
-  }
-  if (titles.length === 1) return t('admin.tv.removal.exceptionsOne', { name: titles[0] });
-  return t('admin.tv.removal.exceptionsMany', { names: quoted(t, titles) });
-}
-
 /** What stays in the offer, per source: the title of its box and its first groups. */
 export function remaining(
   t: TFunction,
   facts: LiveRemovalFacts,
 ): { sourceId: number; title: string; groups?: string }[] {
-  // Channels of several sources (a selection of «Sender»): each box names its source.
+  // Channels of several sources (a selection of «Alle Kanäle»): each box names its source.
   const named = facts.remaining.length > 1;
   return facts.remaining.map((rest) => {
     const stays =
@@ -135,7 +109,6 @@ export function RemovalFacts({ facts, headingLevel = 3 }: RemovalFactsProps) {
   const { t } = useTranslation();
   const Heading = headingLevel === 4 ? 'h4' : 'h3';
   const moreWatching = facts.watchingCount - facts.watching.length;
-  const exception = exceptions(t, facts);
   return (
     <div className={styles.facts}>
       {facts.watchingCount > 0 && (
@@ -171,7 +144,6 @@ export function RemovalFacts({ facts, headingLevel = 3 }: RemovalFactsProps) {
         <ul className={styles.list}>
           <li>{kept(t, facts)}</li>
           <li>{t('admin.tv.removal.stillInList')}</li>
-          {exception && <li>{exception}</li>}
         </ul>
       </section>
       {remaining(t, facts).map((rest) => (

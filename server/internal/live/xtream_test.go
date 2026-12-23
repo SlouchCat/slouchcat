@@ -144,7 +144,7 @@ func (e *env) createXtream(name string) model.LiveSource {
 	if err != nil {
 		e.t.Fatalf("create login: %v", err)
 	}
-	return src
+	return e.offerAll(src.ID)
 }
 
 // channelsOf returns the channels of a source in the catalog by name.
@@ -230,7 +230,7 @@ func TestXtreamFromAddress(t *testing.T) {
 	}
 	name := "Aus Adresse"
 	src, err := e.s.CreateSource(t.Context(), model.LiveSourceInput{Name: &name, Address: &address, AsXtream: true})
-	if err != nil || src.Kind != model.LiveSourceXtream || src.ChannelCount != 2 {
+	if err != nil || src.Kind != model.LiveSourceXtream || src.Offer == nil || src.Offer.Total != 2 || src.ChannelCount != 0 {
 		t.Fatalf("create %+v %v", src, err)
 	}
 }

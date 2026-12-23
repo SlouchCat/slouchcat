@@ -126,7 +126,6 @@ export { AdminPage } from './AdminPage';
 export { BandPanel } from './BandPanel';
 export { type DataTableExpand } from './DataTable';
 export { DisclosureGroup } from './DisclosureGroup';
-export { DragList, type DragListDrop } from './DragList';
 export { HeatGrid } from './HeatGrid';
 export { ImageTile } from './ImageTile';
 export { MasterDetail, type MasterDetailItem } from './MasterDetail';
@@ -142,11 +141,10 @@ export { useDrafts, type Drafts } from './useDrafts';
 export { useSearchSelection } from './useSearchSelection';
 export { useUnsavedChanges, type UnsavedChangesDialog } from './useUnsavedChanges';
 // The big lists of the administration (concept 31, 20.3.8): the group picker of the dialogs, the
-// filter column with its summary, the bar of a selection and the bar of a draft. Here and not in
+// filter column with its summary and the bar of a selection. Here and not in
 // '@/ui': they are react-aria based or carry CSS, which would land in the start bundle (P-10).
 export { BulkBar, BulkDock, type BulkAction, type BulkRefusal } from './BulkBar';
 export { ComboField, type ComboFieldItem } from './ComboField';
-export { DraftBar, type Draft } from './DraftBar';
 export {
   FacetPanel,
   FacetSummary,

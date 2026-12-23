@@ -22,7 +22,7 @@ import (
 // profile may not see never reaches this code, so neither the entries nor total nor the time of
 // the answer depend on it. No text of the request reaches SQL: the words are matched with
 // strings.Contains on texts folded by foldTitle, so «%» and «_» are plain characters, as in the
-// search of the page «Sender» (package live). Every request reads the view afresh; an account holds
+// search of the page «Alle Kanäle» (package live). Every request reads the view afresh; an account holds
 // some thousand recordings at most (reasoned, not measured).
 
 // The length of the search text, as the other searches of the contract count it.

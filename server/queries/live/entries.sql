@@ -3,10 +3,6 @@
 -- live_source_groups its groups; live_channels stays the offer. Addresses are stored encrypted; the
 -- queries never decrypt. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
 
--- name: SetLiveSourceGroupTarget :exec
--- The viewers' group new channels of a group of a source go to, and the name it is made again with.
-UPDATE live_source_groups SET group_id = @group_id, group_name = @group_name WHERE id = @id;
-
 -- name: MarkLiveSourceEntriesMissing :exec
 UPDATE live_source_entries
 SET missing_since = @now

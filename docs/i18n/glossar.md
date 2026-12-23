@@ -411,7 +411,13 @@ einem zweiten Leser je Sprache geprüft; die Tabelle hält fest, was dabei gepr�
 - **Sender** ist der Fernsehsender. Er trägt das Wort, das die Fernseh-Apps der Sprache verwenden
   (meist «Kanal»), nie das Wort für Radiosender. Die Kanäle der Programmdaten (XMLTV) heissen in vielen
   Sprachen gleich; wo es darauf ankommt, steht «Kanal der Programmdaten».
-- **Senderliste** und **Angebot** sind zweierlei: Die Senderliste ist alles, was eine Quelle bringt; im
+- **Kanal und Kanalliste (seit Konzept 34):** Auf Deutsch heisst der Fernsehsender in der Oberfläche «Kanal», das Radio
+  behält «Sender». Eine **Kanalliste** ist, was der Administrator füllt: Was darin liegt, ist im Fernsehen. Sie ersetzt
+  die Gruppe der Zuschauer. «Gruppe» heisst nur noch, was der Anbieter in seiner Liste mitbringt. Die Kanalliste
+  bekommt in jeder Sprache ein festes Wort, bevor übersetzt wird; auf Englisch «channel list». Viele Sprachen haben
+  dieses Wort bisher für die Senderliste des Anbieters benutzt: Diese heisst jetzt «M3U-Liste». Übersetzt:
+  Abschnitt 14.
+- Bis Konzept 34 waren **Senderliste** und **Angebot** zweierlei: Die Senderliste ist alles, was eine Quelle bringt; im
   Angebot ist, was der Administrator übernommen hat und was Zuschauer sehen. Wo der Bereich Radio schon
   ein Wort für das Angebot hat, gilt dieses (ja, ko, zh-CN, zh-TW).
 - **Zugang** ist das Konto beim Anbieter. Er heisst nie wie das Slouchcat-**Konto** und nie wie die
@@ -433,7 +439,8 @@ einem zweiten Leser je Sprache geprüft; die Tabelle hält fest, was dabei gepr�
 | Fernsehen | TV | TV | TV | TV | Tv | TV | TV | TV | Tv | TV | TV | TV | TV | TV | TV | ТВ | Телебачення | テレビ | TV | 电视 | 電視 |
 | Sender (Mehrzahl; Fernsehsender, nie das Wort für Radiosender) | Channels | Chaînes | Canales | Canali | Zenders | Canais | Canais | Kanały | Kanaler | Kanaler | Kanaler | Kanavat | Kanály | Csatornák | Kanallar | Каналы | Канали | チャンネル | 채널 | 频道 | 頻道 |
 | Quelle | Source | Source | Fuente | Sorgente | Bron | Fonte | Fonte | Źródło | Källa | Kilde | Kilde | Lähde | Zdroj | Forrás | Kaynak | Источник | Джерело | ソース | 소스 | 来源 | 來源 |
-| Senderliste (alles, was eine Quelle bringt) | Channel list | Liste de chaînes | Lista de canales | Elenco canali | Zenderlijst | Lista de canais | Lista de canais | Lista kanałów | Kanallista | Kanalliste | Kanalliste | Kanavaluettelo | Seznam kanálů | Csatornalista | Kanal listesi | Список каналов | Список каналів | チャンネルリスト | 채널 목록 | 频道列表 | 頻道目錄 |
+| **Kanalliste** (was der Administrator füllt) | Channel list | liste de chaînes | lista de canales | elenco canali | zenderlijst | lista de canais | lista de canais | lista kanałów | Kanallista | Kanalliste | Kanalliste | kanavaluettelo | seznam kanálů | csatornalista | kanal listesi | список каналов | список каналів | チャンネルリスト | 채널 목록 | 频道列表 | 頻道清單 |
+| Senderliste (alles, was eine Quelle bringt; bis Konzept 34, seither M3U-Liste) | Channel list | Liste de chaînes | Lista de canales | Elenco canali | Zenderlijst | Lista de canais | Lista de canais | Lista kanałów | Kanallista | Kanalliste | Kanalliste | Kanavaluettelo | Seznam kanálů | Csatornalista | Kanal listesi | Список каналов | Список каналів | チャンネルリスト | 채널 목록 | 频道列表 | 頻道目錄 |
 | Im Angebot (was Zuschauer sehen) | In the offer | Dans l’offre | En la oferta | Nell’offerta | In het aanbod | No catálogo | Na oferta | W ofercie | I utbudet | I tilbuddet | I tilbudet | Tarjonnassa | V nabídce | A kínálatban | Katalogda | В подборке | У добірці | ラインナップ | 제공 목록 | 已上架 | 在頻道清單中 |
 | Gruppe | Group | Groupe | Grupo | Gruppo | Groep | Grupo | Grupo | Grupa | Grupp | Gruppe | Gruppe | Ryhmä | Skupina | Csoport | Grup | Группа | Група | グループ | 그룹 | 分组 | 群組 |
 | Programmdaten (Verwaltung) | Programme data | Guide des programmes | Guía de programación | Dati della guida | Programmagegevens | Guia de programação | Dados de programação | Dane programu | Programdata | Programdata | Programdata | Ohjelmatiedot | Programová data | Műsoradatok | Program verileri | Программа передач | Телепрограма | 番組表データ | 편성표 | 节目单 | 節目表 |
@@ -476,3 +483,26 @@ einem zweiten Leser je Sprache geprüft; die Tabelle hält fest, was dabei gepr�
 | Multicast-Begleiter | Multicast companion | compagnon multicast | complemento de multicast | servizio ausiliario multicast | Multicast-hulpprogramma | auxiliar de multicast | auxiliar de Multicast | moduł pomocniczy Multicast | multicast-hjälpare | multicast-hjælper | multicast-hjelper | multicast-apuri | pomocný modul Multicast | Multicast-kísérő | multicast yardımcısı | помощник Multicast | служба Multicast | Multicastコンパニオン | Multicast 도우미 | Multicast 辅助程序 | Multicast 輔助程式 |
 | Unvollständig | Incomplete | Incomplet | Incompleta | Incompleta | Onvolledig | Incompleta | Incompleta | Niepełne | ofullständig | ufuldstændig | ufullstendig | vajaa | Neúplná | hiányos | eksik | неполная | неповний | 不完全 | 불완전 | 不完整 | 不完整 |
 | Geplant | Scheduled | Programmé | Programada | Programmata | Gepland | Agendada | Agendada | Zaplanowane | schemalagd | planlagt | planlagt | ajastettu | Naplánováno | ütemezett | planlandı | запланирована | запланований | 予約済み | 예약됨 | 已预约 | 已預約 |
+
+## 14. Kanäle hinzufügen und Kanallisten (Konzept 34)
+
+Übersetzt und von einem zweiten Leser geprüft am 22. Dezember 2026: 485 neue englische Texte und 120, deren Sinn sich
+geändert hat.
+
+- **Kanalliste** und **M3U-Liste** sind zweierlei. Die Datei des Anbieters trägt immer «M3U» im Namen. In zh-TW heisst
+  die Kanalliste «頻道清單», weil «目錄» im Radio der Katalog ist.
+- **Verwerfen** darf nicht heissen wie **Abbrechen** oder **Rückgängig** auf derselben Seite (ko «버리기», ru «Сбросить»).
+- **`admin.tv.setupNetwork.thisSource`** wird anstelle eines Quellennamens in `grants.granted.*` und `grants.refused.*`
+  eingesetzt. Wer einen dieser Texte ändert, prüft den zusammengesetzten Satz.
+- **«Ohne Angabe»** (Qualität) heisst wie der Filter `filter.facets.quality.none`.
+
+| de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Kanalliste | Channel list | liste de chaînes | lista de canales | elenco canali | zenderlijst | lista de canais | lista de canais | lista kanałów | Kanallista | Kanalliste | Kanalliste | kanavaluettelo | seznam kanálů | csatornalista | kanal listesi | список каналов | список каналів | チャンネルリスト | 채널 목록 | 频道列表 | 頻道清單 |
+| M3U-Liste | M3U list | liste M3U | lista M3U | lista M3U | M3U-lijst | lista M3U | lista M3U | lista M3U | M3U-lista | M3U-liste | M3U-liste | M3U-luettelo | seznam M3U | M3U-lista | M3U listesi | список M3U | список M3U | M3Uリスト | M3U 목록 | M3U 列表 | M3U 清單 |
+| Gruppe des Anbieters | Provider’s group | groupe du fournisseur | grupo del proveedor | gruppo del fornitore | groep van de aanbieder | grupo do provedor | grupo do fornecedor | grupa dostawcy | leverantörens grupp | udbyderens gruppe | gruppe hos leverandøren | palveluntarjoajan ryhmä | skupina poskytovatele | a szolgáltató csoportja | sağlayıcının grubu | группа провайдера | група провайдера | プロバイダーのグループ | 제공자 그룹 | 提供商分组 | 提供者群組 |
+| Später weitermachen | Continue later | Continuer plus tard | Continuar más tarde | Continua più tardi | Later verdergaan | Continuar depois | Continuar mais tarde | Kontynuuj później | Fortsätt senare | Fortsæt senere | Fortsett senere | Jatka myöhemmin | Pokračovat později | Folytatás később | Daha sonra devam et | Продолжить позже | Продовжити пізніше | 後で続ける | 나중에 계속 | 稍后继续 | 稍後繼續 |
+| Netzwerk später | Network later | Réseau plus tard | Red más tarde | Rete più tardi | Netwerk later | Rede depois | Rede mais tarde | Sieć później | Nätverk senare | Netværk senere | Nettverk senere | Verkko myöhemmin | Síť později | Hálózat később | Ağ daha sonra | Сеть позже | Мережа пізніше | ネットワークは後で | 네트워크는 나중에 | 稍后设置网络 | 稍後設定網路 |
+| Empfang prüfen | Check reception | Vérifier la réception | Comprobar la recepción | Verifica la ricezione | Ontvangst controleren | Verificar a recepção | Verificar a receção | Sprawdź odbiór | Kontrollera mottagningen | Tjek modtagelsen | Sjekk mottaket | Tarkista vastaanotto | Zkontrolovat příjem | Vétel ellenőrzése | Alımı denetle | Проверить прием | Перевірити прийом | 受信を確認 | 수신 확인 | 检查接收 | 檢查接收狀況 |
+| Was wegfällt | What goes away | Sera perdu | Se pierde | Va perso | Wat wegvalt | Será perdido | Perde-se | Co przepadnie | Det här försvinner | Det forsvinder | Dette faller bort | Menetetään | O co přijdete | Elvész | Kaybolur | Что пропадет | Що буде втрачено | 失われるもの | 사라지는 것 | 将丢失的内容 | 會失去的內容 |
+| Alle Kanäle | All channels | Toutes les chaînes | Todos los canales | Tutti i canali | Alle zenders | Todos os canais | Todos os canais | Wszystkie kanały | Alla kanaler | Alle kanaler | Alle kanaler | Kaikki kanavat | Všechny kanály | Összes csatorna | Tüm kanallar | Все каналы | Усі канали | すべてのチャンネル | 모든 채널 | 全部频道 | 所有頻道 |

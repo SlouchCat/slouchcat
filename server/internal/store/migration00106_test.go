@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"slices"
 	"testing"
@@ -133,22 +132,21 @@ func TestMigration00106LiveGroupQueries(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	news, err := q.InsertLiveGroup(ctx, liveq.InsertLiveGroupParams{Name: "News", OriginSourceID: sql.NullInt64{Int64: 1, Valid: true}, Now: 1})
+	news, err := q.InsertLiveGroup(ctx, liveq.InsertLiveGroupParams{Name: "News", Now: 1})
 	must(err)
 	own, err := q.InsertLiveGroup(ctx, liveq.InsertLiveGroupParams{Name: "Eigene", Now: 1})
 	must(err)
-	if news.Position != 0 || own.Position != 1 || own.OriginSourceID.Valid {
-		t.Errorf("positions %d, %d, origin %v; want 0, 1, none", news.Position, own.Position, own.OriginSourceID)
+	if news.Position != 0 || own.Position != 1 {
+		t.Errorf("positions %d, %d; want 0, 1", news.Position, own.Position)
 	}
 	if id, err := q.LiveGroupWithName(ctx, "eigene"); err != nil || id != own.ID {
 		t.Errorf("LiveGroupWithName(eigene) = %d, %v; want %d", id, err, own.ID)
 	}
-	sg, err := q.InsertLiveSourceGroup(ctx, liveq.InsertLiveSourceGroupParams{SourceID: 1, Title: "News", Chosen: 1, Now: 1})
-	must(err)
-	must(q.SetLiveSourceGroupTarget(ctx, liveq.SetLiveSourceGroupTargetParams{GroupID: sql.NullInt64{Int64: news.ID, Valid: true},
-		GroupName: sql.NullString{String: "News", Valid: true}, ID: sg}))
-	if rows, err := q.ListLiveSourceGroupsForSync(ctx, 1); err != nil || len(rows) != 1 || rows[0].GroupID.Int64 != news.ID {
-		t.Errorf("ListLiveSourceGroupsForSync = %+v, %v; want the target %d", rows, err, news.ID)
+	if _, err := q.InsertLiveSourceGroup(ctx, liveq.InsertLiveSourceGroupParams{SourceID: 1, Title: "News", IsNew: 1, Now: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := q.ListLiveSourceGroupsForSync(ctx, 1); err != nil || len(rows) != 1 || rows[0].Title != "News" || rows[0].Entries != 0 {
+		t.Errorf("ListLiveSourceGroupsForSync = %+v, %v; want News without entries", rows, err)
 	}
 
 	n, err := q.AddLiveChannelsToGroup(ctx, liveq.AddLiveChannelsToGroupParams{GroupID: news.ID, ChannelIds: []int64{1, 2, 99}})
@@ -183,9 +181,9 @@ func TestMigration00106LiveGroupQueries(t *testing.T) {
 	must(err)
 	var got []string
 	for _, g := range groups {
-		got = append(got, fmt.Sprintf("%s/%d=%d", g.Name, g.OriginSourceID.Int64, g.ChannelCount))
+		got = append(got, fmt.Sprintf("%s=%d", g.Name, g.ChannelCount))
 	}
-	if want := []string{"Eigene/0=2", "Nachrichten/1=1"}; !slices.Equal(got, want) {
+	if want := []string{"Eigene=2", "Nachrichten=1"}; !slices.Equal(got, want) {
 		t.Errorf("ListLiveGroups = %v, want %v", got, want)
 	}
 	pairs, err := q.ListLiveChannelGroups(ctx)

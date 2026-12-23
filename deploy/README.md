@@ -162,13 +162,13 @@ gehören (`sudo chown -R 1000:1000 config cache`, falls Docker sie als root ange
 
 ### Pause-Speicher von Fernsehen
 
-Pausiert ein Gerät beim Fernsehen, schreibt der Server den Sender ab dieser Stelle in den Ordner aus
+Pausiert ein Gerät beim Fernsehen, schreibt der Server den Kanal ab dieser Stelle in den Ordner aus
 `SLOUCHCAT_LIVE_PAUSE_DIR` (Vorgabe `/cache/live-pause`, Konzept 31, Abschnitt 12, ADR 0060). Ohne Pause
 liest und schreibt er dort nichts. Der Ordner hat die Rechte `0700`, je Pause einen Unterordner
 `p-<16 Zufallshex>` mit Dateien `0600`; die Namen sind Zähler. Beim Start löscht der Server nur Einträge `p-*`,
 nichts anderes in einem eigenen Ordner.
 
-- **Platzbedarf:** je Pause die Datenrate des Senders mal die Dauer, bei 8 Mbit/s rund 60 MB je Minute und rund
+- **Platzbedarf:** je Pause die Datenrate des Kanals mal die Dauer, bei 8 Mbit/s rund 60 MB je Minute und rund
   1,8 GB für 30 Minuten (gerechnet, nicht gemessen). Höchstdauer je Pause (Vorgabe 30 min, 0 = aus) und Budget
   aller Pausen (Vorgabe 10 GiB) stehen in der Verwaltung unter Fernsehen → Einstellungen. Der Server lässt im
   Dateisystem des Ordners immer 2 GiB frei; darunter lehnt er neue Pausen ab, und laufende halten an («voll»).
@@ -631,9 +631,9 @@ diese Anforderungen:
 |---|---|
 | `X-Forwarded-Proto: https` weiterreichen | Der Server setzt das Sitzungs-Cookie nur dann mit `Secure`, wenn die Anfrage über HTTPS kam; ohne den Header bekommt der Browser ein unsicheres Cookie |
 | `X-Forwarded-For` setzen (am besten überschreiben, nicht anhängen) und `SLOUCHCAT_TRUSTED_PROXIES` auf die Adresse des Proxys setzen | Sonst sieht der Server nur die Proxy-Adresse als Client. Eine Adresse oder ein Netz als CIDR (`172.18.0.0/16`), im privaten Netz `private`. Nie `0.0.0.0/0` eintragen: dann kann jeder Aufrufer seine Adresse fälschen |
-| Keine Pufferung von Antworten für `/api/v1/items/*/stream`, `/api/v1/playback/*` und `/api/v1/live/*` | Range-Anfragen (Spulen) und lange HLS-Antworten sollen sofort durchlaufen; Pufferung füllt die Platte des Proxys und verzögert den Start. Ein Sender (`/api/v1/live/channels/<id>/stream`) ist eine Antwort ohne Ende; der Server setzt dort `X-Accel-Buffering: no` und schickt in Pausen der Quelle jede Sekunde ein Füllpaket |
-| Anfragekörper mindestens 1 MB erlauben, 51 MiB für Senderlisten als Datei | nginx begrenzt standardmässig auf 1 MB (`client_max_body_size`). Eine M3U-Liste von Fernsehen darf 50 MiB gross sein, dazu 1 MiB Formularrahmen (`/api/v1/admin/live/sources/file`) |
-| Lese- und Leerlauf-Timeouts mindestens 60 s | Segmentantworten warten auf den Transcoder; nginx `proxy_read_timeout` steht auf 60 s. Ein Sender liefert spätestens jede Sekunde Daten, solange er läuft |
+| Keine Pufferung von Antworten für `/api/v1/items/*/stream`, `/api/v1/playback/*` und `/api/v1/live/*` | Range-Anfragen (Spulen) und lange HLS-Antworten sollen sofort durchlaufen; Pufferung füllt die Platte des Proxys und verzögert den Start. Ein Kanal (`/api/v1/live/channels/<id>/stream`) ist eine Antwort ohne Ende; der Server setzt dort `X-Accel-Buffering: no` und schickt in Pausen der Quelle jede Sekunde ein Füllpaket |
+| Anfragekörper mindestens 1 MB erlauben, 51 MiB für M3U-Listen als Datei | nginx begrenzt standardmässig auf 1 MB (`client_max_body_size`). Eine M3U-Liste von Fernsehen darf 50 MiB gross sein, dazu 1 MiB Formularrahmen (`/api/v1/admin/live/sources/file`) |
+| Lese- und Leerlauf-Timeouts mindestens 60 s | Segmentantworten warten auf den Transcoder; nginx `proxy_read_timeout` steht auf 60 s. Ein Kanal liefert spätestens jede Sekunde Daten, solange er läuft |
 | HTTP/2 und HTTP/3 zum Browser sind in Ordnung | Zum Server genügt HTTP/1.1 |
 | Kein WebSocket nötig | Der Server nutzt keine WebSockets |
 | Keine zusätzliche Kompression nötig | Der Server komprimiert selbst, was sich lohnt; Bilder und Video sind bereits komprimiert |
@@ -651,7 +651,7 @@ server {
     server_name media.example.org;
     # ssl_certificate / ssl_certificate_key ...
 
-    client_max_body_size 51m;   # Senderlisten von Fernsehen als Datei
+    client_max_body_size 51m;   # M3U-Listen von Fernsehen als Datei
 
     location / {
         proxy_pass http://192.168.1.50:8096;
@@ -686,7 +686,7 @@ Steht vor nginx noch ein weiterer Proxy, gehört dessen Adresse in `SLOUCHCAT_TR
 
 Ein Proxy Host mit Schema `http`, der Adresse des Docker-Hosts und Port `8096`; «Cache Assets» aus.
 Nginx Proxy Manager setzt `X-Forwarded-For` und `X-Forwarded-Proto` selbst. Im Reiter «Advanced»
-kommen die Zeilen für lange Antworten und grosse Senderlisten dazu; sie gelten für den ganzen Host:
+kommen die Zeilen für lange Antworten und grosse M3U-Listen dazu; sie gelten für den ganzen Host:
 
 ```nginx
 proxy_buffering off;
@@ -768,7 +768,7 @@ Absender, oder hinter einem Proxy aus `SLOUCHCAT_TRUSTED_PROXIES` der letzte Ein
 `X-Forwarded-For`, der nicht selbst ein eingetragener Proxy ist. Im Heimnetz ist, wer in den Netzen
 des Heimnetzes aus den Einstellungen von Fernsehen liegt (ohne Eintrag: `10.0.0.0/8`, `172.16.0.0/12`,
 `192.168.0.0/16`, `169.254.0.0/16`, `fc00::/7`, `fe80::/10`; ein Eintrag ersetzt diese Liste) oder in
-einem globalen IPv6-Präfix, das der Multicast-Begleiter meldet. Ausser Haus gibt es die Sender dieser
+einem globalen IPv6-Präfix, das der Multicast-Begleiter meldet. Ausser Haus gibt es die Kanäle dieser
 Quellen nicht (Liste ohne sie, Abruf 404).
 
 - **Ohne eigene Liste: Loopback und die Netze des Servers zählen nicht.** Ohne Eintrag in den

@@ -113,9 +113,12 @@ function Guide() {
 export function CompanionHelpBlock({
   help,
   direction,
+  isOpen,
 }: {
   help: CompanionHelp | null;
   direction: CompanionDirection;
+  /** The steps are what is to do next: they start unfolded. */
+  isOpen?: boolean;
 }) {
   const { t } = useTranslation();
   if (help === null) return null;
@@ -135,6 +138,7 @@ export function CompanionHelpBlock({
           ? 'admin.tv.companion.manual.title'
           : 'admin.tv.companion.manual.titleOff',
       )}
+      defaultExpanded={isOpen}
     >
       <CompanionSteps direction={direction} />
     </DisclosureGroup>

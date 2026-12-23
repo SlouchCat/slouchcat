@@ -1,5 +1,5 @@
-// The search parameters of the live TV pages in the administration (concept 31 package 14): the
-// filter of «Sender» on /admin/tv and the start of «Senderliste» on /admin/tv/sources/$sourceId.
+// The search parameters of the live TV page in the administration: the filter of «Alle Kanäle»
+// (concept 31 package 14) and the start of «Kanallisten» (concept 34), both on /admin/tv.
 // Kept apart from the pages and without imports: the router validates with these functions
 // without loading the pages' chunk.
 
@@ -18,17 +18,21 @@ export const GUIDE_STATES = [
 ] as const;
 const GUIDE = new Set<string>(GUIDE_STATES);
 
-/** The filter of «Sender» in the address: `q`, `epg` (comma list of GUIDE_STATES), `addedSince`. */
+/** The filter of «Alle Kanäle» in the address: `q`, `epg` (comma list of GUIDE_STATES), `addedSince`. */
 export interface ChannelSearch {
   q?: string;
   epg?: string;
   addedSince?: string;
 }
 
-/** The start of «Senderliste»: the search across all groups, or the filter «Neu». */
-export interface SourceListSearch {
-  q?: string;
-  new?: boolean;
+/**
+ * What the wall of «Kanallisten» starts with: the source, a search, or only the new channels.
+ * Names of their own, so they never meet the filter of «Alle Kanäle» on the same page.
+ */
+export interface ListsSearch {
+  quelle?: number;
+  suche?: string;
+  neue?: true;
 }
 
 /**
@@ -70,7 +74,7 @@ export interface RawChannelSearch {
   readonly addedSince?: unknown;
 }
 
-/** The filter of «Sender» from the address: what is valid, nothing else. */
+/** The filter of «Alle Kanäle» from the address: what is valid, nothing else. */
 export function channelSearch(search: RawChannelSearch): ChannelSearch {
   const q = searchText(search.q);
   const epg = guideStates(search.epg);
@@ -82,9 +86,16 @@ export function channelSearch(search: RawChannelSearch): ChannelSearch {
   };
 }
 
-/** The start of «Senderliste» from the address: `q` and `new` (true, or left out). */
-export function sourceListSearch(search: Readonly<Record<string, unknown>>): SourceListSearch {
-  const q = searchText(search.q);
-  const isNew = search.new === true || search.new === 'true';
-  return { ...(q === undefined ? {} : { q }), ...(isNew ? { new: true } : {}) };
+/** The start of «Kanallisten» from the address: what is valid; nothing without a source. */
+export function listsSearch(search: Readonly<Record<string, unknown>>): ListsSearch {
+  const raw = search.quelle;
+  const id = typeof raw === 'string' && /^\d{1,15}$/.test(raw) ? Number(raw) : raw;
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return {};
+  const suche = searchText(search.suche);
+  const isNew = search.neue === true || search.neue === 'true';
+  return {
+    quelle: id,
+    ...(suche === undefined ? {} : { suche }),
+    ...(isNew ? { neue: true } : {}),
+  };
 }

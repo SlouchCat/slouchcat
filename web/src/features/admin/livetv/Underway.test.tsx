@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, renderApp, signedIn, type Routes } from '@/test/api';
 import { liveUnderwayQuery, type LiveUnderway } from './queries';
 
-// «Unterwegs» on «Sender» (concept 31 package 14, 20.3.5): one line of what the server still
+// «Unterwegs» on «Alle Kanäle» (concept 31 package 14, 20.3.5): one line of what the server still
 // prepares for the channels new in the offer, with «Einzelheiten» collapsed at first; nothing
 // once nothing is under way, unless the page saw it at work; «Ausblenden» until newer channels;
-// «Diese Sender zeigen» narrows «Sender» to them.
+// «Diese Kanäle zeigen» narrows «Alle Kanäle» to them.
 
 const underway: LiveUnderway = {
   since: '2026-12-16T08:00:00Z',
@@ -48,7 +48,7 @@ describe('admin live TV underway (concept 31 package 14)', () => {
   it('sums up in one line and opens the details on «Einzelheiten»', async () => {
     mockApi(routes());
     renderApp('/admin/tv?tab=sender');
-    expect(await screen.findByText('Unterwegs: 12 Sender neu im Angebot')).toBeVisible();
+    expect(await screen.findByText('Unterwegs: 12 Kanäle neu im Fernsehen')).toBeVisible();
     expect(screen.getByText('Logos 8 von 12, «Programm A» 42 %')).toBeVisible();
     const details = screen.getByRole('button', { name: 'Einzelheiten' });
     expect(details).toHaveAttribute('aria-expanded', 'false');
@@ -56,23 +56,23 @@ describe('admin live TV underway (concept 31 package 14)', () => {
     expect(details).toHaveAttribute('aria-expanded', 'true');
     // Two programme sources with the same line: both stand (keyed by source).
     expect(screen.getAllByText('«Programm A» wird geladen, 42 %')).toHaveLength(2);
-    expect(screen.getByText('1 Sender liefert in der Quelle keins')).toBeVisible();
+    expect(screen.getByText('1 Kanal liefert in der Quelle keins')).toBeVisible();
   });
 
   it('says it is ready once the work it watched ends, and nothing when opened afterwards', async () => {
     let answer = underway;
     mockApi(routes({ 'GET /admin/live/underway': () => json(answer) }));
     const view = renderApp('/admin/tv?tab=sender');
-    expect(await screen.findByText('Unterwegs: 12 Sender neu im Angebot')).toBeVisible();
+    expect(await screen.findByText('Unterwegs: 12 Kanäle neu im Fernsehen')).toBeVisible();
     answer = done;
     await act(() => view.queryClient.refetchQueries({ queryKey: liveUnderwayQuery.queryKey }));
-    expect(await screen.findByText('Fertig vorbereitet: 12 Sender neu im Angebot')).toBeVisible();
+    expect(await screen.findByText('Fertig vorbereitet: 12 Kanäle neu im Fernsehen')).toBeVisible();
     expect(screen.getByText('Logos 12 von 12, Programmdaten zugeordnet')).toBeVisible();
     view.unmount();
 
     mockApi(routes({ 'GET /admin/live/underway': () => json(done) }));
     renderApp('/admin/tv?tab=sender');
-    expect(await screen.findByText('1 Sender')).toBeVisible();
+    expect(await screen.findByText('1 Kanal')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Einzelheiten' })).toBeNull();
   });
 
@@ -85,20 +85,20 @@ describe('admin live TV underway (concept 31 package 14)', () => {
     const hide = await screen.findByRole('button', { name: 'Ausblenden: Hinweis «Unterwegs»' });
     hide.focus();
     await user.keyboard('{Enter}');
-    expect(screen.queryByText('Unterwegs: 12 Sender neu im Angebot')).toBeNull();
+    expect(screen.queryByText('Unterwegs: 12 Kanäle neu im Fernsehen')).toBeNull();
     // The button left with the strip: the focus is on the page's title, not on the page.
     expect(screen.getByRole('heading', { level: 1, name: 'Fernsehen' })).toHaveFocus();
     answer = { ...underway, since: '2026-12-17T09:00:00Z', channels: 3 };
     await act(() => view.queryClient.refetchQueries({ queryKey: liveUnderwayQuery.queryKey }));
-    expect(await screen.findByText('Unterwegs: 3 Sender neu im Angebot')).toBeVisible();
+    expect(await screen.findByText('Unterwegs: 3 Kanäle neu im Fernsehen')).toBeVisible();
   });
 
-  it('narrows «Sender» to the new channels on «Diese Sender zeigen»', async () => {
+  it('narrows «Alle Kanäle» to the new channels on «Diese Kanäle zeigen»', async () => {
     const { calls } = mockApi(routes());
     renderApp('/admin/tv?tab=sender');
     await userEvent
       .setup()
-      .click(await screen.findByRole('button', { name: 'Diese Sender zeigen' }));
+      .click(await screen.findByRole('button', { name: 'Diese Kanäle zeigen' }));
     await waitFor(() =>
       expect(
         calls.some(
@@ -110,11 +110,11 @@ describe('admin live TV underway (concept 31 package 14)', () => {
       ).toBe(true),
     );
     expect(
-      screen.getByRole('button', { name: /^Filter Neu im Angebot seit: .* entfernen$/ }),
+      screen.getByRole('button', { name: /^Filter Neu im Fernsehen seit: .* entfernen$/ }),
     ).toBeVisible();
   });
 
-  it('leads from «Programmdaten» into «Sender» narrowed to the new channels', async () => {
+  it('leads from «Programmdaten» into «Alle Kanäle» narrowed to the new channels', async () => {
     const counts = { automatic: 0, byId: 0, byName: 0, manual: 0, loading: 0, suggested: 0 };
     const { calls } = mockApi(
       routes({
@@ -125,7 +125,7 @@ describe('admin live TV underway (concept 31 package 14)', () => {
     const { router } = renderApp('/admin/tv?tab=programmdaten');
     await userEvent
       .setup()
-      .click(await screen.findByRole('button', { name: 'Diese Sender zeigen' }));
+      .click(await screen.findByRole('button', { name: 'Diese Kanäle zeigen' }));
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ tab: 'sender', addedSince: underway.since }),
     );
@@ -140,7 +140,7 @@ describe('admin live TV underway (concept 31 package 14)', () => {
       ).toBe(true),
     );
     expect(
-      await screen.findByRole('button', { name: /^Filter Neu im Angebot seit: .* entfernen$/ }),
+      await screen.findByRole('button', { name: /^Filter Neu im Fernsehen seit: .* entfernen$/ }),
     ).toBeVisible();
   });
 
@@ -149,7 +149,7 @@ describe('admin live TV underway (concept 31 package 14)', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       renderApp('/admin/tv?tab=sender');
-      await screen.findByText('1 Sender');
+      await screen.findByText('1 Kanal');
       const asked = calls.filter((call) => call.path === '/admin/live/underway').length;
       await act(() => vi.advanceTimersByTimeAsync(12_000));
       expect(calls.filter((call) => call.path === '/admin/live/underway').length).toBe(asked);

@@ -3,7 +3,7 @@ import { Checkbox, CheckboxGroup } from 'react-aria-components';
 import styles from './FacetPanel.module.css';
 import { Icon } from './Icon';
 
-// The filter column of the big lists (concept 31, 20.3.8: «Sender» and a source's list; the
+// The filter column of the big lists (concept 31, 20.3.8: «Alle Kanäle» and a source's list; the
 // mockup's js/filters.js). Each facet folds away and starts folded, its summary in the head (the
 // owner's rule, concept 24 P-3); its values carry the hit counts the server delivers. «oder»
 // inside a facet, «und» between facets: the server applies that, this column only shows and
@@ -214,7 +214,7 @@ export function FacetPanel({
   );
 }
 
-/** A chip besides the facets' own: the search text, «Diese Sender zeigen». */
+/** A chip besides the facets' own: the search text, «Diese Kanäle zeigen». */
 export interface SummaryChip {
   key: string;
   label: string;

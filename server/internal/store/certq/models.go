@@ -616,6 +616,7 @@ type LiveGrant struct {
 	Interface string
 	AccountID sql.NullInt64
 	DecidedAt int64
+	Exact     int64
 }
 
 type LiveGroup struct {
@@ -671,6 +672,8 @@ type LiveSource struct {
 	UpdatedAt         int64
 	ListVersion       int64
 	SyncReport        sql.NullString
+	Setup             sql.NullString
+	SetupRevision     int64
 }
 
 type LiveSourceEntry struct {
@@ -697,6 +700,7 @@ type LiveSourceEntry struct {
 	KeptEpgSourceID  sql.NullInt64
 	KeptEpgChannelID sql.NullString
 	CreatedAt        int64
+	FormerChannelID  sql.NullInt64
 }
 
 type LiveSourceGroup struct {
@@ -709,6 +713,11 @@ type LiveSourceGroup struct {
 	GroupID   sql.NullInt64
 	GroupName sql.NullString
 	CreatedAt int64
+}
+
+type LiveSourceID struct {
+	One  int64
+	Last int64
 }
 
 type LiveWatchTime struct {

@@ -3,6 +3,9 @@
 - Status: **angenommen** (16. Dezember 2026, Marcos Auftrag zur Senderverwaltung für grosse Quellen und seine
   Antworten zum Mockup, `docs/planning/mockups/31-live-tv-senderverwaltung/NOTIZEN.md`, «Marcos Antworten»).
   Gebaut ab Paket 14.1 auf dem Zweig `claude/fernsehen-paket-1`, noch nicht abgenommen.
+- **Teilweise ersetzt durch [ADR 0063](0063-kanalliste-gleich-fernsehen.md)** (22. Dezember 2026): Entscheid 3 (Wahl,
+  Ziel, Ausnahmen), aus Entscheid 4 der Schutz von «Übernehmen» und das Wegfallen leerer Gruppen, Entscheid 7. Ein
+  Abgleich bringt keine Kanäle mehr von selbst ins Angebot. Das übrige Datenmodell gilt weiter.
 - Quelle: Konzept `docs/planning/31-live-tv/README.md`, Abschnitt 20.3 (Paket 14), vor allem 20.3.2
   «Datenmodell» und 20.3.3 «Übergang von heute».
 - Ergänzt [ADR 0059](0059-live-tv-ein-empfang-im-server.md): Was dort für Sender gilt, gilt für das Angebot

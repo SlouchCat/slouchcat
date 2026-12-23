@@ -12,11 +12,8 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
-// TestOfferEntries: what the sync does not use of offerEntries today. Numbers from n count up and
-// skip numbers in use, past 99999 they are refused; an existing group takes the channels at its end
-// by number; a new name takes the group of that name without regard to case, else makes one at the
-// end with the source as origin; no target leaves them in no group; switched off stays off, an entry
-// with DRM is off anyway.
+// TestOfferEntries: new channels go behind the last number, switched on and in no list yet; an entry with
+// DRM is off; past 99999 the lowest free numbers follow, and none left is refused.
 func TestOfferEntries(t *testing.T) {
 	e := newEnv(t, false)
 	ctx := t.Context()
@@ -26,11 +23,9 @@ func TestOfferEntries(t *testing.T) {
 		`WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < 12)
 			INSERT INTO live_source_entries (id, source_id, source_key, source_group_id, name, stream_url_enc, created_at)
 			SELECT n, 1, 'k' || n, 1, 'Sender ' || n, 'enc', 1 FROM i`,
-		// Numbers 11 and 12 are in use; the group «Bestehend» holds one channel.
+		// Numbers 11 and 12 are in use.
 		`INSERT INTO live_channels (id, source_id, source_key, name, number, stream_url_enc, created_at) VALUES
 			(100, 1, 'x1', 'Alt Eins', 11, 'enc', 1), (101, 1, 'x2', 'Alt Zwei', 12, 'enc', 1)`,
-		`INSERT INTO live_groups (id, name, position, created_at) VALUES (7, 'Bestehend', 0, 1)`,
-		`INSERT INTO live_channel_groups (channel_id, group_id, position) VALUES (100, 7, 0)`,
 	} {
 		if _, err := e.db.Write.ExecContext(ctx, q); err != nil {
 			t.Fatal(err)
@@ -39,19 +34,19 @@ func TestOfferEntries(t *testing.T) {
 	entries := func(ids ...int64) []offerEntry {
 		out := make([]offerEntry, 0, len(ids))
 		for _, id := range ids {
-			out = append(out, offerEntry{EntryID: id, Key: fmt.Sprintf("k%d", id), ListNumber: int(id),
+			out = append(out, offerEntry{EntryID: id, Key: fmt.Sprintf("k%d", id),
 				Channel: liveq.InsertLiveListChannelParams{Name: fmt.Sprintf("Sender %d", id), StreamUrlEnc: "enc"}})
 		}
 		return out
 	}
-	offer := func(from int, list []offerEntry, enabled bool, target offerTarget) ([]int64, error) {
+	offer := func(list []offerEntry) ([]int64, error) {
 		var ids []int64
 		err := e.s.tx(ctx, func(q *liveq.Queries) error {
-			numbers, err := newOfferNumbers(ctx, q, from, nil)
+			numbers, err := newOfferNumbers(ctx, q)
 			if err != nil {
 				return err
 			}
-			ids, err = e.s.offerEntries(ctx, q, 1, list, numbers, enabled, target, 5)
+			ids, err = e.s.offerEntries(ctx, q, 1, list, numbers, 5)
 			return err
 		})
 		return ids, err
@@ -65,45 +60,37 @@ func TestOfferEntries(t *testing.T) {
 		return s
 	}
 
-	// From 10: 10, then 13 and 14 (11 and 12 are in use), the list number does not count; into
-	// the existing group behind its channel.
-	if _, err := offer(10, entries(1, 2, 3), true, offerTarget{GroupID: 7}); err != nil {
-		t.Fatal(err)
-	}
-	// A name of an existing group without regard to case: that group; switched off; DRM.
-	drm := entries(4)
+	drm := entries(3)
 	drm[0].Unplayable = sql.NullString{String: model.LiveUnplayableDRM, Valid: true}
-	if _, err := offer(20, append(entries(5), drm...), false, offerTarget{NewName: "BESTEHEND"}); err != nil {
-		t.Fatal(err)
+	if ids, err := offer(append(entries(2, 1), drm...)); err != nil || len(ids) != 3 {
+		t.Fatalf("offer: %v %v", ids, err)
 	}
-	// A new name: a new group at the end, origin the source.
-	if _, err := offer(30, entries(6), true, offerTarget{NewName: "Neu"}); err != nil {
-		t.Fatal(err)
+	const offered = `SELECT group_concat(entry_id || ':' || number || ':' || enabled || ':' || created_at, ' ') FROM
+		(SELECT * FROM live_channels WHERE entry_id IS NOT NULL ORDER BY entry_id)`
+	if got := text(offered); got != "1:14:1:5 2:13:1:5 3:15:0:5" {
+		t.Errorf("channels %s", got)
 	}
-	// No target: no group.
-	if _, err := offer(40, entries(7), true, offerTarget{}); err != nil {
-		t.Fatal(err)
-	}
-	for query, want := range map[string]string{
-		`SELECT group_concat(entry_id || ':' || number || ':' || enabled || ':' || created_at, ' ') FROM (SELECT * FROM live_channels WHERE entry_id IS NOT NULL ORDER BY entry_id)`: "1:10:1:5 2:13:1:5 3:14:1:5 4:21:0:5 5:20:0:5 6:30:1:5 7:40:1:5",
-		`SELECT group_concat(m, ' ') FROM (SELECT coalesce(c.entry_id, 'x') || '.' || cg.position AS m FROM live_channel_groups AS cg
-			JOIN live_channels AS c ON c.id = cg.channel_id WHERE cg.group_id = 7 ORDER BY cg.position)`: "x.0 1.1 2.2 3.3 5.4 4.5",
-		`SELECT name || ':' || position || ':' || origin_source_id FROM live_groups WHERE id <> 7`:                                                                                     "Neu:1:1",
-		`SELECT count(*) FROM live_channel_groups WHERE channel_id = (SELECT id FROM live_channels WHERE entry_id = 6) AND group_id = (SELECT id FROM live_groups WHERE name = 'Neu')`: "1",
-		`SELECT count(*) FROM live_channel_groups WHERE channel_id = (SELECT id FROM live_channels WHERE entry_id = 7)`:                                                                "0",
-	} {
-		if got := text(query); got != want {
-			t.Errorf("%s = %s, want %s", query, got, want)
-		}
+	if got := text(`SELECT count(*) FROM live_channel_groups`); got != "0" {
+		t.Errorf("%s places in lists", got)
 	}
 
-	// Past 99999 from n: refused, nothing stored.
-	_, err := offer(m3u.MaxNumber, entries(8, 9), true, offerTarget{})
-	var verr *model.ValidationError
-	if !errors.As(err, &verr) || !strings.Contains(verr.Error(), "too_large") {
-		t.Fatalf("past the last number: %v, want too_large", err)
+	// The last number is in use: the lowest free ones.
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET number = 99999 WHERE id = 100`); err != nil {
+		t.Fatal(err)
 	}
-	if got := text(`SELECT count(*) FROM live_channels WHERE entry_id IN (8, 9)`); got != "0" {
-		t.Errorf("%s channels stored after the refusal, want 0", got)
+	if _, err := offer(entries(4, 5)); err != nil {
+		t.Fatal(err)
+	}
+	if got := text(offered); got != "1:14:1:5 2:13:1:5 3:15:0:5 4:1:1:5 5:2:1:5" {
+		t.Errorf("channels past the last number %s", got)
+	}
+	// None left: refused.
+	full := &offerNumbers{taken: map[int]bool{}, next: m3u.MaxNumber + 1, low: 1}
+	for n := 1; n <= m3u.MaxNumber; n++ {
+		full.taken[n] = true
+	}
+	var verr *model.ValidationError
+	if _, err := full.take(); !errors.As(err, &verr) || !strings.Contains(verr.Error(), "too_large") {
+		t.Errorf("no number left: %v, want too_large", err)
 	}
 }

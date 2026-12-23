@@ -1,4 +1,4 @@
-/* «Sender» (concept 31 package 14, the mockup's 31-live-tv-senderverwaltung): the filter column
+/* «Alle Kanäle» (concept 31 package 14, the mockup's 31-live-tv-senderverwaltung): the filter column
    beside the results from 1100 px, the result head, the rows, the dialogs. Muted text is
    text-secondary (at least 8:1), frames border-frame (at least 3:1). */
 
@@ -257,6 +257,7 @@
 /* The groups of the channel dialog: its own groups as boxes, the picker for one more below. */
 .groupSet {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sc-space-3);
 }
 
@@ -281,4 +282,14 @@
 .touch {
   display: inline-flex;
   align-items: center;
+}
+
+/* A plain text link is a target of 44 px as well on a phone. */
+@media (width < 768px) {
+  .empty > a,
+  .sourceHit > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--sc-size-control-height);
+  }
 }

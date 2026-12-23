@@ -20,17 +20,9 @@ interface GrantStepProps {
 
 /**
  * The decision on the network grants of one source (concept 31, 8.4 and 11.6): one sentence that
- * the channels stay off until then, the proposals, and «Später entscheiden». The step after
- * «Hinzufügen» in the source dialog and the content of the grant dialog.
+ * the channels stay off until then, the proposals, and «Später entscheiden».
  */
-export function GrantStep({
-  source,
-  intro,
-  introRef,
-  onDecided,
-  onSwitching,
-  onLater,
-}: GrantStepProps) {
+function GrantStep({ source, intro, introRef, onDecided, onSwitching, onLater }: GrantStepProps) {
   const { t } = useTranslation();
   // Ends the focus waits with the component, so no timer outlives it.
   const unmounted = useRef<AbortController | null>(null);

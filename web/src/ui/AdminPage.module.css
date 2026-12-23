@@ -206,3 +206,46 @@
     font-size: var(--sc-admin-title-size);
   }
 }
+
+/* A plain text link is a target of 44 px as well on a phone. */
+@media (width < 768px) {
+  .actions > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--sc-size-control-height);
+  }
+}
+
+/* A guided task on a phone: what leads elsewhere goes, title and way out share one line. */
+@media (width < 768px) {
+  .guidedTabs,
+  .guided .eyebrow {
+    display: none;
+  }
+
+  .guided {
+    gap: var(--sc-space-4);
+  }
+
+  .guided .framed {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .guided .heading {
+    flex: 1 1 0;
+  }
+
+  .guided .framedTitle {
+    font-size: var(--sc-font-size-md);
+  }
+
+  .guided .framedActions {
+    flex: 0 1 auto;
+  }
+
+  .guided .framedActions button {
+    padding-inline: var(--sc-space-3);
+    font-size: var(--sc-font-size-sm);
+  }
+}

@@ -255,7 +255,7 @@ func multicastList(from, n int) string {
 
 // TestGrantProposals is K31-F-31, F-32 and K31-S-08: 300 groups of a list are one multicast
 // proposal next to a separate proposal for an address in the home network; granted groups stay
-// granted at the next sync, which proposes only the three new groups; another source takes the
+// granted at the next sync, and only the three new groups are proposed once they are offered; another source takes the
 // granted groups over without a question but gets its own proposal for the home address; a refused
 // target is not proposed again until the refusal is revoked; every grant names who decided it.
 func TestGrantProposals(t *testing.T) {
@@ -294,6 +294,11 @@ func TestGrantProposals(t *testing.T) {
 	if _, err := e.s.RefreshSource(t.Context(), src.ID, false); err != nil {
 		t.Fatal(err)
 	}
+	// The sync brings them into the channel list only (concept 34, W-2); nothing to grant yet.
+	if ov, _ = e.s.ListGrants(t.Context()); len(ov.Proposals) != 1 || ov.Proposals[0].Kind != model.LiveGrantLocal {
+		t.Fatalf("after the sync %+v", ov.Proposals)
+	}
+	e.offerNew(src.ID)
 	ov, _ = e.s.ListGrants(t.Context())
 	if len(ov.Proposals) != 2 || ov.Proposals[0].Count != 3 || ov.Proposals[0].Items[0].Target != "239.192.1.44" {
 		t.Fatalf("after the sync %+v", ov.Proposals)

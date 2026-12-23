@@ -66,7 +66,7 @@ type Candidate struct {
 var plusN = regexp.MustCompile(`\+\s*\d`)
 
 // qualityWords are left out of a name (section 13.3 rule 2).
-var qualityWords = map[string]bool{"hd": true, "uhd": true, "fhd": true, "sd": true, "4k": true}
+var qualityWords = map[string]bool{"hd": true, "uhd": true, "fhd": true, "sd": true, "4k": true, "hevc": true}
 
 // Match maps the channels of the server to the programme data (section 13.3):
 //
@@ -74,7 +74,7 @@ var qualityWords = map[string]bool{"hd": true, "uhd": true, "fhd": true, "sd": t
 //     case and white space) and that channel has a programme in the next 24 hours, in exactly
 //     one source;
 //  2. automatically by name when the full cleaned name (lower case, without punctuation and
-//     without hd, uhd, fhd, sd, 4k) occurs exactly once in the programme data and exactly once
+//     without hd, uhd, fhd, sd, 4k, hevc) occurs exactly once in the programme data and exactly once
 //     among the channels, and the name has no «+1»-like shift;
 //  3. everything else is a suggestion, sorted by similarity.
 //

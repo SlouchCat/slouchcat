@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/api/gen"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
@@ -130,15 +131,18 @@ func TestLiveTVChannelRefusalCodes(t *testing.T) {
 	o.Live = svc
 	h := NewHandler(o)
 	body := "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nListe\r\n" +
-		"--registry\r\nContent-Disposition: form-data; name=\"take\"\r\n\r\nall\r\n" +
 		"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
 		"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n#EXTINF:-1,Eins\nhttps://198.51.100.7/eins.ts\n" +
 		"#EXTINF:-1,Zwei\nhttps://198.51.100.7/zwei.ts\n\r\n--registry--\r\n"
-	if rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources/file", "p18", body,
-		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"}); rec.Code != http.StatusCreated {
+	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources/file", "p18", body,
+		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"})
+	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: status %d (%s), want 201", rec.Code, rec.Body.String())
 	}
-	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/channels/search", "p18", `{}`, nil)
+	var created gen.LiveSource
+	decodeJSON(t, rec.Body.Bytes(), &created)
+	offerLiveList(t, h, created.Id)
+	rec = send(t, h, http.MethodPost, BasePath+"/admin/live/channels/search", "p18", `{}`, nil)
 	var list struct {
 		Channels []struct {
 			ID     int64 `json:"id"`

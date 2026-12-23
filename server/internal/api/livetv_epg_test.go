@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/slouchcat/slouchcat/server/internal/api/gen"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
@@ -32,15 +33,18 @@ func liveEpgFixture(t *testing.T) (*profileFixture, *live.Service, http.Handler)
 	o.Live = svc
 	h := NewHandler(o)
 	body := "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nListe\r\n" +
-		"--registry\r\nContent-Disposition: form-data; name=\"take\"\r\n\r\nall\r\n" +
 		"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
 		"Content-Type: audio/x-mpegurl\r\n\r\n" +
 		"#EXTM3U url-tvg=\"https://198.51.100.20/xmltv.php?username=xuser-FAKE&password=pw-FAKE\"\n" +
 		"#EXTINF:-1 tvg-id=\"eins.de\",Eins\nhttps://198.51.100.7/eins.ts\n\r\n--registry--\r\n"
-	if rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources/file", "p18", body,
-		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"}); rec.Code != http.StatusCreated {
+	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/sources/file", "p18", body,
+		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"})
+	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: status %d (%s), want 201", rec.Code, rec.Body.String())
 	}
+	var created gen.LiveSource
+	decodeJSON(t, rec.Body.Bytes(), &created)
+	offerLiveList(t, h, created.Id)
 	return &pf, svc, h
 }
 

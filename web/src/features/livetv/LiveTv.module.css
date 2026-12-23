@@ -746,7 +746,7 @@
   gap: var(--sc-space-3);
 }
 
-/* «Aufnahmen» and «Senderliste» beside the title of the guide (14.3). */
+/* «Aufnahmen» and «Kanäle» beside the title of the guide (14.3). */
 .headActions {
   display: flex;
   flex-wrap: wrap;

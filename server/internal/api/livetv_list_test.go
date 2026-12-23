@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/slouchcat/slouchcat/server/internal/api/gen"
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
@@ -16,7 +18,7 @@ import (
 )
 
 // liveListFixture is the profile fixture with a live service of its own (every dial refused) and a
-// list «Liste» uploaded with «Auswählen …»: two groups of the source, nothing in the offer yet.
+// uploaded list «Liste»: two groups of the source, nothing in television yet.
 func liveListFixture(t *testing.T) (http.Handler, int64) {
 	t.Helper()
 	pf := newProfileFixture(t)
@@ -34,7 +36,6 @@ func liveListFixture(t *testing.T) (http.Handler, int64) {
 	o.Live = svc
 	h := NewHandler(o)
 	body := "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nListe\r\n" +
-		"--registry\r\nContent-Disposition: form-data; name=\"take\"\r\n\r\nchoose\r\n" +
 		"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
 		"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n" +
 		"#EXTINF:-1 group-title=\"CH: News\",CH: Eins HD\nhttps://liste.example/eins.ts\n" +
@@ -57,6 +58,29 @@ func liveListFixture(t *testing.T) (http.Handler, int64) {
 		t.Fatalf("created %s", rec.Body.String())
 	}
 	return h, src.ID
+}
+
+// offerLiveList puts every entry of a source into a new channel list per group of the source, named like
+// it («Ohne Gruppe» and the id of the source for entries without one).
+func offerLiveList(t *testing.T, h http.Handler, sourceID int64) {
+	t.Helper()
+	search := "/admin/live/sources/" + strconv.FormatInt(sourceID, 10) + "/entries/search"
+	var page gen.LiveEntryPage
+	decodeJSON(t, liveCall(t, h, http.MethodPost, search, `{}`, http.StatusOK), &page)
+	var changes gen.LiveListChanges
+	lists := []gen.LiveListChange{}
+	for _, g := range *page.Groups {
+		var hits gen.LiveEntryPage
+		decodeJSON(t, liveCall(t, h, http.MethodPost, search, `{"idsOnly":true,"sourceGroupIds":[`+strconv.FormatInt(g.Id, 10)+`]}`, http.StatusOK), &hits)
+		key, name := "g"+strconv.FormatInt(g.Id, 10), cmp.Or(g.Title, "Ohne Gruppe "+strconv.FormatInt(sourceID, 10))
+		lists = append(lists, gen.LiveListChange{Key: &key, Name: &name, Add: hits.Refs})
+	}
+	changes.Lists = &lists
+	body, err := json.Marshal(gen.LiveListsSave{Changes: changes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	liveCall(t, h, http.MethodPost, "/admin/live/lists", string(body), http.StatusOK)
 }
 
 type liveProblem struct {
@@ -88,104 +112,45 @@ func refusedWith(t *testing.T, h http.Handler, method, path, body string, want i
 	return p
 }
 
-// TestLiveSourceListOverHTTP (package 14.4): the channel list of a source through the contract:
-// groups, preview, apply with the list version (an old version is 409 live_list_changed), entries
-// seen, the sync report dismissed; refusals on their fields; an unknown source 404; a profile
-// without the right 403.
+// TestLiveSourceListOverHTTP (package 14.4): entries seen with the list version (another version is 409
+// live_list_changed) and the sync report dismissed; refusals on their fields; an unknown source 404; a
+// profile without the right 403.
 func TestLiveSourceListOverHTTP(t *testing.T) {
 	t.Parallel()
 	h, id := liveListFixture(t)
-	base := "/admin/live/sources/" + strconv.FormatInt(id, 10) + "/list"
-
-	var groups struct {
-		ListVersion int64 `json:"listVersion"`
-		Total       int   `json:"total"`
-		Groups      []struct {
-			ID      int64  `json:"id"`
-			Title   string `json:"title"`
-			Prefix  string `json:"prefix"`
-			Entries int    `json:"entries"`
-		} `json:"groups"`
-		Prefixes map[string]int `json:"prefixes"`
-	}
-	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/groups", `{}`, http.StatusOK), &groups)
-	if groups.Total != 2 || len(groups.Groups) != 2 || groups.Groups[0].Title != "CH: News" || groups.Groups[0].Entries != 2 ||
-		groups.Prefixes["CH"] != 1 {
-		t.Fatalf("groups %+v", groups)
-	}
-	news := strconv.FormatInt(groups.Groups[0].ID, 10)
-	steps := `[{"kind":"groupMode","groupId":` + news + `,"mode":"all"}]`
-	refusedWith(t, h, http.MethodPost, base+"/groups", `{"filter":{"q":"`+strings.Repeat("a ", 11)+`"}}`,
-		http.StatusUnprocessableEntity, "validation_failed", "q")
-	refusedWith(t, h, http.MethodPost, base+"/groups", `{"limit":100000}`, http.StatusUnprocessableEntity, "validation_failed", "limit")
-
-	var page struct {
-		Total   int `json:"total"`
-		Entries []struct {
-			Name   string `json:"name"`
-			Mark   string `json:"mark"`
-			Prefix string `json:"prefix"`
-		} `json:"entries"`
-		Facets *struct {
-			Prefixes map[string]int `json:"prefixes"`
-			Marks    map[string]int `json:"marks"`
-		} `json:"facets"`
-		Summary *struct {
-			Added int `json:"added"`
-		} `json:"summary"`
-	}
-	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/preview", `{"steps":`+steps+`}`, http.StatusOK), &page)
-	if page.Total != 3 || page.Facets == nil || page.Facets.Prefixes["CH"] != 2 || page.Facets.Marks["in"] != 2 || page.Summary == nil ||
-		page.Summary.Added != 2 {
-		t.Fatalf("preview %+v", page)
-	}
-	refusedWith(t, h, http.MethodPost, base+"/preview", `{"steps":[{"kind":"groupMode","groupId":`+news+`,"mode":"half"}]}`,
-		http.StatusUnprocessableEntity, "validation_failed", "steps")
+	srcPath := "/admin/live/sources/" + strconv.FormatInt(id, 10)
+	base := srcPath + "/list"
+	var page gen.LiveEntryPage
+	decodeJSON(t, liveCall(t, h, http.MethodPost, srcPath+"/entries/search", `{}`, http.StatusOK), &page)
+	version := strconv.FormatInt(page.ListVersion, 10)
 
 	var seen struct {
 		Updated int `json:"updated"`
 	}
-	version := strconv.FormatInt(groups.ListVersion, 10)
-	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/seen", `{"filter":{},"listVersion":`+version+`}`, http.StatusOK), &seen)
+	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/seen", `{"all":true,"listVersion":`+version+`}`, http.StatusOK), &seen)
 	if seen.Updated != 0 { // the first sync marks no entry new, so none was to be seen
 		t.Fatalf("seen %+v", seen)
 	}
-	many := strings.Repeat("1,", 5000) + "1"
-	refusedWith(t, h, http.MethodPost, base+"/seen", `{"ids":[`+many+`]}`, http.StatusUnprocessableEntity, "validation_failed", "ids")
+	many := strings.Repeat(`{"entryId":1},`, 5000) + `{"entryId":1}`
+	for _, body := range []string{`{"listVersion":1,"refs":[` + many + `]}`, `{"listVersion":1}`, `{"listVersion":1,"all":true,"refs":[]}`} {
+		refusedWith(t, h, http.MethodPost, base+"/seen", body, http.StatusUnprocessableEntity, "validation_failed", "refs")
+	}
 
-	var applied struct {
-		Added         int      `json:"added"`
-		GroupsCreated []string `json:"groupsCreated"`
-		ListVersion   int64    `json:"listVersion"`
-	}
-	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/apply", `{"steps":`+steps+`,"listVersion":`+version+`}`, http.StatusOK), &applied)
-	if applied.Added != 2 || len(applied.GroupsCreated) != 1 || applied.ListVersion <= groups.ListVersion {
-		t.Fatalf("applied %+v", applied)
-	}
-	refusedWith(t, h, http.MethodPost, base+"/apply", `{"steps":`+steps+`,"listVersion":`+version+`}`, http.StatusConflict, "live_list_changed", "")
-	targets := make([]string, 5001)
-	for i := range targets {
-		targets[i] = `{"sourceGroupId":` + strconv.Itoa(i+1) + `,"target":{"kind":"none"}}`
-	}
-	refusedWith(t, h, http.MethodPost, base+"/apply", `{"listVersion":1,"targets":[`+strings.Join(targets, ",")+`]}`,
-		http.StatusUnprocessableEntity, "validation_failed", "targets")
+	refusedWith(t, h, http.MethodPost, base+"/seen", `{"all":true,"listVersion":99}`, http.StatusConflict, "live_list_changed", "")
 
-	srcPath := "/admin/live/sources/" + strconv.FormatInt(id, 10)
 	liveCall(t, h, http.MethodDelete, srcPath+"/sync-report", "", http.StatusNoContent)
 	liveCall(t, h, http.MethodDelete, srcPath+"/sync-report", "", http.StatusNoContent) // already gone
 
 	unknown := "/admin/live/sources/9999"
 	for _, c := range [][3]string{
-		{http.MethodPost, unknown + "/list/groups", `{}`}, {http.MethodPost, unknown + "/list/preview", `{}`},
-		{http.MethodPost, unknown + "/list/apply", `{"listVersion":1}`}, {http.MethodPost, unknown + "/list/seen", `{"ids":[1],"listVersion":1}`},
+		{http.MethodPost, unknown + "/list/seen", `{"refs":[{"entryId":1}],"listVersion":1}`},
 		{http.MethodDelete, unknown + "/sync-report", ""},
 	} {
 		refusedWith(t, h, c[0], c[1], c[2], http.StatusNotFound, "not_found", "")
 	}
 	for _, token := range []string{"pg", "p6"} {
 		for _, c := range [][3]string{
-			{http.MethodPost, base + "/groups", `{}`}, {http.MethodPost, base + "/preview", `{}`},
-			{http.MethodPost, base + "/apply", `{"listVersion":1}`}, {http.MethodPost, base + "/seen", `{"ids":[1]}`},
+			{http.MethodPost, base + "/seen", `{"listVersion":1,"all":true}`},
 			{http.MethodDelete, srcPath + "/sync-report", ""},
 		} {
 			if rec := send(t, h, c[0], BasePath+c[1], token, c[2], nil); rec.Code != http.StatusForbidden {
@@ -195,32 +160,20 @@ func TestLiveSourceListOverHTTP(t *testing.T) {
 	}
 }
 
-// TestLiveAdminChannelsAndGroupsOverHTTP (package 14.4): the search of the page «Sender», the bulk
-// change by selection with a dry run of numbers, the groups in bulk, moved and deleted, and the strip
-// «Unterwegs»; refusals on their fields, unknown ids 404 or left out, a profile without the right 403.
-func TestLiveAdminChannelsAndGroupsOverHTTP(t *testing.T) {
+// TestLiveAdminChannelsOverHTTP (package 14.4): the search of the page «Alle Kanäle», the bulk change by
+// selection with a dry run of numbers, and the strip «Unterwegs»; refusals on their fields, unknown ids 404 or left out, a profile without the right 403.
+func TestLiveAdminChannelsOverHTTP(t *testing.T) {
 	t.Parallel()
 	h, id := liveListFixture(t)
-	base := "/admin/live/sources/" + strconv.FormatInt(id, 10) + "/list"
-	var groups struct {
-		ListVersion int64 `json:"listVersion"`
-		Groups      []struct {
-			ID int64 `json:"id"`
-		} `json:"groups"`
-	}
-	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/groups", `{}`, http.StatusOK), &groups)
-	steps := `[{"kind":"groupMode","groupId":` + strconv.FormatInt(groups.Groups[0].ID, 10) + `,"mode":"all"},` +
-		`{"kind":"groupMode","groupId":` + strconv.FormatInt(groups.Groups[1].ID, 10) + `,"mode":"all"}]`
-	liveCall(t, h, http.MethodPost, base+"/apply", `{"steps":`+steps+`,"listVersion":`+strconv.FormatInt(groups.ListVersion, 10)+`}`, http.StatusOK)
+	offerLiveList(t, h, id)
 
 	type channel struct {
-		ID                int64  `json:"id"`
-		Name              string `json:"name"`
-		Number            int    `json:"number"`
-		SourceGroupTitle  string `json:"sourceGroupTitle"`
-		SourceGroupChosen bool   `json:"sourceGroupChosen"`
-		Logo              string `json:"logo"`
-		AddedAt           string `json:"addedAt"`
+		ID               int64  `json:"id"`
+		Name             string `json:"name"`
+		Number           int    `json:"number"`
+		SourceGroupTitle string `json:"sourceGroupTitle"`
+		Logo             string `json:"logo"`
+		AddedAt          string `json:"addedAt"`
 	}
 	var found struct {
 		Total    int       `json:"total"`
@@ -236,7 +189,7 @@ func TestLiveAdminChannelsAndGroupsOverHTTP(t *testing.T) {
 	}
 	decodeJSON(t, liveCall(t, h, http.MethodPost, "/admin/live/channels/search", `{"filter":{"prefixes":["CH"]},"sort":"name"}`, http.StatusOK), &found)
 	if found.Total != 3 || found.Matching != 2 || len(found.Channels) != 2 || found.Channels[0].Name != "CH: Eins HD" ||
-		found.Channels[0].SourceGroupTitle != "CH: News" || !found.Channels[0].SourceGroupChosen || found.Channels[0].Logo != "none" ||
+		found.Channels[0].SourceGroupTitle != "CH: News" || found.Channels[0].Logo != "none" ||
 		found.Channels[0].AddedAt == "" || found.Facets == nil || found.Facets.Prefixes["DE"] != 1 || found.Facets.Qualities["HD"] != 1 {
 		t.Fatalf("search %+v", found)
 	}
@@ -297,52 +250,6 @@ func TestLiveAdminChannelsAndGroupsOverHTTP(t *testing.T) {
 	refusedWith(t, h, http.MethodPatch, "/admin/live/channels", `{"ids":[1],"epg":{"mode":"searchSource","sourceId":9999}}`,
 		http.StatusUnprocessableEntity, "validation_failed", "epg")
 
-	var admin struct {
-		Groups []struct {
-			ID   int64  `json:"id"`
-			Name string `json:"name"`
-		} `json:"groups"`
-	}
-	decodeJSON(t, liveCall(t, h, http.MethodGet, "/admin/live/groups", "", http.StatusOK), &admin)
-	if len(admin.Groups) != 2 {
-		t.Fatalf("groups %+v", admin)
-	}
-	first, second := strconv.FormatInt(admin.Groups[0].ID, 10), strconv.FormatInt(admin.Groups[1].ID, 10)
-	var updated struct {
-		Updated int `json:"updated"`
-	}
-	decodeJSON(t, liveCall(t, h, http.MethodPatch, "/admin/live/groups", `{"ids":[`+first+`,9999],"hidden":true}`, http.StatusOK), &updated)
-	if updated.Updated != 1 {
-		t.Fatalf("hidden %+v", updated)
-	}
-	refusedWith(t, h, http.MethodPatch, "/admin/live/groups", `{"ids":[],"hidden":true}`, http.StatusUnprocessableEntity, "validation_failed", "ids")
-
-	liveCall(t, h, http.MethodPut, "/admin/live/groups/"+second+"/position", `{"position":1}`, http.StatusNoContent)
-	decodeJSON(t, liveCall(t, h, http.MethodGet, "/admin/live/groups", "", http.StatusOK), &admin)
-	if strconv.FormatInt(admin.Groups[0].ID, 10) != second {
-		t.Fatalf("after the move %+v", admin)
-	}
-	refusedWith(t, h, http.MethodPut, "/admin/live/groups/"+second+"/position", `{"position":3}`, http.StatusUnprocessableEntity,
-		"validation_failed", "position")
-	refusedWith(t, h, http.MethodPut, "/admin/live/groups/9999/position", `{"position":1}`, http.StatusNotFound, "not_found", "")
-
-	var deleted struct {
-		Deleted        int      `json:"deleted"`
-		Channels       int      `json:"channels"`
-		Orphans        int      `json:"orphans"`
-		Recreated      []string `json:"recreated"`
-		RecreatedCount int      `json:"recreatedCount"`
-	}
-	decodeJSON(t, liveCall(t, h, http.MethodPost, "/admin/live/groups/delete", `{"ids":[`+first+`],"dryRun":true}`, http.StatusOK), &deleted)
-	if deleted.Deleted != 1 || deleted.Channels != 2 || deleted.Orphans != 2 || deleted.RecreatedCount != 1 || len(deleted.Recreated) != 1 {
-		t.Fatalf("delete, dry %+v", deleted)
-	}
-	decodeJSON(t, liveCall(t, h, http.MethodPost, "/admin/live/groups/delete", `{"ids":[`+first+`,9999]}`, http.StatusOK), &deleted)
-	if deleted.Deleted != 1 {
-		t.Fatalf("deleted %+v", deleted)
-	}
-	refusedWith(t, h, http.MethodPost, "/admin/live/groups/delete", `{"ids":[]}`, http.StatusUnprocessableEntity, "validation_failed", "ids")
-
 	var underway struct {
 		Channels int `json:"channels"`
 		Logos    struct {
@@ -358,8 +265,7 @@ func TestLiveAdminChannelsAndGroupsOverHTTP(t *testing.T) {
 	for _, token := range []string{"pg", "p6"} {
 		for _, c := range [][3]string{
 			{http.MethodPost, "/admin/live/channels/search", `{}`}, {http.MethodPatch, "/admin/live/channels", `{"ids":[1],"enabled":true}`},
-			{http.MethodPatch, "/admin/live/groups", `{"ids":[1],"hidden":true}`}, {http.MethodPost, "/admin/live/groups/delete", `{"ids":[1]}`},
-			{http.MethodPut, "/admin/live/groups/" + second + "/position", `{"position":1}`}, {http.MethodGet, "/admin/live/underway", ""},
+			{http.MethodGet, "/admin/live/underway", ""},
 		} {
 			if rec := send(t, h, c[0], BasePath+c[1], token, c[2], nil); rec.Code != http.StatusForbidden {
 				t.Fatalf("%s %s %s: status %d, want 403", token, c[0], c[1], rec.Code)
@@ -375,8 +281,8 @@ type liveRefusing struct {
 	err error
 }
 
-func (l liveRefusing) ApplySourceList(context.Context, int64, model.LiveListApply) (model.LiveListApplied, error) {
-	return model.LiveListApplied{}, l.err
+func (l liveRefusing) MarkSourceEntriesSeen(context.Context, int64, model.LiveSeenInput) (int, error) {
+	return 0, l.err
 }
 
 func (l liveRefusing) UpdateChannels(context.Context, model.LiveChannelsInput) (model.LiveChannelsResult, error) {
@@ -390,7 +296,7 @@ func TestLiveListProblems(t *testing.T) {
 	pf := newProfileFixture(t)
 	o := pf.opts
 	o.Live = liveRefusing{err: model.ErrLiveNoSourceList}
-	refusedWith(t, NewHandler(o), http.MethodPost, "/admin/live/sources/1/list/apply", `{"listVersion":1}`, http.StatusConflict, "no_source_list", "")
+	refusedWith(t, NewHandler(o), http.MethodPost, "/admin/live/sources/1/list/seen", `{"listVersion":1,"all":true}`, http.StatusConflict, "no_source_list", "")
 	o.Live = liveRefusing{err: &model.LiveFieldError{Field: "keepWarm", Code: "keep_warm_exceeds_slots", SourceID: 7, Slots: 2}}
 	p := refusedWith(t, NewHandler(o), http.MethodPatch, "/admin/live/channels", `{"ids":[1],"keepWarm":true}`, http.StatusUnprocessableEntity,
 		"keep_warm_exceeds_slots", "keepWarm")

@@ -61,3 +61,12 @@
   gap: var(--sc-space-2);
   margin-top: var(--sc-space-3);
 }
+
+/* A plain text link is a target of 44 px as well on a phone. */
+@media (width < 768px) {
+  .actions > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--sc-size-control-height);
+  }
+}

@@ -40,7 +40,7 @@ live  internal/live/source  (*HLS).get  reads  the GET of every playlist and seg
 live  internal/live/xtream  (*Client).fetch  reads  the GET of player_api.php (login, get_live_categories, get_live_streams), also on schedule (decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
 live  internal/live  (*Service).fetchGuide  reads  the GET of programme data (an own address, the url-tvg of a list, the xmltv.php of a login), also on schedule (decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
 live  internal/live/companion  NewClient  inside  the dialer of the multicast companion client: a Unix socket in the socket folder of the installation, to the companion of the same installation (Join, Interfaces); nothing leaves the host, and the companion sends no data (concept 31 section 8.2; decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
-live  internal/live/logo  Fetch  reads  a GET of a channel logo through the plain guarded client (no grants, no credentials, no slot); only in the background job, never on a viewer's request (K31-S-05)
+live  internal/live/logo  Fetch  reads  a GET of a channel logo through the plain guarded client (no grants, no credentials, no slot); in the background job, and for an entry of a channel list on the request of an administrator who looks at it (getAdminLiveEntryLogo, concept 34 section 4.2), never on a viewer's request (K31-S-05)
 
 # --- file: helpers (every caller below is a site of its own) ---------------------------------------
 
@@ -187,7 +187,9 @@ file  internal/radio  *  inside  radio buffers in the radio directory and logos 
 file  internal/live/companion  Listen  inside  the multicast companion's own Unix socket in its socket folder (removes a stale socket, creates the new one with mode 0600); stays in the installation
 file  internal/live/epg  Spool  inside  writes the temporary file of a programme download in the folder its caller passes (below the cache); stays in the installation
 file  internal/live/epg  (*File).Close  inside  removes the temporary file Spool wrote; stays in the installation
-file  internal/live/logo  Store  inside  writes the recoded logo of a channel below <cacheDir>/images/live/<channel>/ (temporary name, then rename); stays in the installation
+file  internal/live/logo  Store  inside  removes the square file of the older form of a channel logo below <cacheDir>/images/live/<channel>/ (encode writes the new one); stays in the installation
+file  internal/live/logo  encode  inside  writes a recoded logo below <cacheDir>/images/live/<channel>/ (Store) or <cacheDir>/images/live-entries/ (StoreEntry), temporary name, then rename; stays in the installation
+file  internal/live/logo  TrimEntries  inside  removes the oldest entry logos and leftovers below <cacheDir>/images/live-entries/ beyond the upper limit (concept 34 section 4.2); stays in the installation
 file  internal/live/logo  Remove  inside  removes the logo folder of a channel below <cacheDir>/images/live/; stays in the installation
 file  internal/live/pause  *  inside  pause store in the pause folder (SLOUCHCAT_LIVE_PAUSE_DIR, by default <cache>/live-pause): creates the folder, one folder p-<hex> per pause with its files, removes them at the end of the pause and the leftovers p-* at start; stays in the installation
 file  internal/updater  WriteJSONOwned  helper  writes a JSON file atomically at the path its caller passes

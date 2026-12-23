@@ -70,7 +70,7 @@ const (
 )
 
 // LiveFieldError is a refusal of a channel or source change with its own problem code (422 Code,
-// with Field as the field error): number_taken, keep_warm_exceeds_slots.
+// with Field as the field error): number_taken, keep_warm_exceeds_slots, last_list.
 type LiveFieldError struct {
 	Field, Code string
 	// SourceID and Slots name the source and its reception slots of keep_warm_exceeds_slots (package
@@ -87,6 +87,7 @@ const (
 	LiveKeepWarmExceedsSlots = "keep_warm_exceeds_slots"
 	LiveGroupTaken           = "taken"           // another group has the name (field name)
 	LiveTooManyGroups        = "too_many_groups" // there are 2000 groups already (field name)
+	LiveLastList             = "last_list"       // the change would leave a channel in no channel list (concept 34)
 )
 
 // Kinds of source (contract LiveSourceKind). LiveSourceStream is the one kind of package 1: a
@@ -183,28 +184,6 @@ type LiveAdminGroup struct {
 	Name         string
 	ChannelCount int
 	Hidden       bool // hidden from the viewers (package 12, D3)
-	// Package 14.4: the source it was made for (0 = own or gone) and the chosen groups of sources
-	// that target it, which make it again when it is deleted (9.3).
-	OriginSourceID int64
-	RecreatedBy    int
-}
-
-// LiveGroupsDeleted is the answer of deleteLiveGroups (package 14.4): the groups deleted (or that
-// would be), the channels in them, those left in no group, and the groups a sync makes again (at
-// most three names and the count). BecomeVisible counts the channels switched on and listed whose
-// every group is hidden and deleted: in no group afterwards, the viewers see them.
-type LiveGroupsDeleted struct {
-	Deleted, Channels, Orphans int
-	Recreated                  []string
-	RecreatedCount             int
-	BecomeVisible              int
-}
-
-// LiveGroupPlace is the body of placeLiveGroupChannels (package 12, D8): the channels in their new
-// order go in front of Before (0 = at the end); From != 0 takes them out of that group.
-type LiveGroupPlace struct {
-	ChannelIDs   []int64
-	Before, From int64
 }
 
 // LiveProgrammeBrief is a programme now or next (contract LiveProgrammeBrief).
@@ -240,12 +219,18 @@ type LiveSource struct {
 	GuideTimezone string // "" = UTC
 	OnlyAtHome    bool
 	UserAgent     string
+	// Concept 34. Setup: its channel lists were never saved, it has a draft. GuideHint is the programme
+	// data the server knows for it (LiveGuideHint*, "" for none), GuideHintSourceID the programme source
+	// that has them already (0: none).
+	Setup             bool
+	GuideHint         string
+	GuideHintSourceID int64
 }
 
 // LiveSourceOffer is the channel list of a list or a login against the offer (contract
 // LiveSourceOffer, 20.3.8).
 type LiveSourceOffer struct {
-	Total, Offered, ChosenGroups, MarkedGroups, Singles, NewGroups, NewEntries int
+	Total, Offered, NewGroups, NewEntries int
 }
 
 // LiveSyncState is the last sync of a list or a login, or the last fetch of programme data.
@@ -311,12 +296,14 @@ type LiveSourceInput struct {
 	GuideTimezone   *string
 	OnlyAtHome      *bool
 	UserAgent       *string
-	// Choose creates a list or a login with «Auswählen …»: no group chosen, nothing in the offer.
-	// false is «Alles übernehmen»: every group chosen and every entry in the offer (package 14.2,
-	// plan 20.3.4; LiveSourceCreate.take). TakeMissing: the input named no take, which a list or a
-	// login refuses (422 take required, package 14.4).
-	Choose      bool
-	TakeMissing bool
+	// Concept 34 (create only). Setup: the one channel of a single address off, a draft on the source (a
+	// list or a login brings nothing into television either way). AllowLocal grants exactly the address in
+	// the home network and reads it. GuideHint (LiveGuideHint*) creates the programme source the server
+	// knows, without Address.
+	Setup, AllowLocal bool
+	GuideHint         string
+	// AccountID is the administrator who gives the grant of AllowLocal.
+	AccountID int64
 }
 
 // LiveXtreamInput is the three fields of an Xtream login; Password nil keeps the stored one.
@@ -332,9 +319,8 @@ type LiveSourceFile struct {
 	Name  *string
 	File  io.Reader
 	Force bool
-	// Choose and TakeMissing as in LiveSourceInput (create only).
-	Choose      bool
-	TakeMissing bool
+	// Setup as in LiveSourceInput (create only).
+	Setup bool
 }
 
 // MaxLiveListBytes caps an M3U list after unpacking (section 9.2, K31-S-05).
@@ -348,6 +334,10 @@ type LiveProbe struct {
 	GrantsNeeded   *LiveProbeGrants
 	XtreamServer   string // with XtreamUsername: an Xtream login found, never its password
 	XtreamUsername string
+	// Concept 34. MulticastChannels: how many of the channels come by multicast (nil: not counted).
+	// LocalRead: the address lies in the home network and was not read, Kind is a guess.
+	MulticastChannels *int
+	LocalRead         bool
 }
 
 // Kinds of an input (contract LiveProbe.kind).
@@ -368,13 +358,10 @@ type LiveProbeGrants struct {
 // LiveSyncResult is the result of a sync (contract LiveSyncResult); Refused is one of
 // LiveRefused*, "" when it was taken.
 //
-// Since package 14.2 (plan 20.3.4) Added, Changed and Missing count the entries of the channel list of
-// the source; Offered, not in the contract, counts the channels the sync brought into the offer (the
-// caller then queues the programme loads).
+// Added, Changed and Missing count the entries of the channel list of the source (plan 20.3.4).
 type LiveSyncResult struct {
 	Added, Changed, Missing int
 	Refused                 string
-	Offered                 int
 	// Report is what the sync stored as LiveSource.syncReport (package 14.4); nil for the first read
 	// and a refused sync.
 	Report *LiveSyncReport
@@ -387,12 +374,9 @@ type LiveSyncResult struct {
 type LiveSyncReport struct {
 	At        time.Time `json:"at"`
 	Scheduled bool      `json:"scheduled"`
-	// NewChosen: new entries of chosen groups, in the offer and switched on.
-	NewChosen *LiveSyncPart `json:"newChosen,omitempty"`
-	// NewMarked: new entries of groups that are not chosen but have entries in the offer
-	// («teils markiert»), only in the channel list.
+	// NewMarked: new entries of groups that have entries in the offer already.
 	NewMarked *LiveSyncPart `json:"newMarked,omitempty"`
-	// NewOther: new entries of the other groups that existed before, only in the channel list.
+	// NewOther: new entries of the other groups that existed before.
 	NewOther *LiveSyncPart `json:"newOther,omitempty"`
 	// NewGroups: groups the source names for the first time; Channels counts their entries.
 	NewGroups *LiveSyncPart `json:"newGroups,omitempty"`
@@ -417,9 +401,10 @@ const (
 )
 
 // LiveAdminChannelFilter is the filter of searchLiveAdminChannels (concept 31 package 14, 20.3.5):
-// within a field «or», between fields «and»; an empty field does not narrow. Q searches as
-// LiveChannelFilter.Q. GroupIDs 0 is «in no group». States, Guide and Logos take the LiveChannelState*,
+// within a field «or», between fields «and»; an empty field does not narrow. Every word of Q
+// has to match, «-word» excludes. GroupIDs 0 is «in no group». States, Guide and Logos take the LiveChannelState*,
 // LiveWay* and LiveLogo* values. A zero AddedSince does not narrow.
+// WithoutList keeps the channels switched on and in no list (LiveLists.WithoutList).
 type LiveAdminChannelFilter struct {
 	Q                                   string
 	SourceIDs, SourceGroupIDs, GroupIDs []int64
@@ -427,6 +412,7 @@ type LiveAdminChannelFilter struct {
 	KeepWarm, Backup                    []bool
 	Prefixes, Qualities                 []string
 	AddedSince                          time.Time
+	WithoutList                         bool
 }
 
 // The one state of a channel in the administration (LiveAdminChannelFilter.States), by priority.
@@ -520,12 +506,15 @@ type LiveAdminChannel struct {
 	EntriesWithoutIDR  int
 	// Package 14.4: the group of the source of its entry (HasSourceGroup false for a single address),
 	// when it came into the offer and its logo (LiveLogo*).
-	HasSourceGroup    bool
-	SourceGroupID     int64
-	SourceGroupTitle  string
-	SourceGroupChosen bool
-	AddedAt           time.Time
-	Logo              string
+	HasSourceGroup   bool
+	SourceGroupID    int64
+	SourceGroupTitle string
+	AddedAt          time.Time
+	Logo             string
+	// Concept 34: the entry of its channel list (0 for a single address) and, only in the answer for one
+	// channel, the qualities the source has of it.
+	EntryID   int64
+	Qualities []LiveEntryQuality
 }
 
 // LiveChannelInput is the body of updateLiveChannel; nil keeps the value, an empty Name goes back
@@ -536,6 +525,8 @@ type LiveChannelInput struct {
 	GroupIDs *[]int64
 	Enabled  *bool
 	KeepWarm *bool
+	// EntryID switches the quality (concept 34): the channel takes the values of this entry.
+	EntryID *int64
 }
 
 // LiveChannelsInput is the body of updateLiveChannels: IDs or Selection, and exactly one change
@@ -584,7 +575,6 @@ const (
 type LiveChannelsResult struct {
 	Updated, Skipped int
 	GroupID          int64 // the group of AddGroupName
-	GroupsDropped    []string
 	Numbers          *LiveNumberPlan
 	Removal          *LiveRemovalFacts
 	Watching         []LiveRemovalViewer // nil = not asked
@@ -658,6 +648,9 @@ type LiveGrantProposal struct {
 	Count     int    // channels
 	Interface string
 	Items     []LiveGrantTarget
+	// Draft: at least one target is needed only by a draft (concept 34) and cannot be decided before
+	// saveLiveLists.
+	Draft bool
 }
 
 // LiveGrantTarget is one target of a proposal.
@@ -846,6 +839,7 @@ type LiveStatus struct {
 	Warm       []LiveWarmChannel
 	OpenGrants int
 	Problems   []LiveStatusProblem
+	Checks     []LiveChannelCheck // of checkLiveChannel, in the order they were asked for
 }
 
 // LiveStatusSource is a source with its reception slots; Notice is "" or "active_cons".
@@ -887,7 +881,12 @@ type LiveStatusProblem struct {
 	Detail   string
 }
 
-// LiveChannelCheck is the state of a check of a channel: "queued" or "running".
+// LiveChannelCheck is the last check of a channel (checkLiveChannel): "queued", "running" or its result,
+// "ok", "no_signal" or "failed", with FinishedAt and, unless ok, the class Problem (LiveProblem*). ID is
+// new with every check.
 type LiveChannelCheck struct {
-	State string
+	ID, ChannelID           int64
+	State                   string
+	Problem                 string
+	RequestedAt, FinishedAt time.Time // FinishedAt zero without a result
 }

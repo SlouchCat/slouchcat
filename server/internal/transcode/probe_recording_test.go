@@ -11,11 +11,13 @@ import (
 )
 
 // fakeProbe is a ffprobe that notes its arguments, environment, folder, limits and the bytes it got
-// in report, then prints a probe with a title, tags and a size.
+// in report, then prints a probe with a title, tags and a size. It reads its input first: the data come
+// once the limits are set, so it sees them.
 func fakeProbe(t *testing.T, report string) Runner {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "ffprobe")
 	script := `#!/bin/sh
+bytes=$(wc -c | tr -d ' ')
 {
 echo "args=$*"
 export -p
@@ -24,7 +26,7 @@ set -- * .[!.]*
 echo "entries=$*"
 echo "nofile=$(ulimit -n)"
 echo "as=$(ulimit -v)"
-echo "bytes=$(wc -c | tr -d ' ')"
+echo "bytes=$bytes"
 } > ` + report + `
 cat <<'JSON'
 {"format":{"filename":"pipe:0","format_name":"mpegts","duration":"6.0","size":"125396","tags":{"title":"Geheim"}},

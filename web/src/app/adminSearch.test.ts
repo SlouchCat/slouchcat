@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { channelSearch, sourceListSearch } from '@/features/admin/livetv/address';
+import { channelSearch, listsSearch } from '@/features/admin/livetv/address';
 import { paths } from './paths';
 import { adminSearch } from './router';
 
@@ -29,7 +29,7 @@ describe('adminSearch (concept 12, S-14)', () => {
 });
 
 describe('the search of the live TV pages (concept 31 package 14)', () => {
-  it('keeps the filter of «Sender» beside the tab on /admin/tv', () => {
+  it('keeps the filter of «Alle Kanäle» beside the tab on /admin/tv', () => {
     expect(
       channelSearch({
         q: '  sport hd ',
@@ -42,19 +42,23 @@ describe('the search of the live TV pages (concept 31 package 14)', () => {
     expect(channelSearch({ q: 'x'.repeat(200) })).toEqual({ q: 'x'.repeat(200) });
   });
 
-  it('starts «Senderliste» with a search or the filter «Neu»', () => {
-    expect(sourceListSearch({ q: 'kino', new: true, tab: 'x' })).toEqual({ q: 'kino', new: true });
-    expect(sourceListSearch({ new: 'true' })).toEqual({ new: true });
-    expect(sourceListSearch({ new: false, q: ['kino'] })).toEqual({});
-    expect(sourceListSearch({ q: 7 })).toEqual({ q: '7' });
+  it('starts «Kanallisten» with a source and its search or its new channels', () => {
+    expect(listsSearch({ quelle: 3, suche: ' kino ', neue: true, q: 'x' })).toEqual({
+      quelle: 3,
+      suche: 'kino',
+      neue: true,
+    });
+    expect(listsSearch({ quelle: '3', neue: 'true' })).toEqual({ quelle: 3, neue: true });
+    expect(listsSearch({ quelle: 3, suche: 7, neue: false })).toEqual({ quelle: 3, suche: '7' });
+    // The rest belongs to a source.
+    expect(listsSearch({ quelle: 'drei', suche: 'kino', neue: true })).toEqual({});
+    expect(listsSearch({ quelle: -3 })).toEqual({});
   });
 
-  it('builds the address of «Senderliste» with its start', () => {
-    expect(paths.adminTvSource(3)).toBe('/admin/tv/sources/3');
-    expect(paths.adminTvSource(3, { q: 'sport hd' })).toBe('/admin/tv/sources/3?q=sport%20hd');
-    expect(paths.adminTvSource(3, { isNew: true })).toBe('/admin/tv/sources/3?new=true');
-    expect(paths.adminTvSource(3, { q: 'a&b', isNew: true })).toBe(
-      '/admin/tv/sources/3?q=a%26b&new=true',
+  it('builds the address of «Kanallisten» with its start', () => {
+    expect(paths.adminTvListsFrom(3)).toBe('/admin/tv?tab=kanallisten&quelle=3');
+    expect(paths.adminTvListsFrom(3, { q: 'a&b hd', isNew: true })).toBe(
+      '/admin/tv?tab=kanallisten&quelle=3&suche=a%26b%20hd&neue=true',
     );
   });
 });

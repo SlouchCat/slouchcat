@@ -24,7 +24,7 @@ import {
   type Refusal,
 } from './bulk';
 
-// The changes of «Sender» (concept 31 package 14): the bulk actions of the bar, each one request
+// The changes of «Alle Kanäle» (concept 31 package 14): the bulk actions of the bar, each one request
 // with the selection now; the switches of a row, one request with its id; «Ausschalten» asks the
 // server first who watches. A refusal of the bar stands in the bar, one of a row under the row,
 // both until closed.
@@ -34,7 +34,13 @@ export type BulkKey =
   'on' | 'off' | 'addGroup' | 'removeGroup' | 'warmOn' | 'warmOff' | 'number' | 'guide' | 'takeOut';
 
 export type ChannelsDialog =
-  | { kind: 'group'; action: 'add' | 'remove'; target: BulkTarget; shares: GroupShare[] }
+  | {
+      kind: 'group';
+      action: 'add' | 'remove';
+      target: BulkTarget;
+      shares: GroupShare[];
+      known: LiveAdminChannel[];
+    }
   | { kind: 'number' | 'guide' | 'takeOut'; target: BulkTarget }
   | {
       kind: 'off';
@@ -137,12 +143,7 @@ export function useChannelBulk({
     const main = (() => {
       switch (key) {
         case 'takeOut':
-          return result.groupsDropped?.length
-            ? t(`${base}.takeOutDropped`, {
-                count,
-                groups: t(`${base}.groups`, { count: result.groupsDropped.length }),
-              })
-            : t(`${base}.takeOut`, { count });
+          return t(`${base}.takeOut`, { count });
         case 'addGroup':
         case 'removeGroup':
           return t(`${base}.${key}`, { count, name: extra.name });
@@ -298,6 +299,12 @@ export function useChannelBulk({
     return [...counts].map(([id, count]) => ({ id, count }));
   };
 
+  /** The channels chosen one by one; each was drawn once. */
+  const known = (): LiveAdminChannel[] =>
+    selection.mode === 'filter'
+      ? []
+      : [...selection.ids].flatMap((id) => seen.current.get(id) ?? []);
+
   /** An action of the bar, for the selection now with the number the bar shows. */
   const onBulk = (key: string) => {
     setRefusal(null);
@@ -312,9 +319,15 @@ export function useChannelBulk({
       case 'warmOff':
         return bulk.mutate({ key: 'warmOff', change: { keepWarm: false }, to });
       case 'addGroup':
-        return setDialog({ kind: 'group', action: 'add', target: to, shares: [] });
+        return setDialog({ kind: 'group', action: 'add', target: to, shares: [], known: [] });
       case 'removeGroup':
-        return setDialog({ kind: 'group', action: 'remove', target: to, shares: shares() });
+        return setDialog({
+          kind: 'group',
+          action: 'remove',
+          target: to,
+          shares: shares(),
+          known: known(),
+        });
       case 'number':
       case 'guide':
       case 'takeOut':

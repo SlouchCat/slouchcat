@@ -11,7 +11,7 @@ describe('filterFromSearch and searchFromFilter', () => {
     });
   });
 
-  it('reads the search and «Neu im Angebot seit», ignoring a date that is none', () => {
+  it('reads the search and «Neu im Fernsehen seit», ignoring a date that is none', () => {
     expect(filterFromSearch({ q: ' kino ', addedSince: '2026-12-17T08:00:00Z' })).toEqual({
       q: 'kino',
       facets: {},

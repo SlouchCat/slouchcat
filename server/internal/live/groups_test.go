@@ -11,9 +11,9 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
-// TestGroupAdmin is D8 of package 10: the administrator adds, renames, orders and deletes groups;
-// a name is unique without regard to case, 1 to 100 characters; the order takes only the complete
-// set; deleting a group keeps its channels; the viewers' list follows at once.
+// TestGroupAdmin: the administrator adds, renames, orders and deletes channel lists; a name is unique
+// without regard to case, 1 to 100 characters (saving: TestSaveListsNames); a channel also in another
+// list stays when one is deleted; the viewers' list follows at once.
 func TestGroupAdmin(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
@@ -44,29 +44,9 @@ func TestGroupAdmin(t *testing.T) {
 		t.Fatalf("groups %s", got)
 	}
 
-	// Renaming: another case of the own name is fine, the name of another group is not.
-	if g, err := e.s.UpdateGroup(ctx, news.ID, ptr("NACHRICHTEN"), nil); err != nil || g.Name != "NACHRICHTEN" || g.ChannelCount != 2 {
-		t.Fatalf("rename: %+v %v", g, err)
-	}
-	if _, err := e.s.UpdateGroup(ctx, news.ID, ptr("sport"), nil); fieldCode(err) != "name/taken" {
-		t.Fatalf("rename to a taken name: %v", err)
-	}
-	if _, err := e.s.UpdateGroup(ctx, news.ID, ptr(""), nil); fieldCode(err) != "name/required" {
-		t.Fatalf("rename to nothing: %v", err)
-	}
-	if _, err := e.s.UpdateGroup(ctx, 999, ptr("Neu"), nil); !isNotFound(err) {
-		t.Fatalf("rename unknown: %v", err)
-	}
-
-	// The order takes only groups there are, each once, at least one.
-	for _, ids := range [][]int64{{sport.ID, news.ID, 999}, {sport.ID, sport.ID}, {sport.ID, 999}, {}} {
-		if err := e.s.SetGroupOrder(ctx, ids); fieldCode(err) != "groupIds/invalid_value" {
-			t.Errorf("order %v: %v", ids, err)
-		}
-	}
-	if err := e.s.SetGroupOrder(ctx, []int64{sport.ID, news.ID}); err != nil {
-		t.Fatal(err)
-	}
+	// Order and name follow in the viewers' list at once.
+	e.changeLists(model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(news.ID), Name: ptr("NACHRICHTEN")}},
+		ListOrder: []model.LiveListKey{inList(sport.ID), inList(news.ID)}})
 	if got := groupNames(t, e); got != "Sport:1,NACHRICHTEN:2" {
 		t.Fatalf("groups after the order %s", got)
 	}
@@ -78,13 +58,8 @@ func TestGroupAdmin(t *testing.T) {
 		t.Fatalf("groups of the channel %v", got)
 	}
 
-	// Deleting keeps the channels.
-	if err := e.s.DeleteGroup(ctx, sport.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.s.DeleteGroup(ctx, sport.ID); !isNotFound(err) {
-		t.Fatalf("delete twice: %v", err)
-	}
+	// Deleting a list keeps the channels that are in another one.
+	e.changeLists(model.LiveListChanges{DeletedGroupIDs: []int64{sport.ID}})
 	if got := groupNames(t, e); got != "NACHRICHTEN:2" {
 		t.Fatalf("groups after deleting %s", got)
 	}
@@ -94,8 +69,7 @@ func TestGroupAdmin(t *testing.T) {
 	}
 }
 
-// TestGroupLimit: at most groupsMax groups (too_many_groups); a sync beyond it leaves a new channel
-// without a group instead of failing.
+// TestGroupLimit: at most groupsMax channel lists (too_many_groups).
 func TestGroupLimit(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
@@ -106,28 +80,26 @@ func TestGroupLimit(t *testing.T) {
 	if _, err := e.s.CreateGroup(t.Context(), "Eine zu viel"); fieldCode(err) != "name/too_many_groups" {
 		t.Fatalf("beyond the limit: %v", err)
 	}
-	a := e.answer()
-	a.set(listAddress, tvList)
-	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
-	if src.ChannelCount != 5 {
-		t.Fatalf("source %+v", src)
-	}
-	var n int
-	if err := e.db.Read.QueryRow(`SELECT count(*) FROM live_channel_groups`).Scan(&n); err != nil || n != 0 {
-		t.Fatalf("assignments beyond the limit: %d %v", n, err)
-	}
 }
 
-// groupOrder lists the channels of a group as the administration sees them, in its order.
+// groupOrder lists the channels of a channel list in its order.
 func groupOrder(t *testing.T, e *env, group int64) []int64 {
 	t.Helper()
-	list, err := e.s.ListGroupChannels(t.Context(), group)
+	rows, err := e.db.Read.QueryContext(t.Context(), `SELECT channel_id FROM live_channel_groups WHERE group_id = ? ORDER BY position, channel_id`, group)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids := make([]int64, 0, len(list))
-	for _, c := range list {
-		ids = append(ids, c.ID)
+	defer func() { _ = rows.Close() }()
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
 	}
 	return ids
 }
@@ -146,10 +118,9 @@ func viewerGroups(t *testing.T, e *env) map[int64][]int64 {
 	return out
 }
 
-// TestGroupPlace is D2, D6 and D8 of package 12: a channel new to a group comes at its end; placing
-// puts channels in front of another or at the end, orders within a group and moves between two
-// groups; the viewers' ring of a group follows that order, «Alle» stays by number; keeping a group
-// in updateLiveChannel keeps the place; an unknown group is 404, a place outside the group 422.
+// TestGroupPlace is D2, D6 and D8 of package 12: a channel new to a list comes at its end, several by
+// number; keeping a list in updateLiveChannel keeps the place; the viewers' ring of a list follows its
+// order, «Alle» stays by number. Ordering the members: TestSaveListsNumbersAndOrder.
 func TestGroupPlace(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
@@ -175,83 +146,19 @@ func TestGroupPlace(t *testing.T) {
 	if got, want := groupOrder(t, e, a.ID), []int64{ch[0], ch[2], ch[3], ch[1]}; !slices.Equal(got, want) {
 		t.Fatalf("a new member at the end: %v, want %v", got, want)
 	}
-
-	place := func(group int64, in model.LiveGroupPlace) {
-		t.Helper()
-		if err := e.s.PlaceGroupChannels(ctx, group, in); err != nil {
-			t.Fatalf("place %+v: %v", in, err)
-		}
-	}
-	// Ordering: 1 and 3 in front of 0; then 2 to the end.
-	place(a.ID, model.LiveGroupPlace{ChannelIDs: []int64{ch[1], ch[3]}, Before: ch[0], From: a.ID})
-	if got, want := groupOrder(t, e, a.ID), []int64{ch[1], ch[3], ch[0], ch[2]}; !slices.Equal(got, want) {
-		t.Fatalf("ordered: %v, want %v", got, want)
-	}
-	place(a.ID, model.LiveGroupPlace{ChannelIDs: []int64{ch[2]}})
-	if got, want := groupOrder(t, e, a.ID), []int64{ch[1], ch[3], ch[0], ch[2]}; !slices.Equal(got, want) {
-		t.Fatalf("to the end: %v, want %v", got, want)
-	}
-	// In front of a channel of the selection: in front of the next one that is not.
-	place(a.ID, model.LiveGroupPlace{ChannelIDs: []int64{ch[2], ch[3]}, Before: ch[3]})
-	if got, want := groupOrder(t, e, a.ID), []int64{ch[1], ch[2], ch[3], ch[0]}; !slices.Equal(got, want) {
-		t.Fatalf("in front of the selection: %v, want %v", got, want)
-	}
-	// Keeping group a in updateLiveChannel keeps the place; adding b puts it at b's end.
 	if _, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{GroupIDs: &[]int64{a.ID, b.ID}}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := groupOrder(t, e, a.ID), []int64{ch[1], ch[2], ch[3], ch[0]}; !slices.Equal(got, want) {
+	if got, want := groupOrder(t, e, a.ID), []int64{ch[0], ch[2], ch[3], ch[1]}; !slices.Equal(got, want) {
 		t.Fatalf("after keeping a: %v, want %v", got, want)
 	}
-	// Adding to b without leaving a, in front of ch[2]; then moving ch[0] from a to b's end.
-	place(b.ID, model.LiveGroupPlace{ChannelIDs: []int64{ch[4], 999}, Before: ch[2]})
-	place(b.ID, model.LiveGroupPlace{ChannelIDs: []int64{ch[0]}, From: a.ID})
-	if got, want := groupOrder(t, e, b.ID), []int64{ch[4], ch[2], ch[0]}; !slices.Equal(got, want) {
-		t.Fatalf("b: %v, want %v", got, want)
-	}
-	if got, want := groupOrder(t, e, a.ID), []int64{ch[1], ch[2], ch[3]}; !slices.Equal(got, want) {
-		t.Fatalf("a after the move: %v, want %v", got, want)
-	}
-
-	// The viewers: each group in its order, «Alle» by number.
 	groups := viewerGroups(t, e)
-	if !slices.Equal(groups[a.ID], []int64{ch[1], ch[2], ch[3]}) || !slices.Equal(groups[b.ID], []int64{ch[4], ch[2], ch[0]}) {
-		t.Fatalf("viewers' groups %v", groups)
+	if !slices.Equal(groups[a.ID], []int64{ch[0], ch[2], ch[3], ch[1]}) || !slices.Equal(groups[b.ID], []int64{ch[2]}) {
+		t.Fatalf("viewers' lists %v", groups)
 	}
 	shown, err := e.s.ListChannels(ctx, nil, viewerSession(1, 1, 10))
 	if err != nil || len(shown.Channels) != 5 || shown.Channels[0].ID != ch[0] || shown.Channels[4].ID != ch[4] {
 		t.Fatalf("«Alle» %+v %v", shown.Channels, err)
-	}
-
-	// Refusals.
-	many := make([]int64, placeMax+1)
-	for i := range many {
-		many[i] = int64(i + 1)
-	}
-	for _, tc := range []struct {
-		group int64
-		in    model.LiveGroupPlace
-		want  string
-	}{
-		{a.ID, model.LiveGroupPlace{}, "channelIds/invalid_value"},
-		{a.ID, model.LiveGroupPlace{ChannelIDs: many}, "channelIds/invalid_value"},
-		{a.ID, model.LiveGroupPlace{ChannelIDs: []int64{ch[0]}, Before: ch[4]}, "beforeChannelId/invalid_value"},
-	} {
-		if err := e.s.PlaceGroupChannels(ctx, tc.group, tc.in); fieldCode(err) != tc.want {
-			t.Errorf("place %d %+v: %v, want %s", tc.group, tc.in.Before, err, tc.want)
-		}
-	}
-	if err := e.s.PlaceGroupChannels(ctx, 999, model.LiveGroupPlace{ChannelIDs: []int64{ch[0]}}); !isNotFound(err) {
-		t.Errorf("unknown group: %v", err)
-	}
-	if err := e.s.PlaceGroupChannels(ctx, a.ID, model.LiveGroupPlace{ChannelIDs: []int64{ch[0]}, From: 999}); !isNotFound(err) {
-		t.Errorf("unknown fromGroupId: %v", err)
-	}
-	if _, err := e.s.ListGroupChannels(ctx, 999); !isNotFound(err) {
-		t.Errorf("list of an unknown group: %v", err)
-	}
-	if got, want := groupOrder(t, e, a.ID), []int64{ch[1], ch[2], ch[3]}; !slices.Equal(got, want) {
-		t.Fatalf("a after the refusals: %v, want %v", got, want)
 	}
 }
 
@@ -277,15 +184,9 @@ func TestGroupHidden(t *testing.T) {
 	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ch[1:2], AddGroupID: &shown.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.UpdateGroup(ctx, hid.ID, nil, nil); fieldCode(err) != "name/required" {
-		t.Fatalf("update without a field: %v", err)
-	}
-	if _, err := e.s.UpdateGroup(ctx, 999, nil, ptr(true)); !isNotFound(err) {
-		t.Fatalf("hide unknown: %v", err)
-	}
-	g, err := e.s.UpdateGroup(ctx, hid.ID, nil, ptr(true))
-	if err != nil || !g.Hidden || g.Name != "Verborgen" || g.ChannelCount != 2 {
-		t.Fatalf("hide: %+v %v", g, err)
+	e.changeLists(model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(hid.ID), Hidden: ptr(true)}}})
+	if got, err := e.s.ListGroups(ctx); err != nil || !got[0].Hidden || got[0].Name != "Verborgen" || got[0].ChannelCount != 2 || got[1].Hidden {
+		t.Fatalf("hidden: %+v %v", got, err)
 	}
 
 	list, err := e.s.ListChannels(ctx, nil, viewerSession(1, 1, 10))
@@ -329,9 +230,7 @@ func TestGroupHidden(t *testing.T) {
 		t.Fatal("a new channel of the hidden group is on")
 	}
 
-	if g, err := e.s.UpdateGroup(ctx, hid.ID, nil, ptr(false)); err != nil || g.Hidden {
-		t.Fatalf("show: %+v %v", g, err)
-	}
+	e.changeLists(model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(hid.ID), Hidden: ptr(false)}}})
 	groups := viewerGroups(t, e)
 	if !slices.Equal(groups[hid.ID], []int64{ch[0], ch[1], ch[2]}) || !slices.Equal(groups[shown.ID], []int64{ch[1]}) {
 		t.Fatalf("after showing: %v", groups)
@@ -392,34 +291,10 @@ func TestOffEndsAtOnce(t *testing.T) {
 		if e.s.pauseOf(playerKey{1, "phone"}, e.ch) == nil {
 			t.Fatal("no pause")
 		}
-		if _, err := e.s.UpdateGroup(ctx, g.ID, nil, ptr(true)); err != nil {
-			t.Fatal(err)
-		}
+		e.changeLists(model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(g.ID), Hidden: ptr(true)}}})
 		settle()
 		if got := e.spools(); len(got) != 0 || e.receptions() != 0 || e.s.pauseOf(playerKey{1, "phone"}, e.ch) != nil {
 			t.Fatalf("after hiding the group: %v, %d receptions", got, e.receptions())
 		}
 	})
-}
-
-// TestGroupOrderWithANewGroup: a group the order leaves out, such as one a sync made after the
-// administration read the list, goes behind the named groups instead of refusing the order.
-func TestGroupOrderWithANewGroup(t *testing.T) {
-	e := newEnv(t, false)
-	e.start()
-	ctx := t.Context()
-	var ids []int64
-	for _, name := range []string{"A", "B", "C", "Neu"} {
-		g, err := e.s.CreateGroup(ctx, name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ids = append(ids, g.ID)
-	}
-	if err := e.s.SetGroupOrder(ctx, []int64{ids[2], ids[0], ids[1]}); err != nil {
-		t.Fatalf("order without the new group: %v", err)
-	}
-	if got := groupNames(t, e); got != "C:0,A:0,B:0,Neu:0" {
-		t.Fatalf("groups %s", got)
-	}
 }

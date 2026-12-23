@@ -349,7 +349,7 @@ describe('recording from the live player', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Programmführer' })).toBeNull(),
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Senderliste' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Kanäle' }));
     await waitFor(() => expect(container.querySelector('[data-covered]')).not.toBeNull());
     expect(message.closest('[data-covered]')).not.toBeNull();
   });

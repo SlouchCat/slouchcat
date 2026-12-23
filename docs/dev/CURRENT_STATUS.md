@@ -1,5 +1,30 @@
 # Aktueller Stand
 
+## Konzept 34 (Kanäle hinzufügen, Kanallisten): gebaut auf eigenem Zweig (22. Dezember 2026)
+
+Marcos Bauauftrag vom 22. Dezember 2026: «Bauen und auf dev». Gebaut auf `claude/kanaele-hinzufuegen` ab `main`
+`4f64d1ec7`; von Marco auf dev abgenommen am 22. Dezember 2026 («Ablauf passt»); noch nicht in `main`. Vertrag 1.62.0, Migration 00118,
+ADR 0063.
+
+- **Neu:** «Kanäle hinzufügen» in fünf Schritten (`/admin/tv/neu`), mit Entwurf je Quelle, und der Reiter «Kanallisten».
+  Was in einer Kanalliste liegt, ist im Fernsehen. Eine Operation speichert alles (`saveLiveLists`).
+- **Entfernt (W-1):** Seite Senderliste, Reiter «Gruppen» mit «Sender ordnen», Hinzufügen von Kanälen im Quelldialog, dazu
+  die elf Operationen, die nur sie benutzten. Alte Adressen führen auf «Kanallisten». Der Reiter «Sender» heisst «Alle
+  Kanäle».
+- **Kein Abgleich bringt Kanäle von selbst ins Fernsehen** (W-2); neue stehen als Hinweis auf der Übersicht.
+- **Wörter:** Im Fernsehen heisst es auf Deutsch Kanal und Kanalliste, das Radio behält Sender. Die übrigen zwanzig Sprachen
+  sind übersetzt und zweitgelesen, `task i18n:check` ist grün (Glossar, Abschnitt 14).
+- **Apps:** Keine neue Fassung nötig. Die neuen Wörter kommen mit ihrer nächsten Version.
+- **Auf dev** (CT 192) seit dem 22. Dezember 2026, mit `--keep-data`: Migration 00118 gelaufen; Quellen, Kanäle,
+  Kanallisten und Aufnahmen vor und nach dem ersten Einspielen gleich gezählt.
+- **Geprüft (Stufe 1):** Go-Pakete des Umfangs, `web:check:fast` mit 3481 Tests, alle e2e `admin-tv*` und `tv*`, Storybook
+  635; dazu unabhängige Prüfung von Server, Web und Bedienung. `web/e2e/tv.spec.ts` («the guide on a small screen») war
+  einmal rot und danach 25-mal grün; Ursache offen.
+- **Noch ohne Nachweis:** Multicast und Begleiter-Neustart mit echter Quelle im neuen Ablauf, grosse echte Quellen,
+  Ziehen mit der Maus, ein echtes Handy.
+- **Offen:** Merge auf Marcos Wort. Weggefallen ohne Ersatz sind
+  Sammelaktionen über viele Listen zugleich (Konzept 34, Abschnitt 14).
+
 ## Release 1.61.0: Aufnahmen, Programmführer mit 7 Tagen, Multicast-Schalter (22. Dezember 2026, Kandidat in Vorbereitung)
 
 Marco hat den Stand auf dev (`6cca8dee8`) am 22. Dezember 2026 abgenommen und Merge und test verlangt. Der Zweig

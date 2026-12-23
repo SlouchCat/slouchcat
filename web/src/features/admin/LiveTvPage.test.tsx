@@ -2,13 +2,14 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
+import { noGuideData } from '@/test/liveTv';
 import type { LiveAdminChannel, LiveAdminGroup, LiveSettings, LiveSource } from './livetv/queries';
 
 /** An answer of `searchLiveAdminChannels` with every channel on one page. */
 const searchPage = (list: readonly unknown[]) =>
   json({ total: list.length, matching: list.length, channels: list });
 
-// /admin/tv (concept 31, 11.6): the tabs «Quellen», «Sender» and «Einstellungen» in `?tab=`; the
+// /admin/tv (concept 31, 11.6): the tabs «Quellen», «Alle Kanäle» and «Einstellungen» in `?tab=`; the
 // TV sources with kind, origin, channels, reception slots, state and problem class, «Quelle
 // hinzufügen» with name and address, editing with an empty address that keeps the stored one,
 // removing after a confirmation. The server checks the address; its refusal stands at the field.
@@ -80,8 +81,8 @@ const channels: LiveAdminChannel[] = [
 ];
 
 const groups: LiveAdminGroup[] = [
-  { id: 4, name: 'Schweiz', channelCount: 1, hidden: false, recreatedBy: 0 },
-  { id: 5, name: 'Sport', channelCount: 0, hidden: false, recreatedBy: 0 },
+  { id: 4, name: 'Schweiz', channelCount: 1, hidden: false },
+  { id: 5, name: 'Sport', channelCount: 0, hidden: false },
 ];
 
 const settings: LiveSettings = {
@@ -97,6 +98,7 @@ const settings: LiveSettings = {
 
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
+  ...noGuideData,
   'GET /admin/live/sources': () => json({ sources }),
   'POST /admin/live/channels/search': () => searchPage(channels),
   'GET /admin/live/settings': () => json(settings),
@@ -123,7 +125,7 @@ describe('admin live TV (concept 31 package 1)', () => {
         .map((cell) => cell.textContent),
     ).toEqual([
       'Streamhttp://tv.example:8080',
-      '1 Sender',
+      '1 Kanal',
       '–',
       '0 von 1 belegt',
       'GestörtAnmeldung abgelehnt',
@@ -134,7 +136,7 @@ describe('admin live TV (concept 31 package 1)', () => {
     expect(within(first).getByText('1 von 1 belegt')).toBeVisible();
   });
 
-  it('opens the channel list with the filter «Neu» from the result of a sync', async () => {
+  it('opens «Kanallisten» with the new channels from the result of a sync', async () => {
     const list: LiveSource = {
       ...sources[0]!,
       id: 7,
@@ -155,12 +157,12 @@ describe('admin live TV (concept 31 package 1)', () => {
     renderApp('/admin/tv?tab=quellen');
     expect(await screen.findByRole('link', { name: 'Neue in Kabel zeigen' })).toHaveAttribute(
       'href',
-      '/admin/tv/sources/7?new=true',
+      '/admin/tv?tab=kanallisten&quelle=7&neue=true',
     );
-    // Several partly marked groups: their number, never their titles as if they were one.
+    // Several groups with channels in television: their number, never their titles as if they were one.
     expect(
       screen.getByText(
-        /: neue Sender in 3 teilweise gewählten Gruppen; 3 neue Sender in anderen Gruppen/,
+        /: neue Kanäle in 3 Gruppen des Anbieters, aus denen schon Kanäle im Fernsehen sind; 3 neue Kanäle in anderen Gruppen/,
       ),
     ).toBeVisible();
   });
@@ -189,17 +191,16 @@ describe('admin live TV (concept 31 package 1)', () => {
     renderApp('/admin/tv?tab=quellen');
     const table = await screen.findByRole('table', { name: 'Quellen' });
     const row = within(table).getByRole('rowheader', { name: 'Meine Liste' }).closest('tr')!;
-    // The kind, and «Senderliste» leads into the channel list of the source (package 14.5).
-    expect(within(row).getAllByText('Senderliste')).toHaveLength(2);
-    expect(within(row).getByRole('link', { name: 'Senderliste von Meine Liste' })).toHaveAttribute(
-      'href',
-      '/admin/tv/sources/5',
-    );
+    expect(within(row).getByText('M3U-Liste')).toBeVisible();
+    // «Kanäle wählen» leads into «Kanallisten» with the channels of this source.
+    expect(
+      within(row).getByRole('link', { name: 'Kanäle von Meine Liste wählen' }),
+    ).toHaveAttribute('href', '/admin/tv?tab=kanallisten&quelle=5');
     expect(within(row).getByText('Aus einer Datei')).toBeVisible();
-    expect(within(row).getByText('248 Sender')).toBeVisible();
+    expect(within(row).getByText('248 Kanäle')).toBeVisible();
   });
 
-  // The tab «Sender» (concept 31 package 14) has its tests in livetv/ChannelsTab.test.tsx.
+  // The tab «Alle Kanäle» (concept 31 package 14) has its tests in livetv/ChannelsTab.test.tsx.
 
   it('saves run-on and the limit of channels without viewers', async () => {
     const { calls } = mockApi(
@@ -257,9 +258,9 @@ describe('admin live TV (concept 31 package 1)', () => {
   describe('«Schnelles Zappen» in «Einstellungen» (owner, 15.12.2026)', () => {
     const levels = [
       ['off', 'Aus'],
-      ['next', 'Nur nächster Sender der Liste'],
-      ['direction', 'Nächster Sender in Zapprichtung'],
-      ['both', 'Nächster und vorheriger Sender'],
+      ['next', 'Nur nächster Kanal der Liste'],
+      ['direction', 'Nächster Kanal in Zapprichtung'],
+      ['both', 'Nächster und vorheriger Kanal'],
     ] as const;
 
     it('shows the stored level first in «Empfang ohne Zuschauer», with its help', async () => {
@@ -273,7 +274,7 @@ describe('admin live TV (concept 31 package 1)', () => {
           .map((option) => option.textContent),
       ).toEqual(levels.map(([, label]) => label));
       expect(screen.getByRole('group', { name: 'Schnelles Zappen' })).toHaveAccessibleDescription(
-        /^Diese Nachbarn des laufenden Senders empfängt der Server im Voraus/,
+        /^Diese Nachbarn des laufenden Kanals empfängt der Server im Voraus/,
       );
       // The first row of the card, before «Nachlauf».
       const rows = screen
@@ -323,7 +324,7 @@ describe('admin live TV (concept 31 package 1)', () => {
       expect(select).toHaveValue('direction');
       // Chosen and chosen back: nothing is dirty.
       await user.selectOptions(select, 'Aus');
-      await user.selectOptions(select, 'Nächster Sender in Zapprichtung');
+      await user.selectOptions(select, 'Nächster Kanal in Zapprichtung');
       expect(screen.queryByRole('button', { name: 'Verwerfen' })).toBeNull();
       const linger = screen.getByRole('textbox', { name: 'Nachlauf in Sekunden' });
       await user.clear(linger);
@@ -355,7 +356,7 @@ describe('admin live TV (concept 31 package 1)', () => {
       // At the field, not as a notice below the save bar.
       expect(screen.getAllByText(refusal)).toHaveLength(1);
       expect(select).toHaveValue('off');
-      await user.selectOptions(select, 'Nur nächster Sender der Liste');
+      await user.selectOptions(select, 'Nur nächster Kanal der Liste');
       await waitFor(() => expect(within(row).queryByText(refusal)).toBeNull());
     });
   });
@@ -481,7 +482,7 @@ describe('admin live TV (concept 31 package 1)', () => {
       const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
       expect(headings[0]).toBe('Empfangsplätze');
       expect(
-        screen.getByText(/^Empfangsplätze: so viele Sender empfängt der Server/),
+        screen.getByText(/^Empfangsplätze: so viele Kanäle empfängt der Server/),
       ).toBeVisible();
     });
 
@@ -628,10 +629,11 @@ describe('admin live TV (concept 31 package 1)', () => {
     expect(screen.queryByRole('table', { name: 'Quellen' })).toBeNull();
   });
 
-  it('adds a source; a local address is refused at the field', async () => {
+  it('adds a programme source; a local address is refused at the field', async () => {
     let refused = false;
     const { calls } = mockApi(
       routes({
+        'POST /admin/live/sources/probe': () => json({ kind: 'guide' }),
         'POST /admin/live/sources': (call) => {
           const body = call.body as { address: string };
           if (body.address.includes('127.0.0.1')) {
@@ -640,17 +642,17 @@ describe('admin live TV (concept 31 package 1)', () => {
               errors: [{ field: 'address', code: 'local_not_allowed' }],
             });
           }
-          return json({ ...sources[0], id: 3, name: 'Neu', state: 'idle' }, 201);
+          return json({ ...sources[0], id: 3, kind: 'guide', name: 'Neu', state: 'idle' }, 201);
         },
       }),
     );
-    renderApp('/admin/tv?tab=quellen');
+    renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
+    await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Programmquelle hinzufügen' });
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Neu');
     const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
-    await user.type(address, 'http://127.0.0.1:9/x.ts');
+    await user.type(address, 'http://127.0.0.1:9/x.xml');
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     expect(
       await within(dialog).findByText(
@@ -660,36 +662,32 @@ describe('admin live TV (concept 31 package 1)', () => {
     expect(refused).toBe(true);
 
     await user.clear(address);
-    await user.type(address, 'https://stream.example/live.ts');
+    await user.type(address, 'https://guide.example/epg.xml');
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    // The dialog ends in the step «ist hinzugefügt»; «Schliessen» says it on the page.
-    const done = await screen.findByRole('dialog', { name: '«Neu» ist hinzugefügt' });
-    await user.click(within(done).getByRole('button', { name: 'Schliessen' }));
     expect(await screen.findByText('Neu ist hinzugefügt.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // A single address takes no choice of what comes in.
     expect(
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources').at(-1)
         ?.body,
     ).toEqual({
       name: 'Neu',
-      address: 'https://stream.example/live.ts',
+      address: 'https://guide.example/epg.xml',
     });
   });
 
   it("leaves the address check to the server: its own texts, not the browser's", async () => {
     const { calls } = mockApi(
       routes({
-        'POST /admin/live/sources': () =>
+        'POST /admin/live/sources/probe': () =>
           problem(422, 'validation_failed', {
             errors: [{ field: 'address', code: 'scheme_not_supported' }],
           }),
       }),
     );
-    renderApp('/admin/tv?tab=quellen');
+    renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
+    await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Programmquelle hinzufügen' });
     const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
     expect(address).toHaveAttribute('type', 'text');
     expect(address).toHaveAttribute('inputmode', 'url');
@@ -701,7 +699,7 @@ describe('admin live TV (concept 31 package 1)', () => {
       await within(dialog).findByText('Nur Adressen mit http, https, udp oder rtp sind möglich.'),
     ).toBeVisible();
     expect(
-      calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
+      calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources/probe'),
     ).toHaveLength(1);
   });
 
@@ -709,19 +707,20 @@ describe('admin live TV (concept 31 package 1)', () => {
     let answer: (response: Response) => void = () => {};
     const { calls } = mockApi(
       routes({
+        'POST /admin/live/sources/probe': () => json({ kind: 'guide' }),
         'POST /admin/live/sources': () =>
           new Promise<Response>((resolve) => {
             answer = resolve;
           }),
       }),
     );
-    renderApp('/admin/tv?tab=quellen');
+    renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
+    await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Programmquelle hinzufügen' });
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Eins');
     const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
-    await user.type(address, 'https://203.0.113.10/eins.ts{Enter}');
+    await user.type(address, 'https://203.0.113.10/eins.xml{Enter}');
     await waitFor(() =>
       expect(
         calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
@@ -733,8 +732,8 @@ describe('admin live TV (concept 31 package 1)', () => {
     expect(
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
     ).toHaveLength(1);
-    answer(json({ ...sources[0], id: 3, name: 'Eins', state: 'idle' }, 201));
-    expect(await screen.findByRole('dialog', { name: '«Eins» ist hinzugefügt' })).toBeVisible();
+    answer(json({ ...sources[0], id: 3, kind: 'guide', name: 'Eins', state: 'idle' }, 201));
+    expect(await screen.findByText('Eins ist hinzugefügt.')).toBeInTheDocument();
     expect(
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
     ).toHaveLength(1);

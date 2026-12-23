@@ -89,20 +89,24 @@ func adminChannelRow(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
 	if r.Formats.Valid {
 		_ = json.Unmarshal([]byte(r.Formats.String), &c.Formats)
 	}
-	c.AddedAt, c.Logo = time.UnixMilli(r.CreatedAt), r.Logo
+	c.AddedAt, c.Logo, c.EntryID = time.UnixMilli(r.CreatedAt), r.Logo, r.EntryID.Int64
 	if r.SourceGroupID != 0 {
 		c.HasSourceGroup, c.SourceGroupID, c.SourceGroupTitle = true, r.SourceGroupID, r.SourceGroupTitle
-		c.SourceGroupChosen = r.SourceGroupChosen == 1
 	}
 	return c
 }
 
 // adminChannelByID returns one channel, model.ErrNotFound when unknown.
 func (s *Service) adminChannelByID(ctx context.Context, id int64) (liveq.ListLiveAdminChannelsRow, error) {
+	return readAdminChannel(ctx, liveq.New(s.db.Read), id)
+}
+
+// readAdminChannel is adminChannelByID as q sees it.
+func readAdminChannel(ctx context.Context, q *liveq.Queries, id int64) (liveq.ListLiveAdminChannelsRow, error) {
 	if id < 1 {
 		return liveq.ListLiveAdminChannelsRow{}, model.ErrNotFound
 	}
-	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{ID: id})
+	rows, err := q.ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{ID: id})
 	if err != nil {
 		return liveq.ListLiveAdminChannelsRow{}, fmt.Errorf("live: get channel: %w", err)
 	}
@@ -113,34 +117,30 @@ func (s *Service) adminChannelByID(ctx context.Context, id int64) (liveq.ListLiv
 }
 
 // UpdateChannel answers updateLiveChannel: the own name (empty: the name from the source), the
-// number (unique, 1 to 99999), the groups (replaced as a set, empty: none; an unknown group is
-// model.ErrNotFound), on and off and keeping warm (at most the slots of the login minus one, none on
-// a login with one slot, 7.2 and 7.3).
+// number (unique, 1 to 99999), the groups (replaced as a set; an unknown group is
+// model.ErrNotFound; none for a channel that has one is refused, lastListRefused; neither groups nor on for a source with a draft, SaveLists), on and off and keeping warm (at most the slots of the login minus one, none on
+// a login with one slot, 7.2 and 7.3), and the quality (EntryID, switchQuality). The row is read inside
+// the write, so a change another request stored just before stays.
 func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChannelInput) (model.LiveAdminChannel, error) {
-	r, err := s.adminChannelByID(ctx, id)
-	if err != nil {
+	if _, err := s.adminChannelByID(ctx, id); err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	p := liveq.UpdateLiveChannelAdminParams{OwnName: r.OwnName, Number: r.Number, Enabled: r.Enabled,
-		KeepWarm: r.KeepWarm, ID: id}
 	var verr *model.ValidationError
-	var refused error // keep_warm_exceeds_slots, after the invalid values
+	var ownName sql.NullString // with Name set
 	if in.Name != nil {
 		name := model.CleanDeviceName(*in.Name, 0)
 		switch {
 		case name == "":
-			p.OwnName = sql.NullString{}
+			// the name from the source
 		case utf8.RuneCountInString(name) > nameMaxLen:
 			verr = verr.Add("name", "too_long")
 		default:
-			p.OwnName = sql.NullString{String: name, Valid: true}
+			ownName = sql.NullString{String: name, Valid: true}
 		}
 	}
 	if in.Number != nil {
-		if n := *in.Number; n < 1 || n > numberMax {
+		if n := *in.Number; n < 1 || n > numberMax { // taken or not: inside the write
 			verr = verr.Add("number", "invalid_value")
-		} else {
-			p.Number = sql.NullInt64{Int64: int64(n), Valid: true} // taken or not: inside the write
 		}
 	}
 	var groupIDs []int64 // the new set without repeats, with GroupIDs set
@@ -155,24 +155,48 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 			}
 		}
 	}
-	if in.Enabled != nil {
-		p.Enabled = boolInt(*in.Enabled)
-	}
-	if in.KeepWarm != nil {
-		p.KeepWarm = boolInt(*in.KeepWarm)
-		if *in.KeepWarm && r.KeepWarm == 0 {
-			refused = s.keepWarmRefused("keepWarm", []int64{id})
-		}
-	}
 	if verr != nil {
 		return model.LiveAdminChannel{}, verr
 	}
 	// The groups and the number are checked inside the write, so a group deleted or a number taken
 	// meanwhile answers 404 or number_taken, not a failed write.
-	err = s.tx(ctx, func(q *liveq.Queries) error {
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		r, err := readAdminChannel(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		p := liveq.UpdateLiveChannelAdminParams{OwnName: r.OwnName, Number: r.Number, Enabled: r.Enabled,
+			KeepWarm: r.KeepWarm, ID: id}
+		if in.Name != nil {
+			p.OwnName = ownName
+		}
+		if in.Number != nil {
+			p.Number = sql.NullInt64{Int64: int64(*in.Number), Valid: true}
+		}
+		if in.Enabled != nil {
+			p.Enabled = boolInt(*in.Enabled)
+		}
+		if in.KeepWarm != nil {
+			p.KeepWarm = boolInt(*in.KeepWarm)
+		}
+		if free, err := withoutDrafts(ctx, q, []int64{id}); err != nil {
+			return err
+		} else if len(free) == 0 {
+			if in.Enabled != nil && *in.Enabled {
+				return (&model.ValidationError{}).Add("enabled", "invalid_value")
+			}
+			if len(groupIDs) > 0 {
+				return (&model.ValidationError{}).Add("groupIds", "invalid_value")
+			}
+		}
 		if in.GroupIDs != nil {
 			if err := s.groupsExist(ctx, q, groupIDs); err != nil {
 				return err
+			}
+			if len(groupIDs) == 0 {
+				if err := lastListRefused(ctx, q, "groupIds", []int64{id}, 0); err != nil {
+					return err
+				}
 			}
 		}
 		if in.Number != nil {
@@ -184,12 +208,17 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 				return &model.LiveFieldError{Field: "number", Code: model.LiveNumberTaken}
 			}
 		}
-		if refused != nil {
-			return refused
-		}
-		// Again against the database: two requests at once must not keep more than the slots allow.
+		// Also against the database: two requests at once must not keep more than the slots allow.
 		if in.KeepWarm != nil && *in.KeepWarm && r.KeepWarm == 0 {
+			if err := s.keepWarmRefused("keepWarm", []int64{id}); err != nil {
+				return err
+			}
 			if err := s.keepWarmRefusedTx(ctx, q, "keepWarm", []int64{id}); err != nil {
+				return err
+			}
+		}
+		if in.EntryID != nil {
+			if err := s.switchQuality(ctx, q, r, *in.EntryID); err != nil {
 				return err
 			}
 		}
@@ -220,10 +249,34 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 	if err := s.reload(ctx); err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	if in.Enabled != nil && *in.Enabled {
-		s.queueLogos(ctx) // a channel switched on gets a logo not fetched yet now, not with the daily run
+	if (in.Enabled != nil && *in.Enabled) || in.EntryID != nil {
+		s.queueLogos(ctx) // a channel switched on or to another quality gets a logo not fetched yet now, not with the daily run
 	}
 	return s.adminChannelOf(ctx, id)
+}
+
+// lastListRefused refuses on field (last_list) what would leave a channel of ids in no channel list: taking
+// them out of group, or with 0 out of every one. What is in no list is not in television, and only SaveLists
+// takes a channel out of it. A channel that is in no list already is none of them.
+func lastListRefused(ctx context.Context, q *liveq.Queries, field string, ids []int64, group int64) error {
+	members, err := q.ListLiveGroupMembers(ctx, 0)
+	if err != nil {
+		return fmt.Errorf("live: group members: %w", err)
+	}
+	leaves, stays := map[int64]bool{}, map[int64]bool{}
+	for _, m := range members {
+		if group == 0 || m.GroupID == group {
+			leaves[m.ChannelID] = true
+		} else {
+			stays[m.ChannelID] = true
+		}
+	}
+	for _, id := range ids {
+		if leaves[id] && !stays[id] {
+			return &model.LiveFieldError{Field: field, Code: model.LiveLastList}
+		}
+	}
+	return nil
 }
 
 // groupsExist returns model.ErrNotFound when one of the groups is unknown.
@@ -247,8 +300,8 @@ func (s *Service) groupsExist(ctx context.Context, q *liveq.Queries, ids []int64
 	return nil
 }
 
-// adminChannelOf returns one channel as the administration sees it, with its groups;
-// model.ErrNotFound when unknown.
+// adminChannelOf returns one channel as the administration sees it, with its groups and
+// the qualities of its source; model.ErrNotFound when unknown.
 func (s *Service) adminChannelOf(ctx context.Context, id int64) (model.LiveAdminChannel, error) {
 	r, err := s.adminChannelByID(ctx, id)
 	if err != nil {
@@ -258,7 +311,11 @@ func (s *Service) adminChannelOf(ctx context.Context, id int64) (model.LiveAdmin
 	if err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	return s.adminChannel(r, groups, hidden), nil
+	out := s.adminChannel(r, groups, hidden)
+	if out.Qualities, err = s.qualitiesOf(ctx, out.EntryID); err != nil {
+		return model.LiveAdminChannel{}, err
+	}
+	return out, nil
 }
 
 // mayKeepWarm reports whether the channels may be kept warm besides those kept so far: per login at
@@ -503,7 +560,7 @@ func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow, groups map[int6
 	return c
 }
 
-// The search of the page «Sender» (searchLiveAdminChannels, package 14.4, 20.3.5).
+// The search of the page «Alle Kanäle» (searchLiveAdminChannels, package 14.4, 20.3.5).
 //
 // Design for 25 000 channels, by reasoning (nothing here was measured): every request reads all
 // channels in one query (ListLiveAdminChannels: the channel row and two LEFT JOINs by primary key,
@@ -516,7 +573,7 @@ func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow, groups map[int6
 // are matched with strings.Contains on texts folded by foldText. There is no cache: the logo job and the programme loads write channel rows without a reload
 // of the catalog, so a cache would show stale states; a request is cheap enough to read afresh.
 
-// adminFacets indexes the facets of the page «Sender» (LiveAdminChannelFacets).
+// adminFacets indexes the facets of the page «Alle Kanäle» (LiveAdminChannelFacets).
 const (
 	afSource = iota
 	afSourceGroup
@@ -548,14 +605,23 @@ var (
 	validLogos = map[string]bool{model.LiveLogoOK: true, model.LiveLogoPending: true, model.LiveLogoNone: true, model.LiveLogoFailed: true}
 )
 
-// validateAdminFilter adds the problems of a filter of the page «Sender» to verr on field (the
-// search text on q, as validateFilter does for the field filter): the fields it shares with the
-// channel list through validateFilter, the others here.
+// validateAdminFilter adds the problems of a filter of the page «Alle Kanäle» to verr: on field, or on
+// q for the search text of the filter of a request (field filter).
 func validateAdminFilter(verr *model.ValidationError, field string, f model.LiveAdminChannelFilter) *model.ValidationError {
-	shared := model.LiveChannelFilter{Q: f.Q, SourceGroupIDs: f.SourceGroupIDs, Prefixes: f.Prefixes, Qualities: f.Qualities, Backup: f.Backup}
-	verr = validateFilter(verr, field, shared)
-	bad := len(f.SourceIDs) > model.LiveFilterValuesMax || len(f.GroupIDs) > model.LiveFilterValuesMax ||
+	if !model.LiveSearchValid(f.Q) {
+		qField := field
+		if field == "filter" {
+			qField = "q"
+		}
+		verr = verr.Add(qField, "invalid_value")
+	}
+	bad := len(f.SourceGroupIDs) > model.LiveFilterValuesMax || !validPrefixes(f.Prefixes) || len(f.Qualities) > len(validQualities) ||
+		len(f.Backup) > adminBoolsMax ||
+		len(f.SourceIDs) > model.LiveFilterValuesMax || len(f.GroupIDs) > model.LiveFilterValuesMax ||
 		len(f.States) > adminStatesMax || len(f.Guide) > adminGuideMax || len(f.Logos) > adminLogosMax || len(f.KeepWarm) > adminBoolsMax
+	for _, v := range f.Qualities {
+		bad = bad || !validQualities[v]
+	}
 	for _, v := range f.States {
 		bad = bad || !validStates[v]
 	}
@@ -683,13 +749,14 @@ func (s *Service) adminRowsLoading(ctx context.Context, loading bool) ([]adminRo
 // adminFilter is a compiled model.LiveAdminChannelFilter: the search, the time and one set of values
 // per facet (nil = not narrowed).
 type adminFilter struct {
-	q     listQuery
-	since int64 // Unix ms, 0 = not narrowed
-	sets  [afCount]map[string]bool
+	q           listQuery
+	since       int64 // Unix ms, 0 = not narrowed
+	withoutList bool
+	sets        [afCount]map[string]bool
 }
 
 func compileAdminFilter(f model.LiveAdminChannelFilter) adminFilter {
-	out := adminFilter{q: parseListQuery(f.Q)}
+	out := adminFilter{q: parseListQuery(f.Q), withoutList: f.WithoutList}
 	if !f.AddedSince.IsZero() {
 		out.since = f.AddedSince.UnixMilli()
 	}
@@ -713,9 +780,10 @@ func compileAdminFilter(f model.LiveAdminChannelFilter) adminFilter {
 	return out
 }
 
-// base: the search and the time, which every facet count obeys.
+// base: the search, the time and «Ohne Liste», which every facet count obeys. «Ohne Liste» is the set
+// CountLiveChannelsWithoutList counts.
 func (f *adminFilter) base(a *adminRow) bool {
-	return (f.since == 0 || a.c.AddedAt.UnixMilli() >= f.since) && (f.q.empty() || f.q.match(a.text...))
+	return (!f.withoutList || (a.c.Enabled && len(a.c.GroupIDs) == 0)) && (f.since == 0 || a.c.AddedAt.UnixMilli() >= f.since) && (f.q.empty() || f.q.match(a.text...))
 }
 
 // facetOK: the row has one of the chosen values of facet k.
@@ -1024,7 +1092,7 @@ func validateBulk(in model.LiveChannelsInput) *model.ValidationError {
 // UpdateChannels answers updateLiveChannels (package 14.4, 20.3.6): one change for the channels of
 // ids or of a selection; with DryRun the plan without storing. A selection is resolved again inside
 // the write (selectionRecheck). Unknown ids are left out, an unknown group is model.ErrNotFound.
-// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups),
+// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups, last_list),
 // model.ErrLiveSelectionChanged.
 func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (model.LiveChannelsResult, error) {
 	if verr := validateBulk(in); verr != nil {
@@ -1041,7 +1109,7 @@ func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput
 		if err != nil {
 			return model.LiveChannelsResult{}, err
 		}
-		return model.LiveChannelsResult{Updated: t.Channels, Skipped: t.Skipped, GroupsDropped: t.GroupsDropped, Removal: t.Facts}, nil
+		return model.LiveChannelsResult{Updated: t.Channels, Skipped: t.Skipped, Removal: t.Facts}, nil
 	case in.NumberFrom != nil:
 		return s.numberChannels(ctx, ids, *in.NumberFrom, in.NumberOrder, in.DryRun, recheck)
 	case in.Epg != nil:
@@ -1084,7 +1152,9 @@ func (s *Service) knownChannels(ids []int64) []int64 {
 	return out
 }
 
-// bulkSwitches is the change of on and off, keeping warm, into a group or out of one.
+// bulkSwitches is the change of on and off, keeping warm, into a group or out of one. The channel of a
+// source with a draft is neither switched on nor put into a group (withoutDrafts); out of its last group
+// none goes (lastListRefused).
 func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveChannelsInput, recheck recheckFunc) (model.LiveChannelsResult, error) {
 	var out model.LiveChannelsResult
 	var groups []int64
@@ -1094,6 +1164,7 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 		}
 	}
 	warm := in.KeepWarm != nil && *in.KeepWarm
+	brings := (in.Enabled != nil && *in.Enabled) || in.AddGroupID != nil
 	if warm {
 		if err := s.keepWarmRefused("keepWarm", ids); err != nil {
 			return out, err
@@ -1102,6 +1173,17 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 	if in.DryRun {
 		if err := s.groupsExist(ctx, liveq.New(s.db.Read), groups); err != nil {
 			return out, err
+		}
+		if in.RemoveGroupID != nil {
+			if err := lastListRefused(ctx, liveq.New(s.db.Read), "removeGroupId", ids, *in.RemoveGroupID); err != nil {
+				return out, err
+			}
+		}
+		if brings {
+			var err error
+			if ids, err = withoutDrafts(ctx, liveq.New(s.db.Read), ids); err != nil {
+				return out, err
+			}
 		}
 		known := s.knownChannels(ids)
 		out.Updated = len(known)
@@ -1127,6 +1209,16 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 		}
 		if err := s.groupsExist(ctx, q, groups); err != nil { // inside the write: a group deleted meanwhile is 404
 			return err
+		}
+		if in.RemoveGroupID != nil {
+			if err := lastListRefused(ctx, q, "removeGroupId", ids, *in.RemoveGroupID); err != nil {
+				return err
+			}
+		}
+		if brings {
+			if ids, err = withoutDrafts(ctx, q, ids); err != nil {
+				return err
+			}
 		}
 		if warm { // again inside the write, against the database: one kept warm meanwhile counts
 			if err := s.keepWarmRefusedTx(ctx, q, "keepWarm", ids); err != nil {
@@ -1167,7 +1259,8 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 }
 
 // addToNamedGroup puts the channels into the group of that name without regard to case, made as an
-// own group at the end when missing (*model.LiveFieldError too_many_groups beyond groupsMax).
+// own group at the end when missing (*model.LiveFieldError too_many_groups beyond groupsMax). The
+// channel of a source with a draft is left out (withoutDrafts).
 func (s *Service) addToNamedGroup(ctx context.Context, ids []int64, name string, dryRun bool, recheck recheckFunc) (model.LiveChannelsResult, error) {
 	name, _ = groupName(name) // validated by validateBulk
 	var out model.LiveChannelsResult
@@ -1184,7 +1277,12 @@ func (s *Service) addToNamedGroup(ctx context.Context, ids []int64, name string,
 		return 0, len(rows), nil
 	}
 	if dryRun {
-		id, count, err := find(liveq.New(s.db.Read))
+		q := liveq.New(s.db.Read)
+		ids, err := withoutDrafts(ctx, q, ids)
+		if err != nil {
+			return out, err
+		}
+		id, count, err := find(q)
 		if err != nil {
 			return out, err
 		}
@@ -1203,6 +1301,9 @@ func (s *Service) addToNamedGroup(ctx context.Context, ids []int64, name string,
 	err := s.tx(ctx, func(q *liveq.Queries) error {
 		var err error
 		if ids, err = recheck.apply(ids); err != nil {
+			return err
+		}
+		if ids, err = withoutDrafts(ctx, q, ids); err != nil {
 			return err
 		}
 		id, count, err := find(q)

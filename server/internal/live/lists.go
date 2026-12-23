@@ -68,7 +68,8 @@ func (s *Service) Probe(ctx context.Context, session model.Session, address stri
 		return model.LiveProbe{}, err
 	}
 	if kind == model.LiveProbeMulticast {
-		return model.LiveProbe{Kind: kind, GrantsNeeded: s.grantCounts(ctx, []grants.Entry{{Address: address}})}, nil
+		one := 1
+		return model.LiveProbe{Kind: kind, MulticastChannels: &one, GrantsNeeded: s.grantCounts(ctx, []grants.Entry{{Address: address}})}, nil
 	}
 	if out, done, err := s.probeXtream(ctx, address); done {
 		return out, err
@@ -78,8 +79,8 @@ func (s *Service) Probe(ctx context.Context, session model.Session, address stri
 		return model.LiveProbe{}, &model.LiveProbeError{Code: model.LiveProbeLocalNotAllowed}
 	case needsGrant:
 		// Nothing is fetched in the home network before a grant (K31-S-02): the probe names what the
-		// address needs, and it becomes a single address with its proposal.
-		return model.LiveProbe{Kind: model.LiveProbeStream,
+		// address needs, and that it was not read (concept 34, 4.1).
+		return model.LiveProbe{Kind: model.LiveProbeStream, LocalRead: true,
 			GrantsNeeded: s.grantCounts(ctx, []grants.Entry{{Address: address, HLS: isHLSAddress(address)}})}, nil
 	}
 	var out model.LiveProbe
@@ -95,10 +96,14 @@ func (s *Service) Probe(ctx context.Context, session model.Session, address stri
 		n := len(l.Entries)
 		out.Channels, out.Groups = &n, groupsOf(l.Entries)
 		entries := make([]grants.Entry, 0, len(l.Entries))
+		multicast := 0
 		for _, e := range l.Entries {
+			if isMulticastAddress(e.URL) {
+				multicast++
+			}
 			entries = append(entries, grants.Entry{Address: e.URL, HLS: isHLSAddress(e.URL)})
 		}
-		out.GrantsNeeded = s.grantCounts(ctx, entries)
+		out.MulticastChannels, out.GrantsNeeded = &multicast, s.grantCounts(ctx, entries)
 		return nil
 	})
 	return out, err
@@ -149,7 +154,7 @@ func groupsOf(entries []m3u.Entry) []string {
 }
 
 // CreateSourceFile answers createLiveSourceFile: a list from an uploaded file (B.19), without an
-// address and without a sync.
+// address and without a sync; in.Setup as in CreateSource.
 func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile) (model.LiveSource, error) {
 	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	var name string
@@ -157,9 +162,6 @@ func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile)
 		name = *in.Name
 	}
 	name, _, verr := s.validate(ctx, name, "", true, false)
-	if in.TakeMissing {
-		verr = mergeValidation(verr, (&model.ValidationError{}).Add("take", "required"))
-	}
 	if verr != nil {
 		return model.LiveSource{}, verr
 	}
@@ -171,7 +173,6 @@ func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile)
 		return model.LiveSource{}, &model.LiveProbeError{Code: model.LiveProbeNotTVData}
 	}
 	var id int64
-	var res model.LiveSyncResult
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: model.LiveSourceList, Name: name,
 			Now: s.now().UnixMilli()})
@@ -179,13 +180,14 @@ func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile)
 			return fmt.Errorf("insert source: %w", err)
 		}
 		id = src.ID
-		res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), l, nil, true)
-		return err
+		if _, err := s.syncLocked(ctx, q, id, syncCreate, l, nil, true); err != nil {
+			return err
+		}
+		return s.startSetup(ctx, q, id, in.Setup)
 	})
 	if err != nil {
 		return model.LiveSource{}, err
 	}
-	s.afterSync(ctx, res)
 	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
@@ -259,7 +261,6 @@ func (s *Service) UpdateSourceFile(ctx context.Context, sourceID int64, in model
 	if err != nil {
 		return model.LiveSyncResult{}, err
 	}
-	s.afterSync(ctx, res)
 	return res, s.reloadAdopting(ctx, sourceID)
 }
 
@@ -329,7 +330,6 @@ func (s *Service) refreshSource(ctx context.Context, sourceID int64, force bool,
 		s.markSync(ctx, sourceID, model.LiveSyncFailed)
 		return model.LiveSyncResult{}, err
 	}
-	s.afterSync(ctx, res)
 	return res, s.reloadAdopting(ctx, sourceID)
 }
 
@@ -351,47 +351,31 @@ func (s *Service) markSync(ctx context.Context, sourceID int64, result string) {
 	}
 }
 
-// syncMode says why a list is read: the first read when a source is created, with «Alles übernehmen»
-// or «Auswählen …», or a later sync by hand or by the schedule (plan 20.3.4).
+// syncMode says why a list is read: the first read when a source is created, or a later sync by hand
+// or by the schedule (plan 20.3.4).
 type syncMode int
 
 const (
-	syncCreateAll syncMode = iota
-	syncCreateChoose
+	syncCreate syncMode = iota // no protection rule, nothing «neu», no report
 	syncByHand
 	syncScheduled
 )
 
-// first reports the first read of a source: no protection rule, nothing «neu», no report.
-func (m syncMode) first() bool { return m == syncCreateAll || m == syncCreateChoose }
-
-// createMode is the mode of the first read for «Auswählen …» (choose) or «Alles übernehmen».
-func createMode(choose bool) syncMode {
-	if choose {
-		return syncCreateChoose
-	}
-	return syncCreateAll
-}
-
 // syncLocked brings the channel list of a source in line with a list by the stable keys of its
 // entries (9.3, plan 20.3.4), inside the transaction of q. l nil means the answer was no list.
 //
-// Every entry is written to the channel list (live_source_entries). Only a new entry of a chosen
-// group comes into the offer, switched on, with a number by 9.3, at the end of the group's target
-// (offerEntries); an entry that is not in the offer stays out, also in a chosen group (the
-// exception stays). A new group of the source is not chosen and «neu», like a new entry of a group
-// that is not chosen. A known entry in the offer carries the source's values to its channel; the
-// own values stay (K31-F-03). A missing entry and its channel are marked and go after 14 days, a
-// group of the source without entries with them. The first read when a source is created (mode)
-// marks nothing «neu»: with «Alles übernehmen» every group but the disabled ones is chosen and
-// every entry of them comes in, with «Auswählen …» nothing.
+// Every entry is written to the channel list (live_source_entries). A sync brings nothing into the
+// offer (concept 34, W-2: the administrator puts channels into lists): a new entry is «neu», like a
+// new group of the source. A known entry in the offer carries the source's values to its channel; the
+// own values stay (K31-F-03). A missing entry and its channel are marked and go after 14 days, a group
+// of the source without entries with them. The first read when a source is created marks nothing
+// «neu».
 //
-// Without mode.first() the protection rule refuses an empty list, no list, a list that ends inside
-// an entry and one with less than half of the entries present so far; the old state stays. force
-// takes such a list anyway, never an answer that is no list. keys are the stable keys of the
-// entries (an Xtream login's stream_id); nil takes those of a list. The result counts the entries of
-// the list (Offered the channels that came into the offer); a sync that is not the first stores its
-// report on the source (model.LiveSyncReport).
+// On a later sync the protection rule refuses an empty list, no list, a list that ends inside an entry
+// and one with less than half of the entries present so far; the old state stays. force takes such a
+// list anyway, never an answer that is no list. keys are the stable keys of the entries (an Xtream
+// login's stream_id); nil takes those of a list. The result counts the entries of the list; a later
+// sync stores its report on the source (model.LiveSyncReport).
 func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int64, mode syncMode, l *m3u.List, keys []string, force bool) (model.LiveSyncResult, error) {
 	now := s.now()
 	existing, err := q.ListLiveSourceEntriesForSync(ctx, sourceID)
@@ -419,7 +403,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		return q.SetLiveSourceSync(ctx, liveq.SetLiveSourceSyncParams{SyncAt: sql.NullInt64{Int64: now.UnixMilli(), Valid: true},
 			SyncResult: sql.NullString{String: res, Valid: true}, ID: sourceID})
 	}
-	if refused != "" && !mode.first() && (!force || l == nil) {
+	if refused != "" && mode != syncCreate && (!force || l == nil) {
 		if err := result(model.LiveSyncRefused); err != nil {
 			return model.LiveSyncResult{}, fmt.Errorf("sync state: %w", err)
 		}
@@ -432,14 +416,6 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	byKey := make(map[string]liveq.ListLiveSourceEntriesForSyncRow, len(existing))
 	for _, c := range existing {
 		byKey[c.SourceKey] = c
-	}
-	listNumbers := make([]int, len(l.Entries))
-	for i, e := range l.Entries {
-		listNumbers[i] = e.Number
-	}
-	numbers, err := newOfferNumbers(ctx, q, 0, listNumbers)
-	if err != nil {
-		return model.LiveSyncResult{}, err
 	}
 	groups := newSourceGroups(q, sourceID, mode, now.UnixMilli())
 	if err := groups.load(ctx); err != nil {
@@ -475,34 +451,16 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		if err != nil {
 			return model.LiveSyncResult{}, err
 		}
-		offer := sg.Chosen == 1
 		d := deriveFromName(e.Name)
-		entry, err := q.InsertLiveSourceEntry(ctx, liveq.InsertLiveSourceEntryParams{SourceID: sourceID, SourceKey: key, SourceGroupID: sg.ID,
+		if _, err := q.InsertLiveSourceEntry(ctx, liveq.InsertLiveSourceEntryParams{SourceID: sourceID, SourceKey: key, SourceGroupID: sg.ID,
 			Name: e.Name, TvgID: p.TvgID, TvgName: p.TvgName, ListNumber: listNumber(e), LogoUrlEnc: p.LogoUrlEnc,
 			HttpUserAgent: p.HttpUserAgent, HttpReferrer: p.HttpReferrer, StreamUrlEnc: p.StreamUrlEnc, Drm: boolInt(e.DRM),
 			Prefix: d.prefix, Quality: d.quality, Backup: boolInt(d.backup), Derived: deriveVersion,
-			IsNew: boolInt(!mode.first() && !offer), Now: now.UnixMilli()})
-		if err != nil {
+			IsNew: boolInt(mode != syncCreate), Now: now.UnixMilli()}); err != nil {
 			return model.LiveSyncResult{}, fmt.Errorf("insert entry: %w", err)
 		}
 		res.Added++
 		switch {
-		case offer:
-			// Only a new channel gets a group (D4): the target of its group in the source.
-			group, err := groups.of(ctx, sg)
-			if err != nil {
-				return model.LiveSyncResult{}, err
-			}
-			unplayable := sql.NullString{}
-			if e.DRM {
-				unplayable = sql.NullString{String: model.LiveUnplayableDRM, Valid: true}
-			}
-			if _, err := s.offerEntries(ctx, q, sourceID, []offerEntry{{EntryID: entry, Key: key, ListNumber: e.Number, Channel: p, Unplayable: unplayable}},
-				numbers, true, offerTarget{GroupID: group}, now.UnixMilli()); err != nil {
-				return model.LiveSyncResult{}, err
-			}
-			res.Offered++
-			report.newChosen.add(sg.Title)
 		case sg.created:
 			report.newGroups.add(sg.Title)
 		case sg.Offered > 0:
@@ -563,7 +521,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		return model.LiveSyncResult{}, fmt.Errorf("sync state: %w", err)
 	}
 	finish := liveq.FinishLiveSourceSyncParams{Changed: boolInt(wrote || state == model.LiveSyncOK || slices.Contains(purged, sourceID)), ID: sourceID}
-	if !mode.first() {
+	if mode != syncCreate {
 		rep := report.out(now, mode == syncScheduled)
 		raw, err := json.Marshal(rep)
 		if err != nil {
@@ -615,26 +573,6 @@ func (s *Service) syncKnown(ctx context.Context, q *liveq.Queries, c liveq.ListL
 	return changed || channelChanged, true, nil
 }
 
-// afterSync queues, after the commit of a sync that brought channels into the offer, the load of
-// every programme source, one job each (20.3.5 «Danach»; the idempotency key of a source keeps one
-// waiting job). The logo job follows from the deferred queueLogos of the caller, so the programme
-// data do not wait for the logos. Without a queue (tests) nothing is loaded.
-func (s *Service) afterSync(ctx context.Context, res model.LiveSyncResult) {
-	if res.Offered == 0 || s.o.queue == nil {
-		return
-	}
-	rows, err := liveq.New(s.db.Read).ListLiveGuideSources(ctx)
-	if err != nil {
-		s.log.WarnContext(ctx, "live programme loads not queued", "err", err)
-		return
-	}
-	for _, r := range rows {
-		if _, err := enqueueEpgLoad(ctx, s.o.queue, sourcesSyncPriority+1, false, r.ID); err != nil {
-			s.log.WarnContext(ctx, "live programme load not queued", "source_id", r.ID, "err", err)
-		}
-	}
-}
-
 // listNumber is the number the list gives an entry, NULL for none.
 func listNumber(e m3u.Entry) sql.NullInt64 {
 	return sql.NullInt64{Int64: int64(e.Number), Valid: e.Number > 0}
@@ -642,7 +580,7 @@ func listNumber(e m3u.Entry) sql.NullInt64 {
 
 // syncReport collects the parts of model.LiveSyncReport during a sync.
 type syncReport struct {
-	newChosen, newMarked, newOther, newGroups, missing reportPart
+	newMarked, newOther, newGroups, missing reportPart
 }
 
 // reportPart counts entries and keeps the titles of their groups in the order they come.
@@ -675,7 +613,7 @@ func (p *reportPart) out() *model.LiveSyncPart {
 }
 
 func (r *syncReport) out(at time.Time, scheduled bool) model.LiveSyncReport {
-	return model.LiveSyncReport{At: at.UTC(), Scheduled: scheduled, NewChosen: r.newChosen.out(), NewMarked: r.newMarked.out(),
+	return model.LiveSyncReport{At: at.UTC(), Scheduled: scheduled, NewMarked: r.newMarked.out(),
 		NewOther: r.newOther.out(), NewGroups: r.newGroups.out(), Missing: r.missing.out()}
 }
 

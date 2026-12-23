@@ -15,7 +15,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
-// The search of the page «Sender», the bulk changes and the groups in bulk (concept 31 package 14.4,
+// The search of the page «Alle Kanäle» and the bulk changes (concept 31 package 14.4,
 // plan 20.3.6), on listFixture.
 
 func channelIDs(list []model.LiveAdminChannel) []int64 {
@@ -53,7 +53,7 @@ func TestAdminChannelSearch(t *testing.T) {
 		t.Fatalf("outside without a search text %+v", all.Outside)
 	}
 	c := all.Channels[0]
-	if !c.HasSourceGroup || c.SourceGroupTitle != "CH| SPORT ALPIN" || !c.SourceGroupChosen || c.Logo != model.LiveLogoOK || c.AddedAt.IsZero() {
+	if !c.HasSourceGroup || c.SourceGroupTitle != "CH| SPORT ALPIN" || c.Logo != model.LiveLogoOK || c.AddedAt.IsZero() {
 		t.Fatalf("channel 1001 %+v", c)
 	}
 	if single := all.Channels[5]; single.HasSourceGroup {
@@ -345,98 +345,6 @@ func TestBulkEpg(t *testing.T) {
 	}
 }
 
-// TestGroupsBulkAndMove: groups are hidden and shown in bulk (unknown ids left out) and one moves to
-// a place, the others keeping their order; an unknown group is 404, a place outside 422.
-func TestGroupsBulkAndMove(t *testing.T) {
-	e := listFixture(t)
-	ctx := t.Context()
-	n, err := e.s.UpdateGroups(ctx, []int64{10, 20, 10, 9999}, true)
-	if err != nil || n != 2 {
-		t.Fatalf("hide: %d %v", n, err)
-	}
-	if got := sqlText(t, e, `SELECT group_concat(id || '=' || hidden, ' ') FROM (SELECT id, hidden FROM live_groups ORDER BY id)`); got != "10=1 20=1 21=0" {
-		t.Fatalf("hidden %s", got)
-	}
-	if c := e.s.channelOf(1001); c.enabled {
-		t.Fatal("a channel only in hidden groups is on")
-	}
-	if n, err := e.s.UpdateGroups(ctx, []int64{20}, false); err != nil || n != 1 {
-		t.Fatalf("show: %d %v", n, err)
-	}
-	for _, ids := range [][]int64{nil, make([]int64, groupBulkMax+1)} {
-		if _, err := e.s.UpdateGroups(ctx, ids, true); fieldCode(err) != "ids/invalid_value" {
-			t.Errorf("%d ids: %v", len(ids), err)
-		}
-	}
-
-	if err := e.s.MoveGroup(ctx, 21, 1); err != nil {
-		t.Fatal(err)
-	}
-	order := func() string {
-		t.Helper()
-		gs, err := e.s.ListGroups(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var names []string
-		for _, g := range gs {
-			names = append(names, g.Name)
-		}
-		return strings.Join(names, ",")
-	}
-	if got := order(); got != "Kino,Sport Alpin,Favoriten" {
-		t.Fatalf("after moving Kino to 1: %s", got)
-	}
-	if err := e.s.MoveGroup(ctx, 21, 3); err != nil || order() != "Sport Alpin,Favoriten,Kino" {
-		t.Fatalf("to the end: %s %v", order(), err)
-	}
-	if err := e.s.MoveGroup(ctx, 9999, 1); !isNotFound(err) {
-		t.Fatalf("unknown: %v", err)
-	}
-	for _, pos := range []int{0, 4} {
-		if err := e.s.MoveGroup(ctx, 21, pos); fieldCode(err) != "position/invalid_value" {
-			t.Errorf("position %d: %v", pos, err)
-		}
-	}
-}
-
-// TestDeleteGroupKeepsNameForRecreation: deleting groups in bulk names the facts in a dry run (the
-// channels, those left without a group, the groups a source makes again) and stores nothing; the
-// write deletes through dropGroups, so a chosen group of a source keeps the name of its group; the
-// single delete does the same.
-func TestDeleteGroupKeepsNameForRecreation(t *testing.T) {
-	e := listFixture(t)
-	ctx := t.Context()
-	dry, err := e.s.DeleteGroups(ctx, []int64{10, 21, 9999}, true)
-	want := model.LiveGroupsDeleted{Deleted: 2, Channels: 4, Orphans: 3, Recreated: []string{"Sport Alpin"}, RecreatedCount: 1}
-	if err != nil || dry.Deleted != want.Deleted || dry.Channels != want.Channels || dry.Orphans != want.Orphans ||
-		!slices.Equal(dry.Recreated, want.Recreated) || dry.RecreatedCount != want.RecreatedCount {
-		t.Fatalf("dry run %+v %v, want %+v", dry, err, want)
-	}
-	if got := sqlText(t, e, `SELECT count(*) FROM live_groups`); got != "3" {
-		t.Fatalf("dry run deleted: %s groups", got)
-	}
-	gs, err := e.s.ListGroups(ctx)
-	if err != nil || gs[0].RecreatedBy != 1 || gs[0].OriginSourceID != 1 || gs[1].OriginSourceID != 0 {
-		t.Fatalf("groups %+v %v", gs, err)
-	}
-	if _, err := e.s.DeleteGroups(ctx, []int64{10}, false); err != nil {
-		t.Fatal(err)
-	}
-	if got := sqlText(t, e, `SELECT coalesce(group_id, '-') || ':' || coalesce(group_name, '-') FROM live_source_groups WHERE id = 1`); got != "-:Sport Alpin" {
-		t.Fatalf("source group after deleting its group: %s", got)
-	}
-	if err := e.s.DeleteGroup(ctx, 21); err != nil {
-		t.Fatal(err)
-	}
-	if got := sqlText(t, e, `SELECT group_concat(name, ',') FROM live_groups`); got != "Favoriten" {
-		t.Fatalf("groups left: %s", got)
-	}
-	if _, err := e.s.DeleteGroups(ctx, nil, true); fieldCode(err) != "ids/invalid_value" {
-		t.Fatalf("no ids: %v", err)
-	}
-}
-
 // meanwhileWrite runs a statement right before the next write transaction of the service begins, as
 // if another request had committed between the read of a request and its write.
 func meanwhileWrite(t *testing.T, e *env, query string, args ...any) {
@@ -514,7 +422,7 @@ func TestBulkSelectionChanged(t *testing.T) {
 }
 
 // TestBulkBySelectionChanges: the changes of plan 20.3.9 through UpdateChannels by selection: taking
-// out (single addresses skipped and counted, a group from the source that becomes empty dropped),
+// out (single addresses skipped and counted, a group from the source that becomes empty stays),
 // keeping warm, out of a group, numbering.
 func TestBulkBySelectionChanges(t *testing.T) {
 	e := listFixture(t)
@@ -529,7 +437,7 @@ func TestBulkBySelectionChanges(t *testing.T) {
 
 	// «Kino» (from the source) holds only 1004; 1100 is a single address in no group.
 	out, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: by(model.LiveAdminChannelFilter{GroupIDs: []int64{21, 0}}, 2), TakeOut: true})
-	if err != nil || out.Updated != 1 || out.Skipped != 1 || !slices.Equal(out.GroupsDropped, []string{"Kino"}) {
+	if err != nil || out.Updated != 1 || out.Skipped != 1 || sqlText(t, e, `SELECT count(*) FROM live_groups WHERE id = 21`) != "1" {
 		t.Fatalf("take out by selection: %+v %v", out, err)
 	}
 	if got := sqlText(t, e, `SELECT count(*) FROM live_channels WHERE id IN (1004, 1100)`); got != "1" {
@@ -552,8 +460,11 @@ func TestBulkBySelectionChanges(t *testing.T) {
 		t.Fatalf("a third kept warm of three slots: %v", err)
 	}
 
-	// Out of a group: the dry run says what the write does.
-	sportAlpin := int64(10)
+	// Out of a group: the dry run says what the write does. Both are in another list too.
+	sportAlpin, news := int64(10), int64(21)
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{1001, 1002}, AddGroupID: &news}); err != nil {
+		t.Fatal(err)
+	}
 	sel := by(model.LiveAdminChannelFilter{Prefixes: []string{"CH"}}, 2)
 	sel.ExceptIDs = []int64{1003}
 	dry, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: sel, RemoveGroupID: &sportAlpin, DryRun: true})
@@ -601,6 +512,10 @@ func TestBulkGroupDryRunCounts(t *testing.T) {
 				t.Fatalf("dry run %d, write %+v %v; want 2 both", dry.Updated, res, err)
 			}
 		})
+	}
+	other := int64(21) // so 1001 keeps a list
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ids[:1], AddGroupID: &other}); err != nil {
+		t.Fatal(err)
 	}
 	dry, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ids, RemoveGroupID: &g, DryRun: true})
 	if err != nil {
@@ -686,7 +601,7 @@ func TestNamesCollateAndFold(t *testing.T) {
 }
 
 // TestGuideTilesAddUpToTheFacet: the counters of the programme data count the channels of the page
-// «Sender», missing ones too, as its filter «Programmdaten» does.
+// «Alle Kanäle», missing ones too, as its filter «Programmdaten» does.
 func TestGuideTilesAddUpToTheFacet(t *testing.T) {
 	e := listFixture(t)
 	ctx := t.Context()
@@ -725,36 +640,21 @@ func TestGuideTilesAddUpToTheFacet(t *testing.T) {
 	}
 }
 
-// TestDeleteHiddenGroupsBecomeVisible: deleting hidden groups counts the channels switched on whose
-// every group is hidden and deleted (in the dry run and in the result): they become visible.
-func TestDeleteHiddenGroupsBecomeVisible(t *testing.T) {
+// TestShowListAgain: a channel only in hidden lists is off; showing one of its lists brings it back,
+// but not one switched off by hand.
+func TestShowListAgain(t *testing.T) {
 	e := listFixture(t)
-	ctx := t.Context()
-	if _, err := e.s.UpdateGroups(ctx, []int64{10, 21}, true); err != nil {
-		t.Fatal(err)
-	}
-	// 1001 to 1003 are only in «Sport Alpin» (hidden), 1002 switched off; 1004 is also in «Favoriten».
-	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET enabled = 0 WHERE id = 1002`); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.s.reload(ctx); err != nil {
+	e.changeLists(model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(10), Hidden: ptr(true)}}})
+	// 1001 to 1003 are only in «Sport Alpin» (hidden), 1002 switched off.
+	dbExec(t, e, `UPDATE live_channels SET enabled = 0 WHERE id = 1002`)
+	if err := e.s.reload(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if e.s.channelOf(1001).enabled {
-		t.Fatal("a channel only in hidden groups is on")
+		t.Fatal("a channel only in hidden lists is on")
 	}
-	dry, err := e.s.DeleteGroups(ctx, []int64{10, 21}, true)
-	if err != nil || dry.BecomeVisible != 2 {
-		t.Fatalf("dry run %+v %v, want 2 becoming visible", dry, err)
-	}
-	if shown, err := e.s.DeleteGroups(ctx, []int64{20}, true); err != nil || shown.BecomeVisible != 0 {
-		t.Fatalf("a group that is not hidden: %+v %v", shown, err)
-	}
-	res, err := e.s.DeleteGroups(ctx, []int64{10, 21}, false)
-	if err != nil || res.BecomeVisible != 2 {
-		t.Fatalf("delete %+v %v", res, err)
-	}
+	e.changeLists(model.LiveListChanges{Lists: []model.LiveListChange{{LiveListKey: inList(10), Hidden: ptr(false)}}})
 	if !e.s.channelOf(1001).enabled || !e.s.channelOf(1003).enabled || e.s.channelOf(1002).enabled {
-		t.Fatal("after the deletion 1001 and 1003 are on, 1002 stays off")
+		t.Fatal("shown again 1001 and 1003 are on, 1002 stays off")
 	}
 }

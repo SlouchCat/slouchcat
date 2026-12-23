@@ -1,6 +1,6 @@
 import { FACET_KEYS, type ChannelFilter } from './filter';
 
-// Whether a new filter of «Sender» only narrows the old one (the review of package 14, M3): then
+// Whether a new filter of «Alle Kanäle» only narrows the old one (the review of package 14, M3): then
 // every hit of the new filter was a hit of the old one, and «Alle n Treffer auswählen» of the old
 // filter still means «all hits» of the new one, with the same exceptions. Decided from the two
 // filters alone, as the server reads them: within a facet the chosen values are alternatives

@@ -752,7 +752,7 @@
         "fileTooLarge": "Die Datei ist größer als 50 MB.",
         "lockHelp": "So lange wartet der Server nach dem Schließen einer Verbindung, bevor er eine neue öffnet. Leer oder 0: Der Server lernt sie selbst.",
         "homeOff": "auch außer Haus",
-        "onlyAtHomeHelp": "Ob die Bedingungen des Anbieters das Schauen im Haushalt und unterwegs erlauben, prüfst du als Betreiber. Ist der Schalter an, sehen Geräte außer Haus diese Sender nicht."
+        "onlyAtHomeHelp": "Ob die Bedingungen des Anbieters das Schauen im Haushalt und unterwegs erlauben, prüfst du als Betreiber. Ist der Schalter an, sehen Geräte außer Haus diese Kanäle nicht."
       },
       "channels": {
         "dialog": {
@@ -771,100 +771,38 @@
         "refreshOneGone": "„{{name}}“ gibt es als Programmquelle nicht mehr. Die Liste zeigt den aktuellen Stand."
       },
       "overview": {
-        "endBody": "Das Bild von „{{channel}}“ stoppt auf dem Gerät innert Sekunden. Das Gerät kann den Sender danach wieder öffnen."
+        "endBody": "Das Bild von „{{channel}}“ stoppt auf dem Gerät innert Sekunden. Das Gerät kann den Kanal danach wieder öffnen.",
+        "quality": {
+          "unread": "Die anderen Qualitäten dieses Kanals ließen sich nicht laden."
+        },
+        "check": {
+          "failed": "Der Kanal ließ sich nicht empfangen"
+        }
       },
       "hints": {
         "untrusted_proxy": "Geräte hinter diesem Proxy gelten als außer Haus: Trage den Proxy in SLOUCHCAT_TRUSTED_PROXIES ein.",
         "proxy_names_no_device": "Der Proxy gibt die Adresse des Geräts nicht weiter: Lass ihn den Kopf X-Forwarded-For setzen. Bis dahin gelten diese Geräte als außer Haus."
       },
-      "first": {
-        "title": "„{{name}}“ ist eingerichtet"
-      },
       "settings": {
-        "slotsHelp": "Empfangsplätze: so viele Sender empfängt der Server gleichzeitig von einer Quelle, egal wer schaut; leer gilt die Vorgabe der Art. „Sender ohne Zuschauer“ begrenzt, wie viele davon ohne Zuschauer laufen, „Umwandlungen für den Browser“ die ffmpeg-Prozesse.",
+        "slotsHelp": "Empfangsplätze: so viele Kanäle empfängt der Server gleichzeitig von einer Quelle, egal wer schaut; leer gilt die Vorgabe der Art. „Kanäle ohne Zuschauer“ begrenzt, wie viele davon ohne Zuschauer laufen, „Umwandlungen für den Browser“ die ffmpeg-Prozesse.",
         "slotsEmpty": "Keine Quelle mit Empfangsplätzen. Quellen fügst du unter „Quellen“ hinzu.",
-        "zappingHelp": "Diese Nachbarn des laufenden Senders empfängt der Server im Voraus, damit das Umschalten zu ihnen schnell geht. Jeder belegt einen Empfangsplatz und zählt zu „Sender ohne Zuschauer“. Gilt für alle Geräte, ab dem nächsten Senderwechsel."
+        "zappingHelp": "Diese Nachbarn des laufenden Kanals empfängt der Server im Voraus, damit das Umschalten zu ihnen schnell geht. Jeder belegt einen Empfangsplatz und zählt zu „Kanäle ohne Zuschauer“. Gilt für alle Geräte, ab dem nächsten Kanalwechsel."
       },
-      "quoted": "„{{name}}“",
       "syncReport": {
-        "newInChosen_one": "{{count, number}} neuer Sender in der gewählten Gruppe „{{group}}“, im Angebot und eingeschaltet",
-        "newInChosen_other": "{{count, number}} neue Sender in der gewählten Gruppe „{{group}}“, im Angebot und eingeschaltet",
-        "newInPartly_one": "{{count, number}} neuer Sender in der teils markierten Gruppe „{{group}}“, nur in der Senderliste",
-        "newInPartly_other": "{{count, number}} neue Sender in der teils markierten Gruppe „{{group}}“, nur in der Senderliste",
-        "dismissLabel": "Ergebnis des Abgleichs von {{name}} schließen",
-        "doneSaid": "Abgleich von „{{name}}“ fertig: {{parts}}."
+        "newInPartly_one": "{{count, number}} neuer Kanal beim Anbieter in der Gruppe „{{group}}“, aus der schon Kanäle im Fernsehen sind",
+        "newInPartly_other": "{{count, number}} neue Kanäle beim Anbieter in der Gruppe „{{group}}“, aus der schon Kanäle im Fernsehen sind",
+        "dismissLabel": "Ergebnis des Abgleichs von {{name}} schließen"
       },
       "sourceForm": {
-        "take": {
-          "presetBig": "Ab {{threshold, number}} Sendern ist „Auswählen …“ vorgewählt.",
-          "presetSmall": "Unter {{threshold, number}} Sendern ist „Alles übernehmen“ vorgewählt.",
-          "unknownCount": "Wie viele Sender es sind, zeigt sich erst danach; darum ist „Auswählen …“ vorgewählt."
-        },
-        "nameHelp": "So heißt die Quelle in der Verwaltung.",
-        "done": {
-          "title": "„{{name}}“ ist hinzugefügt",
-          "said": "„{{name}}“ ist hinzugefügt. Alle Sender sind im Angebot."
-        }
-      },
-      "sourceList": {
-        "title": "Senderliste von „{{name}}“",
-        "head": {
-          "firstText": "Gruppen wählen oder Sender markieren, dann „Übernehmen“."
-        },
-        "groups": {
-          "searchPlaceholder": "Gruppen suchen, etwa „alpin“",
-          "prefix": {
-            "value_one": "„{{prefix}}“ · {{count, number}} Gruppe",
-            "value_other": "„{{prefix}}“ · {{count, number}} Gruppen"
-          },
-          "chosenSaid_one": "„{{name}}“ gewählt: {{count, number}} Sender, neue kommen beim Abgleich dazu. Noch nicht übernommen.",
-          "chosenSaid_other": "„{{name}}“ gewählt: {{count, number}} Sender, neue kommen beim Abgleich dazu. Noch nicht übernommen.",
-          "noneSaid": "„{{name}}“: nichts mehr markiert. Noch nicht übernommen."
-        },
-        "words": {
-          "allBut": "alle außer {{count, number}}, neue kommen dazu"
-        },
-        "channels": {
-          "groupTitle": "„{{name}}“",
-          "searchHelp": "Mehrere Wörter: alle müssen passen; „-backup“ schließt aus.",
-          "seen": "Bei {{count, number}} nicht mehr „neu“ zeigen",
-          "seenDone_one": "{{count, number}} Sender zeigt nicht mehr „neu“. Er bleibt in der Senderliste.",
-          "seenDone_other": "{{count, number}} Sender zeigen nicht mehr „neu“. Sie bleiben in der Senderliste.",
-          "pendingSaid": "Gezeigt werden nur Gruppen und Sender mit Änderungen. Der Filter „Entwurf“ steht bei den Chips."
-        },
-        "mode": {
-          "all": "Alle Sender, außer demarkierten",
-          "allSaid": "„{{name}}“: alle Sender, neue kommen dazu.",
-          "markedSaid": "„{{name}}“: nur die markierten; neue kommen nicht mehr dazu.",
-          "noneSaid": "„{{name}}“: nichts."
-        },
-        "exceptions": {
-          "more": "und {{count, number}} weitere; Filter „Markierung: Ausgenommen aus gewählter Gruppe“.",
-          "said": "„{{name}}“ ist eine Ausnahme in „{{group}}“. Neue Sender der Gruppe kommen weiter dazu."
-        },
-        "bar": {
-          "group": "„{{name}}“ {{words}}",
-          "stopsFollowing": "„{{name}}“ nimmt neue nicht mehr mit",
-          "empty": "Kein Entwurf. Markieren und Wählen ändert das Angebot erst mit „Übernehmen“."
-        },
-        "apply": {
-          "title": "Senderliste von „{{name}}“ übernehmen",
-          "restGroups_one": "Die übrige Gruppe bekommt eine neue Gruppe mit ihrem Namen ohne Präfix. Ändern lässt sich das danach unter „Gruppen“.",
-          "restGroups_other": "Die übrigen {{count, number}} Gruppen bekommen je eine neue Gruppe mit ihrem Namen ohne Präfix. Ändern lässt sich das danach unter „Gruppen“.",
-          "fetch_one": "Danach holt der Server Logos und Programmdaten nur für diesen Sender. Wie weit er ist, steht oben unter „Unterwegs“.",
-          "fetch_other": "Danach holt der Server Logos und Programmdaten nur für diese {{count, number}} Sender. Wie weit er ist, steht oben unter „Unterwegs“.",
-          "followOff": "„{{name}}“ nimmt neue Sender nicht mehr mit; die markierten bleiben im Angebot."
-        }
+        "nameHelp": "So heißt die Quelle in der Verwaltung."
       },
       "removal": {
-        "watching": "{{who}} schaut gerade „{{channel}}“ (Nr. {{number}}). Das Bild stoppt innert Sekunden.",
-        "watchingOn": "{{who}} schaut gerade „{{channel}}“ (Nr. {{number}}). Das Bild stoppt innert Sekunden auf „{{device}}“.",
         "ownGroup": "{{count, number}} in „{{name}}“",
-        "exceptionsOne": "„{{name}}“ bleibt gewählt; diese Sender werden dort Ausnahmen, neue Sender kommen weiter dazu.",
-        "watchingNoNumber": "{{who}} schaut gerade „{{channel}}“. Das Bild stoppt innert Sekunden."
+        "watchingNoNumber": "{{who}} schaut gerade „{{channel}}“. Das Bild stoppt innert Sekunden.",
+        "stillInList": "Die Kanäle selbst bleiben bei ihrer Quelle; unter „Kanallisten“ fügst du sie wieder hinzu."
       },
       "filter": {
-        "searchHelp": "Name, eigener Name und Gruppen. Mehrere Wörter: alle müssen passen; „-backup“ schließt aus.",
+        "searchHelp": "Name, eigener Name, Kanalliste und Gruppe des Anbieters. Mehrere Wörter: alle müssen passen; „-backup“ schließt aus.",
         "chips": {
           "search": "Suche: „{{query}}“",
           "searchRemove": "Suche „{{query}}“ entfernen"
@@ -876,39 +814,32 @@
           },
           "backup": {
             "hint": "Namen mit „backup“, „+1“ oder „ALT“."
-          },
-          "isNew": {
-            "hint": "„Neu“ bleibt, bis du den Sender markierst oder „… nicht mehr ‚neu‘ zeigen“ wählst."
           }
         }
       },
       "groupPicker": {
-        "newNamed": "Neue Gruppe „{{name}}“",
-        "none": "Keine Gruppe (nur in „Alle“)"
+        "newNamed": "Neue Kanalliste „{{name}}“"
       },
       "channelList": {
-        "row": {
-          "inSource": "in der Quelle „{{name}}“"
-        },
-        "listHintItem_one": "{{count, number}} Sender mit „{{query}}“ bei „{{source}}“",
-        "listHintItem_other": "{{count, number}} Sender mit „{{query}}“ bei „{{source}}“",
+        "listHintItem_one": "{{count, number}} Kanal mit „{{query}}“ bei „{{source}}“",
+        "listHintItem_other": "{{count, number}} Kanäle mit „{{query}}“ bei „{{source}}“",
         "cleanup": {
-          "title": "Von „{{name}}“ sind {{channels, number}} Sender und {{groups, number}} Gruppen im Angebot.",
-          "titleChannels": "Von „{{name}}“ sind {{channels, number}} Sender im Angebot."
+          "titleChannels": "Von „{{name}}“ sind {{channels, number}} Kanäle im Fernsehen.",
+          "body": "So viele Kanäle machen das Umschalten und den Programmführer unübersichtlich. Lösche unter „Kanallisten“, was du nicht brauchst; die Kanäle bleiben beim Anbieter und kosten nichts."
         },
         "bulk": {
           "done": {
-            "addGroup_one": "{{count, number}} Sender in „{{name}}“.",
-            "addGroup_other": "{{count, number}} Sender in „{{name}}“.",
-            "removeGroup_one": "{{count, number}} Sender aus „{{name}}“ genommen.",
-            "removeGroup_other": "{{count, number}} Sender aus „{{name}}“ genommen.",
-            "guideSearch_one": "{{count, number}} Sender sucht seine Programmdaten in „{{name}}“.",
-            "guideSearch_other": "{{count, number}} Sender suchen ihre Programmdaten in „{{name}}“."
+            "addGroup_one": "{{count, number}} Kanal in „{{name}}“.",
+            "addGroup_other": "{{count, number}} Kanäle in „{{name}}“.",
+            "removeGroup_one": "{{count, number}} Kanal aus „{{name}}“ genommen.",
+            "removeGroup_other": "{{count, number}} Kanäle aus „{{name}}“ genommen.",
+            "guideSearch_one": "{{count, number}} Kanal sucht seine Programmdaten in „{{name}}“.",
+            "guideSearch_other": "{{count, number}} Kanäle suchen ihre Programmdaten in „{{name}}“."
           }
         },
         "keepWarmRefused": {
-          "text_one": "„{{source}}“ hat {{slots}}, also höchstens {{count, number}} bereitgehaltenen Sender; er ist vergeben. Erst einen anderen nicht mehr bereithalten.",
-          "text_other": "„{{source}}“ hat {{slots}}, also höchstens {{count, number}} bereitgehaltene Sender; sie sind vergeben. Erst einen anderen nicht mehr bereithalten.",
+          "text_one": "„{{source}}“ hat {{slots}}, also höchstens {{count, number}} bereitgehaltenen Kanal; er ist vergeben. Erst einen anderen nicht mehr bereithalten.",
+          "text_other": "„{{source}}“ hat {{slots}}, also höchstens {{count, number}} bereitgehaltene Kanäle; sie sind vergeben. Erst einen anderen nicht mehr bereithalten.",
           "oneSlot": "„{{source}}“ hat nur einen Empfangsplatz; Bereithalten geht dort nicht."
         },
         "offDialog": {
@@ -919,56 +850,40 @@
           "removeCount_other": "In „{{name}}“ stehen {{count, number}} der Auswahl."
         },
         "guideDialog": {
-          "neverLoaded": "„{{name}}“ ist noch nie geladen worden. Sie wird jetzt geladen; die Sender zeigen bis dahin „Wird geladen“."
+          "neverLoaded": "„{{name}}“ ist noch nie geladen worden. Sie wird jetzt geladen; die Kanäle zeigen bis dahin „Wird geladen“."
         },
         "addDialog": {
-          "hits_one": "{{count, number}} Treffer außerhalb des Angebots",
-          "hits_other": "{{count, number}} Treffer außerhalb des Angebots"
+          "intro": "Was in einer Kanalliste liegt, ist im Fernsehen. Such hier; hinzugefügt wird unter „Kanallisten“."
         },
         "channelDialog": {
-          "noGroup": "In keiner Gruppe: nur in „Alle“."
+          "noGroup": "In keiner Kanalliste: nur in „Alle“."
         },
         "selection": {
           "lifted": "Die Auswahl „alle Treffer“ galt für den vorherigen Filter und ist aufgehoben.",
-          "idLimit": "Einzeln lassen sich höchstens {{max, number}} Sender auswählen. Für mehr: „{{allHits}}“."
-        }
-      },
-      "groupList": {
-        "origin": {
-          "from": "Aus „{{name}}“",
-          "rowFrom": "aus „{{name}}“"
+          "idLimit": "Einzeln lassen sich höchstens {{max, number}} Kanäle auswählen. Für mehr: „{{allHits}}“."
         },
-        "arrowsHint": "Pfeile gehen in der ungefilterten Liste; „Verschieben …“ geht immer.",
-        "move": {
-          "title": "„{{name}}“ verschieben"
-        },
-        "deleteDialog": {
-          "orphans_one": "{{count, number}} Sender steht danach in keiner Gruppe mehr und ist nur noch unter „Alle“ zu finden.",
-          "orphans_other": "{{count, number}} Sender stehen danach in keiner Gruppe mehr und sind nur noch unter „Alle“ zu finden.",
-          "recreateOne": "„{{name}}“ kommt aus einer gewählten Gruppe der Quelle. Bringt der Abgleich dort einen neuen Sender, legt der Server die Gruppe am Ende wieder an. Soll das nicht sein: in der Senderliste „Nur markierte“ wählen.",
-          "recreateMany": "{{count, number}} davon kommen aus gewählten Gruppen der Quelle. Bringt der Abgleich dort einen neuen Sender, legt der Server die Gruppe am Ende wieder an. Soll das nicht sein: in der Senderliste „Nur markierte“ wählen."
+        "empty": {
+          "none": "Noch kein Kanal im Fernsehen. Lege unter „Kanallisten“ Kanäle in eine Liste."
         }
       },
       "guidePage": {
         "tiles": {
-          "label_one": "{{title}}: {{count, number}} Sender. In „Sender“ zeigen",
-          "label_other": "{{title}}: {{count, number}} Sender. In „Sender“ zeigen",
-          "labelDetail_one": "{{title}}: {{count, number}} Sender ({{detail}}). In „Sender“ zeigen",
-          "labelDetail_other": "{{title}}: {{count, number}} Sender ({{detail}}). In „Sender“ zeigen"
+          "label_one": "{{title}}: {{count, number}} Kanal. In „Alle Kanäle“ zeigen",
+          "label_other": "{{title}}: {{count, number}} Kanäle. In „Alle Kanäle“ zeigen",
+          "labelDetail_one": "{{title}}: {{count, number}} Kanal ({{detail}}). In „Alle Kanäle“ zeigen",
+          "labelDetail_other": "{{title}}: {{count, number}} Kanäle ({{detail}}). In „Alle Kanäle“ zeigen"
         },
-        "countedNote": "Gezählt werden nur Sender im Angebot. Ein Klick zeigt sie in „Sender“, wo du sie gemeinsam zuordnen kannst.",
+        "countedNote": "Gezählt werden nur Kanäle im Fernsehen. Ein Klick zeigt sie in „Alle Kanäle“, wo du sie gemeinsam zuordnen kannst.",
         "said": {
           "loading": "„{{name}}“ wird geladen.",
-          "queued": "„{{name}}“ wartet, bis die laufende Quelle fertig ist.",
-          "loaded_one": "„{{name}}“ ist geladen: {{mapped, number}} von {{count, number}} Sender hat Programmdaten.",
-          "loaded_other": "„{{name}}“ ist geladen: {{mapped, number}} von {{count, number}} Sendern haben Programmdaten."
+          "queued": "„{{name}}“ wartet, bis die laufende Quelle fertig ist."
         },
         "suggestions": {
-          "help": "Diese Sender konnte der Server nicht sicher zuordnen, oder ihre Zuordnung passt nicht mehr. Bestätige den Vorschlag, wähle einen anderen oder „Keine“. Viele auf einmal: in „Sender“ filtern und „Programmdaten …“.",
-          "showAll": "Alle {{count, number}} mit Vorschlag in „Sender“ zeigen"
+          "help": "Diese Kanäle konnte der Server nicht sicher zuordnen, oder ihre Zuordnung passt nicht mehr. Bestätige den Vorschlag, wähle einen anderen oder „Keine“. Viele auf einmal: in „Alle Kanäle“ filtern und „Programmdaten …“.",
+          "showAll": "Alle {{count, number}} mit Vorschlag in „Alle Kanäle“ zeigen"
         },
         "unmapped": {
-          "showAll": "Alle {{count, number}} ohne Programmdaten in „Sender“ zeigen"
+          "showAll": "Alle {{count, number}} ohne Programmdaten in „Alle Kanäle“ zeigen"
         }
       },
       "underway": {
@@ -976,7 +891,6 @@
         "guideRunning": "„{{name}}“ wird geladen, {{percent}} %",
         "guideRunningNoSize": "„{{name}}“ wird geladen",
         "guideFailed": "„{{name}}“ misslungen",
-        "searchedIn": "gesucht in „{{name}}“",
         "hideLabel": "Ausblenden: Hinweis „Unterwegs“",
         "sum": {
           "source": "„{{name}}“ {{percent}} %",
@@ -984,7 +898,6 @@
         }
       },
       "listErrors": {
-        "steps": "Der Entwurf ließ sich nicht anwenden: Ein Schritt ist ungültig, oder es sind zu viele. Verwirf ihn und versuch es noch einmal.",
         "numberFrom": "„Nummern ab“ muss eine ganze Zahl von 1 bis 99999 sein.",
         "numbers_exceed_max": "Die letzte Nummer wäre größer als 99999. Wähle eine kleinere erste Nummer."
       },
@@ -995,6 +908,53 @@
       "companion": {
         "failed": {
           "more": "Mehr dazu steht unter „Einstellungen“ auf der Karte „Multicast-Begleiter“."
+        }
+      },
+      "setupGuide": {
+        "loadFailed": "Das Programm ließ sich nicht laden"
+      },
+      "setupNetwork": {
+        "fromList": "aus „{{name}}“",
+        "checkFailed": "Der Empfang ließ sich nicht prüfen",
+        "unsureTitle": "Nicht alle Kanäle ließen sich prüfen",
+        "failedTitle": "Nicht alle Kanäle ließen sich empfangen",
+        "oneSilentTitle": "„{{name}}“ liefert kein Bild"
+      },
+      "setup": {
+        "discardBody": "Die Quelle „{{name}}“ und deine Auswahl werden gelöscht. Im Fernsehen ändert sich nichts, denn gespeichert war noch nichts.",
+        "draftFailed": "Der Entwurf ließ sich nicht sichern",
+        "savedTitle": "„{{name}}“ ist schon eingerichtet",
+        "source": {
+          "creating": "Slouchcat liest die Kanäle der Quelle. Bei großen Quellen dauert das einen Moment.",
+          "sameTitle": "Von diesem Anbieter gibt es schon „{{name}}“",
+          "homeAnywhere": "Auch außer Haus",
+          "fileNoList": "In „{{name}}“ stehen keine Kanäle. Wähle eine M3U-Datei, ihr Name endet auf .m3u oder .m3u8.",
+          "missing": {
+            "slots": "Prüfe unter „Weitere Einstellungen“ die Zahl der Kanäle."
+          }
+        }
+      },
+      "lists": {
+        "fitting": "Passend zu „{{name}}“",
+        "ofThese": ", davon {{count, number}} in „{{name}}“",
+        "noHit": "Kein Kanal passt zu „{{q}}“.",
+        "pageFailed": "Ein Teil der Kanäle ließ sich nicht laden.",
+        "wall": "Kanäle für „{{name}}“",
+        "orderList": "Kanäle in „{{name}}“",
+        "orderEmpty": "Diese Liste ist noch leer. Wechsle zu „Aus Quelle wählen“.",
+        "sortFailed": "Nicht sortiert: Einige Namen ließen sich nicht laden. Versuch es noch einmal.",
+        "done": {
+          "put_one": "{{count, number}} Kanal in „{{name}}“ gelegt.",
+          "put_other": "{{count, number}} Kanäle in „{{name}}“ gelegt.",
+          "taken_one": "{{count, number}} Kanal aus „{{name}}“ genommen.",
+          "taken_other": "{{count, number}} Kanäle aus „{{name}}“ genommen.",
+          "deleted": "Kanalliste „{{name}}“ entfernt."
+        },
+        "errors": {
+          "mappings": "Eine Zuordnung zum Programm gilt nicht mehr. Prüfe sie im Schritt „Programm“."
+        },
+        "loss": {
+          "watching": "{{who}} schaut „{{channel}}“. Das Bild stoppt innert Sekunden."
         }
       }
     }
@@ -1142,7 +1102,7 @@
     "recordings": {
       "empty": {
         "library": {
-          "body": "Aufnahmen programmierst du im Programmführer oder mit dem Knopf „Aufnehmen“ in der Senderliste."
+          "body": "Aufnahmen programmierst du im Programmführer oder mit dem Knopf „Aufnehmen“ in der Liste der Kanäle."
         },
         "rules": {
           "body": "Eine Serienregel entsteht im Programmführer mit „Serie aufnehmen“."

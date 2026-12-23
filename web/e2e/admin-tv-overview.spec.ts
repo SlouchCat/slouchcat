@@ -116,14 +116,16 @@ test('the overview of live TV by keyboard: end a viewer, open a problem, go to t
     await expect(page.getByText('1 von 2 belegt')).toBeVisible();
     await expect(page.getByText('Gerät unbekannt')).toBeVisible();
 
-    // A source with 2000 channels in the offer: the way into its channel list, by Enter.
-    await expect(page.getByText(/^Von «E2E Viele» sind 2.000 Sender im Angebot\.$/)).toBeVisible();
-    const tidy = page.getByRole('link', { name: 'In der Senderliste aufräumen' });
+    // A source with 2000 channels in the offer: the way into the channel lists, by Enter.
+    await expect(
+      page.getByText(/^Von «E2E Viele» sind 2.000 Kanäle im Fernsehen\.$/),
+    ).toBeVisible();
+    const tidy = page.getByRole('link', { name: 'Kanallisten aufräumen' });
     await resetFocus(page);
     await tabTo(page, tidy, 40);
     await expectVisibleFocus(page);
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(new RegExp(`/admin/tv/sources/${big}$`));
+    await expect(page).toHaveURL(new RegExp(`/admin/tv\\?tab=kanallisten&quelle=${big}$`));
     await page.goBack();
     await expect(page).toHaveURL(/\/admin\/tv$/);
 
@@ -207,7 +209,7 @@ test('star a channel on /tv by keyboard; «Favoriten» comes first @keyboard', a
     await expect(star).toHaveAttribute('aria-pressed', 'true');
     expect((await stored).status()).toBe(204);
     const favorites = page.getByRole('button', { name: 'Favoriten' });
-    const chips = page.getByRole('group', { name: 'Gruppen' }).getByRole('button');
+    const chips = page.getByRole('group', { name: 'Kanallisten' }).getByRole('button');
     await expect(chips.first()).toHaveText('Favoriten');
 
     // ← back to the line, ← to the group choice; «Favoriten» shows the starred channel only.
@@ -231,7 +233,7 @@ test('star a channel on /tv by keyboard; «Favoriten» comes first @keyboard', a
     await expectFocusOn(page, star);
     await page.keyboard.press('Enter');
     await expect(
-      page.getByText('Noch keine Favoriten. Markiere einen Sender mit dem Stern.'),
+      page.getByText('Noch keine Favoriten. Markiere einen Kanal mit dem Stern.'),
     ).toBeVisible();
     // The line went with its star: the focus waits on «Favoriten», not on the page's body.
     await expectFocusOn(page, favorites);

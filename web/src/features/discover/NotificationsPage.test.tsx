@@ -191,7 +191,7 @@ describe('notifications', () => {
     const list = await screen.findByRole('list', { name: 'Benachrichtigungen' });
     const failed = within(list).getByRole('link', { name: /Aufnahme fehlgeschlagen/ });
     await waitFor(() =>
-      expect(failed).toHaveTextContent(/· Sport 1 · Der Sender lieferte kein Bild\./),
+      expect(failed).toHaveTextContent(/· Sport 1 · Der Kanal lieferte kein Bild\./),
     );
     const incomplete = within(list).getByRole('link', { name: /Aufnahme unvollständig/ });
     await waitFor(() =>

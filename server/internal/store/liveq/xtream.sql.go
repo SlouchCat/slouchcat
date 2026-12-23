@@ -12,10 +12,10 @@ import (
 
 const insertLiveXtreamSource = `-- name: InsertLiveXtreamSource :one
 
-INSERT INTO live_sources (kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, slots, shares_slots_with,
+INSERT INTO live_sources (id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, slots, shares_slots_with,
                           lock_ms, only_home, user_agent, guide_timezone, xtream_status,
                           xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at)
-VALUES ('xtream', ?1, ?2, ?3, ?4, ?5, ?6, ?7,
+VALUES ((SELECT last + 1 FROM live_source_ids), 'xtream', ?1, ?2, ?3, ?4, ?5, ?6, ?7,
         ?8, ?9, ?10, ?11, ?12,
         ?13, ?14, ?15, ?16, ?17, ?17)
 RETURNING id

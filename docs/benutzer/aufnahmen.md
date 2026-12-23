@@ -9,16 +9,16 @@ keinen Aufnahmeordner festgelegt, oder dein Profil darf nicht fernsehen.
 
 ## Eine Sendung aufnehmen
 
-- **Was gerade läuft:** In der Senderliste steht nach dem Stern der Knopf «Aufnehmen». Während du schaust, nimmst
+- **Was gerade läuft:** In der Kanalliste steht nach dem Stern der Knopf «Aufnehmen». Während du schaust, nimmst
   du auch im Player auf (in der Web-App mit der Taste `r`, auf dem Fernseher mit der Aufnahmetaste der
   Fernbedienung oder über das Menü).
 - **Was noch kommt:** Wähl die Sendung im Programmführer und dann «Aufnehmen».
 
 Danach wählst du «Nur diese Sendung» oder «Serie aufnehmen».
 
-Eine geplante Aufnahme beginnt fünf Minuten vor der Sendung und endet fünf Minuten danach. Verschiebt der Sender
+Eine geplante Aufnahme beginnt fünf Minuten vor der Sendung und endet fünf Minuten danach. Verschiebt der Kanal
 die Sendung und stehen die neuen Zeiten in den Programmdaten, zieht die Planung nach. Eine Sofortaufnahme beginnt
-jetzt; was schon vorbei ist, fehlt. Hat der Sender keine Programmdaten, wählst du eine Dauer von 30 Minuten bis
+jetzt; was schon vorbei ist, fehlt. Hat der Kanal keine Programmdaten, wählst du eine Dauer von 30 Minuten bis
 3 Stunden. Eine Aufnahme dauert höchstens 12 Stunden.
 
 Aufgenommen wird in Originalqualität. Eine Aufnahme läuft auf dem Server weiter, auch wenn du den Fernseher, das
@@ -29,7 +29,7 @@ bleibt abspielbar. Eine geplante sagst du im Programmführer oder unter «Geplan
 
 ## Eine Serie aufnehmen
 
-«Serie aufnehmen» legt eine **Serienregel** an. Sie nimmt jede Folge einmal auf, nur auf diesem Sender. Folgen
+«Serie aufnehmen» legt eine **Serienregel** an. Sie nimmt jede Folge einmal auf, nur auf diesem Kanal. Folgen
 plant sie, sobald sie in den nächsten 48 Stunden laufen. Lässt sich nicht sicher sagen, ob es eine Folge schon
 gibt, nimmt Slouchcat sie lieber noch einmal auf.
 
@@ -43,7 +43,7 @@ Die Regeln stehen unter Fernsehen › Aufnahmen, «Serienregeln». Einstellen l�
 | Eine Regel ist … | Das heisst |
 |---|---|
 | Aktiv | Sie plant jede neue Folge selbst |
-| Sender fehlt | Der Sender ist weg oder abgeschaltet; die Regel plant nichts |
+| Kanal fehlt | Der Kanal ist weg oder abgeschaltet; die Regel plant nichts |
 | Grenze erreicht | Es sind zu viele Aufnahmen geplant (höchstens 500 je Konto); weitere Folgen kommen erst dazu, wenn Platz ist |
 | Ruht | Nur auf einer Testinstanz: Die Regel plant nichts mehr |
 | Läuft nicht auf diesem Server | Nur auf einer Testinstanz: Die Regel ist vom richtigen Server kopiert |
@@ -61,7 +61,7 @@ sie sich nicht.
 - **Eine laufende Aufnahme** kannst du schon ansehen, von Anfang an und bis zum bisher aufgezeichneten Ende. Das
   braucht keinen zusätzlichen Platz beim Anbieter.
 - Schauzeit und Zahl der gleichzeitigen Wiedergaben zählen wie bei Filmen.
-- Aufnahmen eines Senders, der nur im Heimnetz läuft, spielen ebenfalls nur zu Hause.
+- Aufnahmen eines Kanals, der nur im Heimnetz läuft, spielen ebenfalls nur zu Hause.
 
 **Falscher Titel oder falsches Bild?** Slouchcat ordnet Aufnahmen selbst Filmen und Serien zu, wenn es sicher ist,
 und zeigt sonst die Angaben aus den Programmdaten. Mit «Zuordnung korrigieren» wählst du den richtigen Treffer oder
@@ -83,16 +83,16 @@ Die häufigsten Gründe und was hilft:
 
 | Grund | Was hilft |
 |---|---|
-| Wartet auf einen freien Platz beim Anbieter | Der Anbieter erlaubt nur eine begrenzte Zahl Sender zugleich. Schaut oder nimmt gerade jemand einen anderen Sender auf, wartet deine Aufnahme. Sie beginnt, sobald ein Platz frei wird |
+| Wartet auf einen freien Platz beim Anbieter | Der Anbieter erlaubt nur eine begrenzte Zahl Kanäle zugleich. Schaut oder nimmt gerade jemand einen anderen Kanal auf, wartet deine Aufnahme. Sie beginnt, sobald ein Platz frei wird |
 | Wartet, bis im Kontingent Platz frei ist | Lösch Aufnahmen, die niemand mehr braucht |
 | Wartet auf den Aufnahmeordner, oder auf freien Platz auf der Platte | Sag es dem Betreiber |
-| Der Empfang war unterbrochen | Der Sender war gestört. Slouchcat hat es bis zum Ende weiter versucht |
+| Der Empfang war unterbrochen | Der Kanal war gestört. Slouchcat hat es bis zum Ende weiter versucht |
 | Die Aufnahme begann zu spät; der Anfang fehlt | Beim Beginn war etwas im Weg, meist ein belegter Platz |
 | Der Server lief zur Sendezeit nicht | Der Server war aus |
 | Der Anbieter hat den Empfang verweigert | Sag es dem Betreiber; oft stimmt der Zugang nicht mehr |
 
-**Erlaubt euer Anbieter nur einen Sender zugleich,** kann während einer Aufnahme niemand einen anderen Sender dieses
-Anbieters schauen, nur denselben. Das gilt auch, wenn der Sender gestört ist: Die Aufnahme behält ihren Platz bis
+**Erlaubt euer Anbieter nur einen Kanal zugleich,** kann während einer Aufnahme niemand einen anderen Kanal dieses
+Anbieters schauen, nur denselben. Das gilt auch, wenn der Kanal gestört ist: Die Aufnahme behält ihren Platz bis
 zum Ende. Wer sie angelegt hat, oder das Hauptprofil, kann sie beenden und den Platz so freigeben.
 
 ## Speicher und Kontingent
@@ -110,7 +110,7 @@ anderen Wert setzen. Wie viel belegt ist, steht auf der Seite «Aufnahmen».
 
 Alle Profile eines Kontos sehen dieselben Aufnahmen, soweit ihre Altersgrenze es erlaubt. Beenden, absagen,
 löschen und korrigieren darf nur das Profil, das die Aufnahme angelegt hat, und das Hauptprofil. Andere Konten
-sehen deine Aufnahmen nie. Die Verwaltung sieht Sender, Zeit, Zustand und Konto, aber keine Titel.
+sehen deine Aufnahmen nie. Die Verwaltung sieht Kanal, Zeit, Zustand und Konto, aber keine Titel.
 
 Wird ein Konto gelöscht, werden auch seine Aufnahmen gelöscht.
 
