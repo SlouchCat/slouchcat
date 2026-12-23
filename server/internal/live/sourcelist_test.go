@@ -102,6 +102,8 @@ func listFixture(t *testing.T, opts ...Option) *env {
 	exec(`INSERT INTO live_channels (id, source_id, source_key, name, number, stream_url_enc, created_at) VALUES (1100, 3, 'stream', 'Einzeln', 30, ?, 1)`,
 		seal("http://einzeln.example/live.ts"))
 	exec(`UPDATE live_channels SET logo_state = 'ok', logo_hash = 'fit-1' WHERE id = 1001`)
+	// The programme channel of the mapping by hand is there, so a load in the background keeps it.
+	exec(`INSERT INTO live_epg_channels (source_id, epg_channel_id, names) VALUES (2, 'sport.example', '["Sport"]')`)
 	exec(`UPDATE live_channels SET own_name = 'Mein Sport', keep_warm = 1, epg_mode = 'manual', epg_source_id = 2,
 		epg_channel_id = 'sport.example' WHERE id = 1003`)
 	exec(`INSERT INTO live_channel_groups (channel_id, group_id, position) VALUES

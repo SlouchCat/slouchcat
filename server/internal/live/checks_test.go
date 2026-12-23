@@ -69,8 +69,9 @@ func TestCheckChannel(t *testing.T) {
 		if c := e.checkOf(ch[1]); c.ID != asked.ID {
 			t.Fatalf("result of another check: %+v, asked %+v", c, asked)
 		}
-		if c := e.check(ch[1]); c.ID <= asked.ID || c.State == "ok" {
-			t.Fatalf("a new check answers the old result: %+v", c)
+		// A new check, not the old result; it may be done by the time the answer is written.
+		if old, c := e.checkOf(ch[1]), e.check(ch[1]); c.ID <= old.ID || !c.RequestedAt.After(old.FinishedAt) {
+			t.Fatalf("a new check answers the old result: %+v, before %+v", c, old)
 		}
 		if _, err := e.s.CheckChannel(t.Context(), 9999); !errors.Is(err, model.ErrNotFound) {
 			t.Fatalf("unknown channel: %v", err)
