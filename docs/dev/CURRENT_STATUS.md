@@ -1,5 +1,22 @@
 # Aktueller Stand
 
+## Konzept 35 (Server teilen): gebaut auf eigenem Zweig (23. Dezember 2026)
+
+Zweig `claude/konzept-server-teilen` ab `main` (`4f64d1ec7`), nicht gepusht, noch nicht auf dev. Konzept, Entscheide und
+Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0 (1.62.0 belegt Konzept 34), keine Migration.
+
+- **Server:** `getServerShare` (`account`, `x-clients: [app]`) nennt die öffentliche Adresse und den Serverschlüssel.
+- **Web-App:** Seite `/welcome` nach dem Annehmen einer Einladung, «Server-Code zeigen» unter «Konten», Server-Code im
+  Einladungsdialog. Der Einladungslink nimmt die öffentliche Adresse; bleibt die Antwort aus, erscheint er nach
+  5 Sekunden mit der eigenen Adresse und einem Warnhinweis.
+- **Handy-App:** «Mehr › Server teilen» und «QR-Code scannen» auf der Seite «Serveradresse», in beiden Bauarten. Der
+  Schlüssel aus dem Code wird vor «Gefunden» verglichen.
+- **Übersetzungen:** 67 Texte in zwanzig Sprachen, `node scripts/i18n/check.ts --all --strict` ohne Fehler. Kein
+  Muttersprachler hat sie gelesen.
+- **Geprüft:** gezielte Tests je Teil, je eine unabhängige Code- und Gestaltungsprüfung für Web-App und Handy-App.
+- **Noch ohne Nachweis:** Scan mit echter Kamera (Google-Scanner und `foss`), Helligkeit am Gerät, Sprachausgabe, iPhone
+  und iPad. `task ci` läuft erst nach Marcos Abnahme auf dev.
+
 ## Release 1.61.0: Aufnahmen, Programmführer mit 7 Tagen, Multicast-Schalter (22. Dezember 2026, Kandidat in Vorbereitung)
 
 Marco hat den Stand auf dev (`6cca8dee8`) am 22. Dezember 2026 abgenommen und Merge und test verlangt. Der Zweig
