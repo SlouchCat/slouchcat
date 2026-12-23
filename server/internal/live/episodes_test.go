@@ -131,13 +131,18 @@ func TestChannelProgrammesWithEpisodes(t *testing.T) {
 	}
 
 	// Mapped by hand to zwei.de: nothing stored there yet, so nothing comes back; the next load stores the
-	// programmes of zwei.de, and they come back.
+	// programmes of zwei.de, and they come back. SetChannelEpg starts a load of its own; the lock of the
+	// loads keeps it waiting until the state before it is read.
+	e.s.guideMu.Lock()
+	release := sync.OnceFunc(e.s.guideMu.Unlock)
+	defer release()
 	if _, err := e.s.SetChannelEpg(ctx, id, model.LiveEpgMapping{EpgSourceID: source, EpgChannelID: "zwei.de"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := e.s.ChannelProgrammes(ctx, id, from, until); err != nil || len(got) != 0 {
 		t.Fatalf("after the new mapping, before a load: %+v %v", got, err)
 	}
+	release()
 	if err := e.s.LoadGuides(ctx, true); err != nil {
 		t.Fatal(err)
 	}
