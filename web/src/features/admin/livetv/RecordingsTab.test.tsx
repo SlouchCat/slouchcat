@@ -17,6 +17,10 @@ import type {
 // the quota per account saved together (only changed rows, errors at the row), «Physischer
 // Speicher» and «Aktuelle Lage» without titles. DVR-015: the state «nicht festgelegt».
 
+// Noon: the recordings below start within hours of now and are named «Heute», which they are not
+// when the suite runs around midnight.
+vi.setSystemTime(new Date(2026, 11, 10, 12));
+
 const GIB = 2 ** 30;
 
 const passed = (
