@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -147,7 +146,8 @@ fun SlouchcatChip(
     enabled: Boolean = true,
     /**
      * [icon] and label as one group in the middle, for a chip wider than its text (columns of the
-     * same width). The icon shows while [selected]; its place stays, so the label never moves.
+     * same width). The icon shows while [selected]; without it the label stands in the
+     * middle alone.
      */
     centered: Boolean = false,
 ) {
@@ -163,7 +163,7 @@ fun SlouchcatChip(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (icon != null) SlouchcatIconImage(icon, contentDescription = null, modifier = Modifier.alpha(if (selected) 1f else 0f), size = 18.dp)
+                    if (icon != null && selected) SlouchcatIconImage(icon, contentDescription = null, size = 18.dp)
                     Text(text, style = SlouchcatType.chip, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
                 }
             } else {

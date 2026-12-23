@@ -40,9 +40,9 @@ class ComponentsTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** The tick comes and goes beside a label that stays where it is, also at 200 %. */
+    /** The label alone stands in the middle; with the tick both do, as one group, also at 200 %. */
     @Test @Config(fontScale = 2f)
-    fun aCenteredChipKeepsItsLabelInPlace() {
+    fun aCenteredChipKeepsItsContentInTheMiddle() {
         var selected by mutableStateOf(false)
         compose.setContent {
             SlouchcatTheme {
@@ -54,11 +54,12 @@ class ComponentsTest {
         val chip = compose.onNodeWithText("Only here in the network").fetchSemanticsNode().boundsInRoot
         assertTrue("room above the label", before.top - chip.top >= 8f)
         assertTrue("room below the label", chip.bottom - before.bottom >= 8f)
-        // The place of the tick (18 dp and a gap of 8 dp) belongs to the group.
-        assertEquals("one group in the middle", chip.center.x, (before.left - 26f + before.right) / 2, 1f)
+        assertEquals("the label in the middle", chip.center.x, before.center.x, 1f)
         selected = true
         compose.waitForIdle()
-        assertEquals(before, label.fetchSemanticsNode().boundsInRoot)
+        // The tick (18 dp and a gap of 8 dp) belongs to the group.
+        val after = label.fetchSemanticsNode().boundsInRoot
+        assertEquals("one group in the middle", chip.center.x, (after.left - 26f + after.right) / 2, 1f)
     }
 
     @Test
