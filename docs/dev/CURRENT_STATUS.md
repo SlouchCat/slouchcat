@@ -1,10 +1,16 @@
 # Aktueller Stand
 
-## Release 1.62.0: Kanäle hinzufügen und Kanallisten (23. Dezember 2026, Kandidat in Vorbereitung)
+## Release 1.62.0 ist «latest»: Kanäle hinzufügen und Kanallisten (23. Dezember 2026)
 
-Marcos Wort vom 23. Dezember 2026: selbständig bis zum Schluss, mit Release; produktiv installiert er selbst. Er ist an
-dem Tag nicht da, die Abnahme auf test macht darum der Agent (Protokolle und Aufrufe ohne Marcos Konto).
+Freigegeben auf Marcos Wort vom 23. Dezember 2026 (selbständig bis zum Schluss, produktiv installiert er selbst). Pull
+Requests #292 (`5dd8f1261`) und #293 (`41530c9c6`), Tag `v1.62.0`, Release-Lauf 51320142074; `promote.yml` als Probelauf
+51321514377 und scharf 51449250229, alle grün. `releases/latest` nennt `v1.62.0`.
 
+- **Auf test belegt (vom Agenten, weil Marco nicht da war):** frische Kopie von produktiv (1.59.1), direkt mit 1.62.0
+  gestartet. Schema 108 auf 118, gleich viele Titel, Konten, Quellen, Kanäle und Zuordnungen wie in der Sicherung vor
+  der Migration, `foreign_key_check` und `quick_check` ohne Befund, keine Fehler im Log.
+- **Nicht belegt:** die Installation über den Updater (seit 1.61.0 unverändert) und die Verwaltung angemeldet auf test.
+- **Eingefroren:** Der `x-clients`-Stand ist der von `v1.62.0`.
 - **Inhalt:** Konzept 34 (Pull Request #292), der eingefrorene `x-clients`-Stand von 1.61.0 und die folgenden Korrekturen.
 - **Korrigiert:** «Später weitermachen» wartet auf den neuen Namen der Quelle; scheitert er, sagt es die Seite, statt dass
   die Meldung verloren geht. Wortlaut «Nur im Heimnetz» (nl, es, it) und «Verwerfen» (ko) einheitlich.

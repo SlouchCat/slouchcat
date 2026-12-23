@@ -1,7 +1,7 @@
 {
   "format": "slouchcat-x-clients-v1",
-  "source": "v1.61.0",
-  "contractVersion": "1.61.0",
+  "source": "v1.62.0",
+  "contractVersion": "1.62.0",
   "operations": {
     "ackAnnouncement": {
       "method": "POST",
