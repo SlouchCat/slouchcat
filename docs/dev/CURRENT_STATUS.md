@@ -14,6 +14,9 @@ Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0, keine
 - **Übersetzungen:** 67 Texte in zwanzig Sprachen, `node scripts/i18n/check.ts --all --strict` ohne Fehler. Kein
   Muttersprachler hat sie gelesen.
 - **Geprüft:** gezielte Tests je Teil, je eine unabhängige Code- und Gestaltungsprüfung für Web-App und Handy-App.
+- **Auf dev** (CT 192) seit dem 23. Dezember 2026, Stand `802cb03b2`, mit `--keep-data` auf dem Stand von Konzept 34.
+  dev hat als Kopie die öffentliche Adresse und den Serverschlüssel von produktiv: «Überall» und jeder Einladungslink
+  führen darum zu produktiv, solange die öffentliche Adresse auf dev nicht geändert ist.
 - **Noch ohne Nachweis:** Scan mit echter Kamera (Google-Scanner und `foss`), Helligkeit am Gerät, Sprachausgabe, iPhone
   und iPad. `task ci` läuft erst nach Marcos Abnahme auf dev.
 
