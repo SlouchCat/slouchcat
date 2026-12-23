@@ -413,6 +413,12 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
     void readLists();
   }, [isGone, readLists, readSources]);
 
+  /** Where the reader is now, for what waits to go on. */
+  const place = useRef({ step, asking });
+  useEffect(() => {
+    place.current = { step, asking };
+  }, [asking, step]);
+
   if (done || setupDone(draftError)) {
     return (
       <AdminPage title={t('admin.tv.setup.title')}>
@@ -462,11 +468,15 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
     void draft.flush();
     if (renaming.current) {
       setIsLeaving(true);
-      const isStored = await renaming.current;
+      let isStored = true;
+      // Another name may follow while the first is on its way.
+      while (isStored && renaming.current !== null) isStored = await renaming.current;
       if (!mounted.current) return; // left by another way meanwhile
       setIsLeaving(false);
       // Refused: the page says so. The next press leaves with the old name.
       if (!isStored) return;
+      // The reader went on to something else on this page.
+      if (place.current.step !== step || place.current.asking) return;
     }
     void router.navigate({ href: paths.adminTv });
   };
