@@ -51,6 +51,7 @@ expect "the player labels reach the server tests" "server web e2e image" web/src
 expect "design tokens reach Android" "android android_server web e2e image" packages/design-tokens/tokens/color.json
 expect "the API client" "web e2e image" packages/api-client/src/index.ts
 expect "test data" "server relay android android_server e2e" testdata/crypto/webpush.json
+expect "the server code vectors reach the web tests" "server relay android android_server web e2e" testdata/crypto/server-code.json
 expect "the Dockerfile" "server image" deploy/Dockerfile
 expect "the ffmpeg notice is read by the image" "server image" deploy/licenses/FFMPEG-NOTICE.md
 expect "the i18n scripts" "web" scripts/i18n/check.ts
