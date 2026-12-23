@@ -508,7 +508,10 @@ test('the guide fills a wide screen and loads on by the pointer', async ({ page,
     );
     await expect(days.nth(1 + away)).toHaveAttribute('aria-pressed', 'true');
 
-    // A click on the last day shows the end of the data at the right edge.
+    // A click on the last day shows the end of the data at the right edge. From «Jetzt»: a day keeps
+    // the time at the left edge, and 25 hours on that is early in the night from 23:00 on.
+    await days.first().click();
+    await expect(cell(0)).toBeInViewport();
     await days.last().click();
     await expect(cell(119)).toBeInViewport();
     await expect(days.last()).toHaveAttribute('aria-pressed', 'true');
