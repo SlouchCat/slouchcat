@@ -4,10 +4,13 @@ import android.content.Context
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -22,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -30,6 +34,7 @@ import androidx.navigation.NavHostController
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappableWhenScrolled
+import com.slouchcat.app.mobile.testing.reveal
 import com.slouchcat.core.api.crypto.Base64Url
 import com.slouchcat.core.design.QrContent
 import com.slouchcat.core.design.SlouchcatTheme
@@ -87,8 +92,8 @@ class ShareServerScreenTest {
 
     private fun lacks(id: Int) = compose.onNodeWithText(s(id), substring = true).assertDoesNotExist()
 
-    private fun code(address: SharedAddress) = compose.onNodeWithContentDescription(s(R.string.app_share_codeLabel, address.text))
-        .performScrollTo().assertIsDisplayed().assert(SemanticsMatcher.expectValue(QrContent, address.code!!))
+    private fun code(address: SharedAddress) = compose.reveal(compose.onNodeWithContentDescription(s(R.string.app_share_codeLabel, address.text)))
+        .assertIsDisplayed().assert(SemanticsMatcher.expectValue(QrContent, address.code!!))
 
     private fun choice() {
         show(public, own)
@@ -165,6 +170,47 @@ class ShareServerScreenTest {
         lacks(R.string.app_share_tooLong)
         shows(R.string.app_share_copy)
     }
+
+    /**
+     * The whole code stands in the visible part before anyone scrolls. [column] and [top] are what
+     * the frame of the app takes in a window of this size: its side column and the status bar.
+     */
+    private fun wholeCode(besides: Boolean, column: Dp = 0.dp, top: Dp = 24.dp) {
+        compose.setContent {
+            SlouchcatTheme {
+                Box(Modifier.padding(start = column, top = top)) {
+                    ShareServerScreen(ShareServerUiState(Loadable.Ready(SharedServer(public, own, true))), SnackbarHostState(), {}, {}, {}, {})
+                }
+            }
+        }
+        val node = compose.onNodeWithContentDescription(s(R.string.app_share_codeLabel, public.text)).fetchSemanticsNode()
+        val visible = node.boundsInRoot
+        assertEquals("cut", node.size.height.toFloat(), visible.height, 1f)
+        assertEquals("not a square", visible.width, visible.height, 1f)
+        assertTrue("too small to scan: ${visible.height}", visible.height >= 200f)
+        val choice = compose.onNodeWithText(s(R.string.app_share_everywhere)).fetchSemanticsNode().boundsInRoot
+        if (besides) assertTrue("the choice stands right of the code", choice.left > visible.right) else assertTrue("the choice stands above the code", choice.bottom < visible.top)
+        compose.onNodeWithText(s(R.string.app_share_noPassword)).performScrollTo().assertIsDisplayed()
+        if (besides) assertEquals("the code stays", visible, node.boundsInRoot)
+    }
+
+    @Test @Config(qualifiers = "w915dp-h412dp-land")
+    fun wholeCodePhoneOnItsSide() = wholeCode(besides = true, column = 236.dp)
+
+    @Test @Config(qualifiers = "w800dp-h360dp-land")
+    fun wholeCodeLowPhoneOnItsSide() = wholeCode(besides = true, column = 236.dp)
+
+    @Test @Config(qualifiers = "w640dp-h360dp-land")
+    fun wholeCodeSmallPhoneOnItsSide() = wholeCode(besides = true)
+
+    @Test @Config(qualifiers = "w800dp-h360dp-land", fontScale = 2f)
+    fun wholeCodeLowPhoneOnItsSideLargeFont() = wholeCode(besides = true, column = 236.dp)
+
+    @Test @Config(qualifiers = TABLET)
+    fun wholeCodeTablet() = wholeCode(besides = true, column = 236.dp)
+
+    @Test @Config(qualifiers = PHONE)
+    fun wholeCodePhone() = wholeCode(besides = false)
 
     private fun failed() {
         show(ShareServerUiState(Loadable.Failed(LoadError.Offline)))

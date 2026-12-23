@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -143,7 +145,10 @@ fun SlouchcatChip(
     /** After the label, for a chip that opens a choice (`.bx-drop`: «Genre ⌄»). */
     trailingIcon: SlouchcatIcon? = null,
     enabled: Boolean = true,
-    /** The label in the middle, for a chip wider than its text (columns of the same width). */
+    /**
+     * [icon] and label as one group in the middle, for a chip wider than its text (columns of the
+     * same width). The icon shows while [selected]; its place stays, so the label never moves.
+     */
     centered: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
@@ -153,13 +158,20 @@ fun SlouchcatChip(
         enabled = enabled,
         label = {
             if (centered) {
-                Text(text, style = SlouchcatType.chip, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (icon != null) SlouchcatIconImage(icon, contentDescription = null, modifier = Modifier.alpha(if (selected) 1f else 0f), size = 18.dp)
+                    Text(text, style = SlouchcatType.chip, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                }
             } else {
                 Text(text, style = SlouchcatType.chip)
             }
         },
         modifier = modifier.defaultMinSize(minHeight = 36.dp),
-        leadingIcon = icon?.let { { SlouchcatIconImage(it, contentDescription = null, size = 18.dp) } },
+        leadingIcon = icon?.takeIf { !centered }?.let { { SlouchcatIconImage(it, contentDescription = null, size = 18.dp) } },
         trailingIcon = trailingIcon?.let { { SlouchcatIconImage(it, contentDescription = null, size = 16.dp) } },
         shape = RoundedCornerShape(10.dp),
         colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(

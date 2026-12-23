@@ -1,10 +1,12 @@
 package com.slouchcat.core.design
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -37,6 +39,27 @@ import org.robolectric.annotation.Config
 class ComponentsTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /** The tick comes and goes beside a label that stays where it is, also at 200 %. */
+    @Test @Config(fontScale = 2f)
+    fun aCenteredChipKeepsItsLabelInPlace() {
+        var selected by mutableStateOf(false)
+        compose.setContent {
+            SlouchcatTheme {
+                SlouchcatChip("Only here in the network", selected, onClick = {}, modifier = Modifier.width(180.dp), icon = SlouchcatIcon.Check, centered = true)
+            }
+        }
+        val label = compose.onNodeWithText("Only here in the network", useUnmergedTree = true)
+        val before = label.fetchSemanticsNode().boundsInRoot
+        val chip = compose.onNodeWithText("Only here in the network").fetchSemanticsNode().boundsInRoot
+        assertTrue("room above the label", before.top - chip.top >= 8f)
+        assertTrue("room below the label", chip.bottom - before.bottom >= 8f)
+        // The place of the tick (18 dp and a gap of 8 dp) belongs to the group.
+        assertEquals("one group in the middle", chip.center.x, (before.left - 26f + before.right) / 2, 1f)
+        selected = true
+        compose.waitForIdle()
+        assertEquals(before, label.fetchSemanticsNode().boundsInRoot)
+    }
 
     @Test
     fun buttonsAreAtLeast48dp() {
