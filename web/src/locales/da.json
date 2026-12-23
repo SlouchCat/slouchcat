@@ -30,6 +30,19 @@
         "body": "Denne forbindelse er ikke krypteret. På andre netværk kan nogen læse din adgangskode og overtage din adgang.",
         "cancel": "Annuller",
         "confirm": "Forbind alligevel"
+      },
+      "scan": {
+        "action": "Scan QR-kode",
+        "hint": "En telefon med Slouchcat viser dig koden under »Mere«, »Del server«.",
+        "or": "eller skriv adressen",
+        "aim": "Ret kameraet mod serverkoden.",
+        "error": {
+          "unreachable": "Serveren svarer ikke. Er begge telefoner på samme wi-fi? Vælg så »Kun på dette netværk« på den anden telefon, hvis det står der, og scan igen. Ellers virker adressen måske kun derhjemme.",
+          "otherServer": "En anden server svarer på denne adresse. Bed om at få vist koden igen.",
+          "newer": "Denne kode kræver en nyere app.",
+          "tvCode": "Det er koden til et tv. Opsæt først denne telefon, og forbind derefter tv'et under »Mere«.",
+          "foreign": "Det er ikke en kode fra Slouchcat."
+        }
       }
     },
     "state": {
@@ -668,7 +681,8 @@
         "loading": "Scanneren i Google Play-tjenester indlæses stadig. Prøv igen om lidt.",
         "noPlayServices": "Google Play-tjenester mangler på denne enhed eller er for gamle. Uden dem er der ingen scanner.",
         "noCamera": "Denne enhed har intet kamera, som appen kan læse koden med.",
-        "scannerFailed": "Scanneren kunne ikke åbnes. Prøv igen."
+        "scannerFailed": "Scanneren kunne ikke åbnes. Prøv igen.",
+        "serverCode": "Det er koden til en server, ikke til et tv."
       },
       "confirm": {
         "title": "Forbinde dette tv med din konto?",
@@ -724,6 +738,27 @@
         "body": "Tv'et mister straks adgangen til denne konto. Bagefter står det ikke længere under »Mine enheder«.",
         "done": "»{{name}}« er logget ud."
       }
+    },
+    "share": {
+      "title": "Del server",
+      "moreHint": "QR-kode til en anden telefon",
+      "everywhere": "Overalt",
+      "localOnly": "Kun på dette netværk",
+      "choice": "Hvor virker koden?",
+      "codeLabel": "QR-kode med adressen {{address}}",
+      "copy": "Kopiér adresse",
+      "copied": "Adressen er kopieret.",
+      "step1": "Åbn Slouchcat-appen på den anden telefon.",
+      "step2": "Tryk på »Scan QR-kode«, og scan denne kode.",
+      "step3": "Den anden person logger ind med sin egen konto.",
+      "noPassword": "Koden indeholder kun serverens adresse, ingen adgangskode.",
+      "localHint": "Denne kode virker kun på dette netværk. Hvis Slouchcat skal bruges andre steder, skal man senere angive adressen, der virker overalt, på den anden telefon og logge ind igen.",
+      "ownHint": "Det er den adresse, du er forbundet med lige nu. Andre steder virker den kun, hvis serveren kan nås derfra.",
+      "loopback": "Denne app er forbundet via en adresse, der kun virker på denne enhed. Til en kode skal serveren have en offentlig adresse. Den, der driver serveren, angiver den i administrationen under »Integrationer«.",
+      "tooLong": "Denne adresse er for lang til en QR-kode. Skriv den på den anden telefon.",
+      "noKey": "Der er ingen QR-kode til denne server. Skriv adressen på den anden telefon.",
+      "failed": "Serveren svarer ikke. Prøv igen.",
+      "retry": "Prøv igen"
     }
   },
   "common": {
@@ -1560,6 +1595,26 @@
     },
     "instanceBadge": {
       "prefix": "Instans:"
+    },
+    "serverCode": {
+      "codeLabel": "QR-kode med adressen {{address}}",
+      "choice": "Hvor virker koden?",
+      "everywhere": "Overalt",
+      "localOnly": "Kun på dette netværk",
+      "address": "Serveradresse",
+      "copy": "Kopiér",
+      "copied": "Adressen er kopieret.",
+      "copyFailed": "Kopiering er ikke mulig. Adressen er markeret; kopiér den manuelt.",
+      "noPassword": "Koden indeholder kun serverens adresse, ingen adgangskode.",
+      "localHint": "Denne kode virker kun på dette netværk. Hvis Slouchcat skal bruges andre steder, skal man senere angive adressen, der virker overalt, på den anden telefon og logge ind igen.",
+      "ownHint": "Det er den adresse, du er forbundet med lige nu. Andre steder virker den kun, hvis serveren kan nås derfra.",
+      "loopback": "Du har åbnet Slouchcat via en adresse, der kun virker på denne computer. Til en kode skal serveren have en offentlig adresse.",
+      "setPublicUrl": "Angiv offentlig adresse",
+      "tooLong": "Denne adresse er for lang til en QR-kode. Skriv den i appen.",
+      "noKey": "Serveren oplyser ingen gyldig nøgle, så der er ingen kode. Skriv adressen i appen.",
+      "showAnyway": "Vis QR-koden alligevel",
+      "addressChoice": "Hvor virker adressen?",
+      "addressLocalHint": "Denne adresse virker kun på dette netværk. Hvis du vil bruge Slouchcat andre steder, skal du senere angive adressen, der virker overalt, og logge ind igen."
     }
   },
   "item": {
@@ -4893,7 +4948,7 @@
       },
       "publicUrl": {
         "title": "Offentlig adresse",
-        "intro": "Links i e-mails og beskeder fører til serveren på denne adresse.",
+        "intro": "Links i e-mails, beskeder og invitationer fører til serveren på denne adresse. Serverkoden til telefonappen bruger den også.",
         "name": "Offentlig adresse",
         "label": "Adresse",
         "hint": "For eksempel https://media.example.ch"
@@ -5292,8 +5347,12 @@
           "label": "Invitationslink",
           "copy": "Kopiér link",
           "copied": "Linket er kopieret.",
-          "copyFailed": "Kopiering er ikke mulig. Linket er markeret; kopiér det med Ctrl+C.",
-          "dismiss": "Færdig"
+          "copyFailed": "Kopiering er ikke mulig. Linket er markeret; kopiér det manuelt.",
+          "dismiss": "Færdig",
+          "preparing": "Forbereder linket…",
+          "ownAddress": "Det er den adresse, du er forbundet med lige nu. Andre steder virker den kun, hvis serveren kan nås derfra.",
+          "addressFailed": "Den offentlige adresse kunne ikke indlæses. Kontrollér linket, før du sender det.",
+          "title": "Invitation oprettet"
         },
         "list": "Eksisterende invitationer",
         "empty": "Ingen invitation oprettet endnu.",
@@ -5397,6 +5456,13 @@
         "savedOn": "{{email}} må nu se tv.",
         "savedOff": "{{email}} må ikke se tv længere.",
         "invitationHelp": "Den nye konto må se tv. Uden flueben starter den uden tv."
+      },
+      "serverCode": {
+        "show": "Vis serverkode",
+        "title": "Serverkode til telefonappen",
+        "intro": "Den, der allerede har adgang, scanner denne kode med Slouchcat-appen. Så er serveradressen udfyldt.",
+        "notTheLink": "Koden erstatter ikke invitationslinket. Først åbner personen linket og opretter sin konto.",
+        "introAddress": "Den, der allerede har adgang, angiver denne adresse i Slouchcat-appen."
       }
     },
     "backup": {
@@ -9000,7 +9066,18 @@
       "title": "Linket blev ikke fundet",
       "body": "Dette invitationslink findes ikke. Kontrollér, at du har kopieret det helt."
     },
-    "seerrAccount": "Dit login gælder også for Seerr: Ved accept oprettes der dér en konto med samme e-mailadresse og samme adgangskode."
+    "seerrAccount": "Dit login gælder også for Seerr: Ved accept oprettes der dér en konto med samme e-mailadresse og samme adgangskode.",
+    "welcome": {
+      "title": "Din adgang er klar",
+      "intro": "Du kan begynde at se lige her eller først opsætte appen på din telefon.",
+      "appTitle": "Opsæt appen på din telefon",
+      "stepOpen": "Åbn Slouchcat-appen på din telefon. Du får appen af den, der inviterede dig.",
+      "stepScan": "Tryk på »Scan QR-kode«, og scan denne kode.",
+      "stepType": "Angiv serverens adresse.",
+      "stepSignIn": "Log ind med din e-mailadresse og din adgangskode.",
+      "iphone": "Appen findes til Android. På iPhone og iPad bruger du Slouchcat i browseren.",
+      "continue": "Fortsæt til Slouchcat"
+    }
   },
   "kind": {
     "movie": "Film",

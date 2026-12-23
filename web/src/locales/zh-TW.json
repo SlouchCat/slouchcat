@@ -30,6 +30,19 @@
         "body": "這個連線未加密。在其他網路中，他人可能讀取你的密碼並接管你的存取權。",
         "cancel": "取消",
         "confirm": "仍要連線"
+      },
+      "scan": {
+        "action": "掃描 QR 碼",
+        "hint": "在已使用 Slouchcat 的手機上，開啟「更多」中的「分享伺服器」即可顯示 QR 碼。",
+        "or": "或輸入網址",
+        "aim": "將相機對準伺服器 QR 碼。",
+        "error": {
+          "unreachable": "伺服器沒有回應。兩支手機連上的是同一個 Wi-Fi 嗎？如果是，請在另一支手機上選擇「僅限這個網路」（如有這個選項），然後重新掃描。否則，這個網址可能只能在家中使用。",
+          "otherServer": "這個網址上回應的是另一台伺服器。請對方重新顯示 QR 碼。",
+          "newer": "這個 QR 碼需要較新版本的 App。",
+          "tvCode": "這是電視的 QR 碼。請先設定這支手機，再到「更多」中連結電視。",
+          "foreign": "這不是 Slouchcat 的 QR 碼。"
+        }
       }
     },
     "state": {
@@ -641,7 +654,8 @@
         "loading": "Google Play 服務的掃描器仍在載入中。請稍後再試一次。",
         "noPlayServices": "這部裝置沒有 Google Play 服務，或版本過舊。沒有它就無法使用掃描器。",
         "noCamera": "這部裝置沒有可供 App 讀取 QR 碼的相機。",
-        "scannerFailed": "無法開啟掃描器。請再試一次。"
+        "scannerFailed": "無法開啟掃描器。請再試一次。",
+        "serverCode": "這是伺服器的 QR 碼，不是電視的。"
       },
       "confirm": {
         "title": "要將這台電視連結到你的帳戶嗎？",
@@ -696,6 +710,27 @@
         "body": "電視會立即失去這個帳戶的存取權限，之後也不會再列在「我的裝置」中。",
         "done": "已登出「{{name}}」。"
       }
+    },
+    "share": {
+      "title": "分享伺服器",
+      "moreHint": "供另一支手機掃描的 QR 碼",
+      "everywhere": "任何地方",
+      "localOnly": "僅限這個網路",
+      "choice": "QR 碼在哪裡有效？",
+      "codeLabel": "包含網址 {{address}} 的 QR 碼",
+      "copy": "複製網址",
+      "copied": "已複製網址。",
+      "step1": "在另一支手機上開啟 Slouchcat App。",
+      "step2": "點一下「掃描 QR 碼」，然後掃描這個 QR 碼。",
+      "step3": "用該手機使用者自己的帳戶登入。",
+      "noPassword": "QR 碼只包含伺服器網址，不含密碼。",
+      "localHint": "這個 QR 碼只在這個網路中有效。若要在其他地方使用 Slouchcat，之後需在另一支手機上輸入在任何地方都有效的網址，並重新登入。",
+      "ownHint": "這是你目前連線所用的網址。在其他地方，只有能從那裡連上伺服器時才有效。",
+      "loopback": "這個 App 連線所用的網址只在這台裝置上有效。若要產生 QR 碼，伺服器需要公開網址。這個網址由架設伺服器的人在管理的「整合」中填寫。",
+      "tooLong": "這個網址太長，無法產生 QR 碼。請在另一支手機上輸入。",
+      "noKey": "這台伺服器沒有 QR 碼。請在另一支手機上輸入網址。",
+      "failed": "伺服器沒有回應。請再試一次。",
+      "retry": "重試"
     }
   },
   "common": {
@@ -1509,6 +1544,26 @@
     },
     "instanceBadge": {
       "prefix": "執行個體："
+    },
+    "serverCode": {
+      "codeLabel": "包含網址 {{address}} 的 QR 碼",
+      "choice": "QR 碼在哪裡有效？",
+      "everywhere": "任何地方",
+      "localOnly": "僅限這個網路",
+      "address": "伺服器網址",
+      "copy": "複製",
+      "copied": "已複製網址。",
+      "copyFailed": "無法複製。網址已選取，請手動複製。",
+      "noPassword": "QR 碼只包含伺服器網址，不含密碼。",
+      "localHint": "這個 QR 碼只在這個網路中有效。若要在其他地方使用 Slouchcat，之後需在另一支手機上輸入在任何地方都有效的網址，並重新登入。",
+      "ownHint": "這是你目前連線所用的網址。在其他地方，只有能從那裡連上伺服器時才有效。",
+      "loopback": "你開啟 Slouchcat 所用的網址只在這台電腦上有效。若要產生 QR 碼，伺服器需要公開網址。",
+      "setPublicUrl": "填寫公開網址",
+      "tooLong": "這個網址太長，無法產生 QR 碼。請在 App 中輸入。",
+      "noKey": "伺服器未提供有效的金鑰，因此沒有 QR 碼。請在 App 中輸入網址。",
+      "showAnyway": "仍要顯示 QR 碼",
+      "addressChoice": "網址在哪裡有效？",
+      "addressLocalHint": "這個網址只在這個網路中有效。若要在其他地方使用 Slouchcat，之後需輸入在任何地方都有效的網址，並重新登入。"
     }
   },
   "item": {
@@ -4709,7 +4764,7 @@
       },
       "publicUrl": {
         "title": "公開網址",
-        "intro": "電子郵件和訊息中的連結會透過這個網址連到伺服器。",
+        "intro": "電子郵件、訊息和邀請中的連結會透過這個網址連到伺服器。手機 App 用的伺服器 QR 碼也會使用這個網址。",
         "name": "公開網址",
         "label": "網址",
         "hint": "例如 https://media.example.ch"
@@ -5095,8 +5150,12 @@
           "label": "邀請連結",
           "copy": "複製連結",
           "copied": "已複製連結。",
-          "copyFailed": "無法複製。連結已選取，請按 Ctrl+C 複製。",
-          "dismiss": "完成"
+          "copyFailed": "無法複製。連結已選取，請手動複製。",
+          "dismiss": "完成",
+          "preparing": "正在準備連結…",
+          "ownAddress": "這是你目前連線所用的網址。在其他地方，只有能從那裡連上伺服器時才有效。",
+          "addressFailed": "無法載入公開網址。傳送連結前請先檢查。",
+          "title": "已建立邀請"
         },
         "list": "現有邀請",
         "empty": "尚未建立任何邀請。",
@@ -5197,6 +5256,13 @@
         "savedOn": "{{email}} 現在可以看電視了。",
         "savedOff": "{{email}} 已不能再看電視。",
         "invitationHelp": "新帳戶可以看電視。不勾選時，帳戶一開始不能看電視。"
+      },
+      "serverCode": {
+        "show": "顯示伺服器 QR 碼",
+        "title": "手機 App 用的伺服器 QR 碼",
+        "intro": "已有帳戶的人在 Slouchcat App 中掃描這個 QR 碼，伺服器網址就會自動填入。",
+        "notTheLink": "這個 QR 碼不能取代邀請連結。受邀者需先開啟連結並建立自己的帳戶。",
+        "introAddress": "已有帳戶的人在 Slouchcat App 中輸入這個網址。"
       }
     },
     "backup": {
@@ -8594,7 +8660,18 @@
       "title": "找不到連結",
       "body": "這個邀請連結不存在。請確認你已完整複製連結。"
     },
-    "seerrAccount": "你的登入資訊也適用於 Seerr：接受邀請後，會在 Seerr 中建立一個使用相同電子郵件地址和密碼的帳戶。"
+    "seerrAccount": "你的登入資訊也適用於 Seerr：接受邀請後，會在 Seerr 中建立一個使用相同電子郵件地址和密碼的帳戶。",
+    "welcome": {
+      "title": "你的帳戶已建立",
+      "intro": "你可以直接在這裡觀看，也可以先在手機上設定 App。",
+      "appTitle": "在手機上設定 App",
+      "stepOpen": "在手機上開啟 Slouchcat App。App 由邀請你的人提供。",
+      "stepScan": "點一下「掃描 QR 碼」，然後掃描這個 QR 碼。",
+      "stepType": "輸入伺服器網址。",
+      "stepSignIn": "用你的電子郵件地址和密碼登入。",
+      "iphone": "這個 App 適用於 Android。在 iPhone 和 iPad 上，請透過瀏覽器使用 Slouchcat。",
+      "continue": "繼續前往 Slouchcat"
+    }
   },
   "kind": {
     "movie": "電影",
