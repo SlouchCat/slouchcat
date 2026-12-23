@@ -1,8 +1,8 @@
 # Aktueller Stand
 
-## Konzept 35 (Server teilen): gebaut auf eigenem Zweig (23. Dezember 2026)
+## Konzept 35 (Server teilen): auf dev abgenommen, Pull Request (23. Dezember 2026)
 
-Zweig `claude/konzept-server-teilen` enthält `main` mit Release 1.62.0 (`41530c9c6`), nicht gepusht. Konzept, Entscheide und
+Zweig `claude/konzept-server-teilen` enthält `main` mit Release 1.62.0 (`41530c9c6`), von Marco am 23. Dezember 2026 auf dev abgenommen. Konzept, Entscheide und
 Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0, keine Migration.
 
 - **Server:** `getServerShare` (`account`, `x-clients: [app]`) nennt die öffentliche Adresse und den Serverschlüssel.
@@ -18,7 +18,7 @@ Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0, keine
   dev hat als Kopie die öffentliche Adresse und den Serverschlüssel von produktiv: «Überall» und jeder Einladungslink
   führen darum zu produktiv, solange die öffentliche Adresse auf dev nicht geändert ist.
 - **Noch ohne Nachweis:** Scan mit echter Kamera (Google-Scanner und `foss`), Helligkeit am Gerät, Sprachausgabe, iPhone
-  und iPad. `task ci` läuft erst nach Marcos Abnahme auf dev.
+  und iPad.
 
 ## Release 1.62.0: Kanäle hinzufügen und Kanallisten (23. Dezember 2026, Kandidat in Vorbereitung)
 
