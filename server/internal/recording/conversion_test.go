@@ -67,8 +67,11 @@ func (f *fakeConverter) StartRecording(_ context.Context, id string, probe trans
 }
 
 func (f *fakeConverter) Stop(id string) {
-	if f.stopWait != nil {
-		<-f.stopWait
+	f.mu.Lock()
+	wait := f.stopWait
+	f.mu.Unlock()
+	if wait != nil {
+		<-wait
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

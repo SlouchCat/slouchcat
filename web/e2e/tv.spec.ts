@@ -442,6 +442,9 @@ test('the days of the guide by keyboard: a jump loads its part only @keyboard', 
     await page.keyboard.press('ArrowUp');
     await expectFocusOn(page, cell(/^E2E Stunde 47, /));
 
+    // In the first hour after midnight «E2E Stunde 47» is on the day before.
+    const localDay = (away: number) => new Date(Date.now() + away * HOUR).toDateString();
+    const shown = days.nth(localDay(47) === localDay(48) ? 3 : 2);
     // Another group keeps the day; «Jetzt» returns to the running programme; no trap.
     await page
       .getByRole('group', { name: 'Kanallisten' })
@@ -450,12 +453,12 @@ test('the days of the guide by keyboard: a jump loads its part only @keyboard', 
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/group=\d+&view=guide$/);
-    await expect(days.nth(3)).toHaveAttribute('aria-pressed', 'true');
+    await expect(shown).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Home');
     await page.keyboard.press('Enter');
     await expect(cell(/^E2E Stunde 48, /)).toBeInViewport();
     await page.keyboard.press('Tab');
-    await expectFocusOn(page, days.nth(3));
+    await expectFocusOn(page, shown);
     await page.keyboard.press('Home');
     await expectFocusOn(page, days.nth(0));
     await page.keyboard.press('Enter');
