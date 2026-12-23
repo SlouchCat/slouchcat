@@ -115,8 +115,8 @@ private fun SetupPane(
     val c = SlouchcatTheme.colors
     // What a scan or «Verbinden» led to may lie below the visible part (a phone, the large font).
     val result = remember { BringIntoViewRequester() }
-    LaunchedEffect(state.scanProblem, state.error, state.found) {
-        if (state.scanProblem == null && state.error == null && state.found == null) return@LaunchedEffect
+    LaunchedEffect(state.scanProblem, state.error, state.found, state.checkingScan) {
+        if (state.scanProblem == null && state.error == null && state.found == null && !state.checkingScan) return@LaunchedEffect
         // The result has its place only after the next frame.
         withFrameNanos {}
         result.bringIntoView()
@@ -158,12 +158,14 @@ private fun SetupPane(
         Spacer(Modifier.height(14.dp))
         val found = state.found
         if (found == null) {
+            val connecting = state.busy && !state.checkingScan
             SlouchcatButton(
-                text = stringResource(if (state.busy) R.string.app_setup_connecting else R.string.app_setup_connect),
+                text = stringResource(if (connecting) R.string.app_setup_connecting else R.string.app_setup_connect),
                 onClick = onConnect,
                 kind = ButtonKind.Secondary,
                 block = true,
-                busy = state.busy,
+                enabled = !state.checkingScan,
+                busy = connecting,
             )
         } else {
             // «Weiter» comes into view with the card.
@@ -193,14 +195,23 @@ private fun SetupPane(
 private fun Modifier.announced(requester: BringIntoViewRequester): Modifier =
     bringIntoViewRequester(requester).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
 
-/** «QR-Code scannen» above the field (concept 35, 4.2; mockup 35 `/setup`), with what the last scan led to ([problemModifier]). */
+/** «QR-Code scannen» above the field (concept 35, 4.2; mockup 35 `/setup`), with what the last scan led to; [resultModifier] marks that, or the running check of the scanned address. */
 @Composable
-private fun ScanEntry(state: SetupUiState, onScan: () -> Unit, problemModifier: Modifier) {
+private fun ScanEntry(state: SetupUiState, onScan: () -> Unit, resultModifier: Modifier) {
     val c = SlouchcatTheme.colors
     state.scanProblem?.let { problem ->
-        Note(problemText(problem), warning = true, modifier = problemModifier.padding(bottom = 14.dp))
+        Note(problemText(problem), warning = true, modifier = resultModifier.padding(bottom = 14.dp))
     }
-    SlouchcatButton(stringResource(R.string.app_setup_scan_action), onClick = onScan, block = true, enabled = !state.busy, leadingIcon = SlouchcatIcon.Qr)
+    val checking = state.checkingScan
+    SlouchcatButton(
+        stringResource(if (checking) R.string.app_setup_connecting else R.string.app_setup_scan_action),
+        onClick = onScan,
+        modifier = if (checking) resultModifier else Modifier,
+        block = true,
+        enabled = !state.busy || checking,
+        busy = checking,
+        leadingIcon = SlouchcatIcon.Qr,
+    )
     Text(
         stringResource(R.string.app_setup_scan_hint),
         style = SlouchcatType.caption,

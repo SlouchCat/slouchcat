@@ -68,6 +68,8 @@ data class SetupUiState(
     val address: String = "",
     /** The check is running. */
     val busy: Boolean = false,
+    /** The address being checked came from a scan, not from «Verbinden». */
+    val fromScan: Boolean = false,
     val error: SetupError? = null,
     /** The warning about plain HTTP outside the home network waits for an answer. */
     val insecureAddress: String? = null,
@@ -86,7 +88,10 @@ data class SetupUiState(
     /** Google's scanner module is being downloaded. */
     val scannerLoading: Boolean = false,
     val scanProblem: SetupScanProblem? = null,
-)
+) {
+    /** The check of a scanned address is running: the scan button shows it. */
+    val checkingScan: Boolean get() = busy && fromScan
+}
 
 /**
  * The page «Serveradresse» (concept 27, 6; mockup /setup): read the address, warn about plain HTTP
@@ -167,7 +172,7 @@ class SetupViewModel(
             is ServerCode.Read.Ok -> {
                 expectedKey = read.serverKey
                 endScan(null)
-                connect(read.address)
+                connect(read.address, fromScan = true)
             }
             ServerCode.Read.Newer -> endScan(SetupScanProblem.Newer)
             ServerCode.Read.Foreign -> endScan(if (isTvCode(text)) SetupScanProblem.TvCode else SetupScanProblem.Foreign)
@@ -184,12 +189,12 @@ class SetupViewModel(
         when (val parsed = ServerAddress.parse(now.address)) {
             ParsedAddress.Empty -> update { it.copy(error = SetupError.Empty) }
             ParsedAddress.Invalid -> update { it.copy(error = SetupError.Invalid) }
-            is ParsedAddress.Valid -> connect(parsed.url)
+            is ParsedAddress.Valid -> connect(parsed.url, fromScan = false)
         }
     }
 
-    private fun connect(url: HttpUrl) {
-        update { it.copy(address = ServerAddress.display(url), error = null, scanProblem = null) }
+    private fun connect(url: HttpUrl, fromScan: Boolean) {
+        update { it.copy(fromScan = fromScan, address = ServerAddress.display(url), error = null, scanProblem = null) }
         if (url.isHttps) check(url) else checkPlain(url)
     }
 

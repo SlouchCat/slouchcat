@@ -304,6 +304,21 @@ class SetupViewModelTest {
     }
 
     @Test
+    fun onlyTheCheckOfAScanIsShownAsOne() = runTest(dispatcher) {
+        val model = vm(FakeProbe(foundWith(otherKey)))
+        model.scan(code("http://192.0.2.10:8096"))
+        assertTrue(model.state.value.checkingScan)
+        advanceUntilIdle()
+        assertFalse(model.state.value.checkingScan)
+        // «Verbinden» with the same address is the check of that button.
+        model.onConnect()
+        assertTrue(model.state.value.busy)
+        assertFalse(model.state.value.checkingScan)
+        advanceUntilIdle()
+        assertFalse(model.state.value.busy)
+    }
+
+    @Test
     fun aSecondCodeBringsItsOwnKey() = runTest(dispatcher) {
         val probe = FakeProbe(foundWith(otherKey))
         val model = vm(probe)

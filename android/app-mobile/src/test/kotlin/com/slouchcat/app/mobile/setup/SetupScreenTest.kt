@@ -1,10 +1,16 @@
 package com.slouchcat.app.mobile.setup
 
 import android.content.Context
+import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -13,6 +19,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasSetTextAction
@@ -28,6 +35,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.mobile.AppGraph
 import com.slouchcat.app.mobile.navigation.SlouchcatNavHost
@@ -207,6 +217,91 @@ class SetupScreenTest {
 
     @Test @Config(qualifiers = TABLET)
     fun resultsTablet() = results()
+
+    /** The system's bar at the bottom covers neither a message nor «Weiter» (three buttons: 48 dp). */
+    private fun resultsAboveTheBar() {
+        var state by mutableStateOf(SetupUiState(scanning = true))
+        var view: View? = null
+        var bar = 0
+        compose.setContent {
+            view = LocalView.current
+            // Read outside the page too: without any reader Robolectric forgets the bar between two pages.
+            bar = WindowInsets.safeDrawing.getBottom(LocalDensity.current)
+            SlouchcatTheme { SetupScreen(state, {}, {}, {}, {}, {}, {}, scanner = TestScanner()) }
+        }
+        compose.runOnIdle {
+            ViewCompat.dispatchApplyWindowInsets(
+                view!!,
+                WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 48)).build(),
+            )
+        }
+        val address = "http://192.0.2.10:8096"
+        val problem = s(R.string.app_setup_scan_error_unreachable)
+        val error = s(R.string.app_setup_error_notSlouchcat)
+        val results = listOf(
+            problem to SetupUiState(address = address, scanProblem = SetupScanProblem.Unreachable),
+            error to SetupUiState(address = address, error = SetupError.NotSlouchcat),
+            s(R.string.app_setup_next) to SetupUiState(address = address, found = ServerInfo("$address/".toHttpUrl(), "1.63.0", "1.63.0")),
+        )
+        for ((text, result) in results) {
+            compose.runOnUiThread { state = SetupUiState(scanning = true) }
+            compose.waitForIdle()
+            compose.runOnUiThread { state = result }
+            compose.waitForIdle()
+            assertEquals("the bar is there", 48, bar)
+            val node = compose.onNode(hasText(text) and !hasSetTextAction()).assertIsDisplayed().fetchSemanticsNode()
+            assertEquals("cut: $text", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+            assertTrue("under the bar: $text", node.boundsInRoot.bottom <= view!!.height - 48f)
+        }
+    }
+
+    @Test @Config(qualifiers = "w412dp-h560dp")
+    fun resultsAboveTheBarLowPhone() = resultsAboveTheBar()
+
+    @Test @Config(qualifiers = "w915dp-h412dp-land")
+    fun resultsAboveTheBarPhoneOnItsSide() = resultsAboveTheBar()
+
+    /** The button that opened the scanner shows and says that the scanned address is being asked. */
+    private fun checkingAScan() {
+        var state by mutableStateOf(SetupUiState(scanning = true))
+        compose.setContent {
+            SlouchcatTheme {
+                SetupScreen(state, {}, { events += "connect" }, {}, {}, {}, {}, scanner = TestScanner(), onScan = { events += "scan" })
+            }
+        }
+        compose.waitForIdle()
+        compose.runOnUiThread { state = SetupUiState(address = "https://media.example.test", busy = true, fromScan = true) }
+        val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        compose.onNode(hasText(s(R.string.app_setup_connecting)) and polite).assertIsDisplayed().performClick()
+        compose.onNodeWithText(s(R.string.app_setup_scan_action)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.app_setup_connect)).performScrollTo().assertIsNotEnabled()
+        compose.assertEveryControlLabelledAndTappableWhenScrolled()
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun checkingAScanPhone() = checkingAScan()
+
+    @Test @Config(qualifiers = TABLET)
+    fun checkingAScanTablet() = checkingAScan()
+
+    @Test @Config(qualifiers = "w915dp-h412dp-land", fontScale = 2f)
+    fun checkingAScanPhoneOnItsSideLargeFont() = checkingAScan()
+
+    /** With the app's own camera the aiming text is there only while the picture runs. */
+    @Test @Config(qualifiers = PHONE)
+    fun theAimNeedsThePicture() {
+        var picture by mutableStateOf(false)
+        compose.setContent {
+            SlouchcatTheme {
+                SetupScreen(SetupUiState(scanning = true), {}, {}, {}, {}, {}, {}, scanner = remember(picture) { TestScanner(asksForCamera = true, picture = picture) })
+            }
+        }
+        compose.onNodeWithText(s(R.string.app_setup_scan_aim)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(s(R.string.app_tv_scan_close)).assertIsDisplayed()
+        compose.runOnUiThread { picture = true }
+        compose.onNodeWithText(s(R.string.app_setup_scan_aim)).assertIsDisplayed()
+    }
 
     private fun foundPage() {
         show(
