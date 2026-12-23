@@ -60,7 +60,7 @@ import { useSettledText } from './useSettledText';
 const WATCH_EVERY_MS = 5_000;
 const WATCH_FOR_MS = 60_000;
 
-/** The suggestions shown on the page; the others are a link to «Sender» away (mockup: 6). */
+/** The suggestions shown on the page; the others are a link to «Alle Kanäle» away (mockup: 6). */
 export const SUGGESTIONS_SHOWN = 6;
 
 /** Whether a load that covers this programme source waits or runs. */
@@ -85,19 +85,19 @@ const fetchTone = {
 type GuideState = NonNullable<LiveAdminChannelFilter['guide']>[number];
 
 /**
- * «Sender» with the filter of a tile: `?epg=` names the states of programme data, several by comma
- * (the page «Sender» reads it into its filter «Programmdaten»).
+ * «Alle Kanäle» with the filter of a tile: `?epg=` names the states of programme data, several by comma
+ * (the page «Alle Kanäle» reads it into its filter «Programmdaten»).
  */
 export const channelsWithGuide = (states: readonly GuideState[]) =>
   `${paths.adminTv}?tab=sender&epg=${states.join(',')}`;
 
-/** «Sender» narrowed to the channels new in the offer since `since` («Diese Sender zeigen»). */
+/** «Alle Kanäle» narrowed to the channels new in the offer since `since` («Diese Kanäle zeigen»). */
 export const channelsAddedSince = (since: string) =>
   `${paths.adminTv}?tab=sender&addedSince=${encodeURIComponent(since)}`;
 
 /**
  * The first channels without programme data (as many as the suggestions shown); all of them are a
- * link to «Sender» away (`?epg=none`), so the band never pages through the whole offer.
+ * link to «Alle Kanäle» away (`?epg=none`), so the band never pages through the whole offer.
  */
 export const unmappedQuery = {
   queryKey: [...liveTvKeys.all, 'channels', 'search', 'guide', 'none', 'first'],
@@ -141,13 +141,13 @@ interface GuideTabProps {
 /**
  * «Programmdaten» (concept 31, 11.6, 13 and package 14, mockup «Programmdaten»): «Unterwegs» on top;
  * the tiles Zugeordnet (aus Kennung · aus Namen · von Hand), Veraltet, Mit Vorschlag, Keine and Wird
- * geladen, each a link into «Sender» with that filter (`?epg=`); every count comes from the server
+ * geladen, each a link into «Alle Kanäle» with that filter (`?epg=`); every count comes from the server
  * and counts only the offer. The programme sources each load alone with their state in the row
  * (Wartet …, Lädt … with the percentage while the size is known, Geladen, Fehlgeschlagen with the
  * reason and «Nochmals laden»); «Alle laden» has the server load them one after the other. Below,
  * collapsed with their counts in the head: the suggestions (the first six with «Bestätigen»,
- * «Anderer …» and «Keine»; all of them in «Sender») and the channels without programme data (the
- * first six with «Zuordnen …»; all of them in «Sender»), each list one stop in the Tab order. A refusal stands where it happened until closed. The client
+ * «Anderer …» and «Keine»; all of them in «Alle Kanäle») and the channels without programme data (the
+ * first six with «Zuordnen …»; all of them in «Alle Kanäle»), each list one stop in the Tab order. A refusal stands where it happened until closed. The client
  * suggests nothing itself; a mapping is what the server stores.
  */
 export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {

@@ -187,8 +187,8 @@ func (q *Queries) GetLiveGuideSourceSync(ctx context.Context, id int64) (GetLive
 
 const insertLiveGuideSource = `-- name: InsertLiveGuideSource :one
 
-INSERT INTO live_sources (kind, name, address_enc, origin, derived_from, guide_timezone, user_agent, created_at, updated_at)
-VALUES ('guide', ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+INSERT INTO live_sources (id, kind, name, address_enc, origin, derived_from, guide_timezone, user_agent, created_at, updated_at)
+VALUES ((SELECT last + 1 FROM live_source_ids), 'guide', ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
 RETURNING id
 `
 

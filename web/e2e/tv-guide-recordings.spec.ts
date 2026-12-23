@@ -206,7 +206,7 @@ test('the choice at a cell of the guide by keyboard: watch, plan, `r`, the serie
     await expect(page).toHaveURL(/\/tv\?view=guide$/);
 
     // Tab leaves the grid in one stop; Shift+Tab before it reaches the day bar and the group
-    // choice, one stop each, then «Senderliste»; no trap.
+    // choice, one stop each, then «Kanäle»; no trap.
     await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(
@@ -216,10 +216,10 @@ test('the choice at a cell of the guide by keyboard: watch, plan, `r`, the serie
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(
       page,
-      page.getByRole('group', { name: 'Gruppen' }).getByRole('button', { name: 'Alle' }),
+      page.getByRole('group', { name: 'Kanallisten' }).getByRole('button', { name: 'Alle' }),
     );
     await page.keyboard.press('Shift+Tab');
-    await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
+    await expectFocusOn(page, page.getByRole('link', { name: 'Kanäle' }));
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, page.getByRole('main').getByRole('link', { name: 'Aufnahmen' }));
     for (let index = 0; index < 4; index += 1) await page.keyboard.press('Tab');

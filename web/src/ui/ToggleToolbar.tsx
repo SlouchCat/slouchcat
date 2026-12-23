@@ -5,8 +5,8 @@ import { VisuallyHidden } from './VisuallyHidden';
 export interface ToggleToolbarOption {
   value: string;
   label: string;
-  /** The count shown beside the label ("3", or "–" while unknown). */
-  count: string;
+  /** The count shown beside the label ("3", or "–" while unknown); none for an option without one. */
+  count?: string;
   /** Spoken instead of the count ("3 laufen"). */
   countLabel?: string;
 }
@@ -36,10 +36,12 @@ export function ToggleToolbar({ label, options, value, onChange }: ToggleToolbar
           onChange={() => onChange(option.value)}
         >
           {option.label}{' '}
-          <span className={styles.count}>
-            <span aria-hidden={option.countLabel ? true : undefined}>{option.count}</span>
-            {option.countLabel && <VisuallyHidden>{option.countLabel}</VisuallyHidden>}
-          </span>
+          {option.count !== undefined && (
+            <span className={styles.count}>
+              <span aria-hidden={option.countLabel ? true : undefined}>{option.count}</span>
+              {option.countLabel && <VisuallyHidden>{option.countLabel}</VisuallyHidden>}
+            </span>
+          )}
         </ToggleButton>
       ))}
     </Toolbar>

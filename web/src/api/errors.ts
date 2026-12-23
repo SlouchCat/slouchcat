@@ -143,10 +143,15 @@ const problemKeys = {
   // delivers no picture.
   live_slots_busy: 'errors.code.live_slots_busy',
   live_no_signal: 'errors.code.live_no_signal',
+  live_setup_done: 'errors.code.live_setup_done',
+  live_setup_changed: 'errors.code.live_setup_changed',
+  live_quality_in_use: 'errors.code.live_quality_in_use',
   // The channels of the administration (concept 31, 11.6, contract 1.59.0): a number another
   // channel has, more channels kept warm than the login has slots minus one.
   number_taken: 'admin.tv.channels.errors.number_taken',
   keep_warm_exceeds_slots: 'admin.tv.channels.errors.keep_warm_exceeds_slots',
+  // A change that would take a channel out of its last channel list (concept 34, contract 1.62.0).
+  last_list: 'admin.tv.channels.errors.last_list',
   // TV recordings (concept 32, 13.1 and 13.2, contract 1.60.0): the quota, the recording folder,
   // a recording still running, one without playable data, a programme gone from the programme
   // data, a change by a profile without the right, a window over twelve hours, a folder that

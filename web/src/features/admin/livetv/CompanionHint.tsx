@@ -104,7 +104,7 @@ export function CompanionHint({ place, title, actions, onSwitching }: CompanionH
           {canSwitch ? (
             <span>
               {t(granted ? 'admin.tv.companion.ask.bodyGranted' : 'admin.tv.companion.ask.body')}
-              {inDialog && ` ${t('admin.tv.companion.ask.grantLater')}`}
+              {inDialog && place.at !== 'setup' && ` ${t('admin.tv.companion.ask.grantLater')}`}
             </span>
           ) : view && data ? (
             <span>{companionSentence(t, view, data)}</span>
@@ -119,7 +119,7 @@ export function CompanionHint({ place, title, actions, onSwitching }: CompanionH
           )}
           {inDialog && view?.obstacle === 'outdated' && <CompanionUpdaterLift />}
           {inDialog && !waits && view?.state === 'stuck' && <CompanionLogs />}
-          {help && <CompanionHelpBlock help={help} direction="on" />}
+          {help && <CompanionHelpBlock help={help} direction="on" isOpen={place.at === 'setup'} />}
         </div>
       </Notice>
     </>

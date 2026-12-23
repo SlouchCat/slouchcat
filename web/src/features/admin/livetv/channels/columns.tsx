@@ -6,7 +6,7 @@ import type { LiveAdminChannel } from '../queries';
 import styles from './Channels.module.css';
 import type { RowChannel, RowRefusal } from './useChannelBulk';
 
-// The columns of «Sender» (concept 31 package 14, 20.3.8): the box, Nr., the name with its source,
+// The columns of «Alle Kanäle» (concept 31 package 14, 20.3.8): the box, Nr., the name with its source,
 // its group of the source and its marks (and, narrow, its groups), Gruppen from 1400 px,
 // Programmdaten, Ein, Bereithalten, Bearbeiten. A refusal of a row stands under its name.
 

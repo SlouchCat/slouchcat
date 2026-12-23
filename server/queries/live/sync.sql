@@ -1,6 +1,6 @@
 -- The sync of a list or an Xtream login against the channel list of its source, package 14.2 of
 -- concept 31 (package store/liveq, plan section 20.3.4, ADR 0061). The sync writes every entry to
--- live_source_entries and brings only new entries of chosen groups into the offer (offer.go). Addresses
+-- live_source_entries and brings nothing into the offer (concept 34, ADR 0063). Addresses
 -- are stored encrypted; the queries never decrypt. Times are Unix milliseconds. Keep these comments
 -- ASCII: sqlc counts bytes.
 
@@ -15,9 +15,8 @@ LEFT JOIN live_channels AS c ON c.entry_id = e.id
 WHERE e.source_id = @source_id;
 
 -- name: ListLiveSourceGroupsForSync :many
--- The groups of one source with the count of their entries and of those in the offer (a group that
--- is not chosen and has some is partly marked, "teils markiert").
-SELECT g.id, g.title, g.chosen, g.group_id, g.group_name,
+-- The groups of one source with the count of their entries and of those in the offer.
+SELECT g.id, g.title,
        CAST((SELECT count(*) FROM live_source_entries AS e WHERE e.source_group_id = g.id) AS INTEGER) AS entries,
        CAST((SELECT count(*) FROM live_source_entries AS e JOIN live_channels AS c ON c.entry_id = e.id
              WHERE e.source_group_id = g.id) AS INTEGER) AS offered
@@ -26,10 +25,9 @@ WHERE g.source_id = @source_id
 ORDER BY g.id;
 
 -- name: InsertLiveSourceGroup :one
--- A group the source names for the first time: "neu" after a later sync, chosen only when the source
--- is created with "Alles uebernehmen" (then group_name is the suggested name of its viewers' group).
-INSERT INTO live_source_groups (source_id, title, prefix, chosen, is_new, group_name, created_at)
-VALUES (@source_id, @title, @prefix, @chosen, @is_new, @group_name, @now)
+-- A group the source names for the first time: "neu" after a later sync.
+INSERT INTO live_source_groups (source_id, title, prefix, is_new, created_at)
+VALUES (@source_id, @title, @prefix, @is_new, @now)
 RETURNING id;
 
 -- name: InsertLiveSourceEntry :one

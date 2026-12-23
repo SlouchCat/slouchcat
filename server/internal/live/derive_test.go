@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// TestDeriveFromName: prefix, quality and backup mark of a channel name and the suggested name of a
-// viewers' group, by the rules of plan section 20.3.2 (the mockup's names).
+// TestDeriveFromName: prefix, quality and backup mark of a channel name, by the rules of plan section 20.3.2 (the mockup's names).
 func TestDeriveFromName(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -41,29 +40,6 @@ func TestDeriveFromName(t *testing.T) {
 			t.Errorf("deriveFromName(%q) = %+v, want prefix %q quality %q backup %v", c.name, got, c.prefix, c.quality, c.backup)
 		}
 	}
-	for title, want := range map[string]string{
-		"CH| SPORT ALPIN":     "Sport Alpin",
-		"DE: NEWS HD":         "News HD",
-		"UK | KIDS 4K":        "Kids 4K",
-		"DE: SPORT 1 VIP":     "Sport 1 VIP",
-		"DE: TV-SENDER/KINO":  "TV-Sender/Kino",
-		"DE: A BIS Z":         "A Bis Z",
-		"DE: Sport Alpin":     "Sport Alpin", // a mixed spelling stays
-		"FR: Cinéma":          "Cinéma",
-		"Sport":               "Sport",
-		"QRT":                 "Qrt",
-		"TV":                  "TV",  // no run of three capitals
-		"DE:":                 "DE:", // only a prefix: the title
-		"CH|   MUSIK   ":      "Musik",
-		"De: SPORT":           "De: SPORT", // no prefix, a mixed spelling
-		"XXL PPV":             "XXL PPV",
-		"ÖSTERREICH UND MEHR": "Österreich Und Mehr",
-		"SPORT  ALPIN":        "Sport  Alpin", // the spaces stay
-	} {
-		if got := suggestGroupName(title); got != want {
-			t.Errorf("suggestGroupName(%q) = %q, want %q", title, got, want)
-		}
-	}
 	for title, want := range map[string]string{"CH| SPORT": "CH", "UK | Kids": "UK", "DE:Film": "DE", "Sport": "", "": ""} {
 		if got := namePrefix(title); got != want {
 			t.Errorf("namePrefix(%q) = %q, want %q", title, got, want)
@@ -80,7 +56,7 @@ func TestDeriveBackfill(t *testing.T) {
 	n := 2*derivePortion + 7
 	for _, q := range []string{
 		`INSERT INTO live_sources (id, kind, name, address_enc, origin, created_at, updated_at) VALUES (1, 'list', 'Liste', 'enc', 'http://198.51.100.9', 1, 1)`,
-		`INSERT INTO live_source_groups (id, source_id, title, chosen, created_at) VALUES (1, 1, 'DE: Sport', 1, 1)`,
+		`INSERT INTO live_source_groups (id, source_id, title, created_at) VALUES (1, 1, 'DE: Sport', 1)`,
 		fmt.Sprintf(`WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < %d)
 			INSERT INTO live_source_entries (source_id, source_key, source_group_id, name, stream_url_enc, created_at)
 			SELECT 1, 'k' || n, 1, CASE n %% 3 WHEN 0 THEN 'DE: Sport ' || n || ' HD' WHEN 1 THEN 'UK | Sport ' || n || ' 4K (backup)' ELSE 'Sport ' || n END, 'enc', 1

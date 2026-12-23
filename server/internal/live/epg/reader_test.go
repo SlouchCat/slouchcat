@@ -349,3 +349,32 @@ func TestReaderLimits(t *testing.T) {
 		t.Errorf("cancelled read: %v", err)
 	}
 }
+
+// TestReaderNear: of a channel whose programmes are not kept the read says what runs and what follows,
+// at most nearMax, by start whatever the order of the file; a missing end is the next start.
+func TestReaderNear(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	prog := func(start, stop, title string) string {
+		if stop != "" {
+			stop = ` stop="20261222` + stop + `00 +0000"`
+		}
+		return `<programme start="20261222` + start + `00 +0000"` + stop + ` channel="a"><title>` + title + `</title></programme>`
+	}
+	f, err := epg.Spool(t.Context(), strings.NewReader(`<tv><channel id="a"/>`+prog("1500", "1600", "E")+prog("1130", "", "B")+prog("1300", "1430", "C")+
+		prog("1000", "1130", "A")+prog("1400", "1500", "D")+prog("1700", "", "G")+prog("1600", "1700", "F")+`</tv>`), t.TempDir(), epg.DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	g, err := f.Read(t.Context(), epg.Options{Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range g.Channels[0].Near {
+		got = append(got, p.Title+p.Start.Format(" 15:04")+p.Stop.Format("-15:04"))
+	}
+	if s := strings.Join(got, ","); s != "B 11:30-13:00,C 13:00-14:00,D 14:00-15:00,E 15:00-16:00" {
+		t.Fatalf("near %s", s)
+	}
+}

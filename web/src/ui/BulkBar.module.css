@@ -1,7 +1,7 @@
 /*
  * The dock (BulkDock): at the end of the list's column, as high as the room it keeps at the end
  * of the page (as high as the bar; BulkDock writes it and lowers it only below the window). From 700 px it sticks to the bottom
- * edge within the column (a sticky box only moves inside its parent), as the DraftBar does; what
+ * edge within the column (a sticky box only moves inside its parent); what
  * it shows stands at its bottom, out of the flow, and covers the rows instead of pushing them.
  * Its empty part lets the pointer through to the rows.
  */
@@ -64,7 +64,7 @@
   box-shadow: var(--sc-bulk-shadow);
 }
 
-/* The line once nothing is chosen: one quiet line in the bar's place (the DraftBar's quiet form). */
+/* The line once nothing is chosen: one quiet line in the bar's place. */
 .quiet {
   display: flex;
   gap: var(--sc-space-2) var(--sc-space-3);
@@ -90,7 +90,7 @@
   font-size: var(--sc-font-size-sm);
 }
 
-/* Below 700 px fixed to the bottom edge (the DraftBar's narrow form); the dock keeps the room. */
+/* Below 700 px fixed to the bottom edge; the dock keeps the room. */
 @media (width < 700px) {
   .dock {
     position: static;

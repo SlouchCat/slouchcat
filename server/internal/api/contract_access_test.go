@@ -202,7 +202,6 @@ const restoreUploadBody = "--registry\r\nContent-Disposition: form-data; name=\"
 // liveListUploadBody is a multipart body of createLiveSourceFile and updateLiveSourceFile: a name
 // and a list with one invented channel.
 const liveListUploadBody = "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nListe\r\n" +
-	"--registry\r\nContent-Disposition: form-data; name=\"take\"\r\n\r\nall\r\n" +
 	"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
 	"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n#EXTINF:-1,Eins\nhttps://198.51.100.7/eins.ts\n\r\n--registry--\r\n"
 
@@ -561,45 +560,40 @@ var adminRegistry = map[string]adminCall{
 		body: `{}`, ownerStatus: http.StatusNotFound},
 	"checkLiveChannel": {contract: "POST /admin/live/channels/{channelId}/check", path: "/admin/live/channels/9999/check",
 		ownerStatus: http.StatusNotFound},
-	// Package 10 (step G1): the fixture has no group, so the empty order is complete; a new group is
-	// made on a fixture of its own; an unknown group answers 404.
+	// Package 10 (step G1): a new group is made on a fixture of its own.
 	"listLiveGroups": {contract: "GET /admin/live/groups", path: "/admin/live/groups", ownerStatus: http.StatusOK},
 	"createLiveGroup": {contract: "POST /admin/live/groups", path: "/admin/live/groups",
 		body: `{"name":"Sport"}`, ownerStatus: http.StatusCreated, fresh: true},
-	"setLiveGroupOrder": {contract: "PUT /admin/live/groups/order", path: "/admin/live/groups/order",
-		body: `{"groupIds":[]}`, ownerStatus: http.StatusNoContent},
-	"updateLiveGroup": {contract: "PATCH /admin/live/groups/{groupId}", path: "/admin/live/groups/9999",
-		body: `{"name":"Kino"}`, ownerStatus: http.StatusNotFound},
-	"deleteLiveGroup": {contract: "DELETE /admin/live/groups/{groupId}", path: "/admin/live/groups/9999",
-		ownerStatus: http.StatusNotFound},
-	// Package 14.4: groups in bulk leave unknown ids out; an unknown group cannot move (404).
-	"updateLiveGroups": {contract: "PATCH /admin/live/groups", path: "/admin/live/groups",
-		body: `{"ids":[9999],"hidden":true}`, ownerStatus: http.StatusOK},
-	"deleteLiveGroups": {contract: "POST /admin/live/groups/delete", path: "/admin/live/groups/delete",
-		body: `{"ids":[9999],"dryRun":true}`, ownerStatus: http.StatusOK},
-	"moveLiveGroup": {contract: "PUT /admin/live/groups/{groupId}/position", path: "/admin/live/groups/9999/position",
-		body: `{"position":1}`, ownerStatus: http.StatusNotFound},
 	// Package 14.4: the channel list of an unknown source answers 404; the strip «Unterwegs» of
 	// the fixture is empty.
-	"listLiveSourceGroups": {contract: "POST /admin/live/sources/{sourceId}/list/groups", path: "/admin/live/sources/9999/list/groups",
-		body: `{}`, ownerStatus: http.StatusNotFound},
-	"previewLiveSourceList": {contract: "POST /admin/live/sources/{sourceId}/list/preview", path: "/admin/live/sources/9999/list/preview",
-		body: `{}`, ownerStatus: http.StatusNotFound},
-	"applyLiveSourceList": {contract: "POST /admin/live/sources/{sourceId}/list/apply", path: "/admin/live/sources/9999/list/apply",
-		body: `{"listVersion":1}`, ownerStatus: http.StatusNotFound},
 	"markLiveSourceEntriesSeen": {contract: "POST /admin/live/sources/{sourceId}/list/seen", path: "/admin/live/sources/9999/list/seen",
-		body: `{"ids":[1],"listVersion":1}`, ownerStatus: http.StatusNotFound},
+		body: `{"refs":[{"entryId":1}],"listVersion":1}`, ownerStatus: http.StatusNotFound},
 	"dismissLiveSyncReport": {contract: "DELETE /admin/live/sources/{sourceId}/sync-report", path: "/admin/live/sources/9999/sync-report",
 		ownerStatus: http.StatusNotFound},
 	"getLiveUnderway": {contract: "GET /admin/live/underway", path: "/admin/live/underway", ownerStatus: http.StatusOK},
-	// Package 12: an unknown group answers 404.
-	"listLiveGroupChannels": {contract: "GET /admin/live/groups/{groupId}/channels", path: "/admin/live/groups/9999/channels",
-		ownerStatus: http.StatusNotFound},
-	"placeLiveGroupChannels": {contract: "POST /admin/live/groups/{groupId}/channels", path: "/admin/live/groups/9999/channels",
-		body: `{"channelIds":[1]}`, ownerStatus: http.StatusNotFound},
 	// An unknown channel has no logo (404 not_found), whatever the rights of the profile.
 	"getAdminLiveChannelLogo": {contract: "GET /admin/live/channels/{channelId}/logo", path: "/admin/live/channels/9999/logo",
 		ownerStatus: http.StatusNotFound},
+	// Contract 1.62.0 (concept 34): unknown sources, lists and entries answer 404.
+	"getAdminLiveEntryLogo": {contract: "GET /admin/live/entries/{entryId}/logo", path: "/admin/live/entries/9999/logo",
+		ownerStatus: http.StatusNotFound},
+	"searchLiveEntries": {contract: "POST /admin/live/sources/{sourceId}/entries/search", path: "/admin/live/sources/9999/entries/search",
+		body: `{}`, ownerStatus: http.StatusNotFound},
+	"listLiveListSuggestions": {contract: "GET /admin/live/sources/{sourceId}/suggestions", path: "/admin/live/sources/9999/suggestions",
+		ownerStatus: http.StatusNotFound},
+	"getLiveSetup": {contract: "GET /admin/live/sources/{sourceId}/setup", path: "/admin/live/sources/9999/setup",
+		ownerStatus: http.StatusNotFound},
+	"saveLiveSetup": {contract: "PUT /admin/live/sources/{sourceId}/setup", path: "/admin/live/sources/9999/setup",
+		body: `{"revision":1,"step":2,"changes":{},"mappings":[]}`, ownerStatus: http.StatusNotFound},
+	"listLiveLists": {contract: "GET /admin/live/lists", path: "/admin/live/lists", ownerStatus: http.StatusOK},
+	"saveLiveLists": {contract: "POST /admin/live/lists", path: "/admin/live/lists",
+		body: `{"sourceId":9999,"changes":{}}`, ownerStatus: http.StatusNotFound},
+	"getLiveListMembers": {contract: "GET /admin/live/lists/{groupId}/members", path: "/admin/live/lists/9999/members",
+		ownerStatus: http.StatusNotFound},
+	"matchLiveEntries": {contract: "POST /admin/live/epg/match", path: "/admin/live/epg/match",
+		body: `{"refs":[]}`, ownerStatus: http.StatusUnprocessableEntity},
+	"setLiveGrantInterface": {contract: "PUT /admin/live/sources/{sourceId}/grants/interface", path: "/admin/live/sources/9999/grants/interface",
+		body: `{"interface":"eth1"}`, ownerStatus: http.StatusNotFound},
 	"getLiveSettings": {contract: "GET /admin/live/settings", path: "/admin/live/settings", ownerStatus: http.StatusOK},
 	"updateLiveSettings": {contract: "PATCH /admin/live/settings", path: "/admin/live/settings",
 		body: `{"lingerSeconds":30}`, ownerStatus: http.StatusOK, fresh: true},

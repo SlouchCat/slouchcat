@@ -1,0 +1,547 @@
+/* The channel lists (concept 34, step 2 and the tab «Kanallisten»; mockup «Kanäle hinzufügen»): the
+   lists on the left, the channels of the chosen one on the right; one column up to 900 px. */
+
+.editor {
+  --tint: color-mix(in srgb, var(--sc-accent) 16%, var(--sc-color-bg-elevated));
+
+  display: grid;
+  grid-template-columns: 16.5rem minmax(0, 1fr);
+  gap: var(--sc-space-6);
+  align-items: start;
+  min-width: 0;
+}
+
+.column {
+  position: sticky;
+  top: calc(var(--sc-size-header-height) + var(--sc-space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  min-width: 0;
+  max-height: calc(100vh - var(--sc-size-header-height) - var(--sc-space-16));
+}
+
+.columnTitle,
+.headTitle,
+.ownName h3 {
+  margin: 0;
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.main,
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  min-width: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--sc-space-6) 0;
+  color: var(--sc-color-text-secondary);
+}
+
+/* ---------- the logo plate: light, since most channel logos are dark ---------- */
+
+.plate {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  width: 4rem;
+  height: 2.5rem;
+  padding: var(--sc-space-1);
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-color-text-primary);
+  color: var(--sc-color-bg-base);
+}
+
+.plate img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.plateName {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-bold);
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sm {
+  width: 4rem;
+}
+
+.xs {
+  width: 2.375rem;
+  height: 1.5rem;
+}
+
+/* Too small for a name: the plate alone stands for the channel. */
+.xs .plateName {
+  font-size: 0.4375rem;
+}
+
+.lg {
+  width: 100%;
+  height: 4.5rem;
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border-radius: var(--sc-radius-md);
+}
+
+.lg .plateName {
+  font-size: var(--sc-font-size-sm);
+}
+
+/* ---------- the lists ---------- */
+
+.lists,
+.rows,
+.tiles,
+.suggested {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lists {
+  display: grid;
+  gap: var(--sc-space-2);
+  overflow-y: auto;
+
+  /* Room for the focus ring, which the scroll container would clip. */
+  padding: var(--sc-space-1);
+}
+
+.list,
+.suggestion {
+  display: grid;
+  gap: var(--sc-space-2);
+  width: 100%;
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+  color: var(--sc-color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.list[aria-pressed='true'] {
+  border-color: var(--sc-accent);
+  background-color: var(--tint);
+
+  --sc-chosen-ring: inset 0 0 0 1px var(--sc-accent);
+
+  box-shadow: var(--sc-chosen-ring);
+}
+
+.list[data-over] {
+  outline: 3px dashed var(--sc-accent);
+  outline-offset: 2px;
+}
+
+.list:focus-visible,
+.suggestion:focus-visible {
+  outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
+  outline-offset: var(--sc-focus-ring-offset);
+}
+
+.listHead {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.listName {
+  min-width: 0;
+  font-weight: var(--sc-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.listCount,
+.stripMore {
+  flex: none;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.strip {
+  display: flex;
+  gap: var(--sc-space-1);
+  align-items: center;
+}
+
+.nameForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: flex-end;
+  width: 100%;
+  max-width: 28rem;
+}
+
+.nameForm > :first-child {
+  flex: 1 1 12rem;
+}
+
+.nameActions,
+.more,
+.head,
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
+.more > .hint {
+  width: 100%;
+}
+
+.dialogActions {
+  justify-content: flex-end;
+}
+
+.headTitle {
+  margin-inline-end: var(--sc-space-2);
+  font-size: var(--sc-font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- the start: suggestions ---------- */
+
+.suggested {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--sc-space-3);
+}
+
+.examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sc-space-2);
+}
+
+.examples .plate {
+  width: 100%;
+}
+
+.ownName {
+  display: grid;
+  gap: var(--sc-space-3);
+}
+
+/* ---------- adding channels ---------- */
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-3);
+  align-items: end;
+}
+
+.tools > * {
+  flex: 1 1 17rem;
+}
+
+.tools > .chips {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.countLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2) var(--sc-space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--sc-control-height);
+}
+
+.countLine p {
+  margin: 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  gap: var(--sc-space-3);
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: var(--sc-space-2);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+  color: var(--sc-color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tile:focus-visible {
+  outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
+  outline-offset: var(--sc-focus-ring-offset);
+}
+
+.tile[aria-pressed='true'] {
+  border-color: var(--sc-accent);
+  background-color: var(--tint);
+
+  --sc-chosen-ring: inset 0 0 0 1px var(--sc-accent);
+
+  box-shadow: var(--sc-chosen-ring);
+}
+
+.tile[data-missing] .plate,
+.row[data-missing] .plate {
+  opacity: 0.5;
+}
+
+.tilePlace {
+  display: block;
+  height: 100%;
+  min-height: inherit;
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-surface-1);
+}
+
+.tileName,
+.rowName {
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileDetail {
+  overflow: hidden;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileNew {
+  position: absolute;
+  top: calc(-1 * var(--sc-space-1));
+  inset-inline-start: calc(-1 * var(--sc-space-1));
+  padding: 0 var(--sc-space-2);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-state-success);
+  color: var(--sc-color-bg-base);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.tick {
+  position: absolute;
+  top: calc(-1 * var(--sc-space-1));
+  inset-inline-end: calc(-1 * var(--sc-space-1));
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--sc-color-bg-elevated);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-surface-3);
+}
+
+.tile[aria-pressed='true'] .tick {
+  background-color: var(--sc-accent);
+  color: var(--sc-on-accent);
+}
+
+@media (hover: hover) {
+  .list:not([aria-pressed='true']):hover,
+  .suggestion:hover,
+  .tile:not([aria-pressed='true']):hover {
+    background-color: var(--sc-color-surface-2);
+  }
+}
+
+/* ---------- in the list, without a list ---------- */
+
+.order,
+.loss {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  min-width: 0;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-space-1);
+}
+
+.row {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+  min-width: 0;
+  padding: var(--sc-space-1) var(--sc-space-2);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-bg-elevated);
+}
+
+.row[draggable='true'] {
+  cursor: grab;
+}
+
+.row[data-over] {
+  border-color: var(--sc-accent);
+
+  --sc-drop-line: 0 -3px 0 var(--sc-accent);
+
+  box-shadow: var(--sc-drop-line);
+}
+
+.grip {
+  color: var(--sc-color-text-muted);
+}
+
+.place {
+  flex: none;
+  width: 4rem;
+}
+
+.rowText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.rowActions {
+  margin-inline-start: auto;
+  display: flex;
+  flex: none;
+}
+
+.withoutActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2) var(--sc-space-3);
+  align-items: center;
+}
+
+.undo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2) var(--sc-space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sc-space-1) var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-2);
+}
+
+/* ---------- «Was wegfällt» ---------- */
+
+.fact {
+  display: grid;
+  gap: var(--sc-space-1);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+}
+
+.fact[data-tone='danger'] {
+  border-color: var(--sc-color-state-danger);
+}
+
+.fact h3 {
+  margin: 0;
+  font-size: var(--sc-font-size-md);
+}
+
+.fact ul {
+  display: grid;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding-inline-start: var(--sc-space-5);
+}
+
+@media (width <= 900px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sc-space-4);
+  }
+
+  .column {
+    position: static;
+    max-height: none;
+  }
+
+  .lists {
+    grid-auto-flow: column;
+    grid-auto-columns: 13rem;
+    overflow: auto hidden;
+    padding-block-end: var(--sc-space-2);
+  }
+}
+
+@media (width <= 600px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .column .more,
+  .grip {
+    display: none;
+  }
+
+  /* The name keeps a line of its own beside the logo; the buttons stand below. */
+  .row {
+    flex-wrap: wrap;
+    gap: var(--sc-space-1) var(--sc-space-2);
+  }
+
+  .rowText {
+    flex-basis: 6rem;
+  }
+
+  .chips > div {
+    overflow-x: auto;
+    padding: var(--sc-space-1);
+  }
+
+  .chips > div > div {
+    flex-wrap: nowrap;
+  }
+
+  /* A chip is as wide as its words: the row scrolls to the side instead. */
+  .chips button {
+    flex: none;
+  }
+}

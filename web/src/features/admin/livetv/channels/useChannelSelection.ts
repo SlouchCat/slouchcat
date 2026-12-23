@@ -27,7 +27,7 @@ import {
 import { requestFilter, type ChannelFilter } from './filter';
 import { narrows } from './narrowing';
 
-// The list of «Sender» with its filter and its selection (concept 31 package 14; the mockup's
+// The list of «Alle Kanäle» with its filter and its selection (concept 31 package 14; the mockup's
 // «Auswahl beim Filterwechsel»; the review of package 14, M2, M3 and M5).
 //
 // After a change of search or filters, what still matches stays chosen:

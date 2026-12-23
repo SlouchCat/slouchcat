@@ -216,7 +216,7 @@ describe('the programme guide over several days', () => {
     ]);
     expect(bar.getByRole('button', { name: 'Heute' })).toHaveAttribute('aria-pressed', 'true');
     // Under the group choice, above the grid.
-    const group = screen.getByRole('group', { name: 'Gruppen' });
+    const group = screen.getByRole('group', { name: 'Kanallisten' });
     const day = screen.getByRole('group', { name: 'Tag' });
     const grid = screen.getByRole('grid', { name: 'Programmführer' });
     expect(group.compareDocumentPosition(day) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -295,7 +295,7 @@ describe('the programme guide over several days', () => {
     await userEvent.click((await days()).getByRole('button', { name: 'Do 24.12.' }));
     await cell('Eins 24/14');
     const asked = windows.length;
-    const groups = within(screen.getByRole('group', { name: 'Gruppen' }));
+    const groups = within(screen.getByRole('group', { name: 'Kanallisten' }));
     await userEvent.click(groups.getByRole('button', { name: 'Sport' }));
     await waitFor(async () => expect(markedCell()).toBe(await cell('Drei 24/14')));
     expect(leftEdge()).toBe(72);

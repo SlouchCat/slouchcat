@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
@@ -25,7 +24,8 @@ import (
 // SHA-256 of the source marked with the form of the file (logo_hash, plan B.27, logo.Hash). A logo
 // stored in the square form of before package 13 is due again: the next run fetches its source and
 // encodes it anew; until then it is served as it was. A viewer's request only reads the cache; it
-// never reaches the provider.
+// never reaches the provider. The logos of the entries of a channel list the administration shows
+// before the choice are apart from this (entrylogos.go).
 
 // JobLogosFetch fetches the logos of the channels that have none yet.
 const JobLogosFetch = "live.logos.fetch"
@@ -238,34 +238,8 @@ func (s *Service) fetchLogo(ctx context.Context, r liveq.ListLiveLogosDueRow) (h
 	if err != nil {
 		return hash, fmt.Errorf("open logo address: %w", err)
 	}
-	// The credentials of the source never go to a logo address (K31-S-01 c).
-	var secrets []string
-	if r.SourceKind == model.LiveSourceXtream {
-		for _, enc := range []sql.NullString{r.XtreamUserEnc, r.XtreamPassEnc} {
-			if v, err := s.keys.Decrypt(enc.String); err == nil && v != "" {
-				secrets = append(secrets, v)
-			}
-		}
-	} else if r.AddressEnc.Valid {
-		if a, err := s.keys.Decrypt(r.AddressEnc.String); err == nil {
-			if l, ok := xtreamFromAddress(a); ok {
-				secrets = append(secrets, l.user, l.pass)
-			}
-		}
-	}
-	ua := s.o.userAgent
-	if r.UserAgent.Valid && r.UserAgent.String != "" {
-		ua = r.UserAgent.String
-	}
-	// No grant opens a local address for a logo, and the global IPv6 prefixes of the home count as
-	// local (plan B.7): a list names the logo addresses (security review K31).
-	opts := []source.Option{source.WithUserAgent(ua), source.WithGrants(noGrants.set, s.homePrefixes)}
-	h, err := source.NewHTTP(address, append(opts, s.testDial()...)...)
-	if err != nil {
-		return hash, err
-	}
-	defer h.Close()
-	b, err := logo.Fetch(ctx, h.Client(), address, ua, secrets...)
+	b, err := s.getLogo(ctx, address, logoOrigin{kind: r.SourceKind, addressEnc: r.AddressEnc, userEnc: r.XtreamUserEnc,
+		passEnc: r.XtreamPassEnc, userAgent: r.UserAgent})
 	if err != nil {
 		return hash, err
 	}
@@ -277,6 +251,45 @@ func (s *Service) fetchLogo(ctx context.Context, r liveq.ListLiveLogosDueRow) (h
 		return hash, err
 	}
 	return nullString(got), nil
+}
+
+// logoOrigin is what a logo address needs of its source: the credentials that must not go to it and
+// the User-Agent.
+type logoOrigin struct {
+	kind                                    string
+	addressEnc, userEnc, passEnc, userAgent sql.NullString
+}
+
+// getLogo fetches the logo at address through the plain guarded client, checked by its content.
+func (s *Service) getLogo(ctx context.Context, address string, r logoOrigin) ([]byte, error) {
+	// The credentials of the source never go to a logo address (K31-S-01 c).
+	var secrets []string
+	if r.kind == model.LiveSourceXtream {
+		for _, enc := range []sql.NullString{r.userEnc, r.passEnc} {
+			if v, err := s.keys.Decrypt(enc.String); err == nil && v != "" {
+				secrets = append(secrets, v)
+			}
+		}
+	} else if r.addressEnc.Valid {
+		if a, err := s.keys.Decrypt(r.addressEnc.String); err == nil {
+			if l, ok := xtreamFromAddress(a); ok {
+				secrets = append(secrets, l.user, l.pass)
+			}
+		}
+	}
+	ua := s.o.userAgent
+	if r.userAgent.Valid && r.userAgent.String != "" {
+		ua = r.userAgent.String
+	}
+	// No grant opens a local address for a logo, and the global IPv6 prefixes of the home count as
+	// local (plan B.7): a list names the logo addresses (security review K31).
+	opts := []source.Option{source.WithUserAgent(ua), source.WithGrants(noGrants.set, s.homePrefixes)}
+	h, err := source.NewHTTP(address, append(opts, s.testDial()...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer h.Close()
+	return logo.Fetch(ctx, h.Client(), address, ua, secrets...)
 }
 
 // ServeLogo answers getLiveChannelLogo from the cache, checked like the stream (404 when the
@@ -301,7 +314,20 @@ func (s *Service) ServeAdminLogo(w http.ResponseWriter, r *http.Request, channel
 
 // serveLogo serves the cached logo of version of the channel; model.ErrNotFound without one.
 func (s *Service) serveLogo(w http.ResponseWriter, r *http.Request, channelID int64, version string) error {
-	if version == "" || s.o.cacheDir == "" {
+	if version == "" {
+		return model.ErrNotFound
+	}
+	control := "private, no-cache"
+	if r.URL.Query().Get("v") == version {
+		control = "private, max-age=31536000, immutable"
+	}
+	return s.serveLogoFile(w, r, logo.File(channelID, version), version, control)
+}
+
+// serveLogoFile serves the logo rel below the cache with version as its ETag; model.ErrNotFound without
+// the file.
+func (s *Service) serveLogoFile(w http.ResponseWriter, r *http.Request, rel, version, cacheControl string) error {
+	if s.o.cacheDir == "" {
 		return model.ErrNotFound
 	}
 	root, err := paths.NewRoot(s.o.cacheDir)
@@ -313,7 +339,7 @@ func (s *Service) serveLogo(w http.ResponseWriter, r *http.Request, channelID in
 		return fmt.Errorf("live: logo cache: %w", err)
 	}
 	defer dir.Close()
-	f, err := dir.Open(logo.File(channelID, version))
+	f, err := dir.Open(rel)
 	if errors.Is(err, fs.ErrNotExist) {
 		return model.ErrNotFound
 	}
@@ -327,12 +353,8 @@ func (s *Service) serveLogo(w http.ResponseWriter, r *http.Request, channelID in
 	}
 	w.Header().Set("Content-Type", logo.MediaType)
 	w.Header().Set("ETag", `"`+version+`"`)
-	if r.URL.Query().Get("v") == version {
-		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-	} else {
-		w.Header().Set("Cache-Control", "private, no-cache")
-	}
-	http.ServeContent(w, r, "live/"+strconv.FormatInt(channelID, 10)+"/logo.webp", info.ModTime(), f)
+	w.Header().Set("Cache-Control", cacheControl)
+	http.ServeContent(w, r, "logo.webp", info.ModTime(), f)
 	return nil
 }
 

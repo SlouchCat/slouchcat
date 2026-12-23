@@ -221,7 +221,7 @@ export function LiveTvPage() {
   }, [channels.length, dialogOpen, guide]);
 
   // The guide's keys close the view wherever the focus is: while the list or the guide loads
-  // there is no guide to hear them, and on «Senderliste» the focus is outside the guide. Not while
+  // there is no guide to hear them, and on «Kanäle» the focus is outside the guide. Not while
   // the choice at a cell or a dialog stands over it: Escape and Backspace belong to that.
   const onCloseKey = useEffectEvent(() => closeGuide());
   useEffect(() => {
@@ -421,7 +421,7 @@ export function LiveTvPage() {
         </div>
         {states}
         {/* The groups of the list in one row; Escape and Backspace on them close the guide as on
-            «Senderliste». A choice replaces the address and keeps the way back. */}
+            «Kanäle». A choice replaces the address and keeps the way back. */}
         {channels.length > 0 && (
           <GroupChoice
             channels={channels}

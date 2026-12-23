@@ -159,12 +159,15 @@ type Service struct {
 	// download of each programme source is («Unterwegs»).
 	list      sourceListCache
 	guideProg guideProgress
+	// guideSeen is what the last loads read of every programme channel (guidematch.go).
+	guideSeen guideMemory
 	// guideMu and logoMu let one programme load and one logo run work at a time.
 	guideMu, logoMu sync.Mutex
 	// logosFromStart asks the logo job to start its next portion from the first channel (channels
 	// were switched on or synced while it waited or ran); logoPortion overrides logoPortion in
 	// the tests.
 	logosFromStart atomic.Bool
+	entryLogos     entryLogos // logos of the entries of a channel list (entrylogos.go)
 	logoPortion    int
 	suggest        atomic.Pointer[map[int64][]epg.Candidate]
 	reloadRead     func()
@@ -172,7 +175,8 @@ type Service struct {
 	reloadBetween  func()
 	// txBegin runs once, before the next write transaction; atomic, as the loop of the service
 	// writes in its own goroutine while a test sets it.
-	txBegin atomic.Pointer[func()]
+	// txDone runs once, right after the next commit of a write transaction, as txBegin.
+	txBegin, txDone atomic.Pointer[func()]
 	// guideFail is the class of the last failed load of each programme source and the first
 	// failed load after the last good one (13.2), guarded by mu; in memory only.
 	guideFail map[int64]guideFailure
@@ -212,11 +216,13 @@ type Service struct {
 	players      players
 	viewers      map[*watcher]struct{}
 
-	// cmu guards counts, the operating counters by channel (17.3); checks are the channels
-	// «Sender prüfen» waits for a free slot for (plan B.28), in memory only.
-	cmu    sync.Mutex
-	counts map[int64]*chanCounts
-	checks map[int64]bool
+	// cmu guards counts, the operating counters by channel (17.3); checks are the last checks of
+	// «Sender prüfen» by channel (checks.go), in memory only. It is taken under mu, never the other
+	// way round.
+	cmu      sync.Mutex
+	counts   map[int64]*chanCounts
+	checks   map[int64]*channelCheck
+	checkSeq int64
 
 	hmu      sync.Mutex
 	browsers map[playerKey]*browser // the viewers of the browser (HLS), by player
@@ -267,7 +273,7 @@ type sourceRT struct {
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		convs: map[convKey]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault, zapping: zapBoth,
+		convs: map[convKey]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]*channelCheck{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault, zapping: zapBoth,
 		pauses: map[playerKey]*livePause{}, lost: map[playerKey]lostPause{}, fetches: map[playerKey]*appFetch{}, pauseMax: pauseMinutesDef * time.Minute}
 	for _, o := range opts {
 		o(&s.o)
@@ -347,6 +353,7 @@ func (s *Service) stop() {
 	for _, rc := range running {
 		<-rc.done
 	}
+	s.entryLogos.stop()
 	s.bg.Wait()
 	if !s.guideHook.stop(guideHookWait) {
 		s.log.Warn("live guide hook still running at stop")

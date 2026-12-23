@@ -1,5 +1,6 @@
 .field {
   display: inline-flex;
+  max-width: 100%;
   gap: var(--sc-space-2);
   align-items: center;
 }
@@ -10,6 +11,8 @@
 }
 
 .select {
+  /* A long option never makes the field wider than its place. */
+  min-width: 0;
   min-height: var(--sc-control-height);
   padding: 0 var(--sc-space-4);
   border: 1px solid var(--sc-color-border-control);

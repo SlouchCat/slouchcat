@@ -77,7 +77,7 @@ func TestGuideGoesWithItsSource(t *testing.T) {
 	if now, until := state(); !now || until.IsZero() {
 		t.Fatalf("before: now %v, dataUntil %v", now, until)
 	}
-	if err := e.s.DeleteSource(t.Context(), own.ID); err != nil {
+	if err := e.s.DeleteSource(t.Context(), own.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if now, until := state(); now || !until.IsZero() {

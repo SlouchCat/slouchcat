@@ -2,8 +2,8 @@
 
 ## Konzept 35 (Server teilen): gebaut auf eigenem Zweig (23. Dezember 2026)
 
-Zweig `claude/konzept-server-teilen` ab `main` (`4f64d1ec7`), nicht gepusht, noch nicht auf dev. Konzept, Entscheide und
-Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0 (1.62.0 belegt Konzept 34), keine Migration.
+Zweig `claude/konzept-server-teilen` enthält `main` mit Release 1.62.0 (`41530c9c6`), nicht gepusht. Konzept, Entscheide und
+Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0, keine Migration.
 
 - **Server:** `getServerShare` (`account`, `x-clients: [app]`) nennt die öffentliche Adresse und den Serverschlüssel.
 - **Web-App:** Seite `/welcome` nach dem Annehmen einer Einladung, «Server-Code zeigen» unter «Konten», Server-Code im
@@ -17,7 +17,66 @@ Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0 (1.62.
 - **Noch ohne Nachweis:** Scan mit echter Kamera (Google-Scanner und `foss`), Helligkeit am Gerät, Sprachausgabe, iPhone
   und iPad. `task ci` läuft erst nach Marcos Abnahme auf dev.
 
-## Release 1.61.0: Aufnahmen, Programmführer mit 7 Tagen, Multicast-Schalter (22. Dezember 2026, Kandidat in Vorbereitung)
+## Release 1.62.0: Kanäle hinzufügen und Kanallisten (23. Dezember 2026, Kandidat in Vorbereitung)
+
+Marcos Wort vom 23. Dezember 2026: selbständig bis zum Schluss, mit Release; produktiv installiert er selbst. Er ist an
+dem Tag nicht da, die Abnahme auf test macht darum der Agent (Protokolle und Aufrufe ohne Marcos Konto).
+
+- **Inhalt:** Konzept 34 (Pull Request #292), der eingefrorene `x-clients`-Stand von 1.61.0 und die folgenden Korrekturen.
+- **Korrigiert:** «Später weitermachen» wartet auf den neuen Namen der Quelle; scheitert er, sagt es die Seite, statt dass
+  die Meldung verloren geht. Wortlaut «Nur im Heimnetz» (nl, es, it) und «Verwerfen» (ko) einheitlich.
+- **Wacklige Tests behoben:** drei e2e-Tests des Programmführers, die nur kurz nach Mitternacht scheiterten, und fünf
+  Servertests, die auf einem langsamen Runner ein Rennen verloren. Zwei davon machten auch `main` rot.
+- **Bleibt, mit Grund:** Schritt 4 und «Fertig» nennen eine frühere Ablehnung des Netzwerks auch dann, wenn die Listen
+  nur noch Kanäle ohne Multicast haben. Der Vertrag sagt nicht, welche Kanäle zu einer Ablehnung gehören; die Meldung
+  ist darum absichtlich vorsichtig.
+- **«the guide on a small screen»:** auch in 52 weiteren Läufen (Chromium und Firefox, teils auf einem Kern) nie rot;
+  der eine rote Lauf bleibt ungeklärt.
+- **Nicht enthalten:** Konzept 35 (Server per QR-Code teilen); es ist noch nicht auf dev abgenommen.
+
+## Konzept 34 (Kanäle hinzufügen, Kanallisten): in `main` (23. Dezember 2026)
+
+Marcos Bauauftrag vom 22. Dezember 2026: «Bauen und auf dev». Gebaut auf `claude/kanaele-hinzufuegen` ab `main`
+`4f64d1ec7`; von Marco auf dev abgenommen am 22. Dezember 2026 («Ablauf passt»);
+in `main` mit Pull Request #292. Vertrag 1.62.0, Migration 00118, ADR 0063.
+
+- **Neu:** «Kanäle hinzufügen» in fünf Schritten (`/admin/tv/neu`), mit Entwurf je Quelle, und der Reiter «Kanallisten».
+  Was in einer Kanalliste liegt, ist im Fernsehen. Eine Operation speichert alles (`saveLiveLists`).
+- **Entfernt (W-1):** Seite Senderliste, Reiter «Gruppen» mit «Sender ordnen», Hinzufügen von Kanälen im Quelldialog, dazu
+  die elf Operationen, die nur sie benutzten. Alte Adressen führen auf «Kanallisten». Der Reiter «Sender» heisst «Alle
+  Kanäle».
+- **Kein Abgleich bringt Kanäle von selbst ins Fernsehen** (W-2); neue stehen als Hinweis auf der Übersicht.
+- **Wörter:** Im Fernsehen heisst es auf Deutsch Kanal und Kanalliste, das Radio behält Sender. Die übrigen zwanzig Sprachen
+  sind übersetzt und zweitgelesen, `task i18n:check` ist grün (Glossar, Abschnitt 14).
+- **Apps:** Keine neue Fassung nötig. Die neuen Wörter kommen mit ihrer nächsten Version.
+- **Auf dev** (CT 192) seit dem 22. Dezember 2026, mit `--keep-data`: Migration 00118 gelaufen; Quellen, Kanäle,
+  Kanallisten und Aufnahmen vor und nach dem ersten Einspielen gleich gezählt.
+- **Geprüft (Stufe 1):** Go-Pakete des Umfangs, `web:check:fast` mit 3481 Tests, alle e2e `admin-tv*` und `tv*`, Storybook
+  635; dazu unabhängige Prüfung von Server, Web und Bedienung. `web/e2e/tv.spec.ts` («the guide on a small screen») war
+  einmal rot und danach 25-mal grün; Ursache offen.
+- **Noch ohne Nachweis:** Multicast und Begleiter-Neustart mit echter Quelle im neuen Ablauf, grosse echte Quellen,
+  Ziehen mit der Maus, ein echtes Handy.
+- **Weggefallen ohne Ersatz:** Sammelaktionen über viele Listen zugleich (Konzept 34, Abschnitt 14).
+
+## Release 1.61.0 ist «latest» (22. Dezember 2026)
+
+Freigegeben auf Marcos Wort nach der Abnahme auf test. Pull Request #290 (`4f64d1ec7`), Tag `v1.61.0`, Release-Lauf
+51059931331; `promote.yml` als Probelauf 51078586574 und scharf 51078844799, alle grün. `releases/latest` nennt
+`v1.61.0`, und `:latest` beider Images trägt die Digests aus dem Manifest. Auf produktiv installiert Marco selbst.
+
+- **Auf test belegt (Protokolle):** Update von 1.59.1 an einer frischen Kopie von produktiv (Schema 108 auf 117),
+  Multicast-Begleiter ein (12 s), aus (5 s) und wieder ein, eine Sofortaufnahme samt Wiedergabe während der Aufnahme
+  und danach.
+- **Eingefroren:** Der `x-clients`-Stand ist der von `v1.61.0` (153 Operationen); `TestXClientsCompatibility` prüft
+  künftig dagegen.
+- **Grenzen im Netz, nicht im Server:** Von acht beigetretenen Multicast-Gruppen liefert das Netz sieben, wie schon am
+  15. Dezember auf dev; die «Plätze» der Quelle gehören auf 7. In der Aufnahme fehlten einzelne Pakete; im
+  Netz-Namensraum des Begleiters standen 12 Datagramme mit falscher Prüfsumme und kein übergelaufener Puffer. Die Stelle
+  ist offen.
+- **Offen:** Wiedergabe von Aufnahmen auf einem Handy und auf Android TV (App 1.0.6 und TV-App 1.0.2 sind nicht
+  veröffentlicht); der Aufnahmeordner auf produktiv; Empfang nach dem letzten Einschalten des Begleiters.
+
+## Release 1.61.0: Aufnahmen, Programmführer mit 7 Tagen, Multicast-Schalter (22. Dezember 2026, erledigt, siehe oben)
 
 Marco hat den Stand auf dev (`6cca8dee8`) am 22. Dezember 2026 abgenommen und Merge und test verlangt. Der Zweig
 `claude/multicast-einschalten` enthält Konzept 32, Konzept 33 und die Programmführer-Arbeiten; ein Pull Request, Vertrag

@@ -127,7 +127,7 @@ describe('the recordings page with its content', () => {
     // date; the reason is its description.
     expect(card).toHaveAttribute('href', '/tv/recordings/d2');
     expect(card).toHaveAccessibleName(/^Doku, Unvollständig, Eins · /);
-    expect(card).toHaveAccessibleDescription('Der Sender lieferte kein Bild.');
+    expect(card).toHaveAccessibleDescription('Der Kanal lieferte kein Bild.');
 
     await userEvent.click(screen.getByRole('button', { name: /^Läuft gerade/ }));
     expect(await screen.findByRole('article', { name: 'Nachrichten' })).toBeVisible();
@@ -239,7 +239,7 @@ describe('the recordings page with its content', () => {
     renderApp('/tv/recordings?view=rules');
     expect(await screen.findByText('Erstellt von Luca')).toBeVisible();
     expect(screen.getByText('Ruht')).toBeVisible();
-    expect(screen.getAllByText('Eins · Jede Folge einmal · Nur dieser Sender')).toHaveLength(2);
+    expect(screen.getAllByText('Eins · Jede Folge einmal · Nur dieser Kanal')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Serienregel löschen: Tatort' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Serienregel löschen: Bergdoktor' }));
     const ask = await screen.findByRole('alertdialog', { name: 'Serienregel löschen?' });

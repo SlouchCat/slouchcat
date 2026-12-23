@@ -38,3 +38,12 @@
     min-height: var(--sc-size-control-height);
   }
 }
+
+/* A plain text link is a target of 44 px as well on a phone. */
+@media (width < 768px) {
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--sc-size-control-height);
+  }
+}

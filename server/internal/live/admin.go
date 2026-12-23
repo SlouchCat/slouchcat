@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/m3u"
 	"github.com/slouchcat/slouchcat/server/internal/live/probe"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -72,7 +73,14 @@ func (s *Service) getSource(ctx context.Context, id int64) (model.LiveSource, er
 // multicast stream with its one channel; it is not fetched (only the companion joins it, 8.2).
 // An Xtream login (the three fields, or the address with asXtream) logs in and brings its channels
 // (section 10). Programme data (XMLTV) becomes a programme source of the kind guide (13.1).
+//
+// Concept 34 (section 4.1): with in.Setup nothing comes into television and the source gets a draft
+// (startSetup); an address in the home network then needs in.AllowLocal, which grants exactly this
+// address, reads it and finds out its kind. in.GuideHint: createGuideHint.
 func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
+	if in.GuideHint != "" {
+		return s.createGuideHint(ctx, in)
+	}
 	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	if in.AsXtream || in.Xtream != nil {
 		return s.createXtream(ctx, in)
@@ -112,12 +120,25 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 		ua = f.UserAgent.String
 	}
 	var err error
-	if needsGrant, _ := s.localState(ctx, address); needsGrant {
+	set := noGrants.set
+	var allowed []grants.Target // of in.AllowLocal, stored with the source
+	needsGrant, _ := s.localState(ctx, address)
+	if needsGrant && in.AllowLocal {
+		if allowed, err = s.allowedLocal(ctx, address); err != nil {
+			return model.LiveSource{}, err
+		}
+		needsGrant, set = false, grants.NewSet(allowed)
+	}
+	if needsGrant && in.Setup {
+		// Stored unread it would be a single address, the wrong channel for a list (concept 34, 4.1).
+		return model.LiveSource{}, (&model.ValidationError{}).Add("address", model.LiveAddressLocal)
+	}
+	if needsGrant {
 		// A target in the home network is not fetched before its grant (K31-S-02): it is stored as a
 		// single address with its proposal; after «Freigeben» it is received like any other.
 		kind = model.LiveProbeStream
 	} else {
-		err = s.fetchAddress(ctx, address, loginOf(0, model.LiveSourceStream, address, ""), ua, noGrants.set, func(k string, r io.Reader) error {
+		err = s.fetchAddress(ctx, address, loginOf(0, model.LiveSourceStream, address, ""), ua, set, func(k string, r io.Reader) error {
 			kind = k
 			if k == model.LiveProbeList {
 				l, err := m3u.Read(r)
@@ -137,11 +158,8 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	}
 	switch kind {
 	case model.LiveProbeGuide:
-		return s.createGuide(ctx, name, address, f)
+		return s.createGuide(ctx, name, address, f, allowed, in.AccountID)
 	case model.LiveProbeList:
-		if in.TakeMissing {
-			return model.LiveSource{}, (&model.ValidationError{}).Add("take", "required")
-		}
 	default: // stream or HLS: a single address
 		kind = model.LiveSourceStream
 	}
@@ -152,7 +170,6 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	}
 	now := s.now().UnixMilli()
 	var id int64
-	var res model.LiveSyncResult
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: kind, Name: name,
 			AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: originOf(address), Slots: f.Slots,
@@ -162,19 +179,23 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 			return fmt.Errorf("insert source: %w", err)
 		}
 		id = src.ID
-		if kind == model.LiveSourceList {
-			res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), list, nil, true)
+		if err := s.storeAllowed(ctx, q, id, allowed, in.AccountID); err != nil {
 			return err
+		}
+		if kind == model.LiveSourceList {
+			if _, err := s.syncLocked(ctx, q, id, syncCreate, list, nil, true); err != nil {
+				return err
+			}
+			return s.startSetup(ctx, q, id, in.Setup)
 		}
 		if _, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: id, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
 			return fmt.Errorf("insert channel: %w", err)
 		}
-		return nil
+		return s.startSetup(ctx, q, id, in.Setup)
 	})
 	if err != nil {
 		return model.LiveSource{}, err
 	}
-	s.afterSync(ctx, res)
 	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
@@ -214,7 +235,7 @@ func (s *Service) createMulticast(ctx context.Context, in model.LiveSourceInput,
 		if _, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: id, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
 			return fmt.Errorf("insert channel: %w", err)
 		}
-		return nil
+		return s.startSetup(ctx, q, id, in.Setup)
 	})
 	if err != nil {
 		return model.LiveSource{}, err
@@ -417,14 +438,26 @@ func mergeValidation(a error, b *model.ValidationError) error {
 }
 
 // DeleteSource removes the source and its channels; their receptions end and their receivers are
-// closed.
-func (s *Service) DeleteSource(ctx context.Context, sourceID int64) error {
-	n, err := liveq.New(s.db.Write).DeleteLiveSource(ctx, sourceID)
+// closed. With onlySetup («Verwerfen» of the guided steps) only a source with a draft goes: one saved
+// already, also right before the write, is model.ErrLiveSetupDone. model.ErrNotFound.
+func (s *Service) DeleteSource(ctx context.Context, sourceID int64, onlySetup bool) error {
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		if onlySetup {
+			if err := openSetup(ctx, q, sourceID, nil); err != nil {
+				return err
+			}
+		}
+		n, err := q.DeleteLiveSource(ctx, sourceID)
+		if err != nil {
+			return fmt.Errorf("delete source: %w", err)
+		}
+		if n == 0 {
+			return model.ErrNotFound
+		}
+		return nil
+	})
 	if err != nil {
-		return fmt.Errorf("live: delete source: %w", err)
-	}
-	if n == 0 {
-		return model.ErrNotFound
+		return err
 	}
 	s.refreshNowNext(ctx) // the programmes of the source went with it
 	return s.reload(ctx)
@@ -496,7 +529,7 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 	out := model.LiveSource{ID: r.ID, Kind: r.Kind, Name: r.Name, Origin: r.Origin, State: string(st),
 		CreatedAt: time.UnixMilli(r.CreatedAt), Slots: slots, SlotsInUse: inUse, ChannelCount: int(r.ChannelCount),
 		LockSeconds: int(max(r.LockMs, s.slots.lockOf(key).Milliseconds()) / 1000), SharesSlotsWith: r.SharesSlotsWith.Int64,
-		GuideTimezone: r.GuideTimezone.String, OnlyAtHome: r.OnlyHome == 1, UserAgent: s.o.userAgent}
+		GuideTimezone: r.GuideTimezone.String, OnlyAtHome: r.OnlyHome == 1, UserAgent: s.o.userAgent, Setup: r.HasSetup == 1}
 	if r.Kind == model.LiveSourceStream || r.Kind == model.LiveSourceMulticast {
 		out.ChannelID = r.ChannelID
 	}
@@ -504,9 +537,8 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 		out.UserAgent = r.UserAgent.String
 	}
 	if r.Kind == model.LiveSourceList || r.Kind == model.LiveSourceXtream {
-		out.Offer = &model.LiveSourceOffer{Total: int(r.OfferTotal), Offered: int(r.OfferOffered), ChosenGroups: int(r.OfferChosenGroups),
-			MarkedGroups: int(r.OfferMarkedGroups), Singles: int(r.OfferSingles), NewGroups: int(r.OfferNewGroups),
-			NewEntries: int(r.OfferNewEntries)}
+		out.Offer = &model.LiveSourceOffer{Total: int(r.OfferTotal), Offered: int(r.OfferOffered),
+			NewGroups: int(r.OfferNewGroups), NewEntries: int(r.OfferNewEntries)}
 		out.ListVersion = r.ListVersion
 		if r.SyncReport.Valid {
 			var rep model.LiveSyncReport
@@ -526,6 +558,10 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 	}
 	if st == stateDisturbed {
 		out.Problem = string(p)
+	}
+	cat := s.cat.Load()
+	if out.GuideHint = guideHintOf(r.Kind, cat.sourceAddr[r.ID]); out.GuideHint != "" {
+		out.GuideHintSourceID = cat.hintSource()
 	}
 	return out
 }
@@ -589,6 +625,9 @@ func (s *Service) tx(ctx context.Context, fn func(q *liveq.Queries) error) error
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("live: commit: %w", err)
+	}
+	if f := s.txDone.Swap(nil); f != nil {
+		(*f)()
 	}
 	return nil
 }

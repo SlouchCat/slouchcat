@@ -52,7 +52,7 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 		src.Progress, _ = s.guideProg.progress(r.ID) // nil unless it downloads with a known size
 		out.Sources = append(out.Sources, src)
 	}
-	// The counters count the channels the page «Sender» shows, missing ones too, by the same guideWay
+	// The counters count the channels the page «Alle Kanäle» shows, missing ones too, by the same guideWay
 	// as the filter «Programmdaten» there, so the tiles add up to its counts.
 	chans, err := q.ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{})
 	if err != nil {
@@ -77,7 +77,7 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 			out.Counts.Loading++
 		case model.LiveWaySuggested:
 			out.Counts.Suggested++
-			if c.MissingSince.Valid { // counted as on «Sender», but no suggestion to act on in the list
+			if c.MissingSince.Valid { // counted as on «Alle Kanäle», but no suggestion to act on in the list
 				continue
 			}
 			name := c.Name

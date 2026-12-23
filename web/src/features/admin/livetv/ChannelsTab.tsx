@@ -47,7 +47,7 @@ import styles from './channels/Channels.module.css';
 import {
   liveEpgQuery,
   liveGroupsQuery,
-  liveOfferedSourceGroupsQuery,
+  liveSourceGroupTitlesQuery,
   liveSourcesQuery,
   type LiveAdminChannel,
   type LiveAdminChannelSort,
@@ -62,11 +62,10 @@ import {
 import { listErrorText } from './listErrors';
 import { useSettledText } from './useSettledText';
 
-/** Typing waits this long before the list follows. */
 /** The search's limits (contract: 200 characters, 10 words). */
 const Q_MAX_LENGTH = 200;
 const Q_MAX_WORDS = 10;
-/** The Gruppen column needs this width; narrower, the groups stand in the line below the name. */
+/** The column of the channel lists needs this width; narrower, they stand in the line below the name. */
 const GROUPS_COLUMN = '(width >= 1400px)';
 /** The filter column stands beside the list from here (the administration's sidebar takes room). */
 const FILTER_COLUMN = '(width >= 1400px)';
@@ -90,7 +89,7 @@ function useMatches(query: string): boolean {
 const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /**
- * The links of «Nicht im Angebot, aber in der Senderliste: …» into the source lists. Its own
+ * The links of «Nicht im Fernsehen: …» into «Kanallisten» with that source and search. Its own
  * component without children, so the sentence keeps it in place across renders (Trans would wrap
  * an element with children in a new component every time).
  */
@@ -99,7 +98,7 @@ function OutsideLinks({ outside, query }: { outside: readonly LiveOutsideCount[]
   return outside.map((o, index) => (
     <span key={o.sourceId}>
       {index > 0 && t('format.listSeparator')}
-      <AppLink href={paths.adminTvSource(o.sourceId, { q: query })}>
+      <AppLink href={paths.adminTvListsFrom(o.sourceId, { q: query })}>
         {t('admin.tv.channelList.listHintItem', {
           count: o.entries,
           query,
@@ -116,7 +115,7 @@ interface ChannelsTabProps {
 }
 
 /**
- * «Sender» (concept 31 package 14, 20.3.5 to 20.3.8; the mockup 31-live-tv-senderverwaltung):
+ * «Alle Kanäle» (concept 31 package 14, 20.3.5 to 20.3.8; the mockup 31-live-tv-senderverwaltung):
  * the offer of every source, searched and narrowed by facets whose counts come from the server,
  * read in windows (never whole). A selection is the chosen rows, or «Alle n Treffer» of the filter
  * without the rows taken out; after a filter change what still matches stays chosen and the page
@@ -196,7 +195,7 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
   const needsGroupTitles = Object.keys(page?.facets?.sourceGroups ?? {}).length > 0;
   const groupTitles = useQueries({
     queries: listSources.map((s) => ({
-      ...liveOfferedSourceGroupsQuery(s.id),
+      ...liveSourceGroupTitlesQuery(s.id),
       enabled: needsGroupTitles,
     })),
     combine: (results) =>
@@ -390,7 +389,7 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
     <div className={styles.tab}>
       {/* The facets' headings are h3 (FacetPanel): the tab's own h2 comes first. */}
       <VisuallyHidden as="h2">{t('admin.tv.tabs.channels')}</VisuallyHidden>
-      <CleanupNotices sources={sourceList} groups={groupList} />
+      <CleanupNotices sources={sourceList} />
       <Underway
         onShow={(since) => changeFilter((previous) => ({ ...previous, addedSince: since }))}
       />
@@ -613,6 +612,7 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
           target={dialog.target}
           groups={groupList}
           shares={dialog.shares}
+          known={dialog.known}
           sources={sourceList}
           onClose={() => setDialog(null)}
           onDone={(result, name) =>
@@ -680,9 +680,13 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
           sourceName={sourceName(editing.sourceId)}
           onClose={() => setEditing(null)}
           onMessage={say}
-          onSaved={(saved) => {
+          onSaved={(name, hasLeft) => {
             setEditing(null);
-            say(t('admin.tv.saved', { name: saved.name }));
+            say(
+              hasLeft
+                ? t('admin.tv.channelList.bulk.done.takeOut', { count: 1 })
+                : t('admin.tv.saved', { name }),
+            );
             void refresh();
           }}
         />

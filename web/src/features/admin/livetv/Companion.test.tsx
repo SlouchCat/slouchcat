@@ -105,6 +105,7 @@ function server(multicast: LiveMulticast, extra: Routes = {}) {
     'GET /healthz': () => json({ status: 'ok', version: '1.61.0', uptimeSeconds: 100 }),
     'GET /admin/live/sources': () => json({ sources: state.sources }),
     'GET /admin/live/grants': () => json({ proposals: state.proposals, grants: state.grants }),
+    'GET /admin/live/lists': () => json({ lists: [], withoutList: 0 }),
     'GET /admin/live/settings': () => json(settings),
     'GET /admin/live/multicast': () => {
       if (!state.multicast) throw new TypeError('Failed to fetch');
@@ -348,7 +349,7 @@ describe('the card «Multicast-Begleiter» (concept 33, table 7.1)', () => {
     expect(await within(card).findByText(state)).toBeVisible();
     expect(
       within(card).getByText(
-        'Nur für Sender, die dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp:// oder rtp://. Für alle anderen Sender brauchst du den Begleiter nicht.',
+        'Nur für Kanäle, die dein Anbieter per Multicast ins Heimnetz liefert. Ihre Adressen beginnen mit udp:// oder rtp://. Für alle anderen Kanäle brauchst du den Begleiter nicht.',
       ),
     ).toBeVisible();
     expect(within(card).getByText(SWITCH_HELP)).toBeVisible();
@@ -704,7 +705,7 @@ describe('switching the companion', () => {
     expect(
       await screen.findByText('Der Updater wartet, bis Slouchcat wieder gesund ist.'),
     ).toBeVisible();
-    const add = screen.getByRole('button', { name: 'Quelle hinzufügen' });
+    const add = screen.getByRole('button', { name: 'Kanäle hinzufügen' });
     add.focus();
     state.multicast = { ...on, order: order('done') };
     await act(() => vi.advanceTimersByTimeAsync(2_000));
@@ -1149,7 +1150,7 @@ describe('orders told apart (startedAt), and answers that got lost', () => {
     const confirm = await screen.findByRole('alertdialog');
     expect(
       within(confirm).getByText(
-        /ab\. Quellen mit Multicast-Sendern empfangen danach nichts mehr\.$/,
+        /ab\. Quellen mit Multicast-Kanälen empfangen danach nichts mehr\.$/,
       ),
     ).toBeVisible();
   });
@@ -1176,7 +1177,7 @@ describe('where a source needs the companion', () => {
     ).toBeVisible();
     expect(
       within(dialog).getByText(
-        'Ihre Sender kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen ab. Die Freigabe kannst du danach erteilen.',
+        'Ihre Kanäle kommen per Multicast. Der Begleiter empfängt sie im Netz deines Rechners. Slouchcat startet dafür kurz neu. Laufende Wiedergaben brechen ab. Die Freigabe kannst du danach erteilen.',
       ),
     ).toBeVisible();
     state.multicast = { ...off, order: order('starting') };
@@ -1317,7 +1318,7 @@ describe('where a source needs the companion', () => {
     renderApp('/admin/tv?tab=einstellungen');
     const panel = await screen.findByRole('region', { name: 'Netzwerkfreigaben' });
     expect(
-      await within(panel).findByText('Freigegebene Sender brauchen den Multicast-Begleiter'),
+      await within(panel).findByText('Freigegebene Kanäle brauchen den Multicast-Begleiter'),
     ).toBeVisible();
     await setup().click(within(panel).getByRole('button', { name: 'Begleiter einschalten' }));
     expect(

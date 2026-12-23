@@ -9,14 +9,13 @@
 -- logo the logo job will fetch (switched on and listed), else a logo not fetched yet is none.
 SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
        c.unplayable, c.missing_since, c.epg_mode, c.epg_source_id, c.epg_channel_id, c.formats,
-       c.created_at,
+       c.created_at, c.entry_id,
        CAST(CASE WHEN c.logo_url_enc IS NULL THEN 'none'
                  WHEN c.logo_state IN ('none', 'pending') AND c.enabled = 1 AND c.missing_since IS NULL THEN 'pending'
                  WHEN c.logo_state IN ('none', 'pending') THEN 'none'
                  ELSE c.logo_state END AS TEXT) AS logo,
        CAST(coalesce(e.source_group_id, 0) AS INTEGER) AS source_group_id,
        CAST(coalesce(sg.title, '') AS TEXT) AS source_group_title,
-       CAST(coalesce(sg.chosen, 0) AS INTEGER) AS source_group_chosen,
        CAST(coalesce(e.prefix, '') AS TEXT) AS entry_prefix,
        CAST(coalesce(e.quality, '') AS TEXT) AS entry_quality,
        CAST(coalesce(e.backup, 0) AS INTEGER) AS entry_backup,
@@ -29,7 +28,7 @@ ORDER BY c.number IS NULL, c.number, c.id;
 
 -- name: ListLiveOutsideEntries :many
 -- The entries of the channel lists outside the offer with the texts the search of the administration
--- reads (searchLiveAdminChannels, "Nicht im Angebot, aber in der Senderliste"), by source.
+-- reads (searchLiveAdminChannels, "outside"), by source.
 SELECT e.source_id, s.name AS source_name, e.name, e.kept_own_name, g.title
 FROM live_source_entries AS e
 JOIN live_source_groups AS g ON g.id = e.source_group_id

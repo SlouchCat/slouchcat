@@ -19,9 +19,9 @@ import { validateCollectionsParams } from '@/features/discover/collectionsParams
 import { validateSearchParams } from '@/features/discover/searchParams';
 import {
   channelSearch,
-  sourceListSearch,
+  listsSearch,
   type ChannelSearch,
-  type SourceListSearch,
+  type ListsSearch,
 } from '@/features/admin/livetv/address';
 import { validateWatchedParams } from '@/features/discover/watchedParams';
 import { validateRecordingsParams } from '@/features/livetv/recordingsParams';
@@ -497,50 +497,71 @@ const adminRadioRoute = createRoute({
 });
 
 /**
- * The search of /admin/tv: the tab, the columns of «Sender ordnen» (concept 31 package 12, D11):
- * `links` a group id, `rechts` a group id or `alle`, and the filter of «Sender» (package 14: `q`,
- * `epg`, `addedSince`). A number arrives parsed as a number.
+ * The search of /admin/tv: the tab, the filter of «Alle Kanäle» (concept 31 package 14: `q`,
+ * `epg`, `addedSince`) and the start of «Kanallisten» (concept 34: `quelle`, `suche`, `neue`).
  */
-export interface AdminTvSearch extends AdminSearch, ChannelSearch {
-  links?: number;
-  rechts?: number | 'alle';
-}
-
-const groupIdOf = (value: unknown): number | undefined => {
-  const id = typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value;
-  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined;
-};
+export interface AdminTvSearch extends AdminSearch, ChannelSearch, ListsSearch {}
 
 // admin concept 31: live TV with its tabs in `?tab=` (11.6).
 const adminTvRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/tv',
-  validateSearch: (search: Record<string, unknown>): AdminTvSearch => {
-    const links = groupIdOf(search.links);
-    const rechts = search.rechts === 'alle' ? 'alle' : groupIdOf(search.rechts);
-    return {
-      ...adminSearch(search),
-      ...(links === undefined ? {} : { links }),
-      ...(rechts === undefined ? {} : { rechts }),
-      ...channelSearch(search),
-    };
+  validateSearch: (search: Record<string, unknown>): AdminTvSearch => ({
+    ...adminSearch(search),
+    ...channelSearch(search),
+    ...listsSearch(search),
+  }),
+  // The tab «Gruppen» became «Kanallisten» (concept 34): old links and bookmarks go there.
+  beforeLoad: ({ search }) => {
+    if (search.tab === 'gruppen') throw redirect({ href: paths.adminTvLists, replace: true });
   },
   component: lazyRouteComponent(() => import('@/features/admin/LiveTvPage'), 'LiveTvPage'),
 });
 
-// The channel list of one TV source (concept 31 package 14, 20.3.8): its groups, its entries and
-// the draft with «Übernehmen …». `q` starts it with the channel search across all groups (the
-// hint of «Sender»), `new` with the filter «Neu» («Neue zeigen» after a sync).
+// The page «Senderliste» of a source became «Kanallisten» (concept 34): old links go there, with
+// their source and their search (`q`) or the filter of the new channels (`new`).
 const adminTvSourceRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/tv/sources/$sourceId',
-  validateSearch: (search: Record<string, unknown>): AdminSearch & SourceListSearch => ({
-    ...adminSearch(search),
-    ...sourceListSearch(search),
-  }),
+  beforeLoad: ({ params, location }) => {
+    const old: Record<string, unknown> = location.search;
+    const start = listsSearch({ quelle: params.sourceId, suche: old.q, neue: old.new });
+    throw redirect({
+      href:
+        start.quelle === undefined
+          ? paths.adminTvLists
+          : paths.adminTvListsFrom(start.quelle, { q: start.suche, isNew: start.neue }),
+      replace: true,
+    });
+  },
+});
+
+/** The step of the guided steps in the address: 2 (channel lists) to 5 (done); step 1 is `neu`. */
+export interface TvSetupSearch {
+  schritt?: number;
+}
+
+// «Kanäle hinzufügen» (concept 34): step 1 has no source yet; from step 2 on the source exists with
+// its draft, so the steps have its address and can be taken up on another device.
+const adminTvNewRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/tv/neu',
   component: lazyRouteComponent(
-    () => import('@/features/admin/livetv/SourceListPage'),
-    'SourceListPage',
+    () => import('@/features/admin/livetv/setup/SetupPage'),
+    'SetupStartPage',
+  ),
+});
+
+const adminTvSetupRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/tv/quelle/$sourceId/einrichten',
+  validateSearch: (search: Record<string, unknown>): TvSetupSearch => {
+    const step = Number(search.schritt);
+    return Number.isInteger(step) && step >= 1 && step <= 5 ? { schritt: step } : {};
+  },
+  component: lazyRouteComponent(
+    () => import('@/features/admin/livetv/setup/SetupPage'),
+    'SetupPage',
   ),
 });
 
@@ -1006,6 +1027,8 @@ export const routeTree = rootRoute.addChildren([
           adminRadioRoute,
           adminTvRoute,
           adminTvSourceRoute,
+          adminTvNewRoute,
+          adminTvSetupRoute,
           // admin M7
           picksRoute,
           collectionsAdminRoute,

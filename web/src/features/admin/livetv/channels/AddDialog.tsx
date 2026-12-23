@@ -17,10 +17,9 @@ interface AddDialogProps {
 }
 
 /**
- * «Sender hinzufügen …» (the mockup's dialog «addChannel»): channels come from the channel list of
- * their source. Without a search every source with a list and what of it is not in the offer;
- * with one the hits outside the offer per source (the server's `outside`), each with «Dort
- * suchen», the source's channel list with that search.
+ * «Kanäle hinzufügen …»: channels come into television through the channel lists. Without a search
+ * every source with a list and what of it is not in television; with one the hits outside per
+ * source (the server's `outside`), each with «Dort suchen», «Kanallisten» with that search.
  */
 export function AddDialog({ sources, onClose }: AddDialogProps) {
   const { t } = useTranslation();
@@ -67,7 +66,7 @@ export function AddDialog({ sources, onClose }: AddDialogProps) {
                     </span>
                   </span>
                   <AppLink
-                    href={paths.adminTvSource(hit.sourceId, { q })}
+                    href={paths.adminTvListsFrom(hit.sourceId, { q })}
                     aria-label={t('admin.tv.channelList.addDialog.searchThereLabel', {
                       name: hit.sourceName,
                     })}
@@ -89,7 +88,7 @@ export function AddDialog({ sources, onClose }: AddDialogProps) {
                     )}
                   </span>
                   <AppLink
-                    href={paths.adminTvSource(source.id)}
+                    href={paths.adminTvListsFrom(source.id)}
                     aria-label={t('admin.tv.channelList.addDialog.openListLabel', {
                       name: source.name,
                     })}

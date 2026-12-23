@@ -39,7 +39,7 @@ describe('requestFilter', () => {
     expect(isFiltered(filter)).toBe(true);
   });
 
-  it('carries «Diese Sender zeigen» as addedSince', () => {
+  it('carries «Diese Kanäle zeigen» as addedSince', () => {
     const filter = { ...emptyFilter, addedSince: '2026-12-17T10:00:00Z' };
     expect(requestFilter(filter)).toEqual({ addedSince: '2026-12-17T10:00:00Z' });
     expect(isFiltered(filter)).toBe(true);

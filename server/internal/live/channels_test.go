@@ -146,6 +146,13 @@ func TestChannelAdmin(t *testing.T) {
 	if got := e.s.channelOf(ch[0]).groups; !slices.Equal(got, []int64{fav.ID}) {
 		t.Fatalf("groups in the catalog after the bulk change: %v", got)
 	}
+	second, err := e.s.CreateGroup(ctx, "Zweite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2]}, AddGroupID: &second.ID}); err != nil || n.Updated != 2 {
+		t.Fatalf("bulk into a second group: %+v %v", n, err)
+	}
 	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2]}, RemoveGroupID: &fav.ID}); err != nil || n.Updated != 2 {
 		t.Fatalf("bulk out of a group: %+v %v", n, err)
 	}
@@ -250,14 +257,34 @@ func TestChecksInsideTheWrite(t *testing.T) {
 	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ch, AddGroupID: &g}); !isNotFound(err) {
 		t.Errorf("updateLiveChannels into a group deleted meanwhile: %v", err)
 	}
-	g = group("Weg 3")
-	meanwhile(`DELETE FROM live_groups WHERE id = ?`, g)
-	if err := e.s.PlaceGroupChannels(ctx, g, model.LiveGroupPlace{ChannelIDs: ch}); !isNotFound(err) {
-		t.Errorf("placeLiveGroupChannels into a group deleted meanwhile: %v", err)
-	}
 	meanwhile(`UPDATE live_channels SET number = 700 WHERE id = ?`, ch[1])
 	var field *model.LiveFieldError
 	if _, err := e.s.UpdateChannel(ctx, ch[0], model.LiveChannelInput{Number: ptr(700)}); !errors.As(err, &field) || field.Code != model.LiveNumberTaken {
 		t.Errorf("number taken meanwhile: %v", err)
+	}
+}
+
+// TestUpdateChannelKeepsOthers: a change writes only its own field: what another request stored right
+// before the write stays.
+func TestUpdateChannelKeepsOthers(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	row := func() string {
+		t.Helper()
+		return sqlText(t, e, `SELECT coalesce(own_name, '-') || ' ' || number || ' ' || enabled || ' ' || keep_warm FROM live_channels WHERE id = 1002`)
+	}
+	dbExec(t, e, `UPDATE live_channels SET enabled = 0 WHERE id = 1002`)
+	meanwhileWrite(t, e, `UPDATE live_channels SET enabled = 1, number = 77, keep_warm = 1 WHERE id = 1002`)
+	got, err := e.s.UpdateChannel(ctx, 1002, model.LiveChannelInput{Name: ptr("Neu")})
+	if err != nil || row() != "Neu 77 1 1" || !got.Enabled {
+		t.Fatalf("renamed: %s, %+v %v", row(), got, err)
+	}
+	meanwhileWrite(t, e, `UPDATE live_channels SET own_name = 'Anders' WHERE id = 1002`)
+	if _, err := e.s.UpdateChannel(ctx, 1002, model.LiveChannelInput{Enabled: ptr(false)}); err != nil || row() != "Anders 77 0 1" {
+		t.Fatalf("switched off: %s %v", row(), err)
+	}
+	meanwhileWrite(t, e, `DELETE FROM live_channels WHERE id = 1002`)
+	if _, err := e.s.UpdateChannel(ctx, 1002, model.LiveChannelInput{Name: ptr("Weg")}); !isNotFound(err) {
+		t.Fatalf("gone right before the write: %v", err)
 	}
 }

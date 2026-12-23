@@ -87,21 +87,30 @@ export const paths = {
   adminRadio: '/admin/radio',
   /** Live TV in the administration (concept 31 package 1): the TV sources. */
   adminTv: '/admin/tv',
+  /** «Kanäle hinzufügen», step 1 (concept 34): a new TV source in guided steps. */
+  adminTvNew: '/admin/tv/neu',
+  /** The guided steps of a TV source, 2 (channel lists) to 5; without `step` where the draft is. */
+  adminTvSetup: (sourceId: number, step?: number) =>
+    `/admin/tv/quelle/${sourceId}/einrichten${step === undefined ? '' : `?schritt=${step}`}`,
+  /** The tab «Kanallisten» of live TV in the administration (concept 34). */
+  adminTvLists: '/admin/tv?tab=kanallisten',
+  /** The tab «Programmdaten» of live TV in the administration. */
+  adminTvGuide: '/admin/tv?tab=programmdaten',
   /** The tab «Quellen» of live TV in the administration. */
   adminTvSources: '/admin/tv?tab=quellen',
   /** «Aufnahmen» of the TV administration (concept 32, 14.7). */
   adminTvRecordings: '/admin/tv?tab=aufnahmen',
   /**
-   * The channel list of one TV source (concept 31 package 14, 20.3.8); `q` starts it with the
-   * channel search across all groups, `isNew` with the filter «Neu».
+   * «Kanallisten» with the channels of one source to add; `q` starts with that search, `isNew`
+   * with the channels new since a sync.
    */
-  adminTvSource: (sourceId: number, start: { q?: string; isNew?: boolean } = {}) => {
-    const query = [
-      ...(start.q ? [`q=${encodeURIComponent(start.q)}`] : []),
-      ...(start.isNew ? ['new=true'] : []),
-    ].join('&');
-    return `/admin/tv/sources/${sourceId}${query ? `?${query}` : ''}`;
-  },
+  adminTvListsFrom: (sourceId: number, start: { q?: string; isNew?: boolean } = {}) =>
+    `/admin/tv?${[
+      'tab=kanallisten',
+      `quelle=${sourceId}`,
+      ...(start.q ? [`suche=${encodeURIComponent(start.q)}`] : []),
+      ...(start.isNew ? ['neue=true'] : []),
+    ].join('&')}`,
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',

@@ -2,15 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
+import { noGuideData } from '@/test/liveTv';
 import type { LiveSource } from './queries';
 import { hasLogin, PROBE_DELAY_MS } from './SourceDialog';
 
-// «Quelle hinzufügen» (concept 31, 9.1, 9.3 and 11.6): the address is checked by itself once
-// typing pauses and one sentence says what it is or why it cannot become a source; a list, a file
-// or a login asks «Alles übernehmen» or «Auswählen …» (package 14.5: preselected from 200 channels,
-// «Auswählen …» leads into the channel list, «Alles übernehmen» ends in «Ersten Sender abspielen»);
-// the reception slots sit in a collapsed section. In «Quellen» a list syncs by hand, and a sync the
-// protection rule refuses offers «Trotzdem übernehmen».
+// «Programmquelle hinzufügen» and «Quelle bearbeiten» (concept 31, 9.1 and 11.6): the address is
+// checked by itself once typing pauses and one sentence says what it is or why it cannot become a
+// source; an address with channels leads into the guided steps (concept 34). The reception slots
+// sit in a collapsed section. In «Quellen» a list syncs by hand, and a sync the protection rule
+// refuses offers «Trotzdem übernehmen».
 
 /** The check waits for typing to pause (PROBE_DELAY_MS); the answer comes after it. */
 const AFTER_PAUSE = { timeout: 3000 };
@@ -46,25 +46,18 @@ const fileList: LiveSource = { ...list, id: 3, name: 'Aus Datei', origin: '' };
 
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
+  ...noGuideData,
   'GET /admin/live/sources': () => json({ sources: [stream, list, fileList] }),
   ...extra,
 });
 
 async function openAdd() {
-  const { history } = renderApp('/admin/tv?tab=quellen');
+  renderApp('/admin/tv?tab=programmdaten');
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
-  return { user, dialog, history };
+  await user.click(await screen.findByRole('button', { name: 'Programmquelle hinzufügen' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Programmquelle hinzufügen' });
+  return { user, dialog };
 }
-
-/** The first watchable channel of a new source, as `searchLiveAdminChannels` gives it. */
-const firstChannels = (body: unknown) => {
-  const offset = (body as { offset?: number } | null)?.offset ?? 0;
-  const channel =
-    offset === 0 ? { id: 41, number: 101, name: 'Eins' } : { id: 52, number: 112, name: 'Zwölf' };
-  return json({ total: 12, matching: 12, channels: [channel] });
-};
 
 const creates = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources');
@@ -74,129 +67,58 @@ const probes = (calls: { method: string; path: string; body: unknown }[]) =>
 describe('the source dialog of live TV', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('checks the address by itself; a big list preselects «Auswählen …» and opens its channel list', async () => {
+  it('checks the address by itself and adds a programme source with its identifier', async () => {
     const { calls } = mockApi(
       routes({
-        'POST /admin/live/sources/probe': () =>
-          json({ kind: 'list', channels: 248, groups: ['Schweiz', 'Sport', 'Kinder'] }),
-        'POST /admin/live/sources': () => json({ ...list, id: 9, name: 'Neu' }, 201),
+        'POST /admin/live/sources/probe': () => json({ kind: 'guide' }),
+        'POST /admin/live/sources': () =>
+          json({ ...stream, id: 9, kind: 'guide', name: 'EPG' }, 201),
       }),
     );
-    const { user, dialog, history } = await openAdd();
-    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Neu');
+    const { user, dialog } = await openAdd();
+    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'EPG');
     await user.type(
-      within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ }),
-      'https://list.example/tv.m3u',
+      within(dialog).getByRole('textbox', { name: /^Adresse/ }),
+      'https://guide.example/epg.xml',
     );
     expect(
-      await within(dialog).findByText(
-        'Erkannt: eine Senderliste mit 248 Sendern in 3 Gruppen.',
-        {},
-        AFTER_PAUSE,
-      ),
+      await within(dialog).findByText('Erkannt: Programmdaten (XMLTV).', {}, AFTER_PAUSE),
     ).toBeVisible();
     // Typing without a pause asks once, for the whole address; never in a URL.
     expect(probes(calls)).toHaveLength(1);
-    expect(probes(calls)[0]?.body).toEqual({ address: 'https://list.example/tv.m3u' });
-
-    // No group ticks: the form says what the source holds and asks what comes in.
-    expect(within(dialog).queryByRole('checkbox')).toBeNull();
-    const take = within(dialog).getByRole('radiogroup', { name: 'Was kommt ins Angebot?' });
-    expect(within(take).getByRole('radio', { name: /^Auswählen …/ })).toBeChecked();
-    expect(within(take).getByText('Ab 200 Sendern ist «Auswählen …» vorgewählt.')).toBeVisible();
-    expect(
-      within(take).getByText('248 Sender; Logos und Programmdaten holt der Server für alle.'),
-    ).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen und auswählen' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/admin/tv/sources/9'));
-    expect(creates(calls)[0]?.body).toEqual({
-      name: 'Neu',
-      address: 'https://list.example/tv.m3u',
-      take: 'choose',
-    });
-  });
-
-  it('forgets a choice of what comes in when another address is checked', async () => {
-    mockApi(
-      routes({
-        'POST /admin/live/sources/probe': () =>
-          json({ kind: 'list', channels: 248, groups: ['Schweiz', 'Sport', 'Kinder'] }),
-      }),
-    );
-    const { user, dialog } = await openAdd();
-    const field = within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ });
-    await user.type(field, 'https://list.example/eins.m3u');
-    const choose = await within(dialog).findByRole('radio', { name: /^Auswählen …/ }, AFTER_PAUSE);
-    expect(choose).toBeChecked();
-    await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
-    expect(choose).not.toBeChecked();
-
-    // Another big list: its preselection again, not the choice made for the first.
-    await user.clear(field);
-    await user.type(field, 'https://list.example/zwei.m3u');
-    await waitFor(
-      () => expect(within(dialog).getByRole('radio', { name: /^Auswählen …/ })).toBeChecked(),
-      AFTER_PAUSE,
-    );
-  });
-
-  it('takes a small list whole and ends in «Ersten Sender abspielen»', async () => {
-    const { calls } = mockApi(
-      routes({
-        'POST /admin/live/sources/probe': () =>
-          json({ kind: 'list', channels: 12, groups: ['Schweiz', 'Sport'] }),
-        'POST /admin/live/sources': () =>
-          json(
-            {
-              ...list,
-              id: 9,
-              name: 'Klein',
-              channelCount: 12,
-              offer: {
-                total: 12,
-                offered: 12,
-                chosenGroups: 2,
-                markedGroups: 0,
-                singles: 0,
-                newGroups: 0,
-                newEntries: 0,
-              },
-            },
-            201,
-          ),
-        'POST /admin/live/channels/search': (call) => firstChannels(call.body),
-        'GET /admin/live/grants': () => json({ grants: [], proposals: [], interfaces: [] }),
-      }),
-    );
-    const { user, dialog } = await openAdd();
-    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Klein');
-    await user.type(
-      within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ }),
-      'https://list.example/klein.m3u',
-    );
-    const all = await within(dialog).findByRole(
-      'radio',
-      { name: /^Alles übernehmen/ },
-      AFTER_PAUSE,
-    );
-    expect(all).toBeChecked();
-    expect(
-      within(dialog).getByText('Unter 200 Sendern ist «Alles übernehmen» vorgewählt.'),
-    ).toBeVisible();
+    expect(probes(calls)[0]?.body).toEqual({ address: 'https://guide.example/epg.xml' });
+    // A programme source receives no channels: no slots, nothing to keep at home, no file.
+    expect(within(dialog).queryByRole('button', { name: 'Empfangsplätze' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Heimnetz und Kennung' }));
+    expect(within(dialog).queryByRole('switch')).toBeNull();
+    await user.type(within(dialog).getByRole('textbox', { name: /^Kennung/ }), 'Mein-TV/1');
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    const done = await screen.findByRole('dialog', { name: '«Klein» ist hinzugefügt' });
-    expect(
-      within(done).getByText('12 Sender sind im Angebot, in 2 Gruppen. Nummern 101 bis 112.'),
-    ).toBeVisible();
-    const play = within(done).getByRole('link', { name: 'Ersten Sender abspielen' });
-    expect(play).toHaveAttribute('href', '/tv/41');
-    await waitFor(() => expect(play).toHaveFocus());
-    // Only one channel each, never the whole list (limit 1).
-    const searches = calls.filter((call) => call.path === '/admin/live/channels/search');
-    expect(searches.map((call) => (call.body as { limit: number }).limit)).toEqual([1, 1]);
-    expect(creates(calls)[0]?.body).toMatchObject({ take: 'all' });
-    await user.click(within(done).getByRole('button', { name: 'Schliessen' }));
-    expect(await screen.findByText('Klein ist hinzugefügt.')).toBeInTheDocument();
+    expect(await screen.findByText('EPG ist hinzugefügt.')).toBeInTheDocument();
+    expect(creates(calls).map((call) => call.body)).toEqual([
+      { name: 'EPG', address: 'https://guide.example/epg.xml', userAgent: 'Mein-TV/1' },
+    ]);
+  });
+
+  it.each([
+    ['a list', { kind: 'list', channels: 248, groups: ['Schweiz'] }],
+    ['a stream', { kind: 'stream' }],
+    ['a login', { kind: 'xtream', xtream: { server: 'http://panel.example', username: 'anna' } }],
+  ])('leads %s into the guided steps and adds nothing', async (_case, probe) => {
+    const { calls } = mockApi(routes({ 'POST /admin/live/sources/probe': () => json(probe) }));
+    const { user, dialog } = await openAdd();
+    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Neu');
+    // Enter before the check answered: what the address is decides first.
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /^Adresse/ }),
+      'https://list.example/tv{Enter}',
+    );
+    expect(await within(dialog).findByText('Das sind Kanäle, keine Programmdaten')).toBeVisible();
+    expect(within(dialog).getByRole('link', { name: 'Kanäle hinzufügen' })).toHaveAttribute(
+      'href',
+      '/admin/tv/neu',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
+    expect(creates(calls)).toHaveLength(0);
   });
 
   it('names the class when the address cannot be reached, also at the field', async () => {
@@ -208,7 +130,7 @@ describe('the source dialog of live TV', () => {
     );
     const { user, dialog } = await openAdd();
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Weg');
-    const address = within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ });
+    const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
     await user.type(address, 'https://list.example/tv.m3u');
     const sentence = 'Nicht erreichbar: Der Server bekommt keine Verbindung zu dieser Adresse.';
     expect(await within(dialog).findByText(sentence, {}, AFTER_PAUSE)).toBeVisible();
@@ -224,7 +146,7 @@ describe('the source dialog of live TV', () => {
     );
     const { user, dialog } = await openAdd();
     await user.type(
-      within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ }),
+      within(dialog).getByRole('textbox', { name: /^Adresse/ }),
       'https://list.example/tv.m3u',
     );
     expect(
@@ -236,47 +158,14 @@ describe('the source dialog of live TV', () => {
     ).toBeVisible();
   });
 
-  it('takes an Xtream login the check found, without a password field (proposal, B.18)', async () => {
-    const { calls } = mockApi(
-      routes({
-        'POST /admin/live/sources/probe': () =>
-          json({ kind: 'xtream', xtream: { server: 'http://panel.example', username: 'anna' } }),
-        'POST /admin/live/sources': () => json({ ...list, id: 9, kind: 'xtream', name: 'X' }, 201),
-      }),
-    );
-    const { user, dialog } = await openAdd();
-    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'X');
-    await user.type(
-      within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ }),
-      'http://panel.example/get.php?username=anna&password=pw-FAKE',
-    );
-    // An address with a password is checked once the focus leaves the field (hasLogin).
-    await user.tab();
-    expect(
-      await within(dialog).findByText(
-        /^Server http:\/\/panel\.example, Benutzer anna\. /,
-        {},
-        AFTER_PAUSE,
-      ),
-    ).toBeVisible();
-    // A login has no count before «Hinzufügen»: «Auswählen …» is preselected (never a big list
-    // whole by a hasty «Hinzufügen»); «Alles übernehmen» is a choice of its own.
-    expect(within(dialog).getByRole('radio', { name: /^Auswählen …/ })).toBeChecked();
-    expect(within(dialog).getByRole('button', { name: 'Hinzufügen und auswählen' })).toBeVisible();
-    await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    await waitFor(() => expect(creates(calls)).toHaveLength(1));
-    expect(creates(calls)[0]?.body).toMatchObject({ asXtream: true, take: 'all' });
-  });
-
   it('checks an address with a password only when the focus leaves the field', async () => {
     const { calls } = mockApi(
-      routes({ 'POST /admin/live/sources/probe': () => json({ kind: 'stream' }) }),
+      routes({ 'POST /admin/live/sources/probe': () => json({ kind: 'guide' }) }),
     );
     const { user, dialog } = await openAdd();
-    const address = within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ });
+    const address = within(dialog).getByRole('textbox', { name: /^Adresse/ });
     // Pauses in the middle of the password ask nothing: a half password is a failed login.
-    await user.type(address, 'https://anna:pw-@tv.example/live.ts');
+    await user.type(address, 'https://anna:pw-@tv.example/epg.xml');
     await new Promise((resolve) => setTimeout(resolve, PROBE_DELAY_MS + 300));
     await user.click(address);
     await user.keyboard('{End}{ArrowLeft>19/}FAKE');
@@ -284,48 +173,38 @@ describe('the source dialog of live TV', () => {
     expect(probes(calls)).toHaveLength(0);
     await user.tab();
     expect(
-      await within(dialog).findByText(
-        'Erkannt: ein einzelner Stream (MPEG-TS) mit einem Sender.',
-        {},
-        AFTER_PAUSE,
-      ),
+      await within(dialog).findByText('Erkannt: Programmdaten (XMLTV).', {}, AFTER_PAUSE),
     ).toBeVisible();
     expect(probes(calls)).toHaveLength(1);
-    expect(probes(calls)[0]?.body).toEqual({ address: 'https://anna:pw-FAKE@tv.example/live.ts' });
+    expect(probes(calls)[0]?.body).toEqual({ address: 'https://anna:pw-FAKE@tv.example/epg.xml' });
   });
 
   it('sends the reception slots of the collapsed section', async () => {
-    const { calls } = mockApi(
-      routes({
-        'POST /admin/live/sources/probe': () => json({ kind: 'stream' }),
-        'POST /admin/live/sources': () => json({ ...stream, id: 9, name: 'Zwei' }, 201),
-      }),
-    );
-    const { user, dialog } = await openAdd();
-    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Zwei');
-    await user.type(
-      within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ }),
-      'https://stream.example/zwei.ts',
-    );
+    const { calls } = mockApi(routes({ 'PATCH /admin/live/sources/1': () => json(stream) }));
+    renderApp('/admin/tv?tab=quellen');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'SRF 1 bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Quelle bearbeiten' });
     const section = within(dialog).getByRole('button', { name: 'Empfangsplätze' });
     expect(section).toHaveAttribute('aria-expanded', 'false');
     await user.click(section);
     const slots = within(dialog).getByRole('textbox', { name: /^Plätze/ });
+    await user.clear(slots);
     await user.type(slots, '99');
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     expect(await within(dialog).findByText('Eine ganze Zahl von 1 bis 64.')).toBeVisible();
-    expect(creates(calls)).toHaveLength(0);
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
     await user.clear(slots);
     await user.type(slots, '2');
-    await user.type(within(dialog).getByRole('textbox', { name: /^Sperrzeit/ }), '3');
+    const lock = within(dialog).getByRole('textbox', { name: /^Sperrzeit/ });
+    await user.clear(lock);
+    await user.type(lock, '3');
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Teilt Plätze mit' }), [
       'Kabel',
     ]);
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    await waitFor(() => expect(creates(calls)).toHaveLength(1));
-    expect(creates(calls)[0]?.body).toEqual({
-      name: 'Zwei',
-      address: 'https://stream.example/zwei.ts',
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('SRF 1 ist gespeichert.')).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
       slots: 2,
       lockSeconds: 3,
       sharesSlotsWith: 2,
@@ -368,67 +247,6 @@ describe('the source dialog of live TV', () => {
     expect(await screen.findByText('Kabel ist gespeichert.')).toBeInTheDocument();
   });
 
-  it('adds a list from a file: name and file go up, the name from the file', async () => {
-    const { fetchMock } = mockApi(routes());
-    // The upload is multipart (mockApi reads JSON bodies): this route keeps the parts' names.
-    const uploads: string[][] = [];
-    const takes: string[] = [];
-    vi.stubGlobal('fetch', async (input: Request) => {
-      if (input.method === 'POST' && input.url.endsWith('/api/v1/admin/live/sources/file')) {
-        const body = await input.text();
-        uploads.push([...body.matchAll(/; name="([^"]+)"/g)].map(([, name = '']) => name));
-        takes.push(/name="take"\r?\n\r?\n([a-z]+)/.exec(body)?.[1] ?? '');
-        return json({ ...fileList, id: 9, name: 'senderliste' }, 201);
-      }
-      return fetchMock(input);
-    });
-    const { user, dialog, history } = await openAdd();
-    await user.upload(
-      within(dialog).getByLabelText('Datei wählen …', { selector: 'input' }),
-      new File(['#EXTM3U\n'], 'senderliste.m3u', { type: 'audio/x-mpegurl' }),
-    );
-    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue('senderliste');
-    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveAccessibleDescription(
-      'So heisst die Quelle in der Verwaltung.',
-    );
-    expect(within(dialog).queryByRole('textbox', { name: /^Adresse/ })).toBeNull();
-    expect(
-      within(dialog).getByText(/^senderliste\.m3u \(1 kB\): Der Server liest die Datei/),
-    ).toBeVisible();
-    // A list from a file has no reception slots to set here.
-    expect(within(dialog).queryByRole('button', { name: 'Empfangsplätze' })).toBeNull();
-    // A file has no count before it goes up: «Auswählen …» is preselected and says why.
-    expect(within(dialog).getByRole('radio', { name: /^Auswählen …/ })).toBeChecked();
-    expect(
-      within(dialog).getByText(
-        'Wie viele Sender es sind, zeigt sich erst danach; darum ist «Auswählen …» vorgewählt.',
-      ),
-    ).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen und auswählen' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/admin/tv/sources/9'));
-    expect(uploads).toEqual([['name', 'take', 'file']]);
-    expect(takes).toEqual(['choose']);
-  });
-
-  it('refuses a file larger than the upload allows without sending it', async () => {
-    const { fetchMock } = mockApi(routes());
-    const { user, dialog } = await openAdd();
-    await user.upload(
-      within(dialog).getByLabelText('Datei wählen …', { selector: 'input' }),
-      new File([new Uint8Array(51 * 1024 * 1024 + 1)], 'gross.m3u'),
-    );
-    expect(within(dialog).getByText('Die Datei ist grösser als 50 MB.')).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen und auswählen' }));
-    expect(
-      fetchMock.mock.calls.some(([request]) => request.url.endsWith('/admin/live/sources/file')),
-    ).toBe(false);
-    // «Datei entfernen» brings the address back, with the focus in it.
-    await user.click(within(dialog).getByRole('button', { name: 'Datei entfernen' }));
-    await waitFor(() =>
-      expect(within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ })).toHaveFocus(),
-    );
-  });
-
   it('syncs a list by hand; a refused sync keeps the old state until «Trotzdem übernehmen»', async () => {
     const { calls } = mockApi(
       routes({
@@ -448,7 +266,7 @@ describe('the source dialog of live TV', () => {
     expect(await screen.findByText('Abgleich von Kabel verworfen')).toBeVisible();
     expect(
       screen.getByText(
-        'Die neue Liste hat weniger als die Hälfte der bisherigen Sender. Der alte Stand bleibt.',
+        'Die neue Liste hat weniger als die Hälfte der bisherigen Kanäle. Der alte Stand bleibt.',
       ),
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Trotzdem übernehmen' }));

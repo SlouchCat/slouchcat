@@ -68,24 +68,9 @@
 
 .dialogActions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--sc-space-2);
-}
-
-/* «oder» and the file buttons under the address. */
-.fileRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sc-space-2);
-}
-
-/* Under 600 px «Datei wählen …», «Datei entfernen» and the login switch are touch targets of
-   44 px (as the row actions of «Quellen»). */
-@media (width < 600px) {
-  .fileRow > button {
-    min-height: var(--sc-size-control-height);
-  }
 }
 
 /* The count, the selection and the actions for the selected channels above the table. */
@@ -95,20 +80,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sc-space-3) var(--sc-space-6);
-}
-
-/* A channel's name and its mark on one line (the rows of a virtual table are measured). */
-.nameCell {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-space-2);
-  min-width: 0;
-}
-
-.clip {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* A network proposal (8.4): framed and tinted like a warning callout, because granting opens the
@@ -162,15 +133,6 @@
   display: none;
 }
 
-/* Names that belong to one line of .details, nested under its bullet. */
-.detailNames {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-space-1);
-  margin-block: var(--sc-space-1) 0;
-  padding-inline-start: var(--sc-space-5);
-}
-
 /* The notices of the sources that wait for a decision or name a network fault. */
 .notices {
   display: flex;
@@ -211,35 +173,6 @@
   display: contents;
 
   --sc-table-fixed-min-width: 60rem;
-}
-
-.groupsTable {
-  display: contents;
-
-  /* The fixed columns take 54.5rem; the name keeps at least 12rem, and below that the table
-     scrolls sideways instead of cutting every name to an ellipsis (QA N10 at 768 px). */
-  --sc-table-fixed-min-width: 66.5rem;
-}
-
-/* «Sender ordnen» (package 12): the help, a refusal and the two columns. */
-.tool {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-space-4);
-}
-
-/* Two columns side by side; narrower than two least widths they stand one above the other. */
-.columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--sc-space-6);
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-space-3);
-  min-width: 0;
 }
 
 /* A channel's number in a column, the names aligned behind it. */

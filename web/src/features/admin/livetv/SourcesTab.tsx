@@ -18,8 +18,8 @@ import {
 import { CompanionHint } from './CompanionHint';
 import { proposalsOf } from './GrantDecisions';
 import { GrantDialog } from './GrantDialog';
-import { whenText } from './list/syncReport';
-import { SyncReportNotice } from './list/SyncReportNotice';
+import { whenText } from './syncReport';
+import { SyncReportNotice } from './SyncReportNotice';
 import styles from './LiveTv.module.css';
 import own from './SourcesTab.module.css';
 import {
@@ -84,9 +84,9 @@ interface SourcesTabProps {
  * in and syncs; a refused or ended
  * login, an end within 14 days and a provider with plain HTTP stand in a notice above the table.
  *
- * Package 14 (20.3.4, mockup «Quellen»): a source with a channel list shows how much of it is in
- * the offer, its chosen and partly marked groups with what is new, the last sync, and «Senderliste»;
- * the result of its last sync stands below the table until it is closed, with «Neue zeigen».
+ * Package 14 (20.3.4) and concept 34: a source with a channel list shows how much of it is in
+ * television, what came new, the last sync, and «Kanäle wählen» into «Kanallisten»; the result of
+ * its last sync stands below the table until it is closed, with «Neue zeigen».
  */
 export function SourcesTab({ titleRef, onEdit, onMessage, arriveAt, onArrived }: SourcesTabProps) {
   const { t, i18n } = useTranslation();
@@ -222,39 +222,23 @@ export function SourcesTab({ titleRef, onEdit, onMessage, arriveAt, onArrived }:
         ),
     },
     {
-      // The groups of the source: chosen, partly marked, and what came new.
-      key: 'groups',
+      // What came new with the syncs: groups of the provider and channels.
+      key: 'fresh',
       width: '9rem',
-      header: t('admin.tv.sources.columns.sourceGroups'),
+      header: t('admin.tv.sources.columns.fresh'),
       cell: (source) => {
         const offer = source.offer;
         if (!hasList(source) || !offer) return t('admin.tv.sources.none');
-        const words = [
-          offer.chosenGroups > 0
-            ? t('admin.tv.sources.chosen', { count: offer.chosenGroups })
-            : null,
-          offer.markedGroups > 0
-            ? t('admin.tv.sources.partly', { count: offer.markedGroups })
-            : null,
-        ].filter((word): word is string => word !== null);
+        if (offer.newGroups === 0 && offer.newEntries === 0) return t('admin.tv.sources.none');
         return (
-          <span className={styles.kindCell}>
-            <span>
-              {words.length > 0 ? words.join(t('format.separator')) : t('admin.tv.sources.none')}
-            </span>
-            {(offer.newGroups > 0 || offer.newEntries > 0) && (
-              <span className={own.fresh}>
-                {offer.newGroups > 0 && (
-                  <Chip tone="info">
-                    {t('admin.tv.sources.newGroups', { count: offer.newGroups })}
-                  </Chip>
-                )}
-                {offer.newEntries > 0 && (
-                  <Chip tone="info">
-                    {t('admin.tv.sources.newChannels', { count: offer.newEntries })}
-                  </Chip>
-                )}
-              </span>
+          <span className={own.fresh}>
+            {offer.newGroups > 0 && (
+              <Chip tone="info">{t('admin.tv.sources.newGroups', { count: offer.newGroups })}</Chip>
+            )}
+            {offer.newEntries > 0 && (
+              <Chip tone="info">
+                {t('admin.tv.sources.newChannels', { count: offer.newEntries })}
+              </Chip>
             )}
           </span>
         );
@@ -275,7 +259,12 @@ export function SourcesTab({ titleRef, onEdit, onMessage, arriveAt, onArrived }:
       header: t('admin.tv.columns.state'),
       cell: (source) => (
         <span className={styles.state}>
-          <Chip tone={stateTone[source.state]}>{t(`admin.tv.states.${source.state}`)}</Chip>
+          {/* A source that is still being set up receives nothing, so it is not «Bereit» either. */}
+          {source.setup ? (
+            <Chip tone="outline">{t('admin.tv.sources.draft')}</Chip>
+          ) : (
+            <Chip tone={stateTone[source.state]}>{t(`admin.tv.states.${source.state}`)}</Chip>
+          )}
           {source.problem && (
             <span className={styles.problem}>{t(`admin.tv.problems.${source.problem}`)}</span>
           )}
@@ -301,7 +290,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage, arriveAt, onArrived }:
             <ButtonLink
               variant="secondary"
               size="sm"
-              href={paths.adminTvSource(source.id)}
+              href={paths.adminTvListsFrom(source.id)}
               aria-label={t('admin.tv.sources.listLabel', { name: source.name })}
             >
               {t('admin.tv.sources.list')}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyFilter, type ChannelFilter } from './filter';
 import { narrows } from './narrowing';
 
-// Whether a new filter of «Sender» only narrows the old one: then «all hits» stays chosen with the
+// Whether a new filter of «Alle Kanäle» only narrows the old one: then «all hits» stays chosen with the
 // new filter; otherwise the page lifts the selection (the review of package 14, M3).
 
 const f = (over: Partial<ChannelFilter> = {}): ChannelFilter => ({ ...emptyFilter, ...over });

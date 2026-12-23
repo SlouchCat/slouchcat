@@ -764,8 +764,9 @@ type LiveService interface {
 	// connections of the source. model.ErrNotFound, *model.ValidationError as CreateSource.
 	UpdateSource(ctx context.Context, sourceID int64, in model.LiveSourceInput) (model.LiveSource, error)
 	// DeleteSource removes the source and its channel and ends a running reception;
-	// model.ErrNotFound for an unknown one.
-	DeleteSource(ctx context.Context, sourceID int64) error
+	// model.ErrNotFound for an unknown one. With onlySetup a source saved already stays:
+	// model.ErrLiveSetupDone.
+	DeleteSource(ctx context.Context, sourceID int64, onlySetup bool) error
 
 	// Contract 1.59.0 (concept 31 packages 2 to 8).
 
@@ -819,44 +820,54 @@ type LiveService interface {
 	// filter value on the first page; *model.ValidationError (package 14.4).
 	SearchAdminChannels(ctx context.Context, in model.LiveAdminChannelQuery) (model.LiveAdminChannelPage, error)
 	// UpdateChannel changes the set fields; model.ErrNotFound (also an unknown group),
-	// *model.ValidationError, *model.LiveFieldError (number_taken, keep_warm_exceeds_slots)
-	// (package 3, groups 10).
+	// *model.ValidationError, *model.LiveFieldError (number_taken, keep_warm_exceeds_slots, last_list),
+	// *model.LiveQualityInUseError (entryId, concept 34) (package 3, groups 10).
 	UpdateChannel(ctx context.Context, channelID int64, in model.LiveChannelInput) (model.LiveAdminChannel, error)
 	// UpdateChannels makes one change for several channels (ids or a selection), or with DryRun
 	// plans it; unknown ids are skipped; model.ErrNotFound for an unknown group,
-	// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups),
+	// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups, last_list),
 	// model.ErrLiveSelectionChanged (a selection found another number inside the write)
 	// (package 3, groups 10, bulk 14.4).
 	UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (model.LiveChannelsResult, error)
-	// UpdateGroups, MoveGroup and DeleteGroups change groups in bulk (package 14.4):
-	// model.ErrNotFound (MoveGroup), *model.ValidationError (ids, position).
-	UpdateGroups(ctx context.Context, ids []int64, hidden bool) (int, error)
-	MoveGroup(ctx context.Context, groupID int64, position int) error
-	DeleteGroups(ctx context.Context, ids []int64, dryRun bool) (model.LiveGroupsDeleted, error)
-	// ListSourceGroups, PreviewSourceList, ApplySourceList and MarkSourceEntriesSeen work on the
-	// channel list of a list or a login (package 14.3): model.ErrNotFound, model.ErrLiveNoSourceList,
-	// model.ErrLiveListChanged (apply, «nicht mehr als neu»), *model.ValidationError.
-	ListSourceGroups(ctx context.Context, sourceID int64, in model.LiveListGroupQuery) (model.LiveListGroupPage, error)
-	PreviewSourceList(ctx context.Context, sourceID int64, in model.LiveListQuery) (model.LiveListPage, error)
-	ApplySourceList(ctx context.Context, sourceID int64, in model.LiveListApply) (model.LiveListApplied, error)
+	// Channel lists in guided steps (concept 34, contract 1.62.0). model.ErrNotFound for an unknown
+	// source or list everywhere.
+	// SearchEntries answers the tiles of a source, ListSuggestions the suggestions for channel lists
+	// from it: model.ErrLiveNoSourceList for programme data, *model.ValidationError.
+	SearchEntries(ctx context.Context, sourceID int64, in model.LiveEntrySearch) (model.LiveEntryPage, error)
+	ListSuggestions(ctx context.Context, sourceID int64) ([]model.LiveListSuggestion, error)
+	// ServeEntryLogo answers getAdminLiveEntryLogo, from the cache or fetched now; model.ErrNotFound
+	// without a logo.
+	ServeEntryLogo(w http.ResponseWriter, r *http.Request, entryID int64) error
+	// Lists and ListMembers read the channel lists.
+	Lists(ctx context.Context) (model.LiveLists, error)
+	ListMembers(ctx context.Context, groupID int64) ([]model.LiveListMember, error)
+	// Setup and SaveSetup read and replace the draft of a source; model.ErrLiveSetupDone for one that
+	// was saved, *model.ValidationError. SaveSetup returns the new revision; model.ErrLiveSetupChanged when
+	// the stored one is not in.Revision.
+	Setup(ctx context.Context, sourceID int64) (model.LiveSetup, error)
+	SaveSetup(ctx context.Context, sourceID int64, in model.LiveSetup) (int64, error)
+	// SaveLists stores changed channel lists in one transaction, or with DryRun says what it would do;
+	// model.ErrLiveSetupDone, model.ErrLiveSetupChanged, *model.ValidationError, *model.LiveFieldError (name taken,
+	// too_many_groups).
+	SaveLists(ctx context.Context, in model.LiveListsSave) (model.LiveListsSaved, error)
+	// MatchEntries maps channels to programme data without storing it (guideSourceID 0: no choice), with
+	// removed out of television; *model.ValidationError.
+	MatchEntries(ctx context.Context, refs, removed []model.LiveEntryRef, guideSourceID int64) (model.LiveEntryMatches, error)
+	// SetGrantInterface moves the granted multicast groups of a source to another interface;
+	// *model.ValidationError (interface unknown_interface, no_grants).
+	SetGrantInterface(ctx context.Context, sourceID int64, name string) error
+	// MarkSourceEntriesSeen is «Nicht mehr zeigen» on the channel list of a list or a login (package
+	// 14.3): model.ErrNotFound, model.ErrLiveNoSourceList, model.ErrLiveListChanged,
+	// *model.ValidationError.
 	MarkSourceEntriesSeen(ctx context.Context, sourceID int64, in model.LiveSeenInput) (int, error)
 	// DismissSyncReport closes the report of the last sync; model.ErrNotFound (package 14.4).
 	DismissSyncReport(ctx context.Context, sourceID int64) error
 	// Underway reports what is still prepared for new channels (package 14.3).
 	Underway(ctx context.Context) (model.LiveUnderway, error)
-	// ListGroups, CreateGroup, UpdateGroup, DeleteGroup and SetGroupOrder manage the channel groups
-	// (package 10; UpdateGroup renames or hides, package 12): model.ErrNotFound for an unknown group,
-	// *model.ValidationError (name, groupIds), *model.LiveFieldError (name taken, too_many_groups).
+	// ListGroups and CreateGroup read the channel lists for the choice of one and add an empty one
+	// (package 10): *model.ValidationError, *model.LiveFieldError (name taken, too_many_groups).
 	ListGroups(ctx context.Context) ([]model.LiveAdminGroup, error)
 	CreateGroup(ctx context.Context, name string) (model.LiveAdminGroup, error)
-	UpdateGroup(ctx context.Context, groupID int64, name *string, hidden *bool) (model.LiveAdminGroup, error)
-	DeleteGroup(ctx context.Context, groupID int64) error
-	SetGroupOrder(ctx context.Context, groupIDs []int64) error
-	// ListGroupChannels and PlaceGroupChannels read and set the order of the channels of a group
-	// (package 12): model.ErrNotFound for an unknown group, *model.ValidationError (channelIds,
-	// beforeChannelId).
-	ListGroupChannels(ctx context.Context, groupID int64) ([]model.LiveAdminChannel, error)
-	PlaceGroupChannels(ctx context.Context, groupID int64, in model.LiveGroupPlace) error
 	// Settings and UpdateSettings read and change the settings; *model.ValidationError (package 3,
 	// conversions 4, home networks 8).
 	Settings(ctx context.Context) (model.LiveSettings, error)

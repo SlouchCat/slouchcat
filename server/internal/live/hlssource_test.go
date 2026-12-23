@@ -208,16 +208,16 @@ func TestSyncScheduled(t *testing.T) {
 	x := e.createXtream("Panel")
 	a.set(listAddress, "#EXTM3U\n#EXTINF:-1,Eins\nhttp://198.51.100.7/1.ts\n#EXTINF:-1,Zwei\nhttp://198.51.100.7/2.ts\n#EXTINF:-1,Drei\nhttp://198.51.100.7/3.ts\n")
 	p.mu.Lock()
-	p.channels = append(p.channels, map[string]any{"num": 4, "name": "Vier", "stream_type": "live", "stream_id": 104, "category_id": "1"}) // a chosen group (20.3.4)
+	p.channels = append(p.channels, map[string]any{"num": 4, "name": "Vier", "stream_type": "live", "stream_id": 104, "category_id": "1"})
 	p.mu.Unlock()
 	calls := p.apiCalls()
 	if err := e.s.handleSourcesSync(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := e.s.getSource(t.Context(), list.ID); got.ChannelCount != 3 || got.LastSync == nil || got.LastSync.Result != model.LiveSyncOK {
+	if got, _ := e.s.getSource(t.Context(), list.ID); got.Offer.Total != 3 || got.ChannelCount != 2 || got.LastSync == nil || got.LastSync.Result != model.LiveSyncOK {
 		t.Fatalf("list after the job: %+v", got)
 	}
-	if got, _ := e.s.getSource(t.Context(), x.ID); got.ChannelCount != 3 || p.apiCalls() != calls+3 {
+	if got, _ := e.s.getSource(t.Context(), x.ID); got.Offer.Total != 3 || got.ChannelCount != 2 || p.apiCalls() != calls+3 {
 		t.Fatalf("login after the job: %+v, %d calls", got, p.apiCalls()-calls)
 	}
 
@@ -226,7 +226,7 @@ func TestSyncScheduled(t *testing.T) {
 	if err := e.s.syncScheduled(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := e.s.getSource(t.Context(), list.ID); got.ChannelCount != 3 || got.LastSync.Result != model.LiveSyncRefused {
+	if got, _ := e.s.getSource(t.Context(), list.ID); got.Offer.Total != 3 || got.LastSync.Result != model.LiveSyncRefused {
 		t.Fatalf("refused list: %+v", got.LastSync)
 	}
 

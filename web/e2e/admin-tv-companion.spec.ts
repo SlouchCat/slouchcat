@@ -7,7 +7,7 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { removeSources } from './livetv';
+import { addMulticastSource, removeSources } from './livetv';
 
 // The multicast companion in the administration (concept 33, section 7) by keyboard (rule 8): the
 // card in «Einstellungen» with its confirmations, the panel of the order through the restart, the
@@ -168,25 +168,18 @@ test('switch the companion on from the source that needs it, and return to it @k
   await removeSources(owner);
   try {
     const mock = await mockCompanion(page);
+    await addMulticastSource(owner, SOURCE);
     await page.goto('/admin/tv?tab=quellen');
-    const add = page.getByRole('button', { name: 'Quelle hinzufügen' });
-    await expect(add).toBeVisible();
+    const look = page.getByRole('button', { name: `Freigabe für ${SOURCE} ansehen` });
+    await expect(look).toBeVisible();
     await resetFocus(page);
-    await tabTo(page, add, 60);
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Quelle hinzufügen' });
-    await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Name/ }));
-    await page.keyboard.type(SOURCE);
-    await page.keyboard.press('Tab');
-    await page.keyboard.type('udp://@239.1.1.1:5000');
-    await expect(dialog.getByText(/^Erkannt: ein Multicast-Stream/)).toBeVisible();
-    await tabTo(page, dialog.getByRole('button', { name: 'Hinzufügen' }), 8);
+    await tabTo(page, look, 60);
     await page.keyboard.press('Enter');
 
     // The question stands above the proposal; its button is the first stop, and no second dialog
     // asks again.
     const step = page.getByRole('dialog', { name: `Netzwerkfreigabe für ${SOURCE}` });
-    await expectFocusOn(page, step.getByText(new RegExp(`^${SOURCE} ist hinzugefügt\\. `)));
+    await expect(step).toBeVisible();
     await expect(step.getByText('Diese Quelle braucht den Multicast-Begleiter')).toBeVisible();
     await page.keyboard.press('Tab');
     await expectFocusOn(page, step.getByRole('button', { name: 'Begleiter einschalten' }));
@@ -203,7 +196,7 @@ test('switch the companion on from the source that needs it, and return to it @k
     // Afterwards the page is back at the source: its grant is what is still open.
     mock.answer = { ...ON, order: { direction: 'on', phase: 'done' } };
     await expect(page.getByText('Der Multicast-Begleiter ist eingeschaltet.')).toBeVisible();
-    await expectFocusOn(page, page.getByRole('button', { name: `Freigabe für ${SOURCE} ansehen` }));
+    await expectFocusOn(page, look);
     await expect(page).toHaveURL(/\/admin\/tv\?tab=quellen$/);
     await page.keyboard.press('Enter');
     await expect(step).toBeVisible();

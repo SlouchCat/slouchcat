@@ -81,6 +81,7 @@ type Target struct {
 	IP        netip.Addr // unmapped
 	Port      uint16
 	Path      string     // local only: the exact path, or a folder ending in "/" (HLS segments)
+	Exact     bool       // local only: a Path ending in "/" is that address itself, not the folder
 	SourceIP  netip.Addr // multicast only: the source of a source-specific group; invalid = any
 	Interface string     // multicast only
 	Channels  int        // channels of the source that need it (proposals only)
@@ -88,6 +89,9 @@ type Target struct {
 
 // key identifies a target without its channel count.
 func (t Target) key() Target { t.Channels = 0; return t }
+
+// Folder is t as the folder its path names; a grant of the folder covers an exact t.
+func (t Target) Folder() Target { t.Exact = false; return t }
 
 // Entry is one address of a source: the stream of a channel.
 type Entry struct {
@@ -135,9 +139,10 @@ func Parse(ctx context.Context, lookup Lookup, e Entry, home ...netip.Prefix) ([
 			continue
 		}
 		t := Target{Kind: model.LiveGrantLocal, Scheme: u.Scheme, IP: ip, Port: port, Path: pathOf(u)}
+		t.Exact = strings.HasSuffix(t.Path, "/")
 		out = append(out, t)
 		if e.HLS {
-			t.Path = folder(t.Path)
+			t.Path, t.Exact = folder(t.Path), false
 			out = append(out, t)
 		}
 	}
@@ -207,7 +212,8 @@ func pathOf(u *url.URL) string {
 func folder(path string) string { return path[:strings.LastIndexByte(path, '/')+1] }
 
 // Collect returns the targets the entries of a source need, each once with the number of entries
-// that need it, in the order of their first appearance. Entries that do not parse or do not
+// that need it, in the order of their first appearance; an address that is also a folder needed counts
+// with the folder, which covers it. Entries that do not parse or do not
 // resolve are left out: package live reports those channels by their own reason.
 func Collect(ctx context.Context, lookup Lookup, entries []Entry, home ...netip.Prefix) []Target {
 	var out []Target
@@ -227,7 +233,14 @@ func Collect(ctx context.Context, lookup Lookup, entries []Entry, home ...netip.
 			out = append(out, t)
 		}
 	}
-	return out
+	return slices.DeleteFunc(out, func(t Target) bool {
+		if !t.Exact {
+			return false
+		}
+		t.Channels, t.Exact = 0, false
+		_, covered := index[t]
+		return covered
+	})
 }
 
 // Check tells whether an administrator may grant t: kind, scheme and port fit, a local target is
@@ -322,7 +335,7 @@ func Propose(source int64, needed, own, others []Target) Proposal {
 	open := map[string][]Target{}
 	for _, t := range needed {
 		switch k := t.key(); {
-		case decided[k]:
+		case decided[k], k.Exact && decided[k.Folder()]:
 		case foreign[k]:
 			p.Adopt = append(p.Adopt, k)
 		default:
@@ -448,13 +461,13 @@ func (s *Set) MulticastInterface(t Target) (iface string, ok bool) {
 }
 
 // Match matches a connection to ip and port for a request of scheme and path: Allowed when a
-// local grant names exactly that scheme, IP and port and either exactly that path or the folder
-// that directly contains it.
+// local grant names exactly that scheme, IP and port and either exactly that path or, unless it is
+// Exact, the folder that directly contains it.
 func (s *Set) Match(scheme string, ip netip.Addr, port uint16, path string) Verdict {
 	ip = ip.Unmap()
 	v := Missing
 	for _, g := range s.local {
-		if g.Scheme != scheme || g.Port != port || !pathMatches(g.Path, path) {
+		if g.Scheme != scheme || g.Port != port || (g.Path != path && (g.Exact || !pathMatches(g.Path, path))) {
 			continue
 		}
 		if g.IP == ip {

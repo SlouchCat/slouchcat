@@ -9,11 +9,11 @@ import { expect } from './fixtures';
 /** A list of three channels in two groups. */
 export const E2E_LIST = [
   '#EXTM3U',
-  '#EXTINF:-1 tvg-id="e2e.eins" tvg-chno="901" group-title="E2E Nachrichten",E2E Eins',
+  '#EXTINF:-1 tvg-id="e2e.eins" group-title="E2E Nachrichten",E2E Eins',
   'https://tv.example/eins.ts',
-  '#EXTINF:-1 tvg-id="e2e.zwei" tvg-chno="902" group-title="E2E Nachrichten",E2E Zwei',
+  '#EXTINF:-1 tvg-id="e2e.zwei" group-title="E2E Nachrichten",E2E Zwei',
   'https://tv.example/zwei.ts',
-  '#EXTINF:-1 tvg-id="e2e.drei" tvg-chno="903" group-title="E2E Sport",E2E Drei',
+  '#EXTINF:-1 tvg-id="e2e.drei" group-title="E2E Sport",E2E Drei',
   'https://tv.example/drei.ts',
   '',
 ].join('\n');
@@ -33,24 +33,67 @@ export async function removeSources(owner: APIRequestContext): Promise<void> {
 }
 
 /**
- * Deletes the channel groups whose name starts with «E2E » (concept 31 package 10): a group
- * outlives its source, so a run leaves the groups of E2E_LIST behind.
+ * Deletes the channel lists whose name starts with «E2E »: a list outlives the source of its
+ * channels, so a run leaves the lists of E2E_LIST behind.
  */
 async function removeGroups(owner: APIRequestContext): Promise<void> {
-  const response = await owner.get('/api/v1/admin/live/groups');
-  expect(response.status(), await response.text()).toBe(200);
-  const { groups } = (await response.json()) as { groups: { id: number; name: string }[] };
-  for (const group of groups.filter((item) => item.name.startsWith('E2E '))) {
-    await owner.delete(`/api/v1/admin/live/groups/${group.id}`, { headers: CSRF });
-  }
+  const deletedGroupIds = (await channelLists(owner))
+    .filter((list) => list.name.startsWith('E2E '))
+    .map((list) => list.id);
+  if (deletedGroupIds.length > 0) await saveLists(owner, { deletedGroupIds });
 }
 
-/** The id of the group named `name` (the sync made one per group of E2E_LIST). */
-export async function groupIdOf(owner: APIRequestContext, name: string): Promise<number> {
-  const response = await owner.get('/api/v1/admin/live/groups');
+/** Every channel list, in the order of the viewers. */
+async function channelLists(owner: APIRequestContext): Promise<{ id: number; name: string }[]> {
+  const response = await owner.get('/api/v1/admin/live/lists');
   expect(response.status(), await response.text()).toBe(200);
-  const { groups } = (await response.json()) as { groups: { id: number; name: string }[] };
-  const group = groups.find((item) => item.name === name);
+  return ((await response.json()) as { lists: { id: number; name: string }[] }).lists;
+}
+
+/** Stores changes of the channel lists as the tab «Kanallisten» does (saveLiveLists). */
+export async function saveLists(
+  owner: APIRequestContext,
+  changes: Record<string, unknown>,
+): Promise<void> {
+  const response = await owner.post('/api/v1/admin/live/lists', {
+    headers: CSRF,
+    data: { changes },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
+/**
+ * Brings every channel of a source into television: a channel list per group of the source, named
+ * like it. The numbers follow the last one, in the order of the source.
+ */
+export async function offerAll(owner: APIRequestContext, sourceId: number): Promise<void> {
+  const search = async (data: Record<string, unknown>) => {
+    const response = await owner.post(`/api/v1/admin/live/sources/${sourceId}/entries/search`, {
+      headers: CSRF,
+      data,
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    return (await response.json()) as {
+      groups?: { id: number; title: string }[];
+      refs?: { entryId: number }[];
+    };
+  };
+  const known = new Map((await channelLists(owner)).map((list) => [list.name, list.id]));
+  const lists: Record<string, unknown>[] = [];
+  for (const group of (await search({})).groups ?? []) {
+    const { refs } = await search({ idsOnly: true, sourceGroupIds: [group.id] });
+    const groupId = known.get(group.title);
+    lists.push({
+      ...(groupId === undefined ? { key: `g${group.id}`, name: group.title } : { groupId }),
+      add: refs,
+    });
+  }
+  await saveLists(owner, { lists });
+}
+
+/** The id of the channel list named `name` (offerAll makes one per group of the source). */
+export async function groupIdOf(owner: APIRequestContext, name: string): Promise<number> {
+  const group = (await channelLists(owner)).find((item) => item.name === name);
   expect(group, `group ${name}`).toBeDefined();
   return group!.id;
 }
@@ -95,45 +138,57 @@ export async function addToGroup(
   expect(response.status(), await response.text()).toBe(200);
 }
 
-/** The names of the channels of the group `groupId`, in its order (package 12). */
-export async function groupChannels(owner: APIRequestContext, groupId: number): Promise<string[]> {
-  const response = await owner.get(`/api/v1/admin/live/groups/${groupId}/channels`);
+/** The channels of the channel list `groupId`, in its order. */
+async function listMembers(
+  owner: APIRequestContext,
+  groupId: number,
+): Promise<{ name: string; ref: Record<string, number> }[]> {
+  const response = await owner.get(`/api/v1/admin/live/lists/${groupId}/members`);
   expect(response.status(), await response.text()).toBe(200);
-  const { channels } = (await response.json()) as { channels: { name: string }[] };
-  return channels.map((channel) => channel.name);
+  return ((await response.json()) as { members: { name: string; ref: Record<string, number> }[] })
+    .members;
 }
 
+/** The names of the channels of the channel list `groupId`, in its order (package 12). */
+export const groupChannels = async (owner: APIRequestContext, groupId: number): Promise<string[]> =>
+  (await listMembers(owner, groupId)).map((member) => member.name);
+
 /**
- * Puts the channels named in `names` in front of `before` in the group `groupId`, as the
- * administration does (placeLiveGroupChannels, package 12): the operator's order of the group.
+ * Puts the channels named in `names` first in the channel list `groupId`, as the administration
+ * does: the operator's order of the list.
  */
-export async function placeInGroup(
+export async function placeFirst(
   owner: APIRequestContext,
   groupId: number,
   names: string[],
-  before: string,
 ): Promise<void> {
-  const channels = await adminChannels(owner);
-  const idOf = (name: string) => channels.find((channel) => channel.name === name)!.id;
-  const response = await owner.post(`/api/v1/admin/live/groups/${groupId}/channels`, {
-    headers: CSRF,
-    data: { channelIds: names.map(idOf), beforeChannelId: idOf(before), fromGroupId: groupId },
-  });
-  expect(response.status(), await response.text()).toBe(204);
+  const members = await listMembers(owner, groupId);
+  const order = names.map((name) => members.find((member) => member.name === name)!.ref);
+  await saveLists(owner, { lists: [{ groupId, order }] });
 }
 
-/** Uploads E2E_LIST as a list from a file named `name`; returns the new source's id. */
+/** Uploads E2E_LIST as a list from a file, everything in television; returns the source's id. */
 export async function addListFile(owner: APIRequestContext, name: string): Promise<number> {
   const response = await owner.post('/api/v1/admin/live/sources/file', {
     headers: CSRF,
     multipart: {
       name,
-      take: 'all', // before the file: the server reads the parts in order
       file: { name: 'e2e-liste.m3u', mimeType: 'audio/x-mpegurl', buffer: Buffer.from(E2E_LIST) },
     },
   });
   expect(response.status(), await response.text()).toBe(201);
-  return ((await response.json()) as { id: number }).id;
+  const { id } = (await response.json()) as { id: number };
+  await offerAll(owner, id);
+  return id;
+}
+
+/** Adds the single multicast address of the network specs; nothing answers on it. */
+export async function addMulticastSource(owner: APIRequestContext, name: string): Promise<void> {
+  const response = await owner.post('/api/v1/admin/live/sources', {
+    headers: CSRF,
+    data: { name, address: 'udp://@239.1.1.1:5000' },
+  });
+  expect(response.status(), await response.text()).toBe(201);
 }
 
 /** What the viewer pages asked of the HLS playlist (mockPlaylist). */
@@ -278,126 +333,14 @@ const PIXEL_PNG = Buffer.from(
 export const minutesFromNow = (minutes: number): string =>
   new Date(Date.now() + minutes * 60_000).toISOString();
 
-// --- 14.7: «Gruppen» for hundreds of groups (concept 31 package 14.7) ---------------------------
-
-/** The invented groups of the page «Gruppen» beside the two of E2E_LIST: «E2E Gruppe 01» … */
-export const E2E_GROUP_COUNT = 36;
-
-export const e2eGroupName = (index: number): string =>
-  `E2E Gruppe ${String(index + 1).padStart(2, '0')}`;
-
-/**
- * Adds E2E_GROUP_COUNT own groups without channels at the end of the order (removeSources deletes
- * them with the other groups named «E2E »).
- */
-export async function addGroups(owner: APIRequestContext): Promise<void> {
-  for (let index = 0; index < E2E_GROUP_COUNT; index += 1) {
-    const response = await owner.post('/api/v1/admin/live/groups', {
-      headers: CSRF,
-      data: { name: e2eGroupName(index) },
-    });
-    expect(response.status(), await response.text()).toBe(201);
-  }
-}
-
-/** The groups named «E2E …» in the order of the administration, with what the page shows. */
-export async function e2eGroups(
-  owner: APIRequestContext,
-): Promise<{ id: number; name: string; channelCount: number; hidden: boolean }[]> {
-  const response = await owner.get('/api/v1/admin/live/groups');
-  expect(response.status(), await response.text()).toBe(200);
-  const { groups } = (await response.json()) as {
-    groups: { id: number; name: string; channelCount: number; hidden: boolean }[];
-  };
-  return groups.filter((group) => group.name.startsWith('E2E '));
-}
-
-/**
- * Moves the focus into the row of the group `name` of a list that is one Tab stop (the page
- * «Gruppen»): Tab until the focus is in the table, Home to its first row, ↓ until the row, then Tab
- * to `control` of that row. Each step by keyboard.
- */
-export async function focusGroupRow(
-  page: Page,
-  name: string,
-  control: Locator,
-  maxTabs = 80,
-): Promise<void> {
-  const table = page.getByRole('table', { name: 'Gruppen' });
-  let inTable = false;
-  for (let presses = 0; presses < maxTabs && !inTable; presses += 1) {
-    await page.keyboard.press('Tab');
-    inTable = await table.evaluate((node) => node.contains(document.activeElement));
-  }
-  expect(inTable, 'Tab reaches the list of groups').toBe(true);
-  await page.keyboard.press('Home');
-  const rowName = () =>
-    page.evaluate(
-      () =>
-        document.activeElement
-          ?.closest('tr')
-          ?.querySelector('th, [role="rowheader"]')
-          ?.textContent?.replace(/^\d+/, '') ?? '',
-    );
-  for (let presses = 0; presses < 400 && !(await rowName()).startsWith(name); presses += 1) {
-    await page.keyboard.press('ArrowDown');
-  }
-  expect(await rowName()).toMatch(new RegExp(`^${name}`));
-  for (let presses = 0; presses < 12; presses += 1) {
-    if (await control.evaluate((element) => element === document.activeElement)) return;
-    await page.keyboard.press('Tab');
-  }
-  await expect(control).toBeFocused();
-}
-
-// Package 14.5 (web: sources and channel list): a big invented list for the page «Senderliste».
-
-/** The groups of BIG_LIST: «XA: E2E Gruppe 01» …, their channels «E2E Kanal 01-01» …. */
-export const BIG_GROUPS = 30;
-export const BIG_PER_GROUP = 20;
-
-/** The title of group `n` (1-based) of BIG_LIST; the prefix alternates between two codes. */
-export const bigGroup = (n: number): string =>
-  `${n % 2 === 1 ? 'XA' : 'XB'}: E2E Gruppe ${String(n).padStart(2, '0')}`;
-
-/** A list of BIG_GROUPS × BIG_PER_GROUP channels, every address under `tv.example`. */
-export const BIG_LIST = [
-  '#EXTM3U',
-  ...Array.from({ length: BIG_GROUPS }, (_, g) =>
-    Array.from({ length: BIG_PER_GROUP }, (_, i) => {
-      const id = `${String(g + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
-      return [
-        `#EXTINF:-1 tvg-id="e2e.${id}" group-title="${bigGroup(g + 1)}",E2E Kanal ${id}`,
-        `https://tv.example/gross/${id}.ts`,
-      ];
-    }).flat(),
-  ).flat(),
-  '',
-].join('\n');
-
-/** Uploads BIG_LIST as a list from a file with «Auswählen …» (nothing in the offer yet). */
-export async function addBigListFile(owner: APIRequestContext, name: string): Promise<number> {
-  const response = await owner.post('/api/v1/admin/live/sources/file', {
-    headers: CSRF,
-    multipart: {
-      name,
-      take: 'choose',
-      file: { name: 'e2e-gross.m3u', mimeType: 'audio/x-mpegurl', buffer: Buffer.from(BIG_LIST) },
-    },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return ((await response.json()) as { id: number }).id;
-}
-// End of package 14.5.
-
-// --- Package 14.6 «Sender» (appended): a list of several hundred invented channels ---
+// --- «Alle Kanäle»: a list of several hundred invented channels ---
 
 /** The groups of offerList, in turn. */
 export const OFFER_GROUPS = ['E2E Gruppe A', 'E2E Gruppe B', 'E2E Gruppe C'] as const;
 
 /**
  * A list file with `count` invented channels «E2E Kanal 001» … under `.example` addresses,
- * numbered from 2001, in OFFER_GROUPS in turn; every tenth one carries « HD» (quality facet).
+ * in OFFER_GROUPS in turn; every tenth one carries « HD» (quality facet).
  */
 export function offerList(count: number): string {
   const lines = ['#EXTM3U'];
@@ -406,7 +349,7 @@ export function offerList(count: number): string {
     const group = OFFER_GROUPS[(i - 1) % OFFER_GROUPS.length];
     const name = `E2E Kanal ${n}${i % 10 === 0 ? ' HD' : ''}`;
     lines.push(
-      `#EXTINF:-1 tvg-id="e2e.kanal${n}" tvg-chno="${2000 + i}" group-title="${group}",${name}`,
+      `#EXTINF:-1 tvg-id="e2e.kanal${n}" group-title="${group}",${name}`,
       `https://viele.example/${n}.ts`,
     );
   }
@@ -414,7 +357,7 @@ export function offerList(count: number): string {
   return lines.join('\n');
 }
 
-/** Uploads offerList(count) as a list from a file named `name`, everything in the offer. */
+/** Uploads offerList(count) as a list from a file named `name`, everything in television. */
 export async function addOfferListFile(
   owner: APIRequestContext,
   name: string,
@@ -424,7 +367,6 @@ export async function addOfferListFile(
     headers: CSRF,
     multipart: {
       name,
-      take: 'all', // before the file: the server reads the parts in order
       file: {
         name: 'e2e-viele.m3u',
         mimeType: 'audio/x-mpegurl',
@@ -433,10 +375,20 @@ export async function addOfferListFile(
     },
   });
   expect(response.status(), await response.text()).toBe(201);
-  return ((await response.json()) as { id: number }).id;
+  const { id } = (await response.json()) as { id: number };
+  await offerAll(owner, id);
+  // The lists number their channels one list after the other; the specs count by name.
+  const names = new Set(offerList(count).match(/E2E Kanal .*/g));
+  const ids = (await adminChannels(owner))
+    .filter((channel) => names.has(channel.name))
+    .map((channel) => channel.id);
+  const numbered = await owner.patch('/api/v1/admin/live/channels', {
+    headers: CSRF,
+    data: { ids, numberFrom: 1, numberOrder: 'name' },
+  });
+  expect(numbered.status(), await numbered.text()).toBe(200);
+  return id;
 }
-
-// --- end of package 14.6 ---
 
 // What stays in place (the review of package 14, M4): positions on the screen, never durations.
 
@@ -756,7 +708,7 @@ export async function expectResultAtBottom(
   const button = page.locator('[data-bulk-dock]').getByRole('button', { name: 'Schliessen' });
   // By pointer nothing comes between: the place read before the action is the measure still (a
   // late move, e.g. from the reload, would show). By keyboard the way to «Schliessen» may pass a
-  // control that scrolls («Sender ordnen»): measured again just before the press.
+  // control that scrolls: measured again just before the press.
   let before = measured;
   if (close.reach) {
     await close.reach(button);

@@ -1,7 +1,7 @@
 {
   "format": "slouchcat-x-clients-v1",
-  "source": "v1.59.0",
-  "contractVersion": "1.59.0",
+  "source": "v1.61.0",
+  "contractVersion": "1.61.0",
   "operations": {
     "ackAnnouncement": {
       "method": "POST",
@@ -217,6 +217,22 @@
           ]
         }
       }
+    },
+    "clearLiveRecordingMatch": {
+      "method": "DELETE",
+      "path": "/live/recordings/{recordingId}/match",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.recordingId": "string"
+      },
+      "requestRequired": [
+        "path.recordingId"
+      ],
+      "requestEnums": {},
+      "responses": {}
     },
     "createDownloads": {
       "method": "POST",
@@ -446,6 +462,325 @@
             "$.downloads[].quality",
             "$.downloads[].segmentsDone",
             "$.downloads[].state"
+          ]
+        }
+      }
+    },
+    "createLiveRecording": {
+      "method": "POST",
+      "path": "/live/recordings",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "body.$": "object",
+        "body.$.channelId": "integer",
+        "body.$.instant": "boolean",
+        "body.$.minutes": "integer",
+        "body.$.programmeStart": "string"
+      },
+      "requestRequired": [
+        "body.$",
+        "body.$.channelId"
+      ],
+      "requestEnums": {
+        "body.$.minutes": [
+          "30",
+          "60",
+          "90",
+          "120",
+          "180"
+        ]
+      },
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.canEdit": "boolean",
+            "$.channelId": "integer",
+            "$.channelName": "string",
+            "$.channelNumber": "integer",
+            "$.createdByProfile": "string",
+            "$.end": "string",
+            "$.endedAt": "string",
+            "$.episodes": "integer",
+            "$.fileMissing": "boolean",
+            "$.id": "string",
+            "$.kind": "string",
+            "$.metadata": "object",
+            "$.metadata.cast": "array",
+            "$.metadata.cast[]": "string",
+            "$.metadata.episode": "integer",
+            "$.metadata.episodeOverview": "string",
+            "$.metadata.episodeTitle": "string",
+            "$.metadata.genres": "array",
+            "$.metadata.genres[]": "string",
+            "$.metadata.images": "array",
+            "$.metadata.images[]": "string",
+            "$.metadata.imdbId": "string",
+            "$.metadata.match": "string",
+            "$.metadata.media": "string",
+            "$.metadata.minAge": "integer",
+            "$.metadata.originalTitle": "string",
+            "$.metadata.overview": "string",
+            "$.metadata.season": "integer",
+            "$.metadata.title": "string",
+            "$.metadata.tmdbId": "integer",
+            "$.metadata.tvdbId": "integer",
+            "$.metadata.year": "integer",
+            "$.missingSeconds": "integer",
+            "$.notRunHere": "boolean",
+            "$.programme": "object",
+            "$.programme.description": "string",
+            "$.programme.end": "string",
+            "$.programme.episode": "integer",
+            "$.programme.season": "integer",
+            "$.programme.start": "string",
+            "$.programme.subtitle": "string",
+            "$.programme.title": "string",
+            "$.programmeLost": "boolean",
+            "$.progress": "object",
+            "$.progress.completed": "boolean",
+            "$.progress.durationMs": "integer",
+            "$.progress.percent": "number",
+            "$.progress.playbackRate": "number",
+            "$.progress.positionMs": "integer",
+            "$.progress.updatedAt": "string",
+            "$.progress.watchTime": "object",
+            "$.progress.watchTime.limitMinutes": "integer",
+            "$.progress.watchTime.remainingMinutes": "integer",
+            "$.progress.watchTime.usedMinutes": "integer",
+            "$.progress.watchedAt": "string",
+            "$.reason": "string",
+            "$.seams": "integer",
+            "$.seriesKey": "string",
+            "$.sizeBytes": "integer",
+            "$.start": "string",
+            "$.startedAt": "string",
+            "$.state": "string",
+            "$.waitReason": "string",
+            "$.windowEnd": "string",
+            "$.windowStart": "string"
+          },
+          "required": [
+            "$.canEdit",
+            "$.channelName",
+            "$.end",
+            "$.id",
+            "$.kind",
+            "$.metadata.match",
+            "$.missingSeconds",
+            "$.notRunHere",
+            "$.programme.end",
+            "$.programme.start",
+            "$.programme.title",
+            "$.progress.completed",
+            "$.progress.durationMs",
+            "$.progress.percent",
+            "$.progress.positionMs",
+            "$.progress.updatedAt",
+            "$.progress.watchTime.limitMinutes",
+            "$.progress.watchTime.remainingMinutes",
+            "$.progress.watchTime.usedMinutes",
+            "$.seams",
+            "$.sizeBytes",
+            "$.start",
+            "$.state",
+            "$.windowEnd",
+            "$.windowStart"
+          ]
+        },
+        "201": {
+          "fields": {
+            "$": "object",
+            "$.canEdit": "boolean",
+            "$.channelId": "integer",
+            "$.channelName": "string",
+            "$.channelNumber": "integer",
+            "$.createdByProfile": "string",
+            "$.end": "string",
+            "$.endedAt": "string",
+            "$.episodes": "integer",
+            "$.fileMissing": "boolean",
+            "$.id": "string",
+            "$.kind": "string",
+            "$.metadata": "object",
+            "$.metadata.cast": "array",
+            "$.metadata.cast[]": "string",
+            "$.metadata.episode": "integer",
+            "$.metadata.episodeOverview": "string",
+            "$.metadata.episodeTitle": "string",
+            "$.metadata.genres": "array",
+            "$.metadata.genres[]": "string",
+            "$.metadata.images": "array",
+            "$.metadata.images[]": "string",
+            "$.metadata.imdbId": "string",
+            "$.metadata.match": "string",
+            "$.metadata.media": "string",
+            "$.metadata.minAge": "integer",
+            "$.metadata.originalTitle": "string",
+            "$.metadata.overview": "string",
+            "$.metadata.season": "integer",
+            "$.metadata.title": "string",
+            "$.metadata.tmdbId": "integer",
+            "$.metadata.tvdbId": "integer",
+            "$.metadata.year": "integer",
+            "$.missingSeconds": "integer",
+            "$.notRunHere": "boolean",
+            "$.programme": "object",
+            "$.programme.description": "string",
+            "$.programme.end": "string",
+            "$.programme.episode": "integer",
+            "$.programme.season": "integer",
+            "$.programme.start": "string",
+            "$.programme.subtitle": "string",
+            "$.programme.title": "string",
+            "$.programmeLost": "boolean",
+            "$.progress": "object",
+            "$.progress.completed": "boolean",
+            "$.progress.durationMs": "integer",
+            "$.progress.percent": "number",
+            "$.progress.playbackRate": "number",
+            "$.progress.positionMs": "integer",
+            "$.progress.updatedAt": "string",
+            "$.progress.watchTime": "object",
+            "$.progress.watchTime.limitMinutes": "integer",
+            "$.progress.watchTime.remainingMinutes": "integer",
+            "$.progress.watchTime.usedMinutes": "integer",
+            "$.progress.watchedAt": "string",
+            "$.reason": "string",
+            "$.seams": "integer",
+            "$.seriesKey": "string",
+            "$.sizeBytes": "integer",
+            "$.start": "string",
+            "$.startedAt": "string",
+            "$.state": "string",
+            "$.waitReason": "string",
+            "$.windowEnd": "string",
+            "$.windowStart": "string"
+          },
+          "required": [
+            "$.canEdit",
+            "$.channelName",
+            "$.end",
+            "$.id",
+            "$.kind",
+            "$.metadata.match",
+            "$.missingSeconds",
+            "$.notRunHere",
+            "$.programme.end",
+            "$.programme.start",
+            "$.programme.title",
+            "$.progress.completed",
+            "$.progress.durationMs",
+            "$.progress.percent",
+            "$.progress.positionMs",
+            "$.progress.updatedAt",
+            "$.progress.watchTime.limitMinutes",
+            "$.progress.watchTime.remainingMinutes",
+            "$.progress.watchTime.usedMinutes",
+            "$.seams",
+            "$.sizeBytes",
+            "$.start",
+            "$.state",
+            "$.windowEnd",
+            "$.windowStart"
+          ]
+        }
+      }
+    },
+    "createLiveRecordingRule": {
+      "method": "POST",
+      "path": "/live/recordings/rules",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "body.$": "object",
+        "body.$.channelId": "integer",
+        "body.$.programmeStart": "string"
+      },
+      "requestRequired": [
+        "body.$",
+        "body.$.channelId",
+        "body.$.programmeStart"
+      ],
+      "requestEnums": {},
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.canEdit": "boolean",
+            "$.channelId": "integer",
+            "$.channelMissing": "boolean",
+            "$.channelName": "string",
+            "$.createdAt": "string",
+            "$.createdByProfile": "string",
+            "$.id": "string",
+            "$.limitReached": "boolean",
+            "$.next": "object",
+            "$.next.id": "string",
+            "$.next.start": "string",
+            "$.next.state": "string",
+            "$.notRunHere": "boolean",
+            "$.recordings": "integer",
+            "$.resting": "boolean",
+            "$.seriesKey": "string",
+            "$.title": "string"
+          },
+          "required": [
+            "$.canEdit",
+            "$.channelMissing",
+            "$.channelName",
+            "$.createdAt",
+            "$.id",
+            "$.limitReached",
+            "$.next.id",
+            "$.next.start",
+            "$.next.state",
+            "$.notRunHere",
+            "$.recordings",
+            "$.resting",
+            "$.title"
+          ]
+        },
+        "201": {
+          "fields": {
+            "$": "object",
+            "$.canEdit": "boolean",
+            "$.channelId": "integer",
+            "$.channelMissing": "boolean",
+            "$.channelName": "string",
+            "$.createdAt": "string",
+            "$.createdByProfile": "string",
+            "$.id": "string",
+            "$.limitReached": "boolean",
+            "$.next": "object",
+            "$.next.id": "string",
+            "$.next.start": "string",
+            "$.next.state": "string",
+            "$.notRunHere": "boolean",
+            "$.recordings": "integer",
+            "$.resting": "boolean",
+            "$.seriesKey": "string",
+            "$.title": "string"
+          },
+          "required": [
+            "$.canEdit",
+            "$.channelMissing",
+            "$.channelName",
+            "$.createdAt",
+            "$.id",
+            "$.limitReached",
+            "$.next.id",
+            "$.next.start",
+            "$.next.state",
+            "$.notRunHere",
+            "$.recordings",
+            "$.resting",
+            "$.title"
           ]
         }
       }
@@ -1402,6 +1737,38 @@
       "requestEnums": {},
       "responses": {}
     },
+    "deleteLiveRecording": {
+      "method": "DELETE",
+      "path": "/live/recordings/{recordingId}",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.recordingId": "string"
+      },
+      "requestRequired": [
+        "path.recordingId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "deleteLiveRecordingRule": {
+      "method": "DELETE",
+      "path": "/live/recordings/rules/{ruleId}",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.ruleId": "string"
+      },
+      "requestRequired": [
+        "path.ruleId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
     "deleteProfile": {
       "method": "DELETE",
       "path": "/profiles/{id}",
@@ -1441,6 +1808,22 @@
       ],
       "requestFields": {},
       "requestRequired": [],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "endLiveRecordingPlayback": {
+      "method": "DELETE",
+      "path": "/live/recordings/sessions/{sessionId}",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.sessionId": "string"
+      },
+      "requestRequired": [
+        "path.sessionId"
+      ],
       "requestEnums": {},
       "responses": {}
     },
@@ -6555,17 +6938,34 @@
             "$.channels[].programmes[]": "object",
             "$.channels[].programmes[].description": "string",
             "$.channels[].programmes[].end": "string",
+            "$.channels[].programmes[].recording": "object",
+            "$.channels[].programmes[].recording.canEdit": "boolean",
+            "$.channels[].programmes[].recording.id": "string",
+            "$.channels[].programmes[].recording.state": "string",
+            "$.channels[].programmes[].seriesRule": "object",
+            "$.channels[].programmes[].seriesRule.canEdit": "boolean",
+            "$.channels[].programmes[].seriesRule.id": "string",
             "$.channels[].programmes[].start": "string",
             "$.channels[].programmes[].subtitle": "string",
-            "$.channels[].programmes[].title": "string"
+            "$.channels[].programmes[].title": "string",
+            "$.dataUntil": "string",
+            "$.gaps": "array",
+            "$.gaps[]": "object",
+            "$.gaps[].end": "string",
+            "$.gaps[].start": "string"
           },
           "required": [
             "$.channels",
             "$.channels[].id",
             "$.channels[].programmes",
             "$.channels[].programmes[].end",
+            "$.channels[].programmes[].recording.id",
+            "$.channels[].programmes[].recording.state",
+            "$.channels[].programmes[].seriesRule.id",
             "$.channels[].programmes[].start",
-            "$.channels[].programmes[].title"
+            "$.channels[].programmes[].title",
+            "$.gaps[].end",
+            "$.gaps[].start"
           ]
         }
       }
@@ -6622,6 +7022,236 @@
       ],
       "requestEnums": {},
       "responses": {}
+    },
+    "getLiveRecording": {
+      "method": "GET",
+      "path": "/live/recordings/{recordingId}",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.recordingId": "string"
+      },
+      "requestRequired": [
+        "path.recordingId"
+      ],
+      "requestEnums": {},
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.canEdit": "boolean",
+            "$.channelId": "integer",
+            "$.channelName": "string",
+            "$.channelNumber": "integer",
+            "$.createdByProfile": "string",
+            "$.end": "string",
+            "$.endedAt": "string",
+            "$.episodes": "integer",
+            "$.fileMissing": "boolean",
+            "$.id": "string",
+            "$.kind": "string",
+            "$.metadata": "object",
+            "$.metadata.cast": "array",
+            "$.metadata.cast[]": "string",
+            "$.metadata.episode": "integer",
+            "$.metadata.episodeOverview": "string",
+            "$.metadata.episodeTitle": "string",
+            "$.metadata.genres": "array",
+            "$.metadata.genres[]": "string",
+            "$.metadata.images": "array",
+            "$.metadata.images[]": "string",
+            "$.metadata.imdbId": "string",
+            "$.metadata.match": "string",
+            "$.metadata.media": "string",
+            "$.metadata.minAge": "integer",
+            "$.metadata.originalTitle": "string",
+            "$.metadata.overview": "string",
+            "$.metadata.season": "integer",
+            "$.metadata.title": "string",
+            "$.metadata.tmdbId": "integer",
+            "$.metadata.tvdbId": "integer",
+            "$.metadata.year": "integer",
+            "$.missingSeconds": "integer",
+            "$.notRunHere": "boolean",
+            "$.programme": "object",
+            "$.programme.description": "string",
+            "$.programme.end": "string",
+            "$.programme.episode": "integer",
+            "$.programme.season": "integer",
+            "$.programme.start": "string",
+            "$.programme.subtitle": "string",
+            "$.programme.title": "string",
+            "$.programmeLost": "boolean",
+            "$.progress": "object",
+            "$.progress.completed": "boolean",
+            "$.progress.durationMs": "integer",
+            "$.progress.percent": "number",
+            "$.progress.playbackRate": "number",
+            "$.progress.positionMs": "integer",
+            "$.progress.updatedAt": "string",
+            "$.progress.watchTime": "object",
+            "$.progress.watchTime.limitMinutes": "integer",
+            "$.progress.watchTime.remainingMinutes": "integer",
+            "$.progress.watchTime.usedMinutes": "integer",
+            "$.progress.watchedAt": "string",
+            "$.reason": "string",
+            "$.seams": "integer",
+            "$.seriesKey": "string",
+            "$.sizeBytes": "integer",
+            "$.start": "string",
+            "$.startedAt": "string",
+            "$.state": "string",
+            "$.waitReason": "string",
+            "$.windowEnd": "string",
+            "$.windowStart": "string"
+          },
+          "required": [
+            "$.canEdit",
+            "$.channelName",
+            "$.end",
+            "$.id",
+            "$.kind",
+            "$.metadata.match",
+            "$.missingSeconds",
+            "$.notRunHere",
+            "$.programme.end",
+            "$.programme.start",
+            "$.programme.title",
+            "$.progress.completed",
+            "$.progress.durationMs",
+            "$.progress.percent",
+            "$.progress.positionMs",
+            "$.progress.updatedAt",
+            "$.progress.watchTime.limitMinutes",
+            "$.progress.watchTime.remainingMinutes",
+            "$.progress.watchTime.usedMinutes",
+            "$.seams",
+            "$.sizeBytes",
+            "$.start",
+            "$.state",
+            "$.windowEnd",
+            "$.windowStart"
+          ]
+        }
+      }
+    },
+    "getLiveRecordingImage": {
+      "method": "GET",
+      "path": "/live/recordings/{recordingId}/images/{kind}/{size}",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.kind": "string",
+        "path.recordingId": "string",
+        "path.size": "string"
+      },
+      "requestRequired": [
+        "path.kind",
+        "path.recordingId",
+        "path.size"
+      ],
+      "requestEnums": {
+        "path.kind": [
+          "poster",
+          "backdrop",
+          "still"
+        ],
+        "path.size": [
+          "w200",
+          "w400",
+          "w800",
+          "w780",
+          "w1280",
+          "w1920"
+        ]
+      },
+      "responses": {}
+    },
+    "getLiveRecordingInit": {
+      "method": "GET",
+      "path": "/live/recordings/sessions/{sessionId}/init/{section}",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.section": "integer",
+        "path.sessionId": "string"
+      },
+      "requestRequired": [
+        "path.section",
+        "path.sessionId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "getLiveRecordingPlaylist": {
+      "method": "GET",
+      "path": "/live/recordings/sessions/{sessionId}/index.m3u8",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.sessionId": "string"
+      },
+      "requestRequired": [
+        "path.sessionId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "getLiveRecordingSegment": {
+      "method": "GET",
+      "path": "/live/recordings/sessions/{sessionId}/seg/{n}",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.n": "integer",
+        "path.sessionId": "string"
+      },
+      "requestRequired": [
+        "path.n",
+        "path.sessionId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "getLiveRecordingStorage": {
+      "method": "GET",
+      "path": "/live/recordings/storage",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {},
+      "requestRequired": [],
+      "requestEnums": {},
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.availableBytes": "integer",
+            "$.level": "string",
+            "$.quotaBytes": "integer",
+            "$.state": "string",
+            "$.usedBytes": "integer"
+          },
+          "required": [
+            "$.availableBytes",
+            "$.level",
+            "$.quotaBytes",
+            "$.state",
+            "$.usedBytes"
+          ]
+        }
+      }
     },
     "getMyChannels": {
       "method": "GET",
@@ -9208,10 +9838,24 @@
             "$.channels[].name": "string",
             "$.channels[].next": "object",
             "$.channels[].next.end": "string",
+            "$.channels[].next.recording": "object",
+            "$.channels[].next.recording.canEdit": "boolean",
+            "$.channels[].next.recording.id": "string",
+            "$.channels[].next.recording.state": "string",
+            "$.channels[].next.seriesRule": "object",
+            "$.channels[].next.seriesRule.canEdit": "boolean",
+            "$.channels[].next.seriesRule.id": "string",
             "$.channels[].next.start": "string",
             "$.channels[].next.title": "string",
             "$.channels[].now": "object",
             "$.channels[].now.end": "string",
+            "$.channels[].now.recording": "object",
+            "$.channels[].now.recording.canEdit": "boolean",
+            "$.channels[].now.recording.id": "string",
+            "$.channels[].now.recording.state": "string",
+            "$.channels[].now.seriesRule": "object",
+            "$.channels[].now.seriesRule.canEdit": "boolean",
+            "$.channels[].now.seriesRule.id": "string",
             "$.channels[].now.start": "string",
             "$.channels[].now.title": "string",
             "$.channels[].number": "integer",
@@ -9231,9 +9875,15 @@
             "$.channels[].id",
             "$.channels[].name",
             "$.channels[].next.end",
+            "$.channels[].next.recording.id",
+            "$.channels[].next.recording.state",
+            "$.channels[].next.seriesRule.id",
             "$.channels[].next.start",
             "$.channels[].next.title",
             "$.channels[].now.end",
+            "$.channels[].now.recording.id",
+            "$.channels[].now.recording.state",
+            "$.channels[].now.seriesRule.id",
             "$.channels[].now.start",
             "$.channels[].now.title",
             "$.channels[].number",
@@ -9242,6 +9892,195 @@
             "$.groups[].channelIds",
             "$.groups[].id",
             "$.groups[].name"
+          ]
+        }
+      }
+    },
+    "listLiveRecordingRules": {
+      "method": "GET",
+      "path": "/live/recordings/rules",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {},
+      "requestRequired": [],
+      "requestEnums": {},
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.items": "array",
+            "$.items[]": "object",
+            "$.items[].canEdit": "boolean",
+            "$.items[].channelId": "integer",
+            "$.items[].channelMissing": "boolean",
+            "$.items[].channelName": "string",
+            "$.items[].createdAt": "string",
+            "$.items[].createdByProfile": "string",
+            "$.items[].id": "string",
+            "$.items[].limitReached": "boolean",
+            "$.items[].next": "object",
+            "$.items[].next.id": "string",
+            "$.items[].next.start": "string",
+            "$.items[].next.state": "string",
+            "$.items[].notRunHere": "boolean",
+            "$.items[].recordings": "integer",
+            "$.items[].resting": "boolean",
+            "$.items[].seriesKey": "string",
+            "$.items[].title": "string"
+          },
+          "required": [
+            "$.items",
+            "$.items[].canEdit",
+            "$.items[].channelMissing",
+            "$.items[].channelName",
+            "$.items[].createdAt",
+            "$.items[].id",
+            "$.items[].limitReached",
+            "$.items[].next.id",
+            "$.items[].next.start",
+            "$.items[].next.state",
+            "$.items[].notRunHere",
+            "$.items[].recordings",
+            "$.items[].resting",
+            "$.items[].title"
+          ]
+        }
+      }
+    },
+    "listLiveRecordings": {
+      "method": "GET",
+      "path": "/live/recordings",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "query.cursor": "string",
+        "query.limit": "integer",
+        "query.media": "string",
+        "query.q": "string",
+        "query.series": "string",
+        "query.view": "string"
+      },
+      "requestRequired": [
+        "query.view"
+      ],
+      "requestEnums": {
+        "query.media": [
+          "movie",
+          "show",
+          "programme"
+        ],
+        "query.view": [
+          "upcoming",
+          "running",
+          "library"
+        ]
+      },
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.items": "array",
+            "$.items[]": "object",
+            "$.items[].canEdit": "boolean",
+            "$.items[].channelId": "integer",
+            "$.items[].channelName": "string",
+            "$.items[].channelNumber": "integer",
+            "$.items[].createdByProfile": "string",
+            "$.items[].end": "string",
+            "$.items[].endedAt": "string",
+            "$.items[].episodes": "integer",
+            "$.items[].fileMissing": "boolean",
+            "$.items[].id": "string",
+            "$.items[].kind": "string",
+            "$.items[].metadata": "object",
+            "$.items[].metadata.cast": "array",
+            "$.items[].metadata.cast[]": "string",
+            "$.items[].metadata.episode": "integer",
+            "$.items[].metadata.episodeOverview": "string",
+            "$.items[].metadata.episodeTitle": "string",
+            "$.items[].metadata.genres": "array",
+            "$.items[].metadata.genres[]": "string",
+            "$.items[].metadata.images": "array",
+            "$.items[].metadata.images[]": "string",
+            "$.items[].metadata.imdbId": "string",
+            "$.items[].metadata.match": "string",
+            "$.items[].metadata.media": "string",
+            "$.items[].metadata.minAge": "integer",
+            "$.items[].metadata.originalTitle": "string",
+            "$.items[].metadata.overview": "string",
+            "$.items[].metadata.season": "integer",
+            "$.items[].metadata.title": "string",
+            "$.items[].metadata.tmdbId": "integer",
+            "$.items[].metadata.tvdbId": "integer",
+            "$.items[].metadata.year": "integer",
+            "$.items[].missingSeconds": "integer",
+            "$.items[].notRunHere": "boolean",
+            "$.items[].programme": "object",
+            "$.items[].programme.description": "string",
+            "$.items[].programme.end": "string",
+            "$.items[].programme.episode": "integer",
+            "$.items[].programme.season": "integer",
+            "$.items[].programme.start": "string",
+            "$.items[].programme.subtitle": "string",
+            "$.items[].programme.title": "string",
+            "$.items[].programmeLost": "boolean",
+            "$.items[].progress": "object",
+            "$.items[].progress.completed": "boolean",
+            "$.items[].progress.durationMs": "integer",
+            "$.items[].progress.percent": "number",
+            "$.items[].progress.playbackRate": "number",
+            "$.items[].progress.positionMs": "integer",
+            "$.items[].progress.updatedAt": "string",
+            "$.items[].progress.watchTime": "object",
+            "$.items[].progress.watchTime.limitMinutes": "integer",
+            "$.items[].progress.watchTime.remainingMinutes": "integer",
+            "$.items[].progress.watchTime.usedMinutes": "integer",
+            "$.items[].progress.watchedAt": "string",
+            "$.items[].reason": "string",
+            "$.items[].seams": "integer",
+            "$.items[].seriesKey": "string",
+            "$.items[].sizeBytes": "integer",
+            "$.items[].start": "string",
+            "$.items[].startedAt": "string",
+            "$.items[].state": "string",
+            "$.items[].waitReason": "string",
+            "$.items[].windowEnd": "string",
+            "$.items[].windowStart": "string",
+            "$.nextCursor": "string",
+            "$.total": "integer"
+          },
+          "required": [
+            "$.items",
+            "$.items[].canEdit",
+            "$.items[].channelName",
+            "$.items[].end",
+            "$.items[].id",
+            "$.items[].kind",
+            "$.items[].metadata.match",
+            "$.items[].missingSeconds",
+            "$.items[].notRunHere",
+            "$.items[].programme.end",
+            "$.items[].programme.start",
+            "$.items[].programme.title",
+            "$.items[].progress.completed",
+            "$.items[].progress.durationMs",
+            "$.items[].progress.percent",
+            "$.items[].progress.positionMs",
+            "$.items[].progress.updatedAt",
+            "$.items[].progress.watchTime.limitMinutes",
+            "$.items[].progress.watchTime.remainingMinutes",
+            "$.items[].progress.watchTime.usedMinutes",
+            "$.items[].seams",
+            "$.items[].sizeBytes",
+            "$.items[].start",
+            "$.items[].state",
+            "$.items[].windowEnd",
+            "$.items[].windowStart",
+            "$.total"
           ]
         }
       }
@@ -9613,6 +10452,7 @@
             "$.notifications[].parent.watchedCount": "integer",
             "$.notifications[].parent.year": "integer",
             "$.notifications[].readAt": "string",
+            "$.notifications[].recordingId": "string",
             "$.notifications[].wish": "object",
             "$.notifications[].wish.id": "integer",
             "$.notifications[].wish.media": "string",
@@ -12522,6 +13362,38 @@
       "requestEnums": {},
       "responses": {}
     },
+    "reportLiveRecordingProgress": {
+      "method": "POST",
+      "path": "/live/recordings/sessions/{sessionId}/progress",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "body.$": "object",
+        "body.$.playedMs": "integer",
+        "body.$.positionMs": "integer",
+        "body.$.seq": "integer",
+        "body.$.state": "string",
+        "path.sessionId": "string"
+      },
+      "requestRequired": [
+        "body.$",
+        "body.$.playedMs",
+        "body.$.positionMs",
+        "body.$.seq",
+        "body.$.state",
+        "path.sessionId"
+      ],
+      "requestEnums": {
+        "body.$.state": [
+          "playing",
+          "paused",
+          "ended"
+        ]
+      },
+      "responses": {}
+    },
     "reportProgress": {
       "method": "POST",
       "path": "/items/{id}/progress",
@@ -13319,6 +14191,53 @@
         }
       }
     },
+    "searchLiveRecordingMatch": {
+      "method": "POST",
+      "path": "/live/recordings/{recordingId}/match/search",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "body.$": "object",
+        "body.$.media": "string",
+        "body.$.query": "string",
+        "body.$.year": "integer",
+        "path.recordingId": "string"
+      },
+      "requestRequired": [
+        "body.$",
+        "body.$.query",
+        "path.recordingId"
+      ],
+      "requestEnums": {
+        "body.$.media": [
+          "movie",
+          "show"
+        ]
+      },
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.items": "array",
+            "$.items[]": "object",
+            "$.items[].media": "string",
+            "$.items[].minAge": "integer",
+            "$.items[].originalTitle": "string",
+            "$.items[].title": "string",
+            "$.items[].tmdbId": "integer",
+            "$.items[].year": "integer"
+          },
+          "required": [
+            "$.items",
+            "$.items[].media",
+            "$.items[].title",
+            "$.items[].tmdbId"
+          ]
+        }
+      }
+    },
     "searchWishTitles": {
       "method": "GET",
       "path": "/wishes/search",
@@ -13864,6 +14783,35 @@
         }
       }
     },
+    "setLiveRecordingMatch": {
+      "method": "PUT",
+      "path": "/live/recordings/{recordingId}/match",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "body.$": "object",
+        "body.$.episode": "integer",
+        "body.$.media": "string",
+        "body.$.season": "integer",
+        "body.$.tmdbId": "integer",
+        "path.recordingId": "string"
+      },
+      "requestRequired": [
+        "body.$",
+        "body.$.media",
+        "body.$.tmdbId",
+        "path.recordingId"
+      ],
+      "requestEnums": {
+        "body.$.media": [
+          "movie",
+          "show"
+        ]
+      },
+      "responses": {}
+    },
     "setOfflinePin": {
       "method": "PUT",
       "path": "/profiles/{id}/offline-pin",
@@ -14016,6 +14964,82 @@
       ],
       "requestEnums": {},
       "responses": {}
+    },
+    "startLiveRecordingPlayback": {
+      "method": "POST",
+      "path": "/live/recordings/{recordingId}/play",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "body.$": "object",
+        "body.$.capabilities": "object",
+        "body.$.capabilities.audio": "array",
+        "body.$.capabilities.audio[]": "string",
+        "body.$.capabilities.containers": "array",
+        "body.$.capabilities.containers[]": "string",
+        "body.$.capabilities.hdr": "boolean",
+        "body.$.capabilities.hls": "string",
+        "body.$.capabilities.maxAudioChannels": "integer",
+        "body.$.capabilities.maxHeight": "integer",
+        "body.$.capabilities.maxWidth": "integer",
+        "body.$.capabilities.name": "string",
+        "body.$.capabilities.selectsTracks": "boolean",
+        "body.$.capabilities.subtitles": "array",
+        "body.$.capabilities.subtitles[]": "string",
+        "body.$.capabilities.type": "string",
+        "body.$.capabilities.video": "array",
+        "body.$.capabilities.video[]": "string",
+        "path.recordingId": "string"
+      },
+      "requestRequired": [
+        "body.$",
+        "body.$.capabilities.audio",
+        "body.$.capabilities.hls",
+        "body.$.capabilities.video",
+        "path.recordingId"
+      ],
+      "requestEnums": {
+        "body.$.capabilities.hls": [
+          "native",
+          "mse",
+          "none"
+        ],
+        "body.$.capabilities.maxAudioChannels": [
+          "2",
+          "6",
+          "8"
+        ],
+        "body.$.capabilities.type": [
+          "desktop",
+          "phone",
+          "tablet",
+          "tv",
+          "other"
+        ]
+      },
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.availableMs": "integer",
+            "$.form": "string",
+            "$.growing": "boolean",
+            "$.playlistUrl": "string",
+            "$.positionMs": "integer",
+            "$.sessionId": "string"
+          },
+          "required": [
+            "$.availableMs",
+            "$.form",
+            "$.growing",
+            "$.playlistUrl",
+            "$.positionMs",
+            "$.sessionId"
+          ]
+        }
+      }
     },
     "startPlayback": {
       "method": "POST",
@@ -14924,6 +15948,22 @@
         }
       }
     },
+    "stopLiveRecording": {
+      "method": "POST",
+      "path": "/live/recordings/{recordingId}/stop",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.recordingId": "string"
+      },
+      "requestRequired": [
+        "path.recordingId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
     "stopPlayback": {
       "method": "DELETE",
       "path": "/playback/sessions/{id}",
@@ -15409,7 +16449,9 @@
           "announcements",
           "wish_available",
           "wish_status",
-          "wish_review"
+          "wish_review",
+          "recording_failed",
+          "recording_incomplete"
         ],
         "path.channel": [
           "email",

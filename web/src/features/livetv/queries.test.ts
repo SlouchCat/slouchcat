@@ -35,7 +35,7 @@ describe('live playlist address', () => {
 describe('groups of the channel list', () => {
   const channel = (id: number, groupIds: number[], favorite = false): LiveChannel => ({
     id,
-    name: `Sender ${id}`,
+    name: `Kanal ${id}`,
     number: id,
     groupIds,
     scarce: false,

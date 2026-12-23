@@ -5,13 +5,13 @@ import styles from './BulkBar.module.css';
 import { Icon } from './Icon';
 import { Notice } from './Notice';
 
-// The bar of a selection (concept 31, 20.3.8: «Sender» and «Gruppen»; the mockup's .bulk): «n
+// The bar of a selection (concept 31, 20.3.8: «Alle Kanäle»; the mockup's .bulk): «n
 // ausgewählt», «Alle n Treffer auswählen» once every loaded row is chosen, «Auswahl aufheben»,
 // the line after a filter change, the refusal of a bulk action (it stays until closed,
 // role=alert), and the actions: buttons where the bar is wide, a select with «Ausführen» below
 // 640 px of its own width.
 //
-// It stands in a BulkDock at the bottom of the window, like the DraftBar of the Senderliste
+// It stands in a BulkDock at the bottom of the window, not above the list
 // (decision of 17 December 2026, against the mockup's bar on top): a bar on top pushed the list
 // down when it came, and keeping the rows in place by script failed twice. At the bottom nothing
 // above it moves when it comes, grows or goes.
@@ -22,7 +22,7 @@ export interface BulkAction {
   label: string;
   /** Text in the narrow select, without the dots of a dialog («Zu Gruppe»); `label` without. */
   shortLabel?: string;
-  /** `dangerQuiet` for an action that asks before it removes («Aus dem Angebot nehmen …»). */
+  /** `dangerQuiet` for an action that asks before it removes («Aus dem Fernsehen nehmen …»). */
   variant?: Extract<ButtonVariant, 'secondary' | 'dangerQuiet'>;
   isDisabled?: boolean;
 }
@@ -92,8 +92,7 @@ interface BulkDockProps {
 
 /**
  * The place of the bulk bar at the bottom of the window, at the end of the list's column: from
- * 700 px it sticks to the bottom edge within the column, below it is fixed to the edge (the
- * DraftBar's distances, frame and layers). It is out of the flow: what it shows covers the rows
+ * 700 px it sticks to the bottom edge within the column, below it is fixed to the edge. It is out of the flow: what it shows covers the rows
  * at the bottom instead of pushing them. In the flow it keeps room at the end of the page as high
  * as what it shows, so the last rows can scroll up above it. The room grows with the bar at once;
  * it shrinks only by what lies below the window, so the page never gets shorter under the eyes
@@ -106,7 +105,7 @@ interface BulkDockProps {
  * (`--bulk-bar-height` on <html>), so a focused row never hides under it (WCAG 2.2, 2.4.11);
  * not while the focus is in it (BulkBar.module.css). When it comes or grows over the row with
  * the focus, or over the row a pointer just acted on (a click on a box), that row comes up above
- * it, as with the DraftBar: not the page itself, nothing in the bar, nothing in a dialog.
+ * it: not the page itself, nothing in the bar, nothing in a dialog.
  */
 export function BulkDock({ children, note, noteKey, closeLabel, onCloseNote }: BulkDockProps) {
   const dockRef = useRef<HTMLDivElement>(null);

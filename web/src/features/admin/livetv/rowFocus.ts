@@ -60,7 +60,7 @@ export function focusRowInView(
  * all, to `fallback` (the h1 or the search). Never the h1 or the search while the list has rows:
  * focusing them scrolled the page to its top (QA D2, review of round 5).
  */
-export function placeFocusInList(
+function placeFocusInList(
   list: HTMLElement | null,
   fallback: HTMLElement | null,
   prefer?: ReadonlySet<string>,
@@ -87,9 +87,9 @@ export function refocusAfterListAction(
 
 /**
  * «Schliessen» of the dock's quiet line, never with a scroll: the focus goes back to `back`
- * (where the reader worked before, e.g. a button of «Sender ordnen» below the list) while it is
+ * (where the reader worked before, e.g. a filter above the list) while it is
  * enabled and stands in the window; else to a row in view; else to the nearest control in view
- * around `back` (a column of «Sender ordnen» when its button turned off); else as
+ * around `back` (when its button turned off); else as
  * `placeFocusInList`. Nothing when the focus is not lost.
  */
 export function refocusAfterClose(

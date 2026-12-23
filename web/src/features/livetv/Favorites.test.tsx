@@ -45,7 +45,7 @@ describe('live TV favourites', () => {
         true,
       ),
     );
-    const groups = screen.getByRole('group', { name: 'Gruppen' });
+    const groups = screen.getByRole('group', { name: 'Kanallisten' });
     const chips = within(groups).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(['Favoriten', 'Alle', 'Schweiz']);
 
@@ -82,7 +82,7 @@ describe('live TV favourites', () => {
     });
     renderApp('/tv?favorites=1');
     expect(
-      await screen.findByText('Noch keine Favoriten. Markiere einen Sender mit dem Stern.'),
+      await screen.findByText('Noch keine Favoriten. Markiere einen Kanal mit dem Stern.'),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Favoriten', pressed: true })).toBeVisible();
   });

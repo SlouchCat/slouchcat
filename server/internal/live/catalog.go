@@ -312,7 +312,9 @@ func (s *Service) apply(next *catalog, keys map[int64]loginKey, specs map[loginK
 		}
 	}
 	for id := range s.learned {
-		if next.byID[id] == nil {
+		// Gone, or switched to another quality (formats cleared, another address): learned anew.
+		c := next.byID[id]
+		if c == nil || (len(c.formats) == 0 && prev != nil && prev.byID[id] != nil && prev.byID[id].address != c.address) {
 			delete(s.learned, id)
 		}
 	}
