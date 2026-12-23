@@ -15,7 +15,7 @@
 # read-only and it has no capabilities.
 services:
   multicast:
-    image: ghcr.io/slouchcat/slouchcat:${SLOUCHCAT_VERSION:-1.61.0}
+    image: ghcr.io/slouchcat/slouchcat:${SLOUCHCAT_VERSION:-1.62.0}
     container_name: slouchcat-multicast
     restart: unless-stopped
     command: ["multicast"]

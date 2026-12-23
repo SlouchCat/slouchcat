@@ -7223,7 +7223,7 @@
         "homeSection": "Thuisnetwerk en identificatie",
         "homeOn": "alleen in het thuisnetwerk",
         "homeOff": "ook buitenshuis",
-        "onlyAtHome": "Alleen thuis",
+        "onlyAtHome": "Alleen in het thuisnetwerk",
         "onlyAtHomeHelp": "Of de voorwaarden van de aanbieder kijken in het huishouden en onderweg toestaan, controleer je zelf als beheerder. Staat de schakelaar aan, dan zien apparaten buitenshuis deze zenders niet.",
         "userAgent": "Identificatie (User-Agent)",
         "userAgentHelp": "Zo meldt Slouchcat zich bij de aanbieder. Leeg: de standaardwaarde Slouchcat/versie.",

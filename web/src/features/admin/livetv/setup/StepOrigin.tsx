@@ -20,13 +20,15 @@ interface StepOriginProps {
    * once another one is on its way.
    */
   onRenameFailed: (error: unknown) => void;
+  /** A new name is on its way; resolves to whether it was stored. */
+  onRename: (done: Promise<boolean>) => void;
 }
 
 /**
  * Step 1 once the source is stored: what it is, with its name to change. Its address may carry a
  * login, so it is not shown; another address is another source, and this one goes first.
  */
-export function StepOrigin({ source, onOther, onNext, onRenameFailed }: StepOriginProps) {
+export function StepOrigin({ source, onOther, onNext, onRenameFailed, onRename }: StepOriginProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const formId = useId();
@@ -66,6 +68,7 @@ export function StepOrigin({ source, onOther, onNext, onRenameFailed }: StepOrig
       },
     );
     stored.current = { name: wanted, done };
+    onRename(done);
     return done;
   };
   const onSubmit = (event: FormEvent) => {
