@@ -534,6 +534,8 @@ test('a title longer than its cell keeps its beginning and its start in view aft
     };
     await mockProgrammeData(page, {
       programmes: { 'E2E Eins': [{ title: 'E2E Jetzt', start: at(0), end: at(1) }, long] },
+      // Without it the first half hour after midnight has no «Morgen»: 24 hours end with the day.
+      dataUntil: at(30),
     });
     for (const [width, height] of [
       [1280, 720],

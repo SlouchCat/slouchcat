@@ -743,6 +743,8 @@ test('a refusal for the quota stands over the guide over the picture, its way in
     await mockProgrammeData(page, {
       extras: { 'E2E Eins': { now: news } },
       programmes: { 'E2E Eins': [news] },
+      // Without it the first half hour after midnight has no «Morgen»: 24 hours end with the day.
+      dataUntil: minutesFromNow(30 * 60),
     });
     await page.route(
       (url) => url.pathname === '/api/v1/live/recordings/storage',
