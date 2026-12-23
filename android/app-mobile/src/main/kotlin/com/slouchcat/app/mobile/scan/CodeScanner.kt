@@ -25,8 +25,8 @@ interface CodeScanner {
      * Draws what the scanner shows inside the camera area of the page (the camera picture, or nothing
      * while Google's scanner covers the screen) and reports once: [onCode] with the text read (a
      * scanner that sees several codes reports only one [accepts]), [onClose] when the user closed the
-     * scanner, [onTrouble] when there is no scanner, and [onLoading] while Google's scanner module is
-     * being downloaded.
+     * scanner, [onTrouble] when there is no scanner. [onLoading] says while Google's scanner module is
+     * being downloaded, [onAiming] whether the camera picture runs inside the page.
      */
     @Composable
     fun Camera(
@@ -34,6 +34,7 @@ interface CodeScanner {
         onCode: (String) -> Unit,
         onClose: () -> Unit,
         onLoading: (Boolean) -> Unit,
+        onAiming: (Boolean) -> Unit,
         onTrouble: (ScannerTrouble) -> Unit,
         modifier: Modifier,
     )

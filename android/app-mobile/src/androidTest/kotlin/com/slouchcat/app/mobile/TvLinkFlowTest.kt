@@ -82,6 +82,7 @@ internal class HandedScanner : CodeScanner {
         onCode: (String) -> Unit,
         onClose: () -> Unit,
         onLoading: (Boolean) -> Unit,
+        onAiming: (Boolean) -> Unit,
         onTrouble: (ScannerTrouble) -> Unit,
         modifier: Modifier,
     ) {

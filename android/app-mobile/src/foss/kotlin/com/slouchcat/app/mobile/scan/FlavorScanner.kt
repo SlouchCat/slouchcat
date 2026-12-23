@@ -63,6 +63,7 @@ private object CameraCodeScanner : CodeScanner {
         onCode: (String) -> Unit,
         onClose: () -> Unit,
         onLoading: (Boolean) -> Unit,
+        onAiming: (Boolean) -> Unit,
         onTrouble: (ScannerTrouble) -> Unit,
         modifier: Modifier,
     ) {
@@ -83,7 +84,7 @@ private object CameraCodeScanner : CodeScanner {
             onPauseOrDispose {}
         }
         when {
-            granted -> CameraPicture(accepts, onCode, { onTrouble(it) }, modifier)
+            granted -> CameraPicture(accepts, onCode, onAiming, onTrouble, modifier)
             refused -> Refused(context, modifier)
             else -> Box(modifier)
         }
@@ -117,11 +118,12 @@ private object CameraCodeScanner : CodeScanner {
      * through a [CameraLease]: closed before the provider arrived, it is never bound (M-1).
      */
     @Composable
-    private fun CameraPicture(accepts: (String) -> Boolean, onCode: (String) -> Unit, onTrouble: (ScannerTrouble) -> Unit, modifier: Modifier) {
+    private fun CameraPicture(accepts: (String) -> Boolean, onCode: (String) -> Unit, onAiming: (Boolean) -> Unit, onTrouble: (ScannerTrouble) -> Unit, modifier: Modifier) {
         val context = LocalContext.current
         val owner = LocalLifecycleOwner.current
         val code by rememberUpdatedState(onCode)
         val wanted by rememberUpdatedState(accepts)
+        val aiming by rememberUpdatedState(onAiming)
         val trouble by rememberUpdatedState(onTrouble)
         val preview = remember { PreviewView(context) }
         DisposableEffect(owner) {
@@ -141,6 +143,7 @@ private object CameraCodeScanner : CodeScanner {
                 bind = { provider ->
                     try {
                         provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, picture, analysis)
+                        aiming(true)
                         true
                     } catch (e: IllegalArgumentException) {
                         // No back camera on this device.
@@ -170,7 +173,10 @@ private object CameraCodeScanner : CodeScanner {
                 }
                 lease.onProvider(provider)
             }, main)
-            onDispose { lease.close() }
+            onDispose {
+                lease.close()
+                aiming(false)
+            }
         }
         AndroidView(factory = { preview }, modifier = modifier)
     }

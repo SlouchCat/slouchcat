@@ -2,21 +2,24 @@ package com.slouchcat.app.mobile.testing
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import com.slouchcat.app.mobile.scan.CodeScanner
 import com.slouchcat.app.mobile.scan.ScannerTrouble
 
-/** A scanner without camera: the test decides what it reads. */
-internal class TestScanner(override val asksForCamera: Boolean = false) : CodeScanner {
+/** A scanner without camera: the test decides what it reads, and whether a [picture] runs. */
+internal class TestScanner(override val asksForCamera: Boolean = false, private val picture: Boolean = false) : CodeScanner {
     @Composable
     override fun Camera(
         accepts: (String) -> Boolean,
         onCode: (String) -> Unit,
         onClose: () -> Unit,
         onLoading: (Boolean) -> Unit,
+        onAiming: (Boolean) -> Unit,
         onTrouble: (ScannerTrouble) -> Unit,
         modifier: Modifier,
     ) {
+        LaunchedEffect(picture) { if (picture) onAiming(true) }
         Box(modifier)
     }
 }
