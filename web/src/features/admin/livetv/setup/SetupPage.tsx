@@ -300,6 +300,16 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [renameFailure, setRenameFailure] = useState<unknown>(null);
+  /** The new name on its way: «Später weitermachen» waits for it, or nobody would read its refusal. */
+  const renaming = useRef<Promise<boolean> | null>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [asking, setAsking] = useState(false);
   /** «Andere Quelle nehmen» discards as well, and starts over at step 1. */
   const [startsOver, setStartsOver] = useState(false);
@@ -448,6 +458,19 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
     };
   });
 
+  const leaveForLater = async () => {
+    void draft.flush();
+    if (renaming.current) {
+      setIsLeaving(true);
+      const isStored = await renaming.current;
+      if (!mounted.current) return; // left by another way meanwhile
+      setIsLeaving(false);
+      // Refused: the page says so. The next press leaves with the old name.
+      if (!isStored) return;
+    }
+    void router.navigate({ href: paths.adminTv });
+  };
+
   const isChanged = setupChanged(draftError);
   const problem = isChanged ? null : (failure ?? draftError);
   const actions = saved ? (
@@ -470,10 +493,8 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
       <AriaButton
         variant="secondary"
         isDisabled={saving}
-        onPress={() => {
-          void draft.flush();
-          void router.navigate({ href: paths.adminTv });
-        }}
+        isPending={isLeaving}
+        onPress={() => void leaveForLater()}
       >
         {t('admin.tv.setup.later')}
       </AriaButton>
@@ -568,6 +589,12 @@ function Draft({ source, stored, wanted, onReload }: DraftProps) {
           }}
           onNext={() => go(2)}
           onRenameFailed={setRenameFailure}
+          onRename={(done) => {
+            renaming.current = done;
+            void done.then(() => {
+              if (renaming.current === done) renaming.current = null;
+            });
+          }}
         />
       )}
       {step === 2 && (

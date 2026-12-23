@@ -572,6 +572,32 @@ describe('the draft of a source', () => {
     expect(screen.queryByText('Der neue Name der Quelle wurde nicht gespeichert')).toBeNull();
   });
 
+  it('stays with «Später weitermachen» until the new name is stored, and says a refusal', async () => {
+    const answers: ((answer: Response) => void)[] = [];
+    const { user, history } = open(
+      {
+        'GET /admin/live/sources/7/setup': () => json(withArena),
+        'PATCH /admin/live/sources/7': () =>
+          new Promise<Response>((resolve) => answers.push(resolve)),
+      },
+      '/admin/tv/quelle/7/einrichten?schritt=1',
+    );
+    const field = await screen.findByRole('textbox', { name: /^Name der Quelle/ });
+    await user.clear(field);
+    await user.type(field, 'Zu Hause');
+    const later = screen.getByRole('button', { name: /^Später weitermachen/ });
+    await user.click(later);
+    expect(answers).toHaveLength(1);
+    expect(history.location.pathname).toBe('/admin/tv/quelle/7/einrichten');
+    answers[0]?.(problem(500, 'internal'));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(history.location.pathname).toBe('/admin/tv/quelle/7/einrichten');
+    // Said once: the next press leaves with the old name.
+    await user.click(screen.getByRole('button', { name: /^Später weitermachen/ }));
+    await waitFor(() => expect(history.location.pathname).toBe('/admin/tv'));
+    expect(answers).toHaveLength(1);
+  });
+
   it('takes the word of a refused name back once the next one is on its way', async () => {
     const answers: ((answer: Response) => void)[] = [];
     const { user } = open(
