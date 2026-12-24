@@ -1,7 +1,7 @@
 import type { BrowseRoot, DirectoryListing } from '@slouchcat/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, session, type Routes } from '@/test/api';
 import type {
   LiveRecordingAccount,
@@ -22,11 +22,6 @@ import type {
 vi.setSystemTime(new Date(2026, 11, 10, 12));
 
 const GIB = 2 ** 30;
-
-// In the afternoon, so that the hour before and after it is «Heute» whenever the tests run.
-const NOW = new Date(2026, 11, 21, 14, 10).getTime();
-beforeEach(() => vi.setSystemTime(NOW));
-afterEach(() => vi.useRealTimers());
 
 const passed = (
   ['below_root', 'not_reserved', 'not_library', 'directory', 'empty_or_marked', 'writable'] as const
@@ -85,8 +80,8 @@ const entry = (patch: Partial<LiveRecordingActivityEntry>): LiveRecordingActivit
   channelNumber: 4,
   accountId: 1,
   email: 'familie@example.org',
-  start: new Date(NOW - 10 * 60_000).toISOString(),
-  end: new Date(NOW + 40 * 60_000).toISOString(),
+  start: new Date(Date.now() - 10 * 60_000).toISOString(),
+  end: new Date(Date.now() + 40 * 60_000).toISOString(),
   state: 'recording',
   notRunHere: false,
   ...patch,
@@ -106,8 +101,8 @@ const activity: LiveRecordingActivity = {
     entry({
       channelName: 'Bergsicht',
       state: 'planned',
-      start: new Date(NOW + 60 * 60_000).toISOString(),
-      end: new Date(NOW + 105 * 60_000).toISOString(),
+      start: new Date(Date.now() + 60 * 60_000).toISOString(),
+      end: new Date(Date.now() + 105 * 60_000).toISOString(),
     }),
   ],
   problems: [
