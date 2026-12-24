@@ -1,4 +1,4 @@
-package com.slouchcat.app.mobile.tvlink
+package com.slouchcat.app.mobile.scan
 
 import android.Manifest
 import android.content.Context
@@ -63,6 +63,7 @@ private object CameraCodeScanner : CodeScanner {
         onCode: (String) -> Unit,
         onClose: () -> Unit,
         onLoading: (Boolean) -> Unit,
+        onAiming: (Boolean) -> Unit,
         onTrouble: (ScannerTrouble) -> Unit,
         modifier: Modifier,
     ) {
@@ -83,7 +84,7 @@ private object CameraCodeScanner : CodeScanner {
             onPauseOrDispose {}
         }
         when {
-            granted -> CameraPicture(accepts, onCode, { onTrouble(it) }, modifier)
+            granted -> CameraPicture(accepts, onCode, onAiming, onTrouble, modifier)
             refused -> Refused(context, modifier)
             else -> Box(modifier)
         }
@@ -112,16 +113,17 @@ private object CameraCodeScanner : CodeScanner {
     }
 
     /**
-     * The picture of the back camera and the analysis of every frame until the first pairing code
+     * The picture of the back camera and the analysis of every frame until the first code
      * ([accepts]); other QR codes in the picture are skipped (code review m-4). The camera is bound
      * through a [CameraLease]: closed before the provider arrived, it is never bound (M-1).
      */
     @Composable
-    private fun CameraPicture(accepts: (String) -> Boolean, onCode: (String) -> Unit, onTrouble: (ScannerTrouble) -> Unit, modifier: Modifier) {
+    private fun CameraPicture(accepts: (String) -> Boolean, onCode: (String) -> Unit, onAiming: (Boolean) -> Unit, onTrouble: (ScannerTrouble) -> Unit, modifier: Modifier) {
         val context = LocalContext.current
         val owner = LocalLifecycleOwner.current
         val code by rememberUpdatedState(onCode)
         val wanted by rememberUpdatedState(accepts)
+        val aiming by rememberUpdatedState(onAiming)
         val trouble by rememberUpdatedState(onTrouble)
         val preview = remember { PreviewView(context) }
         DisposableEffect(owner) {
@@ -132,7 +134,7 @@ private object CameraCodeScanner : CodeScanner {
             val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
             analysis.setAnalyzer(analyzer) { image ->
                 val text = image.use { read(it) }
-                // A text the page would refuse ends nothing: the user keeps aiming at the TV.
+                // A text the page would refuse ends nothing: the user keeps aiming.
                 if (text != null && !found.get()) {
                     main.execute { if (wanted(text) && found.compareAndSet(false, true)) code(text) }
                 }
@@ -141,6 +143,7 @@ private object CameraCodeScanner : CodeScanner {
                 bind = { provider ->
                     try {
                         provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, picture, analysis)
+                        aiming(true)
                         true
                     } catch (e: IllegalArgumentException) {
                         // No back camera on this device.
@@ -170,7 +173,10 @@ private object CameraCodeScanner : CodeScanner {
                 }
                 lease.onProvider(provider)
             }, main)
-            onDispose { lease.close() }
+            onDispose {
+                lease.close()
+                aiming(false)
+            }
         }
         AndroidView(factory = { preview }, modifier = modifier)
     }

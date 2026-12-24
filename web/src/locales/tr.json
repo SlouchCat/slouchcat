@@ -30,6 +30,19 @@
         "body": "Bu bağlantı şifrelenmemiş. Başka ağlarda biri şifrenizi okuyabilir ve erişiminizi ele geçirebilir.",
         "cancel": "İptal",
         "confirm": "Yine de bağlan"
+      },
+      "scan": {
+        "action": "QR kodu tara",
+        "hint": "Kodu, Slouchcat yüklü bir telefon “Diğer”, “Sunucuyu paylaş” altında gösterir.",
+        "or": "veya adresi yazın",
+        "aim": "Kamerayı sunucu koduna doğrultun.",
+        "error": {
+          "unreachable": "Sunucu yanıt vermiyor. İki telefon da aynı Wi-Fi ağında mı? Öyleyse diğer telefonda, varsa “Yalnızca bu ağda” seçeneğini seçin ve kodu yeniden tarayın. Aksi hâlde adrese yalnızca evden ulaşılabiliyor olabilir.",
+          "otherServer": "Bu adreste başka bir sunucu yanıt veriyor. Kodun size yeniden gösterilmesini isteyin.",
+          "newer": "Bu kod için uygulamanın daha yeni bir sürümü gerekiyor.",
+          "tvCode": "Bu bir TV’nin kodu. Önce bu telefonu kurun, ardından TV’yi “Diğer” altında eşleyin.",
+          "foreign": "Bu bir Slouchcat kodu değil."
+        }
       }
     },
     "state": {
@@ -668,7 +681,8 @@
         "loading": "Google Play hizmetlerinin tarayıcısı hâlâ yükleniyor. Birazdan tekrar deneyin.",
         "noPlayServices": "Bu cihazda Google Play hizmetleri yok ya da çok eski. Onlar olmadan tarayıcı da yok.",
         "noCamera": "Bu cihazda uygulamanın kodu okuyabileceği bir kamera yok.",
-        "scannerFailed": "Tarayıcı açılamadı. Tekrar deneyin."
+        "scannerFailed": "Tarayıcı açılamadı. Tekrar deneyin.",
+        "serverCode": "Bu bir sunucunun kodu, TV’nin değil."
       },
       "confirm": {
         "title": "Bu TV hesabınızla eşlensin mi?",
@@ -724,6 +738,27 @@
         "body": "TV bu hesaba erişimini hemen kaybeder. Ardından “Cihazlarım” altında artık listelenmez.",
         "done": "“{{name}}” cihazının oturumu kapatıldı."
       }
+    },
+    "share": {
+      "title": "Sunucuyu paylaş",
+      "moreHint": "Başka bir telefon için QR kodu",
+      "everywhere": "Her yerde",
+      "localOnly": "Yalnızca bu ağda",
+      "choice": "Kod nerede çalışsın?",
+      "codeLabel": "{{address}} adresini içeren QR kodu",
+      "copy": "Adresi kopyala",
+      "copied": "Adres kopyalandı.",
+      "step1": "Diğer telefonda Slouchcat uygulamasını açın.",
+      "step2": "“QR kodu tara” seçeneğine dokunun ve bu kodu tarayın.",
+      "step3": "Telefonu kullanan kişinin kendi hesabıyla giriş yapın.",
+      "noPassword": "Kod yalnızca sunucunun adresini içerir, şifre içermez.",
+      "localHint": "Bu kod yalnızca bu ağda çalışır. Slouchcat’i başka yerlerde kullanmak için diğer telefonda daha sonra her yerde çalışan adresin girilmesi ve yeniden giriş yapılması gerekir.",
+      "ownHint": "Bu, şu anda bağlı olduğunuz adres. Başka yerlerde yalnızca sunucuya oradan ulaşılabiliyorsa çalışır.",
+      "loopback": "Bu uygulama, yalnızca bu cihazda çalışan bir adresle bağlı. Kod için sunucunun herkese açık bir adresi olmalı. Bu adresi, sunucuyu işleten kişi yönetimde “Entegrasyonlar” altında girer.",
+      "tooLong": "Bu adres bir QR kodu için çok uzun. Diğer telefonda elle yazın.",
+      "noKey": "Bu sunucu için QR kodu yok. Adresi diğer telefonda yazın.",
+      "failed": "Sunucu yanıt vermiyor. Tekrar deneyin.",
+      "retry": "Tekrar dene"
     }
   },
   "common": {
@@ -1563,6 +1598,26 @@
     },
     "instanceBadge": {
       "prefix": "Sunucu:"
+    },
+    "serverCode": {
+      "codeLabel": "{{address}} adresini içeren QR kodu",
+      "choice": "Kod nerede çalışsın?",
+      "everywhere": "Her yerde",
+      "localOnly": "Yalnızca bu ağda",
+      "address": "Sunucu adresi",
+      "copy": "Kopyala",
+      "copied": "Adres kopyalandı.",
+      "copyFailed": "Kopyalanamıyor. Adres seçili; elle kopyalayın.",
+      "noPassword": "Kod yalnızca sunucunun adresini içerir, şifre içermez.",
+      "localHint": "Bu kod yalnızca bu ağda çalışır. Slouchcat’i başka yerlerde kullanmak için diğer telefonda daha sonra her yerde çalışan adresin girilmesi ve yeniden giriş yapılması gerekir.",
+      "ownHint": "Bu, şu anda bağlı olduğunuz adres. Başka yerlerde yalnızca sunucuya oradan ulaşılabiliyorsa çalışır.",
+      "loopback": "Slouchcat’i yalnızca bu bilgisayarda çalışan bir adresle açtınız. Kod için sunucunun herkese açık bir adresi olmalı.",
+      "setPublicUrl": "Herkese açık adresi gir",
+      "tooLong": "Bu adres bir QR kodu için çok uzun. Uygulamada elle yazın.",
+      "noKey": "Sunucu geçerli bir anahtar bildirmiyor, bu yüzden kod yok. Adresi uygulamada yazın.",
+      "showAnyway": "QR kodunu yine de göster",
+      "addressChoice": "Adres nerede çalışsın?",
+      "addressLocalHint": "Bu adres yalnızca bu ağda çalışır. Slouchcat’i başka yerlerde kullanmak için daha sonra her yerde çalışan adresi girmeniz ve yeniden giriş yapmanız gerekir."
     }
   },
   "item": {
@@ -4896,7 +4951,7 @@
       },
       "publicUrl": {
         "title": "Herkese açık adres",
-        "intro": "E-postalardaki ve iletilerdeki bağlantılar sunucuya bu adresle çıkar.",
+        "intro": "E-postalardaki, iletilerdeki ve davetlerdeki bağlantılar sunucuya bu adresle çıkar. Mobil uygulama için sunucu kodu da bu adresi kullanır.",
         "name": "Herkese açık adres",
         "label": "Adres",
         "hint": "Örneğin https://media.example.ch"
@@ -5295,8 +5350,12 @@
           "label": "Davet bağlantısı",
           "copy": "Bağlantıyı kopyala",
           "copied": "Bağlantı kopyalandı.",
-          "copyFailed": "Kopyalanamadı. Bağlantı seçili; Ctrl+C ile kopyalayın.",
-          "dismiss": "Tamam"
+          "copyFailed": "Kopyalanamıyor. Bağlantı seçili; elle kopyalayın.",
+          "dismiss": "Tamam",
+          "preparing": "Bağlantı hazırlanıyor…",
+          "ownAddress": "Bu, şu anda bağlı olduğunuz adres. Başka yerlerde yalnızca sunucuya oradan ulaşılabiliyorsa çalışır.",
+          "addressFailed": "Herkese açık adres yüklenemedi. Göndermeden önce bağlantıyı denetleyin.",
+          "title": "Davet oluşturuldu"
         },
         "list": "Mevcut davetler",
         "empty": "Henüz davet oluşturulmadı.",
@@ -5400,6 +5459,13 @@
         "savedOn": "{{email}} artık TV izleyebilir.",
         "savedOff": "{{email}} artık TV izleyemez.",
         "invitationHelp": "Yeni hesap TV izleyebilir. İşaret kaldırılırsa hesap TV olmadan başlar."
+      },
+      "serverCode": {
+        "show": "Sunucu kodunu göster",
+        "title": "Mobil uygulama için sunucu kodu",
+        "intro": "Zaten erişimi olanlar bu kodu Slouchcat uygulamasında tarar. Sunucu adresi böylece kendiliğinden girilir.",
+        "notTheLink": "Kod, davet bağlantısının yerini tutmaz. Davet edilen kişi önce bağlantıyı açar ve hesabını oluşturur.",
+        "introAddress": "Zaten erişimi olanlar bu adresi Slouchcat uygulamasına girer."
       }
     },
     "backup": {
@@ -9048,7 +9114,18 @@
       "title": "Bağlantı bulunamadı",
       "body": "Bu davet bağlantısı yok. Tamamını kopyalayıp kopyalamadığınızı denetleyin."
     },
-    "seerrAccount": "Girişiniz Seerr için de geçerli olur: daveti kabul ettiğinizde orada aynı e-posta adresi ve aynı şifreyle bir hesap oluşturulur."
+    "seerrAccount": "Girişiniz Seerr için de geçerli olur: daveti kabul ettiğinizde orada aynı e-posta adresi ve aynı şifreyle bir hesap oluşturulur.",
+    "welcome": {
+      "title": "Erişiminiz hazır",
+      "intro": "Hemen burada izlemeye başlayabilir veya önce telefonunuzdaki uygulamayı kurabilirsiniz.",
+      "appTitle": "Telefonunuzda uygulamayı kurun",
+      "stepOpen": "Telefonunuzda Slouchcat uygulamasını açın. Uygulamayı sizi davet eden kişiden alırsınız.",
+      "stepScan": "“QR kodu tara” seçeneğine dokunun ve bu kodu tarayın.",
+      "stepType": "Sunucunun adresini girin.",
+      "stepSignIn": "E-posta adresiniz ve şifrenizle giriş yapın.",
+      "iphone": "Uygulama Android içindir. iPhone ve iPad’de Slouchcat’i tarayıcıda kullanın.",
+      "continue": "Slouchcat’e geç"
+    }
   },
   "kind": {
     "movie": "Film",

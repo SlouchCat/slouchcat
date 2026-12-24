@@ -30,6 +30,19 @@
         "body": "Ez a kapcsolat nem titkosított. Idegen hálózatokon valaki elolvashatja a jelszavát, és átveheti a hozzáférését.",
         "cancel": "Mégse",
         "confirm": "Csatlakozás mindenképp"
+      },
+      "scan": {
+        "action": "QR-kód beolvasása",
+        "hint": "A kódot egy Slouchcatet használó telefon mutatja meg itt: „Továbbiak”, „Kiszolgáló megosztása”.",
+        "or": "vagy írja be a címet",
+        "aim": "Irányítsa a kamerát a kiszolgálókódra.",
+        "error": {
+          "unreachable": "A kiszolgáló nem válaszol. Ugyanazon a Wi-Fin van mindkét telefon? Akkor a másik telefonon válassza a „Csak ezen a hálózaton” lehetőséget, ha ott megjelenik, és olvassa be újra a kódot. Egyéb esetben a cím talán csak otthon érhető el.",
+          "otherServer": "Ezen a címen egy másik kiszolgáló válaszol. Kérje, hogy mutassák meg újra a kódot.",
+          "newer": "Ehhez a kódhoz újabb alkalmazás kell.",
+          "tvCode": "Ez egy TV kódja. Először állítsa be ezt a telefont, utána párosítsa a TV-t a „Továbbiak” alatt.",
+          "foreign": "Ez nem Slouchcat-kód."
+        }
       }
     },
     "state": {
@@ -668,7 +681,8 @@
         "loading": "A Google Play-szolgáltatások szkennere még töltődik. Próbálja újra egy pillanat múlva.",
         "noPlayServices": "Ezen az eszközön hiányoznak a Google Play-szolgáltatások, vagy túl régiek. Nélkülük nincs szkenner.",
         "noCamera": "Ennek az eszköznek nincs olyan kamerája, amellyel az alkalmazás beolvasná a kódot.",
-        "scannerFailed": "A szkennert nem sikerült megnyitni. Próbálja újra."
+        "scannerFailed": "A szkennert nem sikerült megnyitni. Próbálja újra.",
+        "serverCode": "Ez egy kiszolgáló kódja, nem egy TV-é."
       },
       "confirm": {
         "title": "Párosítja ezt a TV-t a fiókjával?",
@@ -724,6 +738,27 @@
         "body": "A TV azonnal elveszíti a hozzáférését ehhez a fiókhoz. Utána már nem szerepel az „Eszközeim” között.",
         "done": "„{{name}}” kijelentkeztetve."
       }
+    },
+    "share": {
+      "title": "Kiszolgáló megosztása",
+      "moreHint": "QR-kód egy másik telefonhoz",
+      "everywhere": "Mindenhol",
+      "localOnly": "Csak ezen a hálózaton",
+      "choice": "Hol működjön a kód?",
+      "codeLabel": "QR-kód ezzel a címmel: {{address}}",
+      "copy": "Cím másolása",
+      "copied": "A cím a vágólapra másolva.",
+      "step1": "Nyissa meg a Slouchcat alkalmazást a másik telefonon.",
+      "step2": "Koppintson a „QR-kód beolvasása” gombra, és olvassa be ezt a kódot.",
+      "step3": "Jelentkezzen be a telefon használójának saját fiókjával.",
+      "noPassword": "A kód csak a kiszolgáló címét tartalmazza, jelszót nem.",
+      "localHint": "Ez a kód csak ezen a hálózaton működik. Ha máshol is használná a Slouchcatet, a másik telefonon később meg kell adni a mindenhol működő címet, és újra be kell jelentkezni.",
+      "ownHint": "Jelenleg ezen a címen keresztül kapcsolódik. Máshol csak akkor működik, ha a kiszolgáló onnan is elérhető.",
+      "loopback": "Ez az alkalmazás olyan címen keresztül kapcsolódik, amely csak ezen az eszközön működik. A kódhoz a kiszolgálónak nyilvános címre van szüksége. Ezt a kiszolgáló üzemeltetője adja meg az adminisztrációban, az „Integrációk” alatt.",
+      "tooLong": "Ez a cím túl hosszú egy QR-kódhoz. Írja be a másik telefonon.",
+      "noKey": "Ehhez a kiszolgálóhoz nincs QR-kód. Írja be a címet a másik telefonon.",
+      "failed": "A kiszolgáló nem válaszol. Próbálja újra.",
+      "retry": "Újrapróbálás"
     }
   },
   "common": {
@@ -1563,6 +1598,26 @@
     },
     "instanceBadge": {
       "prefix": "Példány:"
+    },
+    "serverCode": {
+      "codeLabel": "QR-kód ezzel a címmel: {{address}}",
+      "choice": "Hol működjön a kód?",
+      "everywhere": "Mindenhol",
+      "localOnly": "Csak ezen a hálózaton",
+      "address": "Kiszolgáló címe",
+      "copy": "Másolás",
+      "copied": "A cím a vágólapra másolva.",
+      "copyFailed": "A másolás nem lehetséges. A cím ki van jelölve, másolja ki kézzel.",
+      "noPassword": "A kód csak a kiszolgáló címét tartalmazza, jelszót nem.",
+      "localHint": "Ez a kód csak ezen a hálózaton működik. Ha máshol is használná a Slouchcatet, a másik telefonon később meg kell adni a mindenhol működő címet, és újra be kell jelentkezni.",
+      "ownHint": "Jelenleg ezen a címen keresztül kapcsolódik. Máshol csak akkor működik, ha a kiszolgáló onnan is elérhető.",
+      "loopback": "A Slouchcatet olyan címen nyitotta meg, amely csak ezen a számítógépen működik. A kódhoz a kiszolgálónak nyilvános címre van szüksége.",
+      "setPublicUrl": "Nyilvános cím megadása",
+      "tooLong": "Ez a cím túl hosszú egy QR-kódhoz. Írja be az alkalmazásban.",
+      "noKey": "A kiszolgáló nem ad meg érvényes kulcsot, ezért nincs kód. Írja be a címet az alkalmazásban.",
+      "showAnyway": "QR-kód megjelenítése mégis",
+      "addressChoice": "Hol működjön a cím?",
+      "addressLocalHint": "Ez a cím csak ezen a hálózaton működik. Ha máshol is használná a Slouchcatet, később meg kell adnia a mindenhol működő címet, és újra be kell jelentkeznie."
     }
   },
   "item": {
@@ -4896,7 +4951,7 @@
       },
       "publicUrl": {
         "title": "Nyilvános cím",
-        "intro": "Az e-mailekben és üzenetekben lévő hivatkozások erre a címre vezetnek a kiszolgálóhoz.",
+        "intro": "Az e-mailekben, üzenetekben és meghívókban lévő linkek erre a címre vezetnek a kiszolgálóhoz. A mobilalkalmazáshoz készült kiszolgálókód is ezt használja.",
         "name": "Nyilvános cím",
         "label": "Cím",
         "hint": "Például https://media.example.ch"
@@ -5295,8 +5350,12 @@
           "label": "Meghívólink",
           "copy": "Link másolása",
           "copied": "A link a vágólapra másolva.",
-          "copyFailed": "A másolás nem lehetséges. A link ki van jelölve, másolja a Ctrl+C billentyűkombinációval.",
-          "dismiss": "Kész"
+          "copyFailed": "A másolás nem lehetséges. A link ki van jelölve, másolja ki kézzel.",
+          "dismiss": "Kész",
+          "preparing": "A link előkészítése…",
+          "ownAddress": "Jelenleg ezen a címen keresztül kapcsolódik. Máshol csak akkor működik, ha a kiszolgáló onnan is elérhető.",
+          "addressFailed": "A nyilvános címet nem sikerült betölteni. Ellenőrizze a linket, mielőtt elküldi.",
+          "title": "Meghívó létrehozva"
         },
         "list": "Meglévő meghívók",
         "empty": "Még nincs létrehozott meghívó.",
@@ -5400,6 +5459,13 @@
         "savedOn": "{{email}} mostantól nézhet TV-t.",
         "savedOff": "{{email}} többé nem nézhet TV-t.",
         "invitationHelp": "Az új fiók nézhet TV-t. Jelölés nélkül TV nélkül indul."
+      },
+      "serverCode": {
+        "show": "Kiszolgálókód mutatása",
+        "title": "Kiszolgálókód a mobilalkalmazáshoz",
+        "intro": "Akinek már van hozzáférése, a Slouchcat alkalmazásban beolvassa ezt a kódot. Ezzel a kiszolgáló címe be is kerül az alkalmazásba.",
+        "notTheLink": "A kód nem helyettesíti a meghívólinket. A meghívott először megnyitja a linket, és létrehozza a fiókját.",
+        "introAddress": "Akinek már van hozzáférése, ezt a címet adja meg a Slouchcat alkalmazásban."
       }
     },
     "backup": {
@@ -9048,7 +9114,18 @@
       "title": "A link nem található",
       "body": "Ez a meghívólink nem létezik. Ellenőrizze, hogy teljesen kimásolta-e."
     },
-    "seerrAccount": "A bejelentkezése a Seerrben is érvényes: az elfogadáskor ott is létrejön egy fiók ugyanazzal az e-mail-címmel és jelszóval."
+    "seerrAccount": "A bejelentkezése a Seerrben is érvényes: az elfogadáskor ott is létrejön egy fiók ugyanazzal az e-mail-címmel és jelszóval.",
+    "welcome": {
+      "title": "A hozzáférése elkészült",
+      "intro": "Kezdheti a nézést rögtön itt, vagy előbb beállíthatja az alkalmazást a telefonján.",
+      "appTitle": "Az alkalmazás beállítása a telefonon",
+      "stepOpen": "Nyissa meg a Slouchcat alkalmazást a telefonján. Az alkalmazást attól kapja meg, aki meghívta.",
+      "stepScan": "Koppintson a „QR-kód beolvasása” gombra, és olvassa be ezt a kódot.",
+      "stepType": "Adja meg a kiszolgáló címét.",
+      "stepSignIn": "Jelentkezzen be az e-mail-címével és a jelszavával.",
+      "iphone": "Az alkalmazás Androidra készült. iPhone-on és iPaden a böngészőben használhatja a Slouchcatet.",
+      "continue": "Tovább a Slouchcathez"
+    }
   },
   "kind": {
     "movie": "Film",

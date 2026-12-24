@@ -19,3 +19,10 @@ dependencies {
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
 }
+
+// The shared test vectors of the repository (testdata/crypto/server-code.json, concept 35).
+tasks.withType<Test>().configureEach {
+    val vectors = rootProject.layout.projectDirectory.dir("../testdata/crypto")
+    inputs.dir(vectors).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("slouchcat.vectors", vectors.asFile.absolutePath)
+}

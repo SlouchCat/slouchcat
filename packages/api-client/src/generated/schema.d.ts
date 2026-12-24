@@ -25,6 +25,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a client needs to show the server's QR code (concept 35)
+         * @description Contract 1.63.0 (concept 35, question 44). The parts of the server code
+         *     `SLOUCHCAT-SERVER.1.<address, base64url>.<server key, base64url>` that the phone app scans on its
+         *     first page. `publicUrl` is the configured public address; without one the client that shows the
+         *     code uses the address it is connected to. The code carries no credentials. `getHealth` leaves the
+         *     public address out on purpose: it answers without a session.
+         */
+        get: operations["getServerShare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/prove": {
         parameters: {
             query?: never;
@@ -8635,6 +8659,13 @@ export interface components {
             /** @description Ed25519 signature (64 bytes, base64url) over `slouchcat-server-proof-v1:` followed by the nonce bytes. */
             signature: string;
             /** @description The public key that made the signature (base64url), the same as `getHealth.serverKey`. */
+            serverKey: string;
+        };
+        /** @description The parts of the server code (`getServerShare`); nothing in it is a secret. */
+        ServerShare: {
+            /** @description The public address (`SLOUCHCAT_PUBLIC_URL` or the administration), without a slash at the end; absent when none is set. */
+            publicUrl?: string;
+            /** @description The server's Ed25519 public key (32 bytes, base64url), the same as `getHealth.serverKey`. */
             serverKey: string;
         };
         PairingVoucherRequest: {
@@ -19009,6 +19040,36 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getServerShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public address, if one is configured, and the server's key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerShare"];
+                };
+            };
+            /** @description No valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
         };
     };
     proveServer: {

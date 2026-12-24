@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -143,15 +144,34 @@ fun SlouchcatChip(
     /** After the label, for a chip that opens a choice (`.bx-drop`: «Genre ⌄»). */
     trailingIcon: SlouchcatIcon? = null,
     enabled: Boolean = true,
+    /**
+     * [icon] and label as one group in the middle, for a chip wider than its text (columns of the
+     * same width). The icon shows while [selected]; without it the label stands in the
+     * middle alone.
+     */
+    centered: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
     androidx.compose.material3.FilterChip(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
-        label = { Text(text, style = SlouchcatType.chip) },
+        label = {
+            if (centered) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (icon != null && selected) SlouchcatIconImage(icon, contentDescription = null, size = 18.dp)
+                    Text(text, style = SlouchcatType.chip, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                }
+            } else {
+                Text(text, style = SlouchcatType.chip)
+            }
+        },
         modifier = modifier.defaultMinSize(minHeight = 36.dp),
-        leadingIcon = icon?.let { { SlouchcatIconImage(it, contentDescription = null, size = 18.dp) } },
+        leadingIcon = icon?.takeIf { !centered }?.let { { SlouchcatIconImage(it, contentDescription = null, size = 18.dp) } },
         trailingIcon = trailingIcon?.let { { SlouchcatIconImage(it, contentDescription = null, size = 16.dp) } },
         shape = RoundedCornerShape(10.dp),
         colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(

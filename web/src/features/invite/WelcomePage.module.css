@@ -1,0 +1,27 @@
+/* The heading takes the focus when the page opens (SetupLayout does the same); it is no control. */
+.title {
+  margin: 0;
+  outline: none;
+  font-size: var(--sc-font-size-2xl);
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-semibold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding-inline-start: var(--sc-space-6);
+}
+
+.note {
+  margin: 0;
+}

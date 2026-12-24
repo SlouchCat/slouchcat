@@ -13,15 +13,20 @@ export function PageNav({ nav, children }: { nav: ReactNode; children: ReactNode
 
 interface PageProps {
   children: ReactNode;
-  /** `form`: a centred narrow column (setup, login); `content`: page under the app header. */
-  layout?: 'form' | 'content';
+  /**
+   * `form`: a centred narrow column (setup, login); `formWide`: the same with room for two columns
+   * (a QR code beside its text, concept 35); `content`: page under the app header.
+   */
+  layout?: 'form' | 'formWide' | 'content';
 }
 
 /** Main landmark that every route renders into. */
 export function Page({ children, layout = 'content' }: PageProps) {
   const nav = useContext(PageNavContext);
   return (
-    <main className={`${styles.page} ${styles[layout]}`}>
+    <main
+      className={`${styles.page} ${layout === 'formWide' ? `${styles.form} ${styles.formWide}` : styles[layout]}`}
+    >
       <div className={styles.column}>
         {nav}
         {children}

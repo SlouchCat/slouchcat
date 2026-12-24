@@ -184,5 +184,7 @@ export const paths = {
   /** The same page inside the administration (concept 15, P-4), with the admin sidebar. */
   adminNotifications: '/admin/notifications',
   adminItem: (id: string) => `/admin/items/${encodeURIComponent(id)}`,
+  /** «Zugang erstellt» (concept 35, 5.1): where an accepted invitation leads. */
+  welcome: '/welcome',
   invite: (token: string) => `/invite/${encodeURIComponent(token)}`,
 } as const;

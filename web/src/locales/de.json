@@ -30,6 +30,19 @@
         "body": "Diese Verbindung ist nicht verschlüsselt. In fremden Netzen kann jemand dein Passwort mitlesen und deinen Zugang übernehmen.",
         "cancel": "Abbrechen",
         "confirm": "Trotzdem verbinden"
+      },
+      "scan": {
+        "action": "QR-Code scannen",
+        "hint": "Den Code zeigt dir ein Handy mit Slouchcat unter «Mehr», «Server teilen».",
+        "or": "oder Adresse eintippen",
+        "aim": "Richte die Kamera auf den Server-Code.",
+        "error": {
+          "unreachable": "Der Server antwortet nicht. Seid ihr im selben WLAN? Dann wähle auf dem anderen Handy «Nur hier im Netz», falls es dort steht, und scanne nochmals. Sonst ist die Adresse vielleicht nur zu Hause erreichbar.",
+          "otherServer": "Unter dieser Adresse antwortet ein anderer Server. Lass dir den Code neu zeigen.",
+          "newer": "Dieser Code braucht eine neuere App.",
+          "tvCode": "Das ist der Code eines Fernsehers. Richte zuerst dieses Handy ein, danach verbindest du den Fernseher unter «Mehr».",
+          "foreign": "Das ist kein Code von Slouchcat."
+        }
       }
     },
     "state": {
@@ -668,7 +681,8 @@
         "loading": "Der Scanner der Google-Play-Dienste wird noch geladen. Versuche es gleich nochmals.",
         "noPlayServices": "Auf diesem Gerät fehlen die Google-Play-Dienste oder sie sind zu alt. Ohne sie gibt es keinen Scanner.",
         "noCamera": "Dieses Gerät hat keine Kamera, mit der die App den Code lesen kann.",
-        "scannerFailed": "Der Scanner liess sich nicht öffnen. Versuche es nochmals."
+        "scannerFailed": "Der Scanner liess sich nicht öffnen. Versuche es nochmals.",
+        "serverCode": "Das ist der Code eines Servers, nicht der eines Fernsehers."
       },
       "confirm": {
         "title": "Diesen Fernseher mit deinem Konto verbinden?",
@@ -724,6 +738,27 @@
         "body": "Der Fernseher verliert den Zugang zu diesem Konto sofort. Danach steht er nicht mehr unter «Meine Geräte».",
         "done": "«{{name}}» ist abgemeldet."
       }
+    },
+    "share": {
+      "title": "Server teilen",
+      "moreHint": "QR-Code für ein anderes Handy",
+      "everywhere": "Überall",
+      "localOnly": "Nur hier im Netz",
+      "choice": "Wo gilt der Code?",
+      "codeLabel": "QR-Code mit der Adresse {{address}}",
+      "copy": "Adresse kopieren",
+      "copied": "Adresse kopiert.",
+      "step1": "Slouchcat-App auf dem anderen Handy öffnen.",
+      "step2": "«QR-Code scannen» antippen und diesen Code scannen.",
+      "step3": "Mit dem eigenen Konto anmelden.",
+      "noPassword": "Der Code enthält nur die Adresse des Servers, kein Passwort.",
+      "localHint": "Dieser Code gilt nur in diesem Netz. Für unterwegs trägt das andere Handy später die Adresse für überall ein und meldet sich neu an.",
+      "ownHint": "Das ist die Adresse, über die du gerade verbunden bist. Unterwegs funktioniert sie nur, wenn der Server dort erreichbar ist.",
+      "loopback": "Diese App ist über eine Adresse verbunden, die nur auf diesem Gerät gilt. Für einen Code braucht der Server eine öffentliche Adresse. Wer den Server betreibt, trägt sie in der Verwaltung unter «Integrationen» ein.",
+      "tooLong": "Diese Adresse ist zu lang für einen QR-Code. Tippe sie auf dem anderen Handy ein.",
+      "noKey": "Für diesen Server gibt es keinen QR-Code. Tippe die Adresse auf dem anderen Handy ein.",
+      "failed": "Der Server antwortet nicht. Versuche es nochmals.",
+      "retry": "Nochmals versuchen"
     }
   },
   "common": {
@@ -1563,6 +1598,26 @@
     },
     "instanceBadge": {
       "prefix": "Instanz:"
+    },
+    "serverCode": {
+      "codeLabel": "QR-Code mit der Adresse {{address}}",
+      "choice": "Wo gilt der Code?",
+      "everywhere": "Überall",
+      "localOnly": "Nur hier im Netz",
+      "address": "Adresse des Servers",
+      "copy": "Kopieren",
+      "copied": "Adresse kopiert.",
+      "copyFailed": "Kopieren nicht möglich. Die Adresse ist markiert, kopiere sie von Hand.",
+      "noPassword": "Der Code enthält nur die Adresse des Servers, kein Passwort.",
+      "localHint": "Dieser Code gilt nur in diesem Netz. Für unterwegs trägt das andere Handy später die Adresse für überall ein und meldet sich neu an.",
+      "ownHint": "Das ist die Adresse, über die du gerade verbunden bist. Unterwegs funktioniert sie nur, wenn der Server dort erreichbar ist.",
+      "loopback": "Du öffnest Slouchcat über eine Adresse, die nur auf diesem Computer gilt. Für einen Code braucht der Server eine öffentliche Adresse.",
+      "setPublicUrl": "Öffentliche Adresse eintragen",
+      "tooLong": "Diese Adresse ist zu lang für einen QR-Code. Tippe sie in der App ein.",
+      "noKey": "Der Server nennt keinen gültigen Schlüssel, darum gibt es keinen Code. Tippe die Adresse in der App ein.",
+      "showAnyway": "QR-Code trotzdem zeigen",
+      "addressChoice": "Wo gilt die Adresse?",
+      "addressLocalHint": "Diese Adresse gilt nur in diesem Netz. Für unterwegs trägst du später die Adresse für überall ein und meldest dich neu an."
     }
   },
   "item": {
@@ -4896,7 +4951,7 @@
       },
       "publicUrl": {
         "title": "Öffentliche Adresse",
-        "intro": "Unter dieser Adresse führen die Links in E-Mails und Nachrichten zum Server.",
+        "intro": "Unter dieser Adresse führen die Links in E-Mails, Nachrichten und Einladungen zum Server. Auch der Server-Code für die Handy-App nimmt sie.",
         "name": "Öffentliche Adresse",
         "label": "Adresse",
         "hint": "Zum Beispiel https://media.example.ch"
@@ -5295,8 +5350,12 @@
           "label": "Einladungslink",
           "copy": "Link kopieren",
           "copied": "Link kopiert.",
-          "copyFailed": "Kopieren nicht möglich. Der Link ist markiert, kopiere ihn mit Strg+C.",
-          "dismiss": "Fertig"
+          "copyFailed": "Kopieren nicht möglich. Der Link ist markiert, kopiere ihn von Hand.",
+          "dismiss": "Fertig",
+          "preparing": "Der Link wird vorbereitet …",
+          "ownAddress": "Das ist die Adresse, über die du gerade verbunden bist. Unterwegs funktioniert sie nur, wenn der Server dort erreichbar ist.",
+          "addressFailed": "Die öffentliche Adresse liess sich nicht laden. Prüfe den Link, bevor du ihn verschickst.",
+          "title": "Einladung erstellt"
         },
         "list": "Bestehende Einladungen",
         "empty": "Noch keine Einladung erstellt.",
@@ -5400,6 +5459,13 @@
         "savedOn": "{{email}} darf jetzt fernsehen.",
         "savedOff": "{{email}} darf nicht mehr fernsehen.",
         "invitationHelp": "Das neue Konto darf fernsehen. Ohne Haken beginnt es ohne Fernsehen."
+      },
+      "serverCode": {
+        "show": "Server-Code zeigen",
+        "title": "Server-Code für die Handy-App",
+        "intro": "Wer schon einen Zugang hat, scannt diesen Code in der Slouchcat-App. Der Server ist dann eingetragen.",
+        "notTheLink": "Der Code ersetzt den Einladungslink nicht. Zuerst öffnet die Person den Link und erstellt ihren Zugang.",
+        "introAddress": "Wer schon einen Zugang hat, trägt diese Adresse in der Slouchcat-App ein."
       }
     },
     "backup": {
@@ -9048,7 +9114,18 @@
       "title": "Link nicht gefunden",
       "body": "Diesen Einladungslink gibt es nicht. Prüfe, ob du ihn vollständig kopiert hast."
     },
-    "seerrAccount": "Dein Login gilt auch für Seerr: Beim Annehmen entsteht dort ein Konto mit derselben E-Mail-Adresse und demselben Passwort."
+    "seerrAccount": "Dein Login gilt auch für Seerr: Beim Annehmen entsteht dort ein Konto mit derselben E-Mail-Adresse und demselben Passwort.",
+    "welcome": {
+      "title": "Dein Zugang ist erstellt",
+      "intro": "Du kannst gleich hier schauen oder zuerst die App auf deinem Handy einrichten.",
+      "appTitle": "App auf dem Handy einrichten",
+      "stepOpen": "Slouchcat-App auf dem Handy öffnen. Die App bekommst du von der Person, die dich eingeladen hat.",
+      "stepScan": "«QR-Code scannen» antippen und diesen Code scannen.",
+      "stepType": "Die Adresse des Servers eintragen.",
+      "stepSignIn": "Mit deiner E-Mail-Adresse und deinem Passwort anmelden.",
+      "iphone": "Die App gibt es für Android. Auf iPhone und iPad benutzt du Slouchcat im Browser.",
+      "continue": "Weiter zu Slouchcat"
+    }
   },
   "kind": {
     "movie": "Film",

@@ -30,6 +30,19 @@
         "body": "Tätä yhteyttä ei ole salattu. Muissa verkoissa joku voi lukea salasanan ja ottaa käyttöoikeuden haltuunsa.",
         "cancel": "Peruuta",
         "confirm": "Yhdistä silti"
+      },
+      "scan": {
+        "action": "Skannaa QR-koodi",
+        "hint": "Puhelin, jossa on Slouchcat, näyttää koodin kohdassa ”Lisää”, ”Jaa palvelin”.",
+        "or": "tai kirjoita osoite",
+        "aim": "Suuntaa kamera palvelinkoodiin.",
+        "error": {
+          "unreachable": "Palvelin ei vastaa. Ovatko molemmat puhelimet samassa Wi-Fi-verkossa? Valitse silloin toisessa puhelimessa ”Vain tässä verkossa”, jos se on tarjolla, ja skannaa uudelleen. Muuten osoite toimii ehkä vain kotona.",
+          "otherServer": "Tässä osoitteessa vastaa toinen palvelin. Pyydä näyttämään koodi uudelleen.",
+          "newer": "Tämä koodi vaatii uudemman sovelluksen.",
+          "tvCode": "Tämä on TV:n koodi. Ota ensin tämä puhelin käyttöön ja yhdistä TV sitten kohdassa ”Lisää”.",
+          "foreign": "Tämä ei ole Slouchcatin koodi."
+        }
       }
     },
     "state": {
@@ -668,7 +681,8 @@
         "loading": "Google Play -palvelujen skanneri latautuu vielä. Yritä hetken kuluttua uudelleen.",
         "noPlayServices": "Tältä laitteelta puuttuvat Google Play -palvelut tai ne ovat liian vanhat. Ilman niitä skanneria ei ole.",
         "noCamera": "Tällä laitteella ei ole kameraa, jolla sovellus voisi lukea koodin.",
-        "scannerFailed": "Skanneria ei voitu avata. Yritä uudelleen."
+        "scannerFailed": "Skanneria ei voitu avata. Yritä uudelleen.",
+        "serverCode": "Tämä on palvelimen koodi, ei TV:n."
       },
       "confirm": {
         "title": "Yhdistetäänkö tämä TV tiliin?",
@@ -724,6 +738,27 @@
         "body": "TV menettää pääsyn tähän tiliin heti. Sen jälkeen se ei näy enää kohdassa ”Omat laitteet”.",
         "done": "”{{name}}” on kirjattu ulos."
       }
+    },
+    "share": {
+      "title": "Jaa palvelin",
+      "moreHint": "QR-koodi toiselle puhelimelle",
+      "everywhere": "Kaikkialla",
+      "localOnly": "Vain tässä verkossa",
+      "choice": "Missä koodi toimii?",
+      "codeLabel": "QR-koodi, jossa on osoite {{address}}",
+      "copy": "Kopioi osoite",
+      "copied": "Osoite kopioitu.",
+      "step1": "Avaa Slouchcat-sovellus toisessa puhelimessa.",
+      "step2": "Napauta ”Skannaa QR-koodi” ja skannaa tämä koodi.",
+      "step3": "Toinen henkilö kirjautuu sisään omalla tilillään.",
+      "noPassword": "Koodi sisältää vain palvelimen osoitteen, ei salasanaa.",
+      "localHint": "Tämä koodi toimii vain tässä verkossa. Jos Slouchcatia halutaan käyttää muualla, toiseen puhelimeen on myöhemmin kirjoitettava kaikkialla toimiva osoite ja kirjauduttava uudelleen sisään.",
+      "ownHint": "Yhteys käyttää nyt tätä osoitetta. Muualla se toimii vain, jos palvelimeen saa sieltä yhteyden.",
+      "loopback": "Tämä sovellus on yhdistetty osoitteella, joka toimii vain tässä laitteessa. Koodia varten palvelin tarvitsee julkisen osoitteen. Palvelimen ylläpitäjä lisää sen hallinnassa kohdassa ”Integraatiot”.",
+      "tooLong": "Tämä osoite on liian pitkä QR-koodiin. Kirjoita se toiseen puhelimeen.",
+      "noKey": "Tälle palvelimelle ei ole QR-koodia. Kirjoita osoite toiseen puhelimeen.",
+      "failed": "Palvelin ei vastaa. Yritä uudelleen.",
+      "retry": "Yritä uudelleen"
     }
   },
   "common": {
@@ -1563,6 +1598,26 @@
     },
     "instanceBadge": {
       "prefix": "Instanssi:"
+    },
+    "serverCode": {
+      "codeLabel": "QR-koodi, jossa on osoite {{address}}",
+      "choice": "Missä koodi toimii?",
+      "everywhere": "Kaikkialla",
+      "localOnly": "Vain tässä verkossa",
+      "address": "Palvelimen osoite",
+      "copy": "Kopioi",
+      "copied": "Osoite kopioitu.",
+      "copyFailed": "Kopiointi ei onnistu. Osoite on valittuna; kopioi se käsin.",
+      "noPassword": "Koodi sisältää vain palvelimen osoitteen, ei salasanaa.",
+      "localHint": "Tämä koodi toimii vain tässä verkossa. Jos Slouchcatia halutaan käyttää muualla, toiseen puhelimeen on myöhemmin kirjoitettava kaikkialla toimiva osoite ja kirjauduttava uudelleen sisään.",
+      "ownHint": "Yhteys käyttää nyt tätä osoitetta. Muualla se toimii vain, jos palvelimeen saa sieltä yhteyden.",
+      "loopback": "Slouchcat on avattu osoitteella, joka toimii vain tässä tietokoneessa. Koodia varten palvelin tarvitsee julkisen osoitteen.",
+      "setPublicUrl": "Lisää julkinen osoite",
+      "tooLong": "Tämä osoite on liian pitkä QR-koodiin. Kirjoita se sovellukseen.",
+      "noKey": "Palvelin ei ilmoita kelvollista avainta, joten koodia ei ole. Kirjoita osoite sovellukseen.",
+      "showAnyway": "Näytä QR-koodi silti",
+      "addressChoice": "Missä osoite toimii?",
+      "addressLocalHint": "Tämä osoite toimii vain tässä verkossa. Jos Slouchcatia halutaan käyttää muualla, on myöhemmin annettava kaikkialla toimiva osoite ja kirjauduttava uudelleen sisään."
     }
   },
   "item": {
@@ -4896,7 +4951,7 @@
       },
       "publicUrl": {
         "title": "Julkinen osoite",
-        "intro": "Sähköpostien ja viestien linkit johtavat palvelimelle tähän osoitteeseen.",
+        "intro": "Sähköpostien, viestien ja kutsujen linkit johtavat palvelimelle tähän osoitteeseen. Myös puhelinsovelluksen palvelinkoodi käyttää sitä.",
         "name": "Julkinen osoite",
         "label": "Osoite",
         "hint": "Esimerkiksi https://media.example.ch"
@@ -5295,8 +5350,12 @@
           "label": "Kutsulinkki",
           "copy": "Kopioi linkki",
           "copied": "Linkki kopioitu.",
-          "copyFailed": "Kopiointi ei onnistu. Linkki on valittuna; kopioi se näppäimillä Ctrl+C.",
-          "dismiss": "Valmis"
+          "copyFailed": "Kopiointi ei onnistu. Linkki on valittuna; kopioi se käsin.",
+          "dismiss": "Valmis",
+          "preparing": "Valmistellaan linkkiä…",
+          "ownAddress": "Yhteys käyttää nyt tätä osoitetta. Muualla se toimii vain, jos palvelimeen saa sieltä yhteyden.",
+          "addressFailed": "Julkista osoitetta ei voitu ladata. Tarkista linkki ennen lähettämistä.",
+          "title": "Kutsu luotu"
         },
         "list": "Olemassa olevat kutsut",
         "empty": "Yhtään kutsua ei ole vielä luotu.",
@@ -5400,6 +5459,13 @@
         "savedOn": "{{email}} saa nyt katsoa TV:tä.",
         "savedOff": "{{email}} ei saa enää katsoa TV:tä.",
         "invitationHelp": "Uusi tili saa katsoa TV:tä. Ilman valintaa tili alkaa ilman TV:tä."
+      },
+      "serverCode": {
+        "show": "Näytä palvelinkoodi",
+        "title": "Palvelinkoodi puhelinsovellukselle",
+        "intro": "Se, jolla on jo pääsy, skannaa tämän koodin Slouchcat-sovelluksella. Palvelimen osoite täyttyy silloin valmiiksi.",
+        "notTheLink": "Koodi ei korvaa kutsulinkkiä. Kutsuttu avaa ensin linkin ja luo tilinsä.",
+        "introAddress": "Se, jolla on jo pääsy, kirjoittaa tämän osoitteen Slouchcat-sovellukseen."
       }
     },
     "backup": {
@@ -9048,7 +9114,18 @@
       "title": "Linkkiä ei löytynyt",
       "body": "Tätä kutsulinkkiä ei ole. Tarkista, että kopioit sen kokonaan."
     },
-    "seerrAccount": "Kirjautumistunnukset toimivat myös Seerrissä: hyväksyminen luo sinne tilin samalla sähköpostiosoitteella ja salasanalla."
+    "seerrAccount": "Kirjautumistunnukset toimivat myös Seerrissä: hyväksyminen luo sinne tilin samalla sähköpostiosoitteella ja salasanalla.",
+    "welcome": {
+      "title": "Tili on valmis",
+      "intro": "Katselun voi aloittaa heti tässä, tai sovelluksen voi ottaa ensin käyttöön puhelimessa.",
+      "appTitle": "Ota sovellus käyttöön puhelimessa",
+      "stepOpen": "Avaa puhelimessa Slouchcat-sovellus. Sovelluksen saa kutsun lähettäjältä.",
+      "stepScan": "Napauta ”Skannaa QR-koodi” ja skannaa tämä koodi.",
+      "stepType": "Anna palvelimen osoite.",
+      "stepSignIn": "Kirjaudu sisään omalla sähköpostiosoitteella ja salasanalla.",
+      "iphone": "Sovellus on saatavilla Androidille. iPhonessa ja iPadissa Slouchcatia käytetään selaimessa.",
+      "continue": "Jatka Slouchcatiin"
+    }
   },
   "kind": {
     "movie": "Elokuva",

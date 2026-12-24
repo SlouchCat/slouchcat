@@ -3,6 +3,8 @@ package com.slouchcat.app.mobile.tvlink
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.slouchcat.app.mobile.devices.DeviceSignOutError
+import com.slouchcat.app.mobile.scan.ScannerTrouble
+import com.slouchcat.app.mobile.scan.isSlouchcatCode
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.MyDevice
 import com.slouchcat.core.pairing.PairingCode
@@ -12,6 +14,7 @@ import com.slouchcat.core.pairing.ScannedCode
 import com.slouchcat.core.session.DevicesRepository
 import com.slouchcat.core.session.RelaySettings
 import com.slouchcat.core.session.ServerAddress
+import com.slouchcat.core.session.ServerCode
 import com.slouchcat.core.session.ServerRepository
 import com.slouchcat.core.session.SessionManager
 import com.slouchcat.core.session.SessionState
@@ -23,21 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 
-/** Why the scanner gave no code (code review M-2): each with a message that says what is true. */
-enum class ScannerTrouble {
-    /** Google's scanner module is still being downloaded: a second try in a moment works. */
-    Loading,
-
-    /** No Google Play services, or too old ones (build `play`). */
-    NoPlayServices,
-
-    /** No camera the app can use (build `foss`). */
-    NoCamera,
-
-    /** Anything else: the scanner did not open. */
-    Failed,
-}
-
 /** Why a scanned code was not taken (concept 27 section 10 step 2). */
 sealed interface ScanProblem {
     data object NotACode : ScanProblem
@@ -47,6 +35,9 @@ sealed interface ScanProblem {
 
     /** A code of another relay than the one set here; its host is never offered as the one to set (security review L-4). */
     data object OtherRelay : ScanProblem
+
+    /** The code of a server («Server teilen», concept 35), not of a TV. */
+    data object ServerCode : ScanProblem
 
     data class Scanner(val trouble: ScannerTrouble) : ScanProblem
 
@@ -214,10 +205,10 @@ class TvLinkViewModel(
     }
 
     /**
-     * Whether [text] is worth ending the scanner for: a pairing code in any version and of any
-     * relay. The own scanner skips other QR codes in the picture (code review m-4).
+     * Whether [text] is worth ending the scanner for: a code of a TV or of a server in any version
+     * and of any relay. The own scanner skips other QR codes in the picture (code review m-4).
      */
-    fun accepts(text: String): Boolean = ScannedCode.read(text, _state.value.relay) != ScannedCode.Read.NotACode
+    fun accepts(text: String): Boolean = isSlouchcatCode(text)
 
     /** The scanner read [text]: only a code of the relay in use goes on to the question. */
     fun onScanned(text: String) {
@@ -246,7 +237,7 @@ class TvLinkViewModel(
                     )
                 }
             }
-            ScannedCode.Read.NotACode -> problem(ScanProblem.NotACode)
+            ScannedCode.Read.NotACode -> problem(if (ServerCode.read(text) == ServerCode.Read.Foreign) ScanProblem.NotACode else ScanProblem.ServerCode)
             ScannedCode.Read.OtherVersion -> problem(ScanProblem.OtherVersion)
             is ScannedCode.Read.OtherRelay -> problem(ScanProblem.OtherRelay)
         }

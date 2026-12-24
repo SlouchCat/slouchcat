@@ -81,7 +81,7 @@ class RegistryTest {
         com.slouchcat.app.mobile.browse.AudiobooksRoute::class, com.slouchcat.app.mobile.browse.PodcastsRoute::class,
         com.slouchcat.app.mobile.browse.RadioRoute::class, com.slouchcat.app.mobile.browse.LiveTvRoute::class,
         WishesRoute::class, WishTitleRoute::class, NotificationsRoute::class, NotificationSettingsRoute::class,
-        TvLinkRoute::class, RelayRoute::class,
+        TvLinkRoute::class, RelayRoute::class, com.slouchcat.app.mobile.share.ShareServerRoute::class,
     )
 
     @Test
@@ -102,6 +102,8 @@ class RegistryTest {
             listOf("watchlist", "watched", "collections", "audiobooks", "podcasts", "radio"),
             registry.more.filter { it.section == MoreSection.Library }.map { it.key },
         )
+        // Concept 35: «Server teilen» in the section «Server».
+        assertEquals(listOf("share"), registry.more.filter { it.section == MoreSection.Server }.map { it.key })
     }
 
     @Test

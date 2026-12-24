@@ -1,0 +1,22 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: flex-end;
+}
+
+/* The field takes the line; the button moves below it where both do not fit. */
+.field {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.status {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* Always in the page, so that a screen reader hears it; without a text it takes no room. */
+.status:not(:empty) {
+  margin-top: var(--sc-space-2);
+}

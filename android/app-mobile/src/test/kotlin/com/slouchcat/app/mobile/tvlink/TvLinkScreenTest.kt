@@ -2,9 +2,6 @@ package com.slouchcat.app.mobile.tvlink
 
 import android.content.Context
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,6 +15,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
+import com.slouchcat.app.mobile.scan.CodeScanner
+import com.slouchcat.app.mobile.scan.ScannerTrouble
+import com.slouchcat.app.mobile.testing.TestScanner
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
 import com.slouchcat.app.mobile.testing.device
 import com.slouchcat.core.api.generated.models.MyDevice
@@ -37,21 +37,6 @@ private const val PHONE = "w412dp-h915dp"
 private const val TABLET = "w1280dp-h800dp-land"
 
 private fun s(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
-
-/** A scanner without camera: the test decides what it reads. */
-private class TestScanner(override val asksForCamera: Boolean = false) : CodeScanner {
-    @Composable
-    override fun Camera(
-        accepts: (String) -> Boolean,
-        onCode: (String) -> Unit,
-        onClose: () -> Unit,
-        onLoading: (Boolean) -> Unit,
-        onTrouble: (ScannerTrouble) -> Unit,
-        modifier: Modifier,
-    ) {
-        Box(modifier)
-    }
-}
 
 /** «Fernseher verbinden» (rule 8): every step at two widths, the large font, every control labelled, back. */
 @RunWith(RobolectricTestRunner::class)
@@ -136,6 +121,12 @@ class TvLinkScreenTest {
         show(TvLinkUiState(primary = true, scanProblem = ScanProblem.Scanner(ScannerTrouble.NoCamera)), TestScanner(asksForCamera = true))
         compose.onNodeWithText(s(R.string.app_tv_intro_cameraHint)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(s(R.string.app_tv_problem_noCamera)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun theCodeOfAServerIsNamedAsSuch() {
+        show(TvLinkUiState(primary = true, scanProblem = ScanProblem.ServerCode))
+        compose.onNodeWithText(s(R.string.app_tv_problem_serverCode)).performScrollTo().assertIsDisplayed()
     }
 
     // --- scanner ---

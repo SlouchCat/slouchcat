@@ -1,0 +1,44 @@
+.root {
+  container-type: inline-size;
+}
+
+.layout {
+  display: grid;
+  gap: var(--sc-space-6);
+  align-items: start;
+}
+
+.layout > * {
+  min-width: 0;
+}
+
+/* Code and text side by side once both fit (the page «Zugang erstellt», the dialog). */
+@container (width >= 36rem) {
+  .layout {
+    grid-template-columns: calc(var(--sc-size-form-max) / 2) 1fr;
+  }
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+/* Dark on light, whatever the theme: a camera reads the reverse badly or not at all. The light
+   ground reaches four modules past the code (the quiet zone, part of the drawing). */
+.qr {
+  display: block;
+  width: 100%;
+  max-width: calc(var(--sc-size-form-max) / 2);
+  margin-inline: auto;
+  border-radius: var(--sc-radius-lg);
+}
+
+.ground {
+  fill: var(--sc-color-text-primary);
+}
+
+.modules {
+  fill: var(--sc-color-bg-base);
+}

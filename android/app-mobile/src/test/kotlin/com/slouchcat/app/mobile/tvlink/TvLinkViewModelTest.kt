@@ -1,11 +1,13 @@
 package com.slouchcat.app.mobile.tvlink
 
+import com.slouchcat.app.mobile.scan.ScannerTrouble
 import com.slouchcat.app.mobile.testing.FakeDevices
 import com.slouchcat.app.mobile.testing.device
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.crypto.Base64Url
 import com.slouchcat.core.api.generated.models.Health
 import com.slouchcat.core.api.generated.models.MyDevice
+import com.slouchcat.core.api.generated.models.ServerShare
 import com.slouchcat.core.api.generated.models.SessionKind
 import com.slouchcat.core.browse.testing.CHILD
 import com.slouchcat.core.browse.testing.EMAIL
@@ -18,6 +20,7 @@ import com.slouchcat.core.pairing.PhonePairing
 import com.slouchcat.core.pairing.PhonePairingFlow
 import com.slouchcat.core.session.MemoryRelaySettings
 import com.slouchcat.core.session.RelaySettings
+import com.slouchcat.core.session.ServerCode
 import com.slouchcat.core.session.ServerRepository
 import java.time.Duration
 import java.time.Instant
@@ -87,6 +90,8 @@ class TvLinkViewModelTest {
     private class FakeHealth(private val key: String?) : ServerRepository {
         override suspend fun health(server: HttpUrl): ApiResult<Health> =
             if (key == null) ApiResult.Offline else ApiResult.Ok(Health(status = Health.Status.OK, version = "1.42.0", contractVersion = "1.42.0", serverKey = key, uptimeSeconds = 1))
+
+        override suspend fun share(server: HttpUrl): ApiResult<ServerShare> = ApiResult.NotFound
     }
 
     @Before
@@ -183,6 +188,21 @@ class TvLinkViewModelTest {
         vm.scan()
         assertNull(vm.state.value.scanProblem)
         assertTrue(vm.state.value.step is TvLinkStep.Confirm)
+    }
+
+    @Test
+    fun theCodeOfAServerEndsTheScannerAndIsNamed() = runTest(dispatcher) {
+        val (vm, _) = vm()
+        val server = ServerCode.encode("https://media.example.test/".toHttpUrl(), Base64Url.encode(ByteArray(32) { 3 }))!!
+        for (text in listOf(server, "SLOUCHCAT-SERVER.2.abc")) {
+            assertTrue(vm.accepts(text))
+            vm.scan(text)
+            assertEquals(TvLinkStep.Intro, vm.state.value.step)
+            assertEquals(ScanProblem.ServerCode, vm.state.value.scanProblem)
+        }
+        assertTrue(vm.accepts(code.text))
+        assertFalse(vm.accepts("https://example.test/"))
+        assertTrue(flow.calls.isEmpty())
     }
 
     @Test

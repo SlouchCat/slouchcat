@@ -1,5 +1,25 @@
 # Aktueller Stand
 
+## Konzept 35 (Server teilen): auf dev abgenommen, Pull Request (23. Dezember 2026)
+
+Zweig `claude/konzept-server-teilen` enthält `main` mit Release 1.62.0, von Marco am 23. Dezember 2026 auf
+dev abgenommen. Konzept, Entscheide und Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0, keine Migration.
+
+- **Server:** `getServerShare` (`account`, `x-clients: [app]`) nennt die öffentliche Adresse und den Serverschlüssel.
+- **Web-App:** Seite `/welcome` nach dem Annehmen einer Einladung, «Server-Code zeigen» unter «Konten», Server-Code im
+  Einladungsdialog. Der Einladungslink nimmt die öffentliche Adresse; bleibt die Antwort aus, erscheint er nach
+  5 Sekunden mit der eigenen Adresse und einem Warnhinweis.
+- **Handy-App:** «Mehr › Server teilen» und «QR-Code scannen» auf der Seite «Serveradresse», in beiden Bauarten. Der
+  Schlüssel aus dem Code wird vor «Gefunden» verglichen.
+- **Übersetzungen:** 67 Texte in zwanzig Sprachen, `node scripts/i18n/check.ts --all --strict` ohne Fehler. Kein
+  Muttersprachler hat sie gelesen.
+- **Geprüft:** gezielte Tests je Teil, je eine unabhängige Code- und Gestaltungsprüfung für Web-App und Handy-App.
+- **Auf dev** (CT 192) seit dem 23. Dezember 2026, Stand `802cb03b2`, mit `--keep-data` auf dem Stand von Konzept 34.
+  dev hat als Kopie die öffentliche Adresse und den Serverschlüssel von produktiv: «Überall» und jeder Einladungslink
+  führen darum zu produktiv, solange die öffentliche Adresse auf dev nicht geändert ist.
+- **Noch ohne Nachweis:** Scan mit echter Kamera (Google-Scanner und `foss`), Helligkeit am Gerät, Sprachausgabe, iPhone
+  und iPad.
+
 ## Release 1.62.0 ist «latest»: Kanäle hinzufügen und Kanallisten (23. Dezember 2026)
 
 Freigegeben auf Marcos Wort vom 23. Dezember 2026 (selbständig bis zum Schluss, produktiv installiert er selbst). Pull

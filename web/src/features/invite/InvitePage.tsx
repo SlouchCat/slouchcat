@@ -93,7 +93,8 @@ function AcceptForm({ token, onGone }: { token: string; onGone: () => void }) {
       request(api.POST('/invitations/{token}/accept', { params: { path: { token } }, body })),
     onSuccess: async (session) => {
       await adoptSession(queryClient, session);
-      await router.navigate({ to: '/' });
+      // Not back to this page: the link is used up now (concept 35, 5.1).
+      await router.navigate({ to: '/welcome', replace: true });
     },
     onError: (error) => {
       if (isApiError(error, 410)) onGone();

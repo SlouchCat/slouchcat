@@ -87,7 +87,7 @@ describe('invitation page', () => {
     expect(await screen.findByLabelText('E-Mail-Adresse')).toBeVisible();
   });
 
-  it('checks the password length in the client, then posts and opens the start page', async () => {
+  it('checks the password length in the client, then posts and opens «Zugang erstellt»', async () => {
     const guest = {
       account: {
         ...session.account,
@@ -126,7 +126,9 @@ describe('invitation page', () => {
     await user.click(screen.getByRole('radio', { name: 'English' }));
     await user.click(screen.getByRole('button', { name: 'Konto anlegen' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'));
+    // Back must not lead to the used link.
+    expect(router.history.length).toBe(1);
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
       email: 'oma@example.test',
       password: 'correct horse battery',

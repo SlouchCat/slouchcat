@@ -88,6 +88,19 @@
     "notifications": {
       "pushNotInBuild": "Diese Ausgabe der App hat keine Push-Meldungen. Neues findest du hier unter „Benachrichtigungen“, per E-Mail oder Telegram.",
       "pushChannelOff": "Push ist für das Konto ausgeschaltet: Dieses Gerät ist angemeldet, bekommt aber nichts, bis das Hauptprofil den Kanal „Push“ unten einschaltet."
+    },
+    "setup": {
+      "scan": {
+        "hint": "Den Code zeigt dir ein Handy mit Slouchcat unter „Mehr“, „Server teilen“.",
+        "error": {
+          "tvCode": "Das ist der Code eines Fernsehers. Richte zuerst dieses Handy ein, danach verbindest du den Fernseher unter „Mehr“.",
+          "unreachable": "Der Server antwortet nicht. Seid ihr im selben WLAN? Dann wähle auf dem anderen Handy „Nur hier im Netz“, falls es dort steht, und scanne nochmals. Sonst ist die Adresse vielleicht nur zu Hause erreichbar."
+        }
+      }
+    },
+    "share": {
+      "step2": "„QR-Code scannen“ antippen und diesen Code scannen.",
+      "loopback": "Diese App ist über eine Adresse verbunden, die nur auf diesem Gerät gilt. Für einen Code braucht der Server eine öffentliche Adresse. Wer den Server betreibt, trägt sie in der Verwaltung unter „Integrationen“ ein."
     }
   },
   "common": {
@@ -475,6 +488,9 @@
       "invitations": {
         "revoke": {
           "done": "Einladung „{{note}}“ widerrufen."
+        },
+        "created": {
+          "addressFailed": "Die öffentliche Adresse ließ sich nicht laden. Prüfe den Link, bevor du ihn verschickst."
         }
       },
       "role": {
@@ -962,6 +978,9 @@
   "invite": {
     "form": {
       "profileNameHint": "So heißt dein Profil, zum Beispiel dein Vorname."
+    },
+    "welcome": {
+      "stepScan": "„QR-Code scannen“ antippen und diesen Code scannen."
     }
   },
   "limits": {

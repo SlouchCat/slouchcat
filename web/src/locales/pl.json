@@ -30,6 +30,19 @@
         "body": "To połączenie nie jest szyfrowane. W obcych sieciach ktoś może odczytać Twoje hasło i przejąć dostęp.",
         "cancel": "Anuluj",
         "confirm": "Połącz mimo to"
+      },
+      "scan": {
+        "action": "Zeskanuj kod QR",
+        "hint": "Kod pokaże telefon z aplikacją Slouchcat w sekcji „Więcej”, „Udostępnij serwer”.",
+        "or": "lub wpisz adres",
+        "aim": "Skieruj aparat na kod serwera.",
+        "error": {
+          "unreachable": "Serwer nie odpowiada. Czy oba telefony są w tej samej sieci Wi-Fi? Jeśli tak, wybierz na drugim telefonie „Tylko w tej sieci”, o ile jest tam ta opcja, i zeskanuj kod ponownie. W przeciwnym razie adres może działać tylko w domu.",
+          "otherServer": "Pod tym adresem odpowiada inny serwer. Poproś o ponowne pokazanie kodu.",
+          "newer": "Ten kod wymaga nowszej aplikacji.",
+          "tvCode": "To jest kod telewizora. Najpierw skonfiguruj ten telefon, a potem połącz telewizor w sekcji „Więcej”.",
+          "foreign": "To nie jest kod Slouchcat."
+        }
       }
     },
     "state": {
@@ -722,7 +735,8 @@
         "loading": "Skaner usług Google Play wciąż się ładuje. Spróbuj ponownie za chwilę.",
         "noPlayServices": "Na tym urządzeniu brakuje usług Google Play lub są zbyt stare. Bez nich nie ma skanera.",
         "noCamera": "To urządzenie nie ma aparatu, którym aplikacja mogłaby odczytać kod.",
-        "scannerFailed": "Nie udało się otworzyć skanera. Spróbuj ponownie."
+        "scannerFailed": "Nie udało się otworzyć skanera. Spróbuj ponownie.",
+        "serverCode": "To jest kod serwera, a nie telewizora."
       },
       "confirm": {
         "title": "Połączyć ten telewizor z Twoim kontem?",
@@ -780,6 +794,27 @@
         "body": "Telewizor natychmiast traci dostęp do tego konta. Potem nie będzie już widoczny w sekcji „Moje urządzenia”.",
         "done": "Wylogowano „{{name}}”."
       }
+    },
+    "share": {
+      "title": "Udostępnij serwer",
+      "moreHint": "Kod QR dla innego telefonu",
+      "everywhere": "Wszędzie",
+      "localOnly": "Tylko w tej sieci",
+      "choice": "Gdzie ma działać kod?",
+      "codeLabel": "Kod QR z adresem {{address}}",
+      "copy": "Kopiuj adres",
+      "copied": "Skopiowano adres.",
+      "step1": "Otwórz aplikację Slouchcat na drugim telefonie.",
+      "step2": "Dotknij „Zeskanuj kod QR” i zeskanuj ten kod.",
+      "step3": "Zaloguj się na konto osoby, która używa tego telefonu.",
+      "noPassword": "Kod zawiera tylko adres serwera, bez hasła.",
+      "localHint": "Ten kod działa tylko w tej sieci. Aby używać Slouchcat gdzie indziej, trzeba później wpisać na drugim telefonie adres działający wszędzie i zalogować się ponownie.",
+      "ownHint": "To adres, przez który łączysz się w tej chwili. Gdzie indziej działa tylko wtedy, gdy serwer jest stamtąd osiągalny.",
+      "loopback": "Ta aplikacja łączy się przez adres, który działa tylko na tym urządzeniu. Do utworzenia kodu serwer potrzebuje adresu publicznego. Wpisuje go osoba prowadząca serwer w administracji w sekcji „Integracje”.",
+      "tooLong": "Ten adres jest za długi na kod QR. Wpisz go na drugim telefonie.",
+      "noKey": "Dla tego serwera nie ma kodu QR. Wpisz adres na drugim telefonie.",
+      "failed": "Serwer nie odpowiada. Spróbuj ponownie.",
+      "retry": "Spróbuj ponownie"
     }
   },
   "common": {
@@ -1665,6 +1700,26 @@
     },
     "instanceBadge": {
       "prefix": "Instancja:"
+    },
+    "serverCode": {
+      "codeLabel": "Kod QR z adresem {{address}}",
+      "choice": "Gdzie ma działać kod?",
+      "everywhere": "Wszędzie",
+      "localOnly": "Tylko w tej sieci",
+      "address": "Adres serwera",
+      "copy": "Kopiuj",
+      "copied": "Skopiowano adres.",
+      "copyFailed": "Nie można skopiować. Adres jest zaznaczony, skopiuj go ręcznie.",
+      "noPassword": "Kod zawiera tylko adres serwera, bez hasła.",
+      "localHint": "Ten kod działa tylko w tej sieci. Aby używać Slouchcat gdzie indziej, trzeba później wpisać na drugim telefonie adres działający wszędzie i zalogować się ponownie.",
+      "ownHint": "To adres, przez który łączysz się w tej chwili. Gdzie indziej działa tylko wtedy, gdy serwer jest stamtąd osiągalny.",
+      "loopback": "Slouchcat jest otwarty przez adres, który działa tylko na tym komputerze. Do utworzenia kodu serwer potrzebuje adresu publicznego.",
+      "setPublicUrl": "Wpisz adres publiczny",
+      "tooLong": "Ten adres jest za długi na kod QR. Wpisz go w aplikacji.",
+      "noKey": "Serwer nie podaje prawidłowego klucza, dlatego nie ma kodu. Wpisz adres w aplikacji.",
+      "showAnyway": "Pokaż kod QR mimo to",
+      "addressChoice": "Gdzie ma działać adres?",
+      "addressLocalHint": "Ten adres działa tylko w tej sieci. Aby używać Slouchcat gdzie indziej, trzeba później wpisać adres działający wszędzie i zalogować się ponownie."
     }
   },
   "item": {
@@ -5264,7 +5319,7 @@
       },
       "publicUrl": {
         "title": "Adres publiczny",
-        "intro": "Linki w e-mailach i wiadomościach prowadzą do serwera pod tym adresem.",
+        "intro": "Linki w e-mailach, wiadomościach i zaproszeniach prowadzą do serwera pod tym adresem. Korzysta z niego także kod serwera do aplikacji na telefon.",
         "name": "Adres publiczny",
         "label": "Adres",
         "hint": "Na przykład https://media.example.ch"
@@ -5689,8 +5744,12 @@
           "label": "Link z zaproszeniem",
           "copy": "Kopiuj link",
           "copied": "Skopiowano link.",
-          "copyFailed": "Nie można skopiować. Link jest zaznaczony, skopiuj go skrótem Ctrl+C.",
-          "dismiss": "Gotowe"
+          "copyFailed": "Nie można skopiować. Link jest zaznaczony, skopiuj go ręcznie.",
+          "dismiss": "Gotowe",
+          "preparing": "Przygotowywanie linku…",
+          "ownAddress": "To adres, przez który łączysz się w tej chwili. Gdzie indziej działa tylko wtedy, gdy serwer jest stamtąd osiągalny.",
+          "addressFailed": "Nie udało się wczytać adresu publicznego. Sprawdź link przed wysłaniem.",
+          "title": "Zaproszenie utworzone"
         },
         "list": "Istniejące zaproszenia",
         "empty": "Nie utworzono jeszcze żadnego zaproszenia.",
@@ -5800,6 +5859,13 @@
         "savedOn": "Konto {{email}} może teraz oglądać telewizję.",
         "savedOff": "Konto {{email}} nie może już oglądać telewizji.",
         "invitationHelp": "Nowe konto może oglądać telewizję. Bez zaznaczenia zaczyna bez telewizji."
+      },
+      "serverCode": {
+        "show": "Pokaż kod serwera",
+        "title": "Kod serwera do aplikacji na telefon",
+        "intro": "Kto ma już dostęp, skanuje ten kod w aplikacji Slouchcat. Adres serwera wpisze się wtedy sam.",
+        "notTheLink": "Kod nie zastępuje linku z zaproszeniem. Zaproszona osoba najpierw otwiera link i tworzy swoje konto.",
+        "introAddress": "Kto ma już dostęp, wpisuje ten adres w aplikacji Slouchcat."
       }
     },
     "backup": {
@@ -9792,7 +9858,18 @@
       "title": "Nie znaleziono linku",
       "body": "Ten link z zaproszeniem nie istnieje. Sprawdź, czy został skopiowany w całości."
     },
-    "seerrAccount": "Twoje dane logowania działają także w Seerr: po przyjęciu zaproszenia powstanie tam konto z tym samym adresem e-mail i hasłem."
+    "seerrAccount": "Twoje dane logowania działają także w Seerr: po przyjęciu zaproszenia powstanie tam konto z tym samym adresem e-mail i hasłem.",
+    "welcome": {
+      "title": "Twój dostęp jest gotowy",
+      "intro": "Możesz od razu oglądać tutaj albo najpierw skonfigurować aplikację na telefonie.",
+      "appTitle": "Skonfiguruj aplikację na telefonie",
+      "stepOpen": "Otwórz aplikację Slouchcat na telefonie. Aplikację przekaże Ci osoba, która Cię zaprosiła.",
+      "stepScan": "Dotknij „Zeskanuj kod QR” i zeskanuj ten kod.",
+      "stepType": "Wpisz adres serwera.",
+      "stepSignIn": "Zaloguj się swoim adresem e-mail i hasłem.",
+      "iphone": "Aplikacja jest przeznaczona na Androida. Na iPhonie i iPadzie używaj Slouchcat w przeglądarce.",
+      "continue": "Przejdź do Slouchcat"
+    }
   },
   "kind": {
     "movie": "Film",

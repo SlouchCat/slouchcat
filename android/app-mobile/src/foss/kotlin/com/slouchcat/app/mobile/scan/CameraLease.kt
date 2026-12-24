@@ -1,4 +1,4 @@
-package com.slouchcat.app.mobile.tvlink
+package com.slouchcat.app.mobile.scan
 
 /**
  * The camera of one opening of the scanner (code review M-1). The camera provider arrives later

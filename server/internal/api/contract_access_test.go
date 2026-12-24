@@ -105,6 +105,7 @@ func allWant(status int) map[string]int {
 // primary_profile_required, which is a different rule.
 var accountRegistry = map[string]accountCall{
 	"listAccountLibraries": {contract: "GET /libraries", path: "/libraries", want: allWant(http.StatusOK)},
+	"getServerShare":       {contract: "GET /server/share", path: "/server/share", want: allWant(http.StatusOK)},
 	"getSession":           {contract: "GET /auth/session", path: "/auth/session", want: allWant(http.StatusOK)},
 	"logout":               {contract: "POST /auth/logout", path: "/auth/logout", want: allWant(http.StatusNoContent)},
 	"listMyProfiles":       {contract: "GET /auth/profiles", path: "/auth/profiles", want: allWant(http.StatusOK)},

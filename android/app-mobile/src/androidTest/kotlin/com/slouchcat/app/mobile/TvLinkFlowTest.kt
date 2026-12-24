@@ -20,8 +20,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.slouchcat.app.mobile.navigation.SlouchcatNavHost
 import com.slouchcat.app.mobile.shell.AppLink
 import com.slouchcat.app.mobile.shell.features
-import com.slouchcat.app.mobile.tvlink.CodeScanner
-import com.slouchcat.app.mobile.tvlink.ScannerTrouble
+import com.slouchcat.app.mobile.scan.CodeScanner
+import com.slouchcat.app.mobile.scan.ScannerTrouble
 import com.slouchcat.app.mobile.tvlink.TvLinkFeature
 import com.slouchcat.core.api.ApiCaller
 import com.slouchcat.core.api.ClientIdentity
@@ -82,6 +82,7 @@ internal class HandedScanner : CodeScanner {
         onCode: (String) -> Unit,
         onClose: () -> Unit,
         onLoading: (Boolean) -> Unit,
+        onAiming: (Boolean) -> Unit,
         onTrouble: (ScannerTrouble) -> Unit,
         modifier: Modifier,
     ) {

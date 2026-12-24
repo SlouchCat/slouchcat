@@ -70,6 +70,8 @@ while IFS= read -r path; do
     # The tokens are generated into Kotlin as well (android/core/design).
     packages/design-tokens/*) add web e2e image android android_server ;;
     packages/*) add web e2e image ;;
+    # The vectors of the server code are read by a web test as well (web/src/lib/serverCode.test.ts).
+    testdata/crypto/server-code.json) add server relay android android_server e2e web ;;
     # Read by the server, relay and Android tests and by the e2e suite (media, feeds, radio).
     testdata/*) add server relay android android_server e2e ;;
     # The image, and the updater's handling of the deploy files.

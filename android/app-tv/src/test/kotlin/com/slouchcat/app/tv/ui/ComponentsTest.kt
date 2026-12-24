@@ -37,7 +37,10 @@ import androidx.compose.ui.unit.dp
 import com.slouchcat.app.tv.testing.Dpad
 import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.app.tv.testing.label
+import com.slouchcat.core.design.QrCode
+import com.slouchcat.core.design.QrContent
 import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.qrModules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

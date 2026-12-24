@@ -1,0 +1,440 @@
+{
+  "format": "slouchcat-server-code-vectors-v1",
+  "kind": "server-code",
+  "cases": [
+    {
+      "name": "encode: domain",
+      "input": {
+        "address": "https://medien.example.org",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "address": "https://medien.example.org",
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "encode: upper case and default port",
+      "input": {
+        "address": "https://Medien.Example.ORG:443",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "address": "https://medien.example.org",
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "encode: slash at the end",
+      "input": {
+        "address": "https://medien.example.org/",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "address": "https://medien.example.org",
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "encode: umlaut domain",
+      "input": {
+        "address": "https://m\u00fcller.example",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "address": "https://xn--mller-kva.example",
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly94bi0tbWxsZXIta3ZhLmV4YW1wbGU.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "encode: home network with port",
+      "input": {
+        "address": "http://192.168.1.20:8096",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "address": "http://192.168.1.20:8096",
+        "code": "SLOUCHCAT-SERVER.1.aHR0cDovLzE5Mi4xNjguMS4yMDo4MDk2.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "encode: host name without a dot",
+      "input": {
+        "address": "http://nas:8096",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "address": "http://nas:8096",
+        "code": "SLOUCHCAT-SERVER.1.aHR0cDovL25hczo4MDk2.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "encode: path behind a proxy, its case stays",
+      "input": {
+        "address": "https://example.org/Media/",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "address": "https://example.org/Media",
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9leGFtcGxlLm9yZy9NZWRpYQ.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "encode: IPv6",
+      "input": {
+        "address": "http://[fd00::20]:8096",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "address": "http://[fd00::20]:8096",
+        "code": "SLOUCHCAT-SERVER.1.aHR0cDovL1tmZDAwOjoyMF06ODA5Ng.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "encode: too long",
+      "input": {
+        "address": "https://example.org/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "code": null
+      }
+    },
+    {
+      "name": "encode: no scheme",
+      "input": {
+        "address": "medien.example.org",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "code": null
+      }
+    },
+    {
+      "name": "encode: other scheme",
+      "input": {
+        "address": "ftp://example.org",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "code": null
+      }
+    },
+    {
+      "name": "encode: empty key",
+      "input": {
+        "address": "https://medien.example.org",
+        "serverKey": ""
+      },
+      "expected": {
+        "code": null
+      }
+    },
+    {
+      "name": "encode: key of 31 bytes",
+      "input": {
+        "address": "https://medien.example.org",
+        "serverKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expected": {
+        "code": null
+      }
+    },
+    {
+      "name": "encode: key with spare bits set",
+      "input": {
+        "address": "https://medien.example.org",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H5"
+      },
+      "expected": {
+        "code": null
+      }
+    },
+    {
+      "name": "read: domain",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "ok",
+        "address": "https://medien.example.org",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "read: umlaut domain",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly94bi0tbWxsZXIta3ZhLmV4YW1wbGU.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "ok",
+        "address": "https://xn--mller-kva.example",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "read: home network with port",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cDovLzE5Mi4xNjguMS4yMDo4MDk2.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "ok",
+        "address": "http://192.168.1.20:8096",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "read: host name without a dot",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cDovL25hczo4MDk2.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "ok",
+        "address": "http://nas:8096",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "read: path behind a proxy, its case stays",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9leGFtcGxlLm9yZy9NZWRpYQ.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "ok",
+        "address": "https://example.org/Media",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "read: IPv6",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cDovL1tmZDAwOjoyMF06ODA5Ng.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "ok",
+        "address": "http://[fd00::20]:8096",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "read: white space around it",
+      "input": {
+        "code": " SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4\n"
+      },
+      "expected": {
+        "kind": "ok",
+        "address": "https://medien.example.org",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "read: address not normalised",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9NZWRpZW4uZXhhbXBsZS5vcmc6NDQzLw.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "ok",
+        "address": "https://medien.example.org",
+        "serverKey": "mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      }
+    },
+    {
+      "name": "read: higher version",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.2.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "newer"
+      }
+    },
+    {
+      "name": "read: higher version with other fields",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.12.abc"
+      },
+      "expected": {
+        "kind": "newer"
+      }
+    },
+    {
+      "name": "read: version 0",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.0.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: version is no number",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.x.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: lower case prefix",
+      "input": {
+        "code": "slouchcat-server.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: a field is missing",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: a field too many",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4.x"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address is no base64url",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.a*b.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address with padding",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc=.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address is no UTF-8",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.__79.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address without a scheme",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.bWVkaWVuLmV4YW1wbGUub3Jn.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address with another scheme",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.ZnRwOi8vZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address with a user",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9hOmJAZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address with a query",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9leGFtcGxlLm9yZy8_YT0x.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address with a fragment",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9leGFtcGxlLm9yZy8jYQ.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: key of 31 bytes",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: key with spare bits set",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H5"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: address with spare bits set",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmd.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: key is no base64url",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9tZWRpZW4uZXhhbXBsZS5vcmc.*******************************************"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: longer than 512 characters",
+      "input": {
+        "code": "SLOUCHCAT-SERVER.1.aHR0cHM6Ly9leGFtcGxlLm9yZy9hYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh.mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: a plain link",
+      "input": {
+        "code": "https://medien.example.org"
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    },
+    {
+      "name": "read: empty",
+      "input": {
+        "code": ""
+      },
+      "expected": {
+        "kind": "foreign"
+      }
+    }
+  ]
+}

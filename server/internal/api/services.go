@@ -125,6 +125,8 @@ type AccessService interface {
 
 // AdminService implements the wizard and library administration (package admin).
 type AdminService interface {
+	// PublicURL is the configured public address without a slash at the end; "" = none is set.
+	PublicURL(ctx context.Context) (string, error)
 	// RunSetup creates the owner account, its default profile and the first library, stores the
 	// TMDB key encrypted after checking it, queues the first scan and returns a session with its
 	// plain token. Errors: model.ErrSetupDone, *model.ValidationError, model.ErrLibraryPathInvalid,

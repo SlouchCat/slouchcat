@@ -1,5 +1,5 @@
 import type { AdminSettings, AdminSettingsUpdate } from '@slouchcat/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, session, signedIn, type Routes } from '@/test/api';
@@ -852,6 +852,42 @@ describe('integrations (A-2)', () => {
       { publicUrl: 'https://media.example.ch' },
       { clear: ['publicUrl'] },
     ]);
+  });
+
+  it('a saved public address reaches the server code at once (concept 35)', async () => {
+    const serverKey = 'mQ5YKpcxgnLxrP3PcQ48kjQEuGa521-PYab4aQTP1H4';
+    let publicUrl = 'https://alt.example.ch';
+    mockApi(
+      routes({
+        'GET /admin/settings': () => json(settings({ publicUrl, publicUrlSource: 'stored' })),
+        'PUT /admin/settings': (call) => {
+          publicUrl = (call.body as AdminSettingsUpdate).publicUrl!;
+          return json(settings({ publicUrl, publicUrlSource: 'stored' }));
+        },
+        'GET /server/share': () => json({ publicUrl, serverKey }),
+        'GET /admin/accounts': () => json([]),
+        'GET /admin/invitations': () => json([]),
+        'GET /admin/libraries': () => json([]),
+      }),
+    );
+    const { router, queryClient } = renderApp('/admin/accounts');
+    const user = userEvent.setup();
+    const code = async (address: string) => {
+      await user.click(await screen.findByRole('button', { name: 'Server-Code zeigen' }));
+      const name = `QR-Code mit der Adresse ${address}`;
+      expect(await screen.findByRole('img', { name })).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Schliessen' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    await code('https://alt.example.ch');
+    await act(() => router.navigate({ to: '/admin/integrations', search: { item: 'server' } }));
+    const address = await serverRow('Öffentliche Adresse');
+    await fill(user, within(address).getByLabelText('Adresse'), 'https://neu.example.ch');
+    await user.click(within(address).getByRole('button', { name: 'Speichern' }));
+    expect(await within(address).findByText('Öffentliche Adresse gespeichert.')).toBeVisible();
+    expect(queryClient.getQueryData(['server-share'])).toBeUndefined();
+    await act(() => router.navigate({ to: '/admin/accounts' }));
+    await code('https://neu.example.ch');
   });
 
   it('«Speichern» of an unchanged public address sends nothing and keeps the focus', async () => {

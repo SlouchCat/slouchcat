@@ -59,7 +59,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.tv.material)
-    implementation(libs.zxing.core)
+    // The modules of a QR code (core:design) in the tests.
+    testImplementation(libs.zxing.core)
     testImplementation(project(":core:player-testing"))
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)

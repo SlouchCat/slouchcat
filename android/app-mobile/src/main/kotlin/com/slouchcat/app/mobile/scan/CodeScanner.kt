@@ -1,4 +1,4 @@
-package com.slouchcat.app.mobile.tvlink
+package com.slouchcat.app.mobile.scan
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -10,7 +10,8 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 
 /**
- * The scanner of the QR code on the TV (concept 27 section 10 step 1; F-33): the build `play` uses
+ * The scanner of the QR codes of a TV (concept 27 section 10 step 1; F-33) and of a server (concept
+ * 35, 4.2), shared by «Fernseher verbinden» and «Serveradresse»: the build `play` uses
  * Google's code scanner (its own screen, no camera permission), the build `foss` its own camera page
  * (CameraX and ZXing, with the camera permission). Each flavour brings [flavorScanner]; tests and
  * the emulator flow pass their own through the feature's constructor. The app takes a code only from
@@ -24,8 +25,8 @@ interface CodeScanner {
      * Draws what the scanner shows inside the camera area of the page (the camera picture, or nothing
      * while Google's scanner covers the screen) and reports once: [onCode] with the text read (a
      * scanner that sees several codes reports only one [accepts]), [onClose] when the user closed the
-     * scanner, [onTrouble] when there is no scanner, and [onLoading] while Google's scanner module is
-     * being downloaded.
+     * scanner, [onTrouble] when there is no scanner. [onLoading] says while Google's scanner module is
+     * being downloaded, [onAiming] whether the camera picture runs inside the page.
      */
     @Composable
     fun Camera(
@@ -33,6 +34,7 @@ interface CodeScanner {
         onCode: (String) -> Unit,
         onClose: () -> Unit,
         onLoading: (Boolean) -> Unit,
+        onAiming: (Boolean) -> Unit,
         onTrouble: (ScannerTrouble) -> Unit,
         modifier: Modifier,
     )

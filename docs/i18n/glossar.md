@@ -506,3 +506,22 @@ geändert hat.
 | Empfang prüfen | Check reception | Vérifier la réception | Comprobar la recepción | Verifica la ricezione | Ontvangst controleren | Verificar a recepção | Verificar a receção | Sprawdź odbiór | Kontrollera mottagningen | Tjek modtagelsen | Sjekk mottaket | Tarkista vastaanotto | Zkontrolovat příjem | Vétel ellenőrzése | Alımı denetle | Проверить прием | Перевірити прийом | 受信を確認 | 수신 확인 | 检查接收 | 檢查接收狀況 |
 | Was wegfällt | What goes away | Sera perdu | Se pierde | Va perso | Wat wegvalt | Será perdido | Perde-se | Co przepadnie | Det här försvinner | Det forsvinder | Dette faller bort | Menetetään | O co přijdete | Elvész | Kaybolur | Что пропадет | Що буде втрачено | 失われるもの | 사라지는 것 | 将丢失的内容 | 會失去的內容 |
 | Alle Kanäle | All channels | Toutes les chaînes | Todos los canales | Tutti i canali | Alle zenders | Todos os canais | Todos os canais | Wszystkie kanały | Alla kanaler | Alle kanaler | Alle kanaler | Kaikki kanavat | Všechny kanály | Összes csatorna | Tüm kanallar | Все каналы | Усі канали | すべてのチャンネル | 모든 채널 | 全部频道 | 所有頻道 |
+
+## 15. Server teilen (Konzept 35)
+
+Übersetzt am 23. Dezember 2026 (67 Texte je Sprache), vom Übersetzer selbst zweitgelesen, nicht von einem Dritten.
+
+- **Server-Code** ist der QR-Code mit der Adresse des Servers. In zh-CN und zh-TW heisst er wie die bestehenden
+  Fernseher-Texte «QR-Code» («二维码», «QR 碼»).
+- **Zugang erstellen** heisst in allen Sprachen «Konto anlegen», wie der Knopf auf der Einladungsseite.
+- **Mit dem eigenen Konto anmelden** meint das Konto der Person mit dem anderen Handy, nicht das der Person, die den
+  Code zeigt.
+- Texte, die einen Knopf zitieren («QR-Code scannen», «Nur hier im Netz»), nennen ihn genau wie der Knopf selbst.
+
+| de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Server teilen | Share server | Partager le serveur | Compartir servidor | Condividi il server | Server delen | Compartilhar servidor | Partilhar servidor | Udostępnij serwer | Dela server | Del server | Del server | Jaa palvelin | Sdílet server | Kiszolgáló megosztása | Sunucuyu paylaş | Поделиться сервером | Поділитися сервером | サーバーを共有 | 서버 공유 | 分享服务器 | 分享伺服器 |
+| Überall | Everywhere | Partout | En todas partes | Ovunque | Overal | Em qualquer lugar | Em todo o lado | Wszędzie | Överallt | Overalt | Overalt | Kaikkialla | Všude | Mindenhol | Her yerde | Везде | Усюди | どこでも | 어디서나 | 任何地方 | 任何地方 |
+| Nur hier im Netz | Only on this network | Seulement sur ce réseau | Solo en esta red | Solo su questa rete | Alleen op dit netwerk | Só nesta rede | Só nesta rede | Tylko w tej sieci | Bara på det här nätverket | Kun på dette netværk | Bare på dette nettverket | Vain tässä verkossa | Jen v této síti | Csak ezen a hálózaton | Yalnızca bu ağda | Только в этой сети | Лише в цій мережі | このネットワークのみ | 이 네트워크에서만 | 仅限此网络 | 僅限這個網路 |
+| Server-Code zeigen | Show server code | Afficher le code du serveur | Mostrar código del servidor | Mostra il codice del server | Servercode tonen | Mostrar código do servidor | Mostrar código do servidor | Pokaż kod serwera | Visa serverkod | Vis serverkode | Vis serverkode | Näytä palvelinkoodi | Zobrazit kód serveru | Kiszolgálókód mutatása | Sunucu kodunu göster | Показать код сервера | Показати код сервера | サーバーコードを表示 | 서버 코드 표시 | 显示服务器二维码 | 顯示伺服器 QR 碼 |
+| QR-Code scannen | Scan QR code | Scanner le code QR | Escanear código QR | Scansiona il codice QR | QR-code scannen | Escanear QR code | Digitalizar código QR | Zeskanuj kod QR | Skanna QR-kod | Scan QR-kode | Skann QR-kode | Skannaa QR-koodi | Naskenovat QR kód | QR-kód beolvasása | QR kodu tara | Сканировать QR-код | Сканувати QR-код | QRコードをスキャン | QR 코드 스캔 | 扫描二维码 | 掃描 QR 碼 |

@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.tv.testing.Dpad
 import com.slouchcat.app.tv.testing.TV
-import com.slouchcat.app.tv.ui.QrContent
+import com.slouchcat.core.design.QrContent
 import com.slouchcat.core.session.ServerInfo
 import com.slouchcat.core.strings.R
 import okhttp3.HttpUrl.Companion.toHttpUrl

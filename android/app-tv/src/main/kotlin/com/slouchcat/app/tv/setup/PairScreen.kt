@@ -37,7 +37,6 @@ import com.slouchcat.app.tv.shell.tvPage
 import com.slouchcat.app.tv.ui.ConnectionBadge
 import com.slouchcat.app.tv.ui.DetailValue
 import com.slouchcat.app.tv.ui.FocusMemory
-import com.slouchcat.app.tv.ui.QrCode
 import com.slouchcat.app.tv.ui.StartFocus
 import com.slouchcat.app.tv.ui.TvBusy
 import com.slouchcat.app.tv.ui.TvButton
@@ -50,6 +49,7 @@ import com.slouchcat.app.tv.ui.TvMotion
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.app.tv.ui.rememberFocusMemory
+import com.slouchcat.core.design.QrCode
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.strings.R

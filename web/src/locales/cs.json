@@ -30,6 +30,19 @@
         "body": "Toto připojení není šifrované. V cizích sítích může někdo přečíst vaše heslo a převzít váš přístup.",
         "cancel": "Zrušit",
         "confirm": "Přesto připojit"
+      },
+      "scan": {
+        "action": "Naskenovat QR kód",
+        "hint": "Kód vám ukáže telefon se Slouchcatem v části „Více“, „Sdílet server“.",
+        "or": "nebo zadejte adresu",
+        "aim": "Zaměřte fotoaparát na kód serveru.",
+        "error": {
+          "unreachable": "Server neodpovídá. Jsou oba telefony ve stejné Wi-Fi? Pak na druhém telefonu vyberte „Jen v této síti“, pokud tam tato možnost je, a naskenujte kód znovu. Jinak je adresa možná dostupná jen doma.",
+          "otherServer": "Na této adrese odpovídá jiný server. Nechte si kód zobrazit znovu.",
+          "newer": "Tento kód vyžaduje novější aplikaci.",
+          "tvCode": "Toto je kód televize. Nejprve nastavte tento telefon, potom připojte televizi v části „Více“.",
+          "foreign": "Toto není kód Slouchcatu."
+        }
       }
     },
     "state": {
@@ -722,7 +735,8 @@
         "loading": "Skener ze služeb Google Play se ještě načítá. Zkuste to za chvíli znovu.",
         "noPlayServices": "V tomto zařízení chybí služby Google Play, nebo jsou příliš staré. Bez nich skener nefunguje.",
         "noCamera": "Toto zařízení nemá fotoaparát, kterým by aplikace mohla kód přečíst.",
-        "scannerFailed": "Skener se nepodařilo otevřít. Zkuste to znovu."
+        "scannerFailed": "Skener se nepodařilo otevřít. Zkuste to znovu.",
+        "serverCode": "Toto je kód serveru, ne televize."
       },
       "confirm": {
         "title": "Připojit tuto televizi k vašemu účtu?",
@@ -780,6 +794,27 @@
         "body": "Televize okamžitě ztratí přístup k tomuto účtu. Poté už nebude uvedena v části „Moje zařízení“.",
         "done": "Zařízení „{{name}}“ odhlášeno."
       }
+    },
+    "share": {
+      "title": "Sdílet server",
+      "moreHint": "QR kód pro jiný telefon",
+      "everywhere": "Všude",
+      "localOnly": "Jen v této síti",
+      "choice": "Kde má kód fungovat?",
+      "codeLabel": "QR kód s adresou {{address}}",
+      "copy": "Kopírovat adresu",
+      "copied": "Adresa zkopírována.",
+      "step1": "Otevřete na druhém telefonu aplikaci Slouchcat.",
+      "step2": "Klepněte na „Naskenovat QR kód“ a naskenujte tento kód.",
+      "step3": "Přihlaste se účtem toho, kdo telefon používá.",
+      "noPassword": "Kód obsahuje jen adresu serveru, žádné heslo.",
+      "localHint": "Tento kód funguje jen v této síti. Pro použití jinde je potřeba na druhém telefonu později zadat adresu, která funguje všude, a znovu se přihlásit.",
+      "ownHint": "Toto je adresa, přes kterou jste právě připojeni. Jinde funguje jen tehdy, když je odtamtud server dostupný.",
+      "loopback": "Tato aplikace je připojena přes adresu, která funguje jen na tomto zařízení. Pro kód potřebuje server veřejnou adresu. Zadá ji provozovatel serveru ve správě v části „Integrace“.",
+      "tooLong": "Tato adresa je pro QR kód příliš dlouhá. Zadejte ji na druhém telefonu ručně.",
+      "noKey": "Pro tento server není k dispozici QR kód. Zadejte adresu na druhém telefonu ručně.",
+      "failed": "Server neodpovídá. Zkuste to znovu.",
+      "retry": "Zkusit znovu"
     }
   },
   "common": {
@@ -1665,6 +1700,26 @@
     },
     "instanceBadge": {
       "prefix": "Instance:"
+    },
+    "serverCode": {
+      "codeLabel": "QR kód s adresou {{address}}",
+      "choice": "Kde má kód fungovat?",
+      "everywhere": "Všude",
+      "localOnly": "Jen v této síti",
+      "address": "Adresa serveru",
+      "copy": "Kopírovat",
+      "copied": "Adresa zkopírována.",
+      "copyFailed": "Kopírování není možné. Adresa je označena, zkopírujte ji ručně.",
+      "noPassword": "Kód obsahuje jen adresu serveru, žádné heslo.",
+      "localHint": "Tento kód funguje jen v této síti. Pro použití jinde je potřeba na druhém telefonu později zadat adresu, která funguje všude, a znovu se přihlásit.",
+      "ownHint": "Toto je adresa, přes kterou jste právě připojeni. Jinde funguje jen tehdy, když je odtamtud server dostupný.",
+      "loopback": "Slouchcat jste otevřeli přes adresu, která funguje jen na tomto počítači. Pro kód potřebuje server veřejnou adresu.",
+      "setPublicUrl": "Zadat veřejnou adresu",
+      "tooLong": "Tato adresa je pro QR kód příliš dlouhá. Zadejte ji v aplikaci.",
+      "noKey": "Server neuvádí platný klíč, proto není k dispozici žádný kód. Zadejte adresu v aplikaci.",
+      "showAnyway": "Přesto zobrazit QR kód",
+      "addressChoice": "Kde má adresa fungovat?",
+      "addressLocalHint": "Tato adresa funguje jen v této síti. Pro použití jinde později zadáte adresu, která funguje všude, a znovu se přihlásíte."
     }
   },
   "item": {
@@ -5264,7 +5319,7 @@
       },
       "publicUrl": {
         "title": "Veřejná adresa",
-        "intro": "Odkazy v e-mailech a zprávách vedou na server na této adrese.",
+        "intro": "Odkazy v e-mailech, zprávách a pozvánkách vedou na server na této adrese. Používá ji i kód serveru pro mobilní aplikaci.",
         "name": "Veřejná adresa",
         "label": "Adresa",
         "hint": "Například https://media.example.ch"
@@ -5689,8 +5744,12 @@
           "label": "Odkaz na pozvánku",
           "copy": "Kopírovat odkaz",
           "copied": "Odkaz zkopírován.",
-          "copyFailed": "Kopírování není možné. Odkaz je označen, zkopírujte ho pomocí Ctrl+C.",
-          "dismiss": "Hotovo"
+          "copyFailed": "Kopírování není možné. Odkaz je označen, zkopírujte ho ručně.",
+          "dismiss": "Hotovo",
+          "preparing": "Odkaz se připravuje…",
+          "ownAddress": "Toto je adresa, přes kterou jste právě připojeni. Jinde funguje jen tehdy, když je odtamtud server dostupný.",
+          "addressFailed": "Veřejnou adresu se nepodařilo načíst. Než odkaz odešlete, zkontrolujte ho.",
+          "title": "Pozvánka vytvořena"
         },
         "list": "Existující pozvánky",
         "empty": "Zatím nebyla vytvořena žádná pozvánka.",
@@ -5800,6 +5859,13 @@
         "savedOn": "Účet {{email}} nyní smí sledovat TV.",
         "savedOff": "Účet {{email}} už nesmí sledovat TV.",
         "invitationHelp": "Nový účet smí sledovat TV. Bez zaškrtnutí začne bez TV."
+      },
+      "serverCode": {
+        "show": "Zobrazit kód serveru",
+        "title": "Kód serveru pro mobilní aplikaci",
+        "intro": "Kdo už má přístup, naskenuje tento kód v aplikaci Slouchcat. Adresa serveru se tím vyplní sama.",
+        "notTheLink": "Kód nenahrazuje odkaz na pozvánku. Pozvaná osoba nejprve otevře odkaz a vytvoří si účet.",
+        "introAddress": "Kdo už má přístup, zadá tuto adresu v aplikaci Slouchcat."
       }
     },
     "backup": {
@@ -9792,7 +9858,18 @@
       "title": "Odkaz nenalezen",
       "body": "Tento odkaz na pozvánku neexistuje. Zkontrolujte, zda jste ho zkopírovali celý."
     },
-    "seerrAccount": "Vaše přihlášení platí i pro Seerr: přijetím tam vznikne účet se stejnou e-mailovou adresou a stejným heslem."
+    "seerrAccount": "Vaše přihlášení platí i pro Seerr: přijetím tam vznikne účet se stejnou e-mailovou adresou a stejným heslem.",
+    "welcome": {
+      "title": "Váš přístup je připraven",
+      "intro": "Můžete se začít dívat rovnou tady, nebo si nejprve nastavit aplikaci v telefonu.",
+      "appTitle": "Nastavte si aplikaci v telefonu",
+      "stepOpen": "Otevřete v telefonu aplikaci Slouchcat. Aplikaci dostanete od toho, kdo vás pozval.",
+      "stepScan": "Klepněte na „Naskenovat QR kód“ a naskenujte tento kód.",
+      "stepType": "Zadejte adresu serveru.",
+      "stepSignIn": "Přihlaste se svou e-mailovou adresou a heslem.",
+      "iphone": "Aplikace je pro Android. Na iPhonu a iPadu používejte Slouchcat v prohlížeči.",
+      "continue": "Pokračovat do Slouchcatu"
+    }
   },
   "kind": {
     "movie": "Film",

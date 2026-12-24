@@ -12,6 +12,9 @@ import (
 // Pairing of a TV and the proof of the server (concept 27 sections 6 and 10, ADR 0040) through
 // Options.Pairing; nil answers 501. The answers that carry a secret are not cached.
 
+func (e serviceProblem) VisitGetServerShareResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
 func (e serviceProblem) VisitProveServerResponse(w http.ResponseWriter) error { return e.visit(w) }
 func (e serviceProblem) VisitCreatePairingVoucherResponse(w http.ResponseWriter) error {
 	return e.visit(w)
@@ -37,6 +40,19 @@ func (s *server) ProveServer(ctx context.Context, req gen.ProveServerRequestObje
 	return gen.ProveServer200JSONResponse{
 		Signature: base64.RawURLEncoding.EncodeToString(sig), ServerKey: s.opts.Pairing.ServerKey(),
 	}, nil
+}
+
+// GetServerShare names the parts of the server code (concept 35): the public address, if one is
+// set, and the server's key. Without a key there is no code: nil Pairing or Admin answers 501.
+func (s *server) GetServerShare(ctx context.Context, _ gen.GetServerShareRequestObject) (gen.GetServerShareResponseObject, error) {
+	if s.opts.Pairing == nil || s.opts.Admin == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	publicURL, err := s.opts.Admin.PublicURL(ctx)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.GetServerShare200JSONResponse{PublicUrl: optString(publicURL), ServerKey: s.opts.Pairing.ServerKey()}, nil
 }
 
 // CreatePairingVoucher issues the voucher of the session's account (app sessions only).
