@@ -1,9 +1,21 @@
 # Aktueller Stand
 
-## Konzept 35 (Server teilen): auf dev abgenommen, Pull Request (23. Dezember 2026)
+## Release 1.63.0: Server teilen per QR-Code (24. Dezember 2026, Kandidat in Vorbereitung)
 
-Zweig `claude/konzept-server-teilen` enthält `main` mit Release 1.62.0, von Marco am 23. Dezember 2026 auf
-dev abgenommen. Konzept, Entscheide und Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0, keine Migration.
+Marcos Wort vom 24. Dezember 2026: «1.63.0 taggen». Das gilt für den Kandidaten; die Freigabe als «latest» braucht nach
+der Abnahme auf test ein eigenes Wort.
+
+- **Inhalt:** Konzept 35 (Pull Request #296, `5136396ec`), der eingefrorene `x-clients`-Stand von 1.62.0 (#294) und die
+  Korrektur an den Plätzen einer Quelle (#297): Eine Aufnahme nimmt keinem Zuschauer den Platz weg, der gerade umschaltet.
+- **Vertrag 1.63.0**, nur ergänzt; keine Migration.
+- **Wacklige Tests behoben:** Aufnahmen-Reiter und Programmführer (von der Uhrzeit abhängig, #295) und zwei Servertests,
+  die von der Geschwindigkeit des Runners abhingen (#296).
+- **Handy-App:** «Server teilen» und «QR-Code scannen» kommen erst mit ihrer nächsten signierten Version.
+
+## Konzept 35 (Server teilen): in `main` (24. Dezember 2026)
+
+Von Marco am 23. Dezember 2026 auf dev abgenommen, in `main` mit Pull Request #296 (`5136396ec`).
+Konzept, Entscheide und Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0, keine Migration.
 
 - **Server:** `getServerShare` (`account`, `x-clients: [app]`) nennt die öffentliche Adresse und den Serverschlüssel.
 - **Web-App:** Seite `/welcome` nach dem Annehmen einer Einladung, «Server-Code zeigen» unter «Konten», Server-Code im
