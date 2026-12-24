@@ -568,6 +568,10 @@ func (s *slots) restartLeft() time.Duration {
 func (s *slots) settled(k loginKey, d time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.settledLocked(k, d)
+}
+
+func (s *slots) settledLocked(k loginKey, d time.Duration) bool {
 	bk := k
 	if l := s.loginLocked(k); l.pool != "" && s.logins[l.pool] != nil {
 		bk = l.pool
@@ -711,7 +715,7 @@ func (s *slots) openHeld(ctx context.Context, k loginKey, open opener, opened *a
 
 // OpenTap opens the tap of a recording on the channel (concept 32, K32-T-01). A running reception
 // is joined: no second connection to the provider. Otherwise the reception starts the way it does
-// for a viewer, the slot taken before the connection (forViewer, K32-T-04), with the lock time and
+// for a viewer, the slot taken before the connection (forTap, K32-T-04), with the lock time and
 // the order of its login, and a reception without a viewer gives way (neighbours, lingering, kept
 // warm, 7.2). A viewer or another recording never gives way: without a slot it returns
 // ErrTapNoSlot, as it does inside the grace of K32-T-52 (a slot given back or a reception left by
@@ -760,7 +764,15 @@ func (s *Service) OpenTap(ctx context.Context, channelID int64) (*Tap, error) {
 			s.mu.Unlock()
 			return nil, ErrTapNoSlot
 		}
-		rc, err := s.startLocked(ch, rt, forViewer)
+		p := forTap
+		if displaced {
+			p = forViewer // the slot was given back for this tap
+		}
+		rc, err := s.startLocked(ch, rt, p)
+		if errors.Is(err, errTapGrace) {
+			s.mu.Unlock()
+			return nil, ErrTapNoSlot // given back since tapMayStartLocked looked
+		}
 		if errors.Is(err, errSlotsBusy) {
 			id, victim := s.victimLocked(ch.login, false)
 			if victim == nil {
