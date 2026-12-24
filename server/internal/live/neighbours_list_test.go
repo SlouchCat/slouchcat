@@ -95,6 +95,9 @@ func TestHLSNeighboursMulticastList(t *testing.T) {
 		rc, cv := e.s.recs[ch[5]], e.s.convs[convKey{ch[5], pictureCopied}]
 		e.s.mu.Unlock()
 		starts := run.starts()
+		// Only channel 7 connects from here on, and it sends what its formats say: what a reception
+		// sees wins over the learned formats, so an H.264 picture would get a conversion.
+		e.picture = mpeg2Picture
 		if _, err := e.hlsCall(viewer, ch[5], "tab", "index.m3u8"); err != nil {
 			t.Fatal(err)
 		}
