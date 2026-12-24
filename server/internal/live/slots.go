@@ -25,6 +25,8 @@ var (
 	errSlotsBusy = model.ErrLiveSlotsBusy
 	// errRestartHold: a slot without a viewer of a limited login is refused right after a start.
 	errRestartHold = errors.New("live: kept-warm channels wait after a start")
+	// errTapGrace: a slot of the login was given back less than tapGrace ago (K32-T-52).
+	errTapGrace = errors.New("live: a slot given back is kept for a viewer")
 )
 
 // purpose is what a slot is taken for (5.6: every fetch of a stream address takes one).
@@ -34,6 +36,7 @@ const (
 	forViewer purpose = iota // a fetch of a viewer
 	forWarm                  // a channel received without a viewer (keep warm, neighbour)
 	forProbe                 // the probe of an address, a list fetch
+	forTap                   // the tap of a recording, outside the grace of a viewer who switches
 )
 
 // slots counts the reception slots per login (5.6); sandbox mode changes nothing here (decision
@@ -110,10 +113,15 @@ func (s *slots) loginLocked(k loginKey) *loginSlots {
 }
 
 // acquire takes a slot of the login: errSlotsBusy when the login is full, errRestartHold for a slot without a viewer of a limited login right after a start.
+// For the tap of a recording it is errTapGrace inside the grace of K32-T-52, decided in the same step as
+// the slot is taken: a viewer who switches may give its slot back at any moment.
 func (s *slots) acquire(k loginKey, p purpose) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l := s.loginLocked(k)
+	if p == forTap && !s.settledLocked(k, tapGrace) {
+		return errTapGrace
+	}
 	if err := s.freeLocked(k, l, p); err != nil {
 		return err
 	}
