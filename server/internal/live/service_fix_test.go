@@ -26,6 +26,9 @@ import (
 func TestServiceAuthRejectedNotRetried(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newEnv(t, false)
+		// Every fetch falls on a tick of the recheck (ten minutes, recheckEvery): without a stored
+		// session it could end the fetch with 404 before the refusal.
+		e.seedViewer()
 		e.start()
 		src := e.addSource("Eins", testAddress(1))
 		e.pipe.setFail(source.ErrAuthRejected)

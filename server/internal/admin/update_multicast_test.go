@@ -492,8 +492,7 @@ func TestSwitchMulticastExclusion(t *testing.T) {
 
 // A failed order raises no event (concept 33 section 4.4): neither the watch nor a read sends one.
 func TestFailedMulticastOrderRaisesNoEvent(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
+	ctx := context.Background()
 	f := newFixture(t)
 	fu := newFakeUpdater(t)
 	dir := updaterDir(t, fakeUpdaterToken)
@@ -512,7 +511,10 @@ func TestFailedMulticastOrderRaisesNoEvent(t *testing.T) {
 	if _, err := f.svc.UpdateState(ctx); err != nil {
 		t.Error(err)
 	}
-	f.svc.WatchUpdateInstall(ctx)
+	// The time is for the watch alone, not for the database of the fixture.
+	watchCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	f.svc.WatchUpdateInstall(watchCtx)
 	if n := sent.Load(); n != 0 {
 		t.Errorf("events = %d, want none", n)
 	}
