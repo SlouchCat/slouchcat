@@ -138,9 +138,10 @@ test('take a file through the first steps, leave the draft and discard it @keybo
     expect(named.sources.map((source) => source.name)).toEqual([`${NAME} neu`]);
 
     // «Entwurf verwerfen» asks; «Abbrechen» has the focus and keeps it.
+    // Back from the title, not from the top: without a focus, the row of chips that went with step 2
+    // may take it back 300 ms later (guardAutoRestore), in the middle of the walk.
     const discard = page.getByRole('button', { name: 'Entwurf verwerfen' });
-    await resetFocus(page);
-    await tabTo(page, discard);
+    await tabTo(page, discard, 6, 'Shift+Tab');
     await page.keyboard.press('Enter');
     const question = page.getByRole('alertdialog', { name: 'Entwurf verwerfen?' });
     await expectFocusOn(page, question.getByRole('button', { name: 'Abbrechen' }));

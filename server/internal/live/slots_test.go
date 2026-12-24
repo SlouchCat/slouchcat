@@ -316,6 +316,31 @@ func TestLockTimeReceptionGivesUp(t *testing.T) {
 	})
 }
 
+// TestSlotsTapGrace (K32-T-52): the slot itself refuses a recording for tapGrace after one was given
+// back, so none slips in between the look at the grace and the taking of the slot. A viewer gets it
+// at once, and a full login stays «busy» for the recording.
+func TestSlotsTapGrace(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sl, key := newSlots(), srcLogin(1)
+		take := func(p purpose, want error) {
+			t.Helper()
+			if err := sl.acquire(key, p); !errors.Is(err, want) || (want == nil && err != nil) {
+				t.Fatalf("purpose %d: %v, want %v", p, err, want)
+			}
+		}
+		take(forTap, nil)
+		take(forTap, errSlotsBusy)
+		sl.release(key, true)
+		take(forTap, errTapGrace)
+		take(forViewer, nil)
+		sl.release(key, false)
+		time.Sleep(tapGrace - time.Millisecond)
+		take(forTap, errTapGrace)
+		time.Sleep(time.Millisecond)
+		take(forTap, nil)
+	})
+}
+
 // TestSlotsRestartHold: right after a start no kept-warm channel of a limited login takes a slot;
 // viewers and probes do, and after 60 s kept-warm channels do too (5.6). A login without a limit
 // (multicast) is not held.
