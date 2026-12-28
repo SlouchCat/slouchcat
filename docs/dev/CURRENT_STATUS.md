@@ -11,7 +11,7 @@ der Abnahme auf test ein eigenes Wort.
 - **Vertrag 1.63.0**, nur ergänzt; keine Migration.
 - **Wacklige Tests behoben:** Aufnahmen-Reiter und Programmführer (von der Uhrzeit abhängig, #295) und zwei Servertests,
   die von der Geschwindigkeit des Runners abhingen (#296), dazu die Uhr der Fernsehtests (#299), der Umwandlungs- und ein
-  Pausentest (#300).
+  Pausentest (#300) und der Ordner-Wächter (#302).
 - **Handy-App:** «Server teilen» und «QR-Code scannen» kommen erst mit ihrer nächsten signierten Version.
 
 ## SQLite-Treiber und kin-openapi angehoben: in `main` (28. Dezember 2026)
