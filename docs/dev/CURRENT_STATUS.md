@@ -7,10 +7,31 @@ der Abnahme auf test ein eigenes Wort.
 
 - **Inhalt:** Konzept 35 (Pull Request #296, `5136396ec`), der eingefrorene `x-clients`-Stand von 1.62.0 (#294) und die
   Korrektur an den Plätzen einer Quelle (#297): Eine Aufnahme nimmt keinem Zuschauer den Platz weg, der gerade umschaltet.
+- **Sicherheit:** SQLite 3.54.1 und kin-openapi 0.154.0 (#301), am 28. Dezember 2026 dazugekommen.
 - **Vertrag 1.63.0**, nur ergänzt; keine Migration.
 - **Wacklige Tests behoben:** Aufnahmen-Reiter und Programmführer (von der Uhrzeit abhängig, #295) und zwei Servertests,
-  die von der Geschwindigkeit des Runners abhingen (#296).
+  die von der Geschwindigkeit des Runners abhingen (#296), dazu die Uhr der Fernsehtests (#299), der Umwandlungs- und ein
+  Pausentest (#300).
 - **Handy-App:** «Server teilen» und «QR-Code scannen» kommen erst mit ihrer nächsten signierten Version.
+
+## SQLite-Treiber und kin-openapi angehoben: in `main` (28. Dezember 2026)
+
+In `main` mit Pull Request #301 (`f26c3c857`), auf Marcos Wort vom 28. Dezember 2026. `modernc.org/sqlite` 1.60.1 auf 1.64.0
+(SQLite 3.53.4 auf 3.54.1), `modernc.org/libc` 1.78.0 auf 1.80.1, `kin-openapi` 0.148.0 auf 0.154.0. Keine Migration,
+kein neuer Vertrag.
+
+- **Anlass:** zehn Lücken, die SQLite 3.54.0 behebt, dazu GO-2026-6785 und GO-2026-6800 in kin-openapi. V1 ist von
+  aussen und für normale Konten nicht angreifbar. Sechs der SQLite-Lücken wären nur über eine präparierte Sicherung
+  erreichbar, die ein Administrator einspielt. Die beiden in kin-openapi erreicht der Server nicht.
+- **`libc` gehört zum Treiber:** `modernc.org/sqlite` verlangt genau die `libc`-Fassung aus seinem `go.mod`. Bisher zog
+  goose eine andere herein (1.78.0 statt 1.77.1). Bei jedem Anheben des Treibers mitprüfen.
+- **`api.gen.go`:** nur der eingebettete Vertrag ändert sich, 127 Beschreibungen neben einem `$ref` kommen dazu.
+- **Geprüft:** alle Serverpakete ohne `-race`; mit `-race` `store`, `api`, `visibility`, `recording`, `jobs`, `radio`, `admin`
+  und `live`; `golangci-lint`, `itemsaccess`, `go vet`, `govulncheck`. Eine Datenbankdatei aus 3.53.4 öffnet mit 3.54.1 und
+  umgekehrt, Suche und `integrity_check` ohne Befund. Ausgewählte `store`-Tests sind gleich schnell wie vorher.
+- **dev:** seit dem 28. Dezember 2026 mit allen bisherigen Daten (`--keep-data`), Bestand und Schema unverändert,
+  `quick_check` ohne Befund, keine Fehler im Log der ersten neun Minuten.
+- **`task ci`:** auf `85de88f1c` vollständig grün, e2e mit 979 Tests. Danach kam nur #299 aus `main` dazu (Testdateien).
 
 ## Konzept 35 (Server teilen): in `main` (24. Dezember 2026)
 

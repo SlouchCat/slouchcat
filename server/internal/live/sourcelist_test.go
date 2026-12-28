@@ -213,8 +213,7 @@ func TestListStateKept(t *testing.T) {
 	if n := total(); n != 15 {
 		t.Fatalf("%d entries within 10 minutes", n)
 	}
-	later := time.Now().Add(listKeep)
-	e.s.now = func() time.Time { return later }
+	e.setNow(time.Now().Add(listKeep))
 	if n := total(); n != 14 {
 		t.Fatalf("%d entries after 10 minutes", n)
 	}
@@ -484,8 +483,7 @@ func TestNewLifecycle(t *testing.T) {
 		t.Fatalf("seen 602: %d %v, groups %s", n, err, newGroups())
 	}
 	// No time limit: a year later 202 is still new.
-	later := time.Now().AddDate(1, 0, 0)
-	e.s.now = func() time.Time { return later }
+	e.setNow(time.Now().AddDate(1, 0, 0))
 	if got := newOnes(); !slices.Equal(got, []int64{202}) {
 		t.Fatalf("a year later: %v", got)
 	}
@@ -544,7 +542,7 @@ func TestUnderway(t *testing.T) {
 	// The time of the service stays near the real one: with a far one, a prune of the service's loop
 	// that runs late takes entry 203 as missing for long and removes it. Whole milliseconds, as the database keeps them.
 	at := time.UnixMilli(time.Now().UnixMilli())
-	e.s.now = func() time.Time { return at }
+	e.setNow(at)
 	e.s.o.queue = queue
 	if res := saveLists(t, e, model.LiveListChange{LiveListKey: inList(20), Add: entryRefs(301, 302)}); res.Added != 2 {
 		t.Fatalf("saved: %+v", res)

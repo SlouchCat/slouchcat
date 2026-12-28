@@ -344,11 +344,17 @@ func TestPauseNewGeneration(t *testing.T) {
 		e.s.mu.Unlock()
 		rc.newGeneration()
 		settle()
-		p, err := e.setPause(viewer, e.ch, "phone", model.LivePausePlaying)
+		// While it is paused nothing reads the store. Once it plays, the whole of it is within
+		// pauseLead: the stream may have played it out before «playing» answers.
+		p, err := e.setPause(viewer, e.ch, "phone", model.LivePausePaused)
 		if err != nil || p.End != model.LivePauseEndSource || p.StoredSeconds < 1 {
 			t.Fatalf("seam: %+v %v", p, err)
 		}
 		before := len(f.d.bytes())
+		p, err = e.setPause(viewer, e.ch, "phone", model.LivePausePlaying)
+		if err != nil || p.State != model.LivePauseBehind || p.End != model.LivePauseEndSource {
+			t.Fatalf("play: %+v %v", p, err)
+		}
 		select {
 		case err := <-f.done:
 			if err != nil {
