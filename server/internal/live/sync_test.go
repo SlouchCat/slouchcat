@@ -216,7 +216,7 @@ func TestSyncKeepsDeletedGroups(t *testing.T) {
 func TestSyncMissingRemovedAfter14Days(t *testing.T) {
 	e := newEnv(t, false)
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	e.s.now = func() time.Time { return now }
+	e.setNow(now)
 	e.start()
 	whole := syncList("A/A 1/1", "B/B 1/2", "B/B 2/3", "B/B 3/4", "B/B 4/5")
 	e.answer().set(listAddress, whole)
@@ -234,6 +234,7 @@ func TestSyncMissingRemovedAfter14Days(t *testing.T) {
 	}
 	// B 4 is back after 13 days, as before.
 	now = now.Add(13 * 24 * time.Hour)
+	e.setNow(now)
 	if res := e.refresh(src.ID, without+syncList("B/B 4/5")); res.Changed != 1 || res.Added != 0 {
 		t.Fatalf("back: %+v", res)
 	}
@@ -244,6 +245,7 @@ func TestSyncMissingRemovedAfter14Days(t *testing.T) {
 	// A day and a minute later A 1 is missing for 14 days: the daily removal takes entry, channel
 	// and the group A of the source.
 	now = now.Add(24*time.Hour + time.Minute)
+	e.setNow(now)
 	e.s.pruneMissing(t.Context())
 	if got := e.text(`SELECT (SELECT count(*) FROM live_source_entries WHERE name = 'A 1') || (SELECT count(*) FROM live_channels WHERE name = 'A 1') ||
 		(SELECT group_concat(title, ',') FROM live_source_groups)`); got != "00B" {
@@ -327,7 +329,7 @@ func TestSyncCarriesSourceValues(t *testing.T) {
 func TestSyncReport(t *testing.T) {
 	e := newEnv(t, false)
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	e.s.now = func() time.Time { return now }
+	e.setNow(now)
 	e.start()
 	e.answer().set(listAddress, tvList+syncList("Kino/Kino 1", "Musik/Musik 1"))
 	src := e.createListWithout("Anbieter", listAddress, "Deutschland", "Kino")
@@ -350,6 +352,7 @@ func TestSyncReport(t *testing.T) {
 	}
 	// Nothing new by the schedule: a report without parts replaces it.
 	now = now.Add(time.Hour)
+	e.setNow(now)
 	if err := e.s.syncScheduled(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +403,7 @@ func TestCreateSourceOffersNothing(t *testing.T) {
 func TestNewLifecycleSync(t *testing.T) {
 	e := newEnv(t, false)
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	e.s.now = func() time.Time { return now }
+	e.setNow(now)
 	e.start()
 	e.answer().set(listAddress, tvList)
 	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
@@ -415,6 +418,7 @@ func TestNewLifecycleSync(t *testing.T) {
 		t.Fatalf("«neu» after a sync %s", got)
 	}
 	now = now.AddDate(1, 0, 0)
+	e.setNow(now)
 	e.refresh(src.ID, list)
 	if got := e.text(newOnes); got != "Kino 1,3tal,TLX;Kino" {
 		t.Fatalf("«neu» a year later %s", got)
