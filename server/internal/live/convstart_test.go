@@ -18,18 +18,29 @@ import (
 )
 
 // slowStartProc is an echo process that reads nothing for startDelay, as ffmpeg does while it
-// starts.
+// starts, and then works off its backlog at writeTime a write. Without writeTime it would hand on
+// the whole backlog, more than ringSpan of stream, at one instant of the bubble: whether the fetch
+// of the MPEG-TS reads its first packets before the second ring trims them would then be up to the
+// scheduler, and under load the fetch ended as a slow viewer (errOverrun, 5.4). The bubble's clock
+// moves on only when every goroutine waits, so the fetch has read each write before the next one.
 type slowStartProc struct {
 	*echoProc
 	started bool
 }
 
-const startDelay = 1500 * time.Millisecond // below feedMargin
+const (
+	startDelay = 1500 * time.Millisecond // below feedMargin
+	// writeTime is far faster than real time: a write of the backlog carries up to copyChunk, about
+	// a third of a second of stream.
+	writeTime = time.Millisecond
+)
 
 func (p *slowStartProc) Write(b []byte) (int, error) {
 	if !p.started {
 		p.started = true // Write runs on the one feeding goroutine
 		time.Sleep(startDelay)
+	} else {
+		time.Sleep(writeTime)
 	}
 	return p.echoProc.Write(b)
 }
