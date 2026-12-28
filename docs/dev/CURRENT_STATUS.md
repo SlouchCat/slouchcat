@@ -1,5 +1,21 @@
 # Aktueller Stand
 
+## Kurzer Sprung bei gewandelter Wiedergabe (28. Dezember 2026)
+
+Zweig `claude/fix-short-seek-wait`, auf Marcos Wort vom 28. Dezember 2026 als Pull Request. Keine Migration, kein neuer
+Vertrag, das Budget von 3000 ms (M1b, W-3) ist unverändert.
+
+- **Anlass:** `web/e2e/hls.spec.ts` machte `main` rot, weil der Sprung auf 20 % auf dem CI-Runner bis 3232 ms dauerte.
+- **Ursache:** Lag das Ziel höchstens drei Segmente vor dem laufenden ffmpeg, startete der Server nie neu und liess
+  zuerst alle Segmente dazwischen kodieren.
+- **Korrektur:** Der Server misst das Tempo des laufenden ffmpeg und startet am Ziel neu, wenn das mindestens 0,5 s spart.
+  Regel im Nachtrag zu ADR 0003, Messwerte in `docs/perf/M1b.md`, Abschnitt 1.
+- **Wirkung:** auf zwei Kernen mit Software-Wandlung in Chromium 1392 bis 1628 ms statt 2705 bis 3209 ms, in Firefox 1567
+  bis 1665 ms statt 3373 bis 3517 ms.
+- **Noch ohne Nachweis:** Safari. Kommen dort parallele Anfragen vertauscht an, kann ein langsamer Rechner einige Male
+  unnötig neu starten.
+- **Offen:** Merge auf Marcos Wort.
+
 ## SQLite-Treiber und kin-openapi angehoben (28. Dezember 2026)
 
 Zweig `claude/sqlite-kin-openapi-update`, auf Marcos Wort vom 28. Dezember 2026. `modernc.org/sqlite` 1.60.1 auf 1.64.0
