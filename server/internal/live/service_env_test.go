@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -88,6 +89,8 @@ type env struct {
 	db    *store.DB
 	pipe  *pipeSource
 	watch *fakeWatch
+	// clock is the time setNow set; nil is the real one.
+	clock atomic.Pointer[time.Time]
 	// sound, if not 0, is the stream type of the sound of the channels feed sends (AAC otherwise).
 	sound uint8
 	// picture, if not nil, changes the picture of the channels feed sends (H.264 with an SPS that
@@ -108,6 +111,7 @@ func newEnv(t *testing.T, real bool, opts ...Option) *env {
 	}
 	e := &env{t: t, db: db, pipe: newPipeSource(), watch: &fakeWatch{}}
 	e.s = New(db, keys, discardLog(), append([]Option{WithWatch(e.watch)}, opts...)...)
+	e.s.now = e.now
 	e.s.lookup = publicLookup
 	e.s.own = nil // the networks of the machine that runs the test do not matter
 	e.s.probeOpen = func(string) opener { return tsAnswer }
@@ -117,6 +121,19 @@ func newEnv(t *testing.T, real bool, opts ...Option) *env {
 	}
 	return e
 }
+
+// now is the clock of the service: the real time until setNow.
+func (e *env) now() time.Time {
+	if at := e.clock.Load(); at != nil {
+		return *at
+	}
+	return time.Now()
+}
+
+// setNow stops the clock of the service at the given time. It is safe while the service runs: its loop
+// and the loads in the background read the clock at any time, so a test never replaces e.s.now after
+// start, nor a variable that e.s.now reads.
+func (e *env) setNow(at time.Time) { e.clock.Store(&at) }
 
 // publicLookup resolves every name to a public address of the documentation range.
 func publicLookup(context.Context, string) ([]netip.Addr, error) {
