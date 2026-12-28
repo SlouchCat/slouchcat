@@ -388,7 +388,7 @@ func TestListFile(t *testing.T) {
 func TestRefreshKeepsOwnSettings(t *testing.T) {
 	e := newEnv(t, false)
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	e.s.now = func() time.Time { return now }
+	e.setNow(now)
 	e.start()
 	a := e.answer()
 	a.set(listAddress, tvList)
@@ -477,7 +477,7 @@ func TestRefreshKeepsOwnSettings(t *testing.T) {
 	if _, err := e.s.RefreshSource(t.Context(), src.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	now = now.Add(missingKeep + time.Minute)
+	e.setNow(now.Add(missingKeep + time.Minute))
 	e.s.pruneMissing(t.Context())
 	var n int
 	if err := e.db.Read.QueryRow(`SELECT count(*) FROM live_channels WHERE source_key = 'id:xkt.example'`).Scan(&n); err != nil || n != 0 {
