@@ -15,7 +15,10 @@ kein neuer Vertrag.
 - **Geprüft:** alle Serverpakete ohne `-race`; mit `-race` `store`, `api`, `visibility`, `recording`, `jobs`, `radio`, `admin`
   und `live`; `golangci-lint`, `itemsaccess`, `go vet`, `govulncheck`. Eine Datenbankdatei aus 3.53.4 öffnet mit 3.54.1 und
   umgekehrt, Suche und `integrity_check` ohne Befund. Ausgewählte `store`-Tests sind gleich schnell wie vorher.
-- **Offen:** dev, `task ci`, Pull Request.
+- **dev:** seit dem 28. Dezember 2026 mit allen bisherigen Daten (`--keep-data`), Bestand und Schema unverändert,
+  `quick_check` ohne Befund, keine Fehler im Log der ersten neun Minuten.
+- **`task ci`:** auf `85de88f1c` vollständig grün, e2e mit 979 Tests. Danach kam nur #299 aus `main` dazu (Testdateien).
+- **Offen:** Merge auf Marcos Wort.
 
 ## Konzept 35 (Server teilen): auf dev abgenommen, Pull Request (23. Dezember 2026)
 
