@@ -40,8 +40,13 @@ func (e *env) queuedScans() int {
 	return e.count(`SELECT count(*) FROM jobs WHERE type = ? AND state = 'queued'`, JobScanLibrary)
 }
 
+// cancelScans cancels the queued jobs. It takes pathMu: the job of a path scan is visible as soon as
+// flushPathScan has queued it, but flushPathScan then loads it once more. Cancelled in between, the
+// job would count as running, and its directories would join the next one.
 func (e *env) cancelScans() {
 	e.t.Helper()
+	e.svc.pathMu.Lock()
+	defer e.svc.pathMu.Unlock()
 	if _, err := e.db.Write.ExecContext(e.ctx, `UPDATE jobs SET state = 'cancelled' WHERE state = 'queued'`); err != nil {
 		e.t.Fatal(err)
 	}
