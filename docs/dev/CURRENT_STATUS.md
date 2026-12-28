@@ -1,5 +1,25 @@
 # Aktueller Stand
 
+## SQLite-Treiber und kin-openapi angehoben (28. Dezember 2026)
+
+Zweig `claude/sqlite-kin-openapi-update`, auf Marcos Wort vom 28. Dezember 2026. `modernc.org/sqlite` 1.60.1 auf 1.64.0
+(SQLite 3.53.4 auf 3.54.1), `modernc.org/libc` 1.78.0 auf 1.80.1, `kin-openapi` 0.148.0 auf 0.154.0. Keine Migration,
+kein neuer Vertrag.
+
+- **Anlass:** zehn Lücken, die SQLite 3.54.0 behebt, dazu GO-2026-6785 und GO-2026-6800 in kin-openapi. V1 ist von
+  aussen und für normale Konten nicht angreifbar. Sechs der SQLite-Lücken wären nur über eine präparierte Sicherung
+  erreichbar, die ein Administrator einspielt. Die beiden in kin-openapi erreicht der Server nicht.
+- **`libc` gehört zum Treiber:** `modernc.org/sqlite` verlangt genau die `libc`-Fassung aus seinem `go.mod`. Bisher zog
+  goose eine andere herein (1.78.0 statt 1.77.1). Bei jedem Anheben des Treibers mitprüfen.
+- **`api.gen.go`:** nur der eingebettete Vertrag ändert sich, 127 Beschreibungen neben einem `$ref` kommen dazu.
+- **Geprüft:** alle Serverpakete ohne `-race`; mit `-race` `store`, `api`, `visibility`, `recording`, `jobs`, `radio`, `admin`
+  und `live`; `golangci-lint`, `itemsaccess`, `go vet`, `govulncheck`. Eine Datenbankdatei aus 3.53.4 öffnet mit 3.54.1 und
+  umgekehrt, Suche und `integrity_check` ohne Befund. Ausgewählte `store`-Tests sind gleich schnell wie vorher.
+- **dev:** seit dem 28. Dezember 2026 mit allen bisherigen Daten (`--keep-data`), Bestand und Schema unverändert,
+  `quick_check` ohne Befund, keine Fehler im Log der ersten neun Minuten.
+- **`task ci`:** auf `85de88f1c` vollständig grün, e2e mit 979 Tests. Danach kam nur #299 aus `main` dazu (Testdateien).
+- **Offen:** Merge auf Marcos Wort.
+
 ## Konzept 35 (Server teilen): auf dev abgenommen, Pull Request (23. Dezember 2026)
 
 Zweig `claude/konzept-server-teilen` enthält `main` mit Release 1.62.0, von Marco am 23. Dezember 2026 auf
