@@ -1,8 +1,22 @@
 # Aktueller Stand
 
-## SQLite-Treiber und kin-openapi angehoben (28. Dezember 2026)
+## Release 1.63.0: Server teilen per QR-Code (24. Dezember 2026, Kandidat in Vorbereitung)
 
-Zweig `claude/sqlite-kin-openapi-update`, auf Marcos Wort vom 28. Dezember 2026. `modernc.org/sqlite` 1.60.1 auf 1.64.0
+Marcos Wort vom 24. Dezember 2026: «1.63.0 taggen». Das gilt für den Kandidaten; die Freigabe als «latest» braucht nach
+der Abnahme auf test ein eigenes Wort.
+
+- **Inhalt:** Konzept 35 (Pull Request #296, `5136396ec`), der eingefrorene `x-clients`-Stand von 1.62.0 (#294) und die
+  Korrektur an den Plätzen einer Quelle (#297): Eine Aufnahme nimmt keinem Zuschauer den Platz weg, der gerade umschaltet.
+- **Sicherheit:** SQLite 3.54.1 und kin-openapi 0.154.0 (#301), am 28. Dezember 2026 dazugekommen.
+- **Vertrag 1.63.0**, nur ergänzt; keine Migration.
+- **Wacklige Tests behoben:** Aufnahmen-Reiter und Programmführer (von der Uhrzeit abhängig, #295) und zwei Servertests,
+  die von der Geschwindigkeit des Runners abhingen (#296), dazu die Uhr der Fernsehtests (#299), der Umwandlungs- und ein
+  Pausentest (#300) und der Ordner-Wächter (#302).
+- **Handy-App:** «Server teilen» und «QR-Code scannen» kommen erst mit ihrer nächsten signierten Version.
+
+## SQLite-Treiber und kin-openapi angehoben: in `main` (28. Dezember 2026)
+
+In `main` mit Pull Request #301 (`f26c3c857`), auf Marcos Wort vom 28. Dezember 2026. `modernc.org/sqlite` 1.60.1 auf 1.64.0
 (SQLite 3.53.4 auf 3.54.1), `modernc.org/libc` 1.78.0 auf 1.80.1, `kin-openapi` 0.148.0 auf 0.154.0. Keine Migration,
 kein neuer Vertrag.
 
@@ -18,12 +32,11 @@ kein neuer Vertrag.
 - **dev:** seit dem 28. Dezember 2026 mit allen bisherigen Daten (`--keep-data`), Bestand und Schema unverändert,
   `quick_check` ohne Befund, keine Fehler im Log der ersten neun Minuten.
 - **`task ci`:** auf `85de88f1c` vollständig grün, e2e mit 979 Tests. Danach kam nur #299 aus `main` dazu (Testdateien).
-- **Offen:** Merge auf Marcos Wort.
 
-## Konzept 35 (Server teilen): auf dev abgenommen, Pull Request (23. Dezember 2026)
+## Konzept 35 (Server teilen): in `main` (24. Dezember 2026)
 
-Zweig `claude/konzept-server-teilen` enthält `main` mit Release 1.62.0, von Marco am 23. Dezember 2026 auf
-dev abgenommen. Konzept, Entscheide und Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0, keine Migration.
+Von Marco am 23. Dezember 2026 auf dev abgenommen, in `main` mit Pull Request #296 (`5136396ec`).
+Konzept, Entscheide und Reviews in `docs/planning/35-server-teilen.md` (Frage 44), Vertrag 1.63.0, keine Migration.
 
 - **Server:** `getServerShare` (`account`, `x-clients: [app]`) nennt die öffentliche Adresse und den Serverschlüssel.
 - **Web-App:** Seite `/welcome` nach dem Annehmen einer Einladung, «Server-Code zeigen» unter «Konten», Server-Code im
