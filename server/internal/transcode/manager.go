@@ -259,7 +259,7 @@ func (m *Manager) start(ctx context.Context, id string, src Source, plan Plan, s
 		m: m, id: id, dir: filepath.Join(m.dir, id), src: src, plan: plan, log: m.log,
 		changed: make(chan struct{}), done: make([]bool, len(plan.Segments)), missing: map[int]bool{}, inits: map[int]bool{},
 		live: map[*run]struct{}{}, failures: map[int]failure{}, lastUse: time.Now(), active: true,
-		front: startSegment, rec: rec, ended: ended,
+		front: startSegment, wanted: map[int]int{}, rec: rec, ended: ended,
 	}
 	m.used += m.cost(plan)
 	m.sessions[id] = s

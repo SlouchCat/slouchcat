@@ -42,6 +42,26 @@ Remux-Segmentgrenzen dem Keyframe-Index folgen).
 
 Alle Werte liegen weit unter dem Budget; der langsamste Sprung war 438 ms (Firefox, Software, 20 %).
 
+**Nachtrag 28. Dezember 2026: Sprung auf 20 %.** Auf den CI-Runnern dauerte dieser Sprung zwei- bis dreimal so
+lange wie die anderen und riss im Lauf 52327418359 das Budget (3232 und 3025 ms). Der Test springt 0,3 bis 0,9 s nach dem
+ersten Segment. Segment 4 lag damit genau drei Segmente voraus, ffmpeg startete nicht neu, und die Anfrage wartete auf
+die Segmente 1 bis 3. Im Serverlog von sechs CI-Läufen (Chromium und Firefox): Bei jedem Sprung ausserhalb des Puffers
+fehlte der Neustart, `seg/4` brauchte 1803 bis 3013 ms; mit Neustart (50 % und 80 %) kam das erste Segment nach 607 bis
+1057 ms. Browser und hls.js trugen nur 0,14 bis 0,24 s bei. Seither startet ffmpeg auch bei einem kurzen Sprung neu, wenn das
+schneller ist (ADR 0003, Nachtrag).
+
+Vorher und nachher abwechselnd gemessen, Entwicklungsrechner auf zwei Kerne begrenzt (`taskset -c 4,5`),
+`SLOUCHCAT_HW=software`, nur dieser Test, Sprung auf 20 % in ms:
+
+| Browser | vorher | nachher |
+|---|---|---|
+| Chromium | 3209 / 2705 / 2718 / 3092 / 3013 | 1628 / 1392 / 1493 / 1566 / 1485 |
+| Firefox | 3517 / 3402 / 3373 | 1576 / 1665 / 1567 |
+
+Vorher rissen sechs von acht Läufen das Budget, nachher keiner. In Chromium lagen 50 % und
+80 % vorher bei 998 bis 1040 und 1700 ms, nachher bei 1042 bis 1247 und 1684 bis 1746 ms. Firefox hat vorher keine
+Werte dafür, weil der Test am ersten Sprung abbrach.
+
 **1080p, echter Film (serverseitig).** Die DoD nennt 1080p; die Testclips sind 720p, damit sie in CI schnell
 entstehen. Deshalb zusätzlich «Dangerous Animals (2025)» (HEVC Main 10, 1920×1080, 5941 s, 8.8 Mbit/s, über
 NFS vom NAS) mit einem Skript, das wie hls.js abruft: `POST /items/{id}/play` (Fähigkeiten nur H.264/AAC),
