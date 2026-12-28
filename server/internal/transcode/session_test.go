@@ -446,3 +446,110 @@ func TestAdmissionIsFIFO(t *testing.T) {
 		t.Errorf("after the release: %v, want B and C admitted", got)
 	}
 }
+
+// A request a few segments ahead of a run waits for the run or gets one of its own, whichever is
+// clearly faster at the pace the run has shown.
+func TestRestartPays(t *testing.T) {
+	t0 := time.Unix(1000, 0)
+	ms := func(n int) time.Time { return t0.Add(time.Duration(n) * time.Millisecond) }
+	for _, c := range []struct {
+		name              string
+		next, first, last int // segments out (the run starts at 0), first and latest one out after ms
+		i, now            int
+		want              bool
+	}{
+		{"nothing out yet", 0, 0, 0, 3, 5000, false},
+		{"next segment", 1, 1200, 1200, 1, 1300, false},
+		{"the one after the next", 1, 1200, 1200, 2, 2000, false},
+		{"three ahead right after a slow start", 1, 1200, 1200, 4, 2000, true},
+		{"two ahead after a start slower than the encoder", 1, 1800, 1800, 2, 1800, false},
+		{"three ahead of a slow run", 4, 1200, 3900, 7, 4000, true},
+		{"three ahead of a fast run", 6, 400, 650, 9, 660, false},
+		{"three ahead of a stalled run", 4, 1200, 3900, 7, 60_000, true},
+	} {
+		r := &run{next: c.next, began: t0}
+		if c.next > 0 {
+			r.first, r.last = ms(c.first), ms(c.last)
+		}
+		if got := r.restartPays(c.i, ms(c.now)); got != c.want {
+			t.Errorf("%s: restart %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// slowStart is a fake ffmpeg that needs 1.4 s to its first segment and then stalls.
+var slowStart = "sleep 1.4\n" + segmentScript(30, "30")
+
+// openAsync requests segment i and returns once the request is registered.
+func openAsync(t *testing.T, ctx context.Context, s *Session, i int) chan error { //nolint:revive // t first, as in the other helpers
+	t.Helper()
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.OpenSegment(ctx, i)
+		done <- err
+	}()
+	waitFor(t, fmt.Sprintf("request %d", i), func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.wanted[i] == 1
+	})
+	return done
+}
+
+func startSlow(t *testing.T) (context.Context, *Session) {
+	t.Helper()
+	m := newTestManager(t, slowStart, 4, time.Minute)
+	src := videoSource("hevc", 1920, 1080, "", sec(120))
+	s, err := m.Start(context.Background(), "slow", src, testPlan(t, src), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	t.Cleanup(cancel)
+	return ctx, s
+}
+
+// A seek three segments ahead right after the start of a slow run restarts ffmpeg at the target
+// instead of encoding everything in between (e2e/hls.spec.ts, the seek to 20 %). The request the
+// seek left behind, which the browser may not cancel, does not hold the run and gets ErrRestarted.
+func TestSeekWithinLookaheadRestartsASlowRun(t *testing.T) {
+	ctx, s := startSlow(t)
+	read := reader(t)
+	read(s.OpenSegment(ctx, 0))
+	left := openAsync(t, ctx, s, 1)
+	if b := read(s.OpenSegment(ctx, 4)); !slices.Equal(b, fakeMedia) {
+		t.Errorf("segment 4 = %v", b)
+	}
+	if err := <-left; !errors.Is(err, ErrRestarted) {
+		t.Errorf("the request left behind: %v, want ErrRestarted", err)
+	}
+	if n, p := runCount(s), publishedSegments(s); n != 2 || !slices.Equal(p, []int{0, 4}) {
+		t.Errorf("%d runs, published %v; want 2 runs and segments 0 and 4", n, p)
+	}
+}
+
+// A player that loads several segments in parallel keeps the run, also when all its requests wake
+// at once with the first segment.
+func TestParallelRequestsKeepTheRun(t *testing.T) {
+	ctx, s := startSlow(t)
+	for i := 1; i <= 3; i++ {
+		openAsync(t, ctx, s, i)
+	}
+	waitFor(t, "segment 0", func() bool { return len(publishedSegments(s)) == 1 })
+	time.Sleep(100 * time.Millisecond)
+	if n := runCount(s); n != 1 {
+		t.Errorf("%d runs with 1 to 3 requested, want 1", n)
+	}
+}
+
+// Only the newest request may cut its wait short: one ahead of it was left behind by a seek back.
+func TestStaleRequestAheadKeepsTheRun(t *testing.T) {
+	ctx, s := startSlow(t)
+	openAsync(t, ctx, s, 3)
+	openAsync(t, ctx, s, 1)
+	waitFor(t, "segment 0", func() bool { return len(publishedSegments(s)) == 1 })
+	time.Sleep(100 * time.Millisecond)
+	if n := runCount(s); n != 1 {
+		t.Errorf("%d runs, want 1: the request for 3 is older than the one for 1", n)
+	}
+}

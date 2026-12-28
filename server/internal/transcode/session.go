@@ -18,8 +18,11 @@ import (
 
 const (
 	// lookahead: a request for a segment at most this far ahead of the running encoder waits for
-	// it instead of restarting ffmpeg (plan 3.5 seek model).
+	// it instead of restarting ffmpeg (plan 3.5 seek model), unless a restart is clearly faster
+	// (restartPaysLocked).
 	lookahead = 3
+	// restartGain is how much sooner a restart must bring a segment within lookahead.
+	restartGain = 500 * time.Millisecond
 	// pollInterval is how often the segment list of a running ffmpeg is read.
 	pollInterval = 50 * time.Millisecond
 	// killGrace is the time between SIGTERM and SIGKILL.
@@ -75,6 +78,8 @@ type Session struct {
 	runs     int               // run counter for directory names
 	gen      uint64            // ffmpeg starts; a waiter whose run was replaced backs off
 	front    int               // highest segment requested since the last start (MaxAhead)
+	wanted   map[int]int       // requests not answered yet per segment (restartPaysLocked)
+	requests uint64            // counts the requests for segments: only the newest may cut a wait short
 	failures map[int]failure   // failed runs per start segment
 	err      error             // why the last run that ended on its own failed
 	lastUse  time.Time
@@ -111,6 +116,9 @@ type run struct {
 	// exitOK is set before the last collect when ffmpeg exited without an error.
 	split  *splitState
 	exitOK bool
+	// began is when the run started, first when it finished its first segment (zero before), last
+	// when it finished its latest one: the pace of the run (restartPays).
+	began, first, last time.Time
 	// fed closes when the feeder of a recording's run has ended (nil for a file).
 	fed chan struct{}
 }
@@ -204,8 +212,8 @@ func (s *Session) OpenSectionInit(ctx context.Context, section int) (io.ReadSeek
 }
 
 // OpenSegment returns segment i when it is complete. If it is not produced yet and the running
-// ffmpeg is at most lookahead segments before it, OpenSegment waits (bounded by ctx); otherwise
-// it restarts ffmpeg at i. Produced segments stay on disk and remain valid. A waiting request
+// ffmpeg is at most lookahead segments before it, OpenSegment waits (bounded by ctx), unless a
+// restart is clearly faster (restartPaysLocked); otherwise it restarts ffmpeg at i. Produced segments stay on disk and remain valid. A waiting request
 // whose run is replaced by a newer request's restart returns ErrRestarted.
 func (s *Session) OpenSegment(ctx context.Context, i int) (io.ReadSeekCloser, error) {
 	s.mu.Lock()
@@ -219,7 +227,17 @@ func (s *Session) OpenSegment(ctx context.Context, i int) (io.ReadSeekCloser, er
 	starts := 0
 	s.mu.Lock()
 	gen := s.gen
+	s.wanted[i]++
+	s.requests++
+	request := s.requests
 	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		if s.wanted[i]--; s.wanted[i] == 0 {
+			delete(s.wanted, i)
+		}
+		s.mu.Unlock()
+	}()
 	waited := false // waited for the preparation of a recording's run: its start is no newer request's
 	for {
 		s.mu.Lock()
@@ -239,7 +257,8 @@ func (s *Session) OpenSegment(ctx context.Context, i int) (io.ReadSeekCloser, er
 			s.mu.Unlock()
 			return nil, fmt.Errorf("%w: segment %d was not produced by ffmpeg", ErrNoSegment, i)
 		}
-		if r := s.run; r == nil || i < r.next || i > r.next+lookahead || i >= r.stop {
+		if r := s.run; r == nil || i < r.next || i > r.next+lookahead || i >= r.stop ||
+			s.gen == gen && s.requests == request && s.restartPaysLocked(r, i, time.Now()) {
 			if r != nil && s.gen != gen {
 				s.mu.Unlock()
 				return nil, fmt.Errorf("%w: segment %d", ErrRestarted, i)
@@ -257,6 +276,41 @@ func (s *Session) OpenSegment(ctx context.Context, i int) (io.ReadSeekCloser, er
 			return nil, ctx.Err()
 		case <-ch:
 		}
+	}
+}
+
+// restartPaysLocked reports whether the newest request, for segment i within lookahead of the run
+// r, gets it clearly sooner from a new run at i than by waiting for the segments in between: a
+// seek a few segments ahead right after the start, on a host that encodes little faster than it
+// plays. It never does while the segment before i is requested too or there already: a player that
+// loads several in parallel plays them all. A request further back is the one the seek left
+// behind; the server does not always learn that the browser dropped it (a page with a service
+// worker). mu is held.
+func (s *Session) restartPaysLocked(r *run, i int, now time.Time) bool {
+	return r.restartPays(i, now) && s.wanted[i-1] == 0 && !s.done[i-1] && s.failures[i].n == 0
+}
+
+// restartPays compares the time until the run finishes segment i at its own pace with the time it
+// took to its first segment, which is what a new run at i takes. Before the first segment is out
+// nothing is known: the request waits and asks again when it is.
+func (r *run) restartPays(i int, now time.Time) bool {
+	if i <= r.next || r.first.IsZero() {
+		return false
+	}
+	start := r.first.Sub(r.began)
+	pace := start / 2 // until the second segment is out: how much of start was ffmpeg's is unknown
+	if n := r.next - r.start; n > 1 {
+		pace = r.last.Sub(r.first) / time.Duration(n-1)
+	}
+	wait := max(pace-now.Sub(r.last), 0) + time.Duration(i-r.next)*pace
+	return wait > start+restartGain
+}
+
+// finished records that the run has written its segments up to k.
+func (r *run) finished(k int) {
+	r.next, r.last = k+1, time.Now()
+	if r.first.IsZero() {
+		r.first = r.last
 	}
 }
 
@@ -425,6 +479,7 @@ func (s *Session) startLocked(i int) error {
 func (s *Session) beginRunLocked(r *run, logf *os.File) {
 	s.err = nil
 	s.run = r
+	r.began = time.Now()
 	s.live[r] = struct{}{}
 	s.gen++
 	s.front = r.start
@@ -550,7 +605,7 @@ func (s *Session) collect(r *run, final bool) {
 			s.done[k] = true
 		}
 		r.seen++
-		r.next = k + 1
+		r.finished(k)
 		delete(s.failures, r.start)
 		s.broadcastLocked()
 		s.mu.Unlock()
@@ -608,7 +663,7 @@ func (s *Session) collectSplit(r *run, final bool) {
 		}
 		if k >= 0 && k < min(len(s.done), r.stop) {
 			s.done[k] = true
-			r.next = k + 1
+			r.finished(k)
 			delete(s.failures, r.start)
 		}
 		s.broadcastLocked()

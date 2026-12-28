@@ -108,7 +108,7 @@ verworfen (SIGTERM-Falle).
 **Spulmodell:** `Start` beginnt am Segment, an dem die Wiedergabe einsetzt (0 oder das Segment der
 Fortsetzung); `OpenInit` wartet auf die erste Datei irgendeines Laufs. `OpenSegment(i)` liefert von der
 Platte, wenn vorhanden; liegt *i* höchstens 3 Segmente vor dem nächsten Segment des laufenden ffmpeg,
-wartet die Anfrage; sonst wird ffmpeg beendet (SIGTERM, nach 2 s SIGKILL) und an *i* neu gestartet.
+wartet die Anfrage (Ausnahme seit dem 28. Dezember 2026, siehe Nachtrag); sonst wird ffmpeg beendet (SIGTERM, nach 2 s SIGKILL) und an *i* neu gestartet.
 Erreicht ein Lauf ein schon vorhandenes Segment, wird er beendet; die nächste fehlende Anfrage startet dort
 neu. Fragen zwei Leser weit auseinander an, gewinnt die neueste Anfrage: Eine wartende Anfrage, deren
 Lauf inzwischen von einer anderen ersetzt wurde (Startzähler je Sitzung), startet ffmpeg nicht erneut,
@@ -183,6 +183,26 @@ Neustart nach zwei Segmenten); er schlägt ohne jeden der beiden Fixes fehl, unt
 ohne `-copytb 1`. Kosten: Jeder Remux-Neustart liest eine GOP mehr (bei langen GOPs und 4K bis etwa
 100 MB, rund 1 s länger bis zum ersten Segment über ein langsames Netzlaufwerk).
 
+
+## Nachtrag 28. Dezember 2026: Kurzer Sprung bei langsamem Encoder
+
+Ein Sprung um höchstens drei Segmente wartete immer auf den laufenden ffmpeg. Auf einem langsamen Rechner
+kostet das mehr als ein Neustart: Kurz nach dem Start führt ein Sprung auf Segment 4 dazu, dass zuerst die
+Segmente 1 bis 3 kodiert werden. Auf den CI-Runnern dauerte das 1,8 bis 3,0 s, ein Neustart liefert sein
+erstes Segment dort in 0,6 bis 1,1 s (Messwerte in `docs/perf/M1b.md`, Abschnitt 1).
+
+- **Regel:** Innerhalb der drei Segmente startet die Sitzung ffmpeg trotzdem am Ziel neu, wenn das nach dem
+  gemessenen Tempo des Laufs mindestens 0,5 s spart. Als Dauer eines Neustarts gilt die Zeit, die der Lauf bis
+  zu seinem ersten Segment brauchte. Solange erst ein Segment vorliegt, gilt die Hälfte davon als Zeit je Segment.
+  Vor dem ersten Segment wartet die Anfrage. Das nächste Segment der Reihe wartet immer.
+- **Parallel ladende Player** (natives HLS in Safari) behalten den Lauf: Ist das Segment direkt vor dem Ziel
+  auch angefragt oder schon da, gibt es keinen Neustart. Kommen solche Anfragen in vertauschter Reihenfolge an,
+  sind auf einem langsamen Rechner einzelne überflüssige Neustarts möglich, die wartenden Anfragen bekommen
+  dann `ErrRestarted`. Auf einem iPhone oder in Safari ist das nicht gemessen.
+- **Nur die neueste Anfrage** darf so neu starten. Eine Anfrage, die ein Sprung zurückgelassen hat, hält den Lauf
+  nicht auf: Der Server erfährt nicht immer, dass der Browser sie abgebrochen hat. In Chromium lief ein von
+  hls.js abgebrochenes Segment weiter, sobald der Service Worker die Seite steuerte.
+- Schnelle Rechner (GPU) und Remux ändern sich kaum: Dort spart ein Neustart keine 0,5 s.
 
 ## Konsequenzen und Grenzen
 
